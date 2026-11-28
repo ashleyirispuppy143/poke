@@ -1,4 +1,4 @@
- <!--
+<!--
 
     This Source Code Form is subject to the terms of the GNU General Public License:
 
@@ -544,6 +544,90 @@
     }
 
     /* ==========================================
+       CAN U DO THESE? (UNIQUE FEATURES)
+       ========================================== */
+
+    .poke-unique-section {
+      margin: 5em auto 3em;
+      max-width: 1100px;
+      padding: 0 20px;
+    }
+
+    .poke-unique-heading {
+      text-align: center;
+      font-size: clamp(2rem, 5vw, 3.5rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.15em;
+      color: #fff;
+      text-shadow: 0 2px 20px rgba(255, 171, 204, 0.12);
+    }
+
+    .poke-unique-subheading {
+      text-align: center;
+      max-width: 560px;
+      margin: 0 auto 2.5em;
+      line-height: 1.72;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 1.04rem;
+    }
+
+    .poke-unique-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .poke-unique-card {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 24px 22px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      transition: all .2s ease;
+    }
+
+    .poke-unique-card:hover {
+      background: rgba(255, 171, 204, 0.04);
+      border-color: rgba(255, 171, 204, 0.16);
+      transform: translateY(-2px);
+    }
+
+    .poke-unique-icon {
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 171, 204, 0.1);
+      color: #ffb8d9;
+    }
+
+    .poke-unique-icon svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .poke-unique-card h3 {
+      margin: 0;
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+
+    .poke-unique-card p {
+      margin: 0;
+      color: rgba(255, 255, 255, 0.48);
+      font-size: 0.9rem;
+      line-height: 1.65;
+    }
+
+    /* ==========================================
        FAQ
        ========================================== */
 
@@ -662,6 +746,10 @@
         grid-template-columns: 1fr;
       }
 
+      .poke-unique-grid {
+        grid-template-columns: 1fr;
+      }
+
       .poke-faq-list {
         grid-template-columns: 1fr;
       }
@@ -696,6 +784,10 @@
 
       .poke-watch-shot {
         border-radius: 12px;
+      }
+
+      .poke-unique-card {
+        padding: 18px 16px;
       }
 
       .problem-jump {
@@ -1265,6 +1357,70 @@ Take back control of how you explore the internet! Watch videos, translate text,
           </div>
         </div>
 
+      </div>
+    </section>
+
+    <!-- ==============================================
+         CAN U DO THESE?
+         ============================================== -->
+    <%
+      const uniqueFeatures = [
+        {
+          title: "Audio Boost",
+          description: "Poke Can Boost Audio on a player! And you can listen to higher-volume content thanks to it :>",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15 3v4"/><path d="M13 5h4"/></svg>`
+        },
+        {
+          title: "GIF Maker",
+          description: "Make Gifs From scenes of the video n share memes!",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M7 4v16"/><path d="M17 4v16"/><path d="M2 9h5"/><path d="M2 15h5"/><path d="M17 9h5"/><path d="M17 15h5"/><polygon points="10.5 9.5 14.5 12 10.5 14.5 10.5 9.5"/></svg>`
+        },
+        {
+          title: "Auto-Translate",
+          description: "Auto-translate Captions of the video! :>",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l6 6"/><path d="M4 14l6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/></svg>`
+        },
+        {
+          title: "Ambient Mode",
+          description: "Shine a veryy veryy cool light effect arround the player :3",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="7" width="14" height="10" rx="2"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M2 12h1"/><path d="M21 12h1"/><path d="M4.93 4.93l1.41 1.41"/><path d="M17.66 17.66l1.41 1.41"/><path d="M19.07 4.93l-1.41 1.41"/><path d="M6.34 17.66l-1.41 1.41"/></svg>`
+        },
+        {
+          title: "Full Screen Description + Comments",
+          description: "View the description and comments of the video even on fullscreen!",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M7 10h10"/><path d="M7 14h6"/></svg>`
+        },
+        {
+          title: "Non-DASH Video",
+          description: "Poke doesnt use DASH or SABR video! so videos actually buffer :>",
+          icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/></svg>`
+        }
+      ];
+
+      const shuffledUniqueFeatures = [...uniqueFeatures];
+      for (let i = shuffledUniqueFeatures.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffledUniqueFeatures[i], shuffledUniqueFeatures[j]] = [shuffledUniqueFeatures[j], shuffledUniqueFeatures[i]];
+      }
+      const selectedUniqueFeatures = shuffledUniqueFeatures.slice(0, 3);
+    %>
+
+    <section class="poke-unique-section" id="can-u-do-these">
+      <h1 class="poke-unique-heading">CAN U DO THESE?</h1>
+      <p class="poke-unique-subheading">
+        these are features on poke that are not on other youtube front ends!
+      </p>
+
+      <div class="poke-unique-grid">
+        <% selectedUniqueFeatures.forEach(item => { %>
+          <div class="poke-unique-card">
+            <div class="poke-unique-icon">
+              <%- item.icon %>
+            </div>
+            <h3><%= item.title %></h3>
+            <p><%= item.description %></p>
+          </div>
+        <% }) %>
       </div>
     </section>
 
