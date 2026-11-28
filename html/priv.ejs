@@ -282,7 +282,7 @@
       </p>
       <div class="meta-row" aria-label="Document metadata">
         <span class="badge">Instance: <span class="mono">poketube.fun</span></span>
-        <span class="badge">Version date: <time datetime="2026-10-29">October 29, 2026</time></span>
+        <span class="badge">Version date: <time datetime="2026-11-28">November 28, 2026</time></span>
       </div>
     </div>
   </section>
@@ -326,13 +326,12 @@
       <section id="whats-new" class="update-box" aria-labelledby="whats-new-heading" role="region">
         <h3 id="whats-new-heading">
           What's New - Policy Update
-          <span class="when">October 29, 2026</span>
+          <span class="when">November 28, 2026</span>
         </h3>
         <p style="margin-top:6px;">Highlights:</p>
         <ul>
-          <li><strong>New Translate backend!!</strong> Poke now uses its own built-in privacy translation backend (<a href="https://codeberg.org/ashleyirispuppy/poke/src/branch/main/src/libpoketube/translate-backend.js" target="_blank" rel="noopener"><code>translate-backend.js</code></a>) instead of relying on SimplyTranslate.org. It uses Google as the engine and is completely proxied through our backend.</li>
-          <li><strong>Clarified Weather Geocoding behavior!</strong> Place lookup / geocoding on the weather page is proxied when JavaScript is disabled, but connects directly from the front-end when JavaScript is enabled.</li>
-         </ul>
+          <li><strong>Switched backend VPN provider to NordVPN!</strong> Poke's backend proxy now routes upstream traffic through <a href="https://nordvpn.com/" target="_blank" rel="noopener">NordVPN</a> instead of Mullvad VPN!</li>
+        </ul>
         <div class="update-actions" aria-label="Update actions">
           <button type="button" id="dismissUpdate" aria-label="Dismiss this update notice">Dismiss</button>
         </div>
@@ -358,7 +357,7 @@
             <li><strong>Anonymous server health and traffic stats exist.</strong> <code>/health</code> and <code>/traffic</code> show aggregate server and route totals.</li>
             <li><strong>The <code>/traffic</code> page stores route counts, not people.</strong> The persistent traffic file contains total request count, tracking start time, and normalized route totals.</li>
             <li><strong>No third-party trackers.</strong> Yippe!!</li>
-            <li><strong>YouTube can't see what you watch here....or even our server's IP.</strong> Requests are handled on the backend and proxied through Mullvad VPN using Gluetun.</li>
+            <li><strong>YouTube can't see what you watch here....or even our server's IP.</strong> Requests are handled on the backend and proxied through NordVPN using Gluetun.</li>
             <li><strong>Anti-DDoS protection does not store raw IP addresses in persistent stats.</strong> It uses temporary in-memory client counters and anonymous salted logging when needed.</li>
           </ul>
           <br>
@@ -392,9 +391,23 @@
             <strong>Backend Hosting (Netherlands):</strong> Our backend servers are hosted in the Netherlands with <a href="https://royalehosting.net/" target="_blank" rel="noopener">royalehosting.net</a>.
           </li>
           <li>
-            <strong>Mullvad VPN &amp; Gluetun Proxy:</strong> Our backend is proxied through <a href="https://mullvad.net/" target="_blank" rel="noopener">Mullvad VPN</a> using <strong>Gluetun</strong>. Because all upstream traffic goes through this encrypted tunnel, YouTube cannot even see our backend server making requests, let alone you.
+            <strong>NordVPN &amp; Gluetun Proxy:</strong> Our backend is proxied through <a href="https://nordvpn.com/" target="_blank" rel="noopener">NordVPN</a> using <strong>Gluetun</strong>. Because all upstream traffic goes through this encrypted tunnel, YouTube cannot even see our backend server making requests, let alone you.
           </li>
         </ul>
+        <details class="block">
+          <summary>About NordVPN &amp; Privacy Details</summary>
+          <p>
+            <a href="https://nordvpn.com/" target="_blank" rel="noopener">NordVPN</a> is a VPN service operated under the jurisdiction of <strong>Panama</strong> (outside the 5/9/14 Eyes intelligence-sharing alliances). It runs RAM-only servers and maintains an independently audited strict no-logs policy.
+          </p>
+          <p>
+            Because NordVPN is only used as an outbound proxy on Poke's backend server, your browser never connects to NordVPN directly! NordVPN only sees encrypted upstream traffic coming from Poke's server, not your IP address or identity.
+          </p>
+          <ul>
+            <li><a href="https://my.nordaccount.com/legal/privacy-policy/" target="_blank" rel="noopener">NordVPN Privacy Policy</a></li>
+            <li><a href="https://nordvpn.com/features/strict-no-logs-policy/" target="_blank" rel="noopener">NordVPN Strict No-Logs Policy</a></li>
+            <li><a href="https://nordvpn.com/about-us/" target="_blank" rel="noopener">About NordVPN</a></li>
+          </ul>
+        </details>
       </section>
 
       <section id="initiative-privacy" aria-labelledby="initiative-privacy-heading">
@@ -1010,7 +1023,7 @@
     !function(){
       const updateBox = document.getElementById('whats-new');
       const dismissBtn = document.getElementById('dismissUpdate');
-      const KEY = 'poke_privacy_update_2026_10_29_dismissed';
+      const KEY = 'poke_privacy_update_2026_11_28_dismissed';
       try{
         if(localStorage.getItem(KEY)==='1'){ updateBox && (updateBox.hidden = true); }
       }catch{}
