@@ -581,7 +581,7 @@ app.get("/api/subtitles", async (req, res) => {
 
         if (!f.ok) {
           const errorText = await f.text();
-          return res.status(f.status).send(`Upstream error ${f.status}: ${errorText}`);
+          return res.status(f.status).send(`${errorText}`);
         }
 
         const text = await f.text();
