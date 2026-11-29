@@ -322,7 +322,7 @@ padding-bottom: 32px;
 	 display: flex;
 	 align-items: center;
 	 gap: 24px;
-	 margin-top: 7px;
+    margin-top: 7px; 
 }
  .channel-tab {
 	 position: relative;
@@ -884,12 +884,13 @@ height: 100%;
                                                       <% if (!cinv?.error) { %>  
 
 <%
-  const hasVideos = (tab !== "shorts") || (Array.isArray(tj?.videos) && tj.videos[0] && turntomins(tj.videos[0].lengthSeconds) != "aN:aN");
-  const hasShorts = (tab === "shorts" && Array.isArray(shorts?.videos)) || (Array.isArray(shorts?.videos) && shorts.videos[0] && turntomins(shorts.videos[0].lengthSeconds) != "aN:aN");
-  const hasLive = (tab === "live" && Array.isArray(stream?.videos)) || (Array.isArray(stream?.videos) && stream.videos[0] && turntomins(stream.videos[0].lengthSeconds) != "aN:aN");
-  const hasCommunity = tab === "community" || (Array.isArray(c?.comments) && c.comments.length != 0);
-  const hasPlaylists = tab === "playlist" || (Array.isArray(playlist?.playlists) && playlist.playlists.length != 0);
-  const hasReleases = tab === "releases" || (Array.isArray(released?.playlists) && released.playlists.length != 0);
+  const channelTabs = Array.isArray(cinv?.tabs) ? cinv.tabs.map(t => String(t).toLowerCase()) : [];
+  const hasVideos = channelTabs.includes("videos");
+  const hasShorts = channelTabs.includes("shorts");
+  const hasLive = channelTabs.includes("streams") || channelTabs.includes("live");
+  const hasCommunity = channelTabs.includes("community") || channelTabs.includes("posts");
+  const hasPlaylists = channelTabs.includes("playlists") || channelTabs.includes("playlist");
+  const hasReleases = channelTabs.includes("releases");
 %>
     
           <% if (!isMobile) { %>  
@@ -1084,7 +1085,7 @@ function authorVerifiedChecker3000() {
                                             <a href="/channel?id=<%=ID%>&tab=releases" class="channel-tab<%= tab === 'releases' ? ' active' : '' %>" style="--tab-accent: pink;">Releases</a>
                                           <% } %>
                                           <div class="tab-search-wrap" id="tab-search-wrap">
-                                            <button type="button" class="tab-search-btn" id="tab-search-btn" aria-label="Search">
+                                            <button type="button" class="tab-search-btn" id="tab-search-btn" aria-label="Search :3">
                                               <i class="fa-light fa-search"></i>
                                             </button>
                                             <input type="text" id="search" class="tab-search-input" placeholder="Search :3">
