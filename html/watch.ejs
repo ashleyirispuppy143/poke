@@ -1178,25 +1178,17 @@ Offical Discord Server! :3
               </div>
                                     -->                                                                                    
     </div>
-  <div id="<%=sha384(VideoData.videoId)%>" class="video-player-container">
-<%
-  const adaptiveFormats = Array.isArray(VideoData.adaptiveFormats) ? VideoData.adaptiveFormats : [];
-  const formatStreams = Array.isArray(VideoData.formatStreams) ? VideoData.formatStreams : [];
+<div id="<%=sha384(VideoData.videoId)%>" class="video-player-container">
+<% 
+  let itag = null;
+  let hasHD = false, has1080 = false, hasUHD = false, has4K = false;
+
+  const adaptiveFormats = VideoData.adaptiveFormats || [];
+  const formatStreams = VideoData.formatStreams || [];
 
   const availableItags = new Set(
     adaptiveFormats.map(format => String(format.itag))
   );
-
-  const muxedItags = new Set([
-    '18', '22', '37', '38', '43',
-    ...formatStreams.map(format => String(format.itag))
-  ]);
-
-  const audioOnlyItags = new Set(['139', '140', '141', '249', '250', '251']);
-  const webmItags = new Set([
-    '242', '243', '244', '247', '248', '271', '278',
-    '302', '303', '308', '313', '315', '249', '250', '251'
-  ]);
 
   function getAdaptiveFormat(targetItag) {
     return adaptiveFormats.find(f => String(f.itag) === String(targetItag));
@@ -1218,20 +1210,21 @@ Offical Discord Server! :3
     };
   }
 
-  let hasHD = false, has1080 = false, hasUHD = false, has4K = false;
-
   adaptiveFormats.forEach(format => {
-    const id = String(format.itag);
-    if (['136', '247', '302', '137', '248'].includes(id)) {
+    if (['136', '247', '302', '137', '248'].includes(String(format.itag))) {
+      itag = '140';
       hasHD = true;
     }
-    if (id === '137' || id === '248') {
+    if (format.itag == '137' || format.itag == '248') {
+      itag = '140';
       has1080 = true;
     }
-    if (id === '400' || id === '271') {
+    if (format.itag == '400' || format.itag == '271') {
+      itag = '140';
       hasUHD = true;
     }
-    if (id === '313' || id === '401') {
+    if (format.itag == '313' || format.itag == '401') {
+      itag = '140';
       has4K = true;
     }
   });
@@ -1267,163 +1260,64 @@ Offical Discord Server! :3
   const hd1080Itag = has1080 ? (availableItags.has('248') ? '248' : '137') : null;
   const hd1080Mime = hd1080Itag === '248' ? 'video/webm' : 'video/mp4';
 
-  const ultraItag = hasUHD ? (availableItags.has('271') ? '271' : '400') : null;
+  let ultraItag = null;
+  if (hasUHD) {
+    ultraItag = availableItags.has('271') ? '271' : '400';
+  }
   const ultraMime = ultraItag === '271' ? 'video/webm' : 'video/mp4';
 
-  const fourKItag = has4K ? (availableItags.has('313') ? '313' : '401') : null;
+  let fourKItag = null;
+  if (has4K) {
+    fourKItag = availableItags.has('313') ? '313' : '401';
+  }
   const fourKMime = fourKItag === '313' ? 'video/webm' : 'video/mp4';
 
-  function makeStreamUrl(targetItag) {
-    return `${u}/companion/latest_version?id=${VideoData.videoId}&itag=${targetItag}&local=true`;
+  const forceItagMatch = typeof qua === 'string' ? qua.match(/^forceitag-(\d+)$/) : null;
+  const forcedItag = forceItagMatch ? forceItagMatch[1] : null;
+
+  if (forcedItag && forcedItag !== '18') {
+    itag = '140';
   }
 
-  const qualityMap = {};
+  const isFallbackTo18 = 
+    qua === 'medium' ||
+    forcedItag === '18' ||
+    (!qua && !hasHD) ||
+    (qua === 'force1080' && !has1080) ||
+    (qua === 'ultrahigh' && !hasUHD) ||
+    (qua === '4k' && !has4K);
 
-  if (hasHD) {
-    qualityMap.default = {
-      itag: defaultHdItag,
-      mime: defaultHdMime,
-      label: defaultHdLabel,
-      needsAudio: true,
-      url: makeStreamUrl(defaultHdItag),
-      stats: buildStats(getAdaptiveFormat(defaultHdItag), defaultHdMime === 'video/webm' ? 'webm' : 'mp4')
-    };
-  }
-
-  if (has1080) {
-    qualityMap.force1080 = {
-      itag: hd1080Itag,
-      mime: hd1080Mime,
-      label: 'hd1080',
-      needsAudio: true,
-      url: makeStreamUrl(hd1080Itag),
-      stats: buildStats(getAdaptiveFormat(hd1080Itag), hd1080Mime === 'video/webm' ? 'webm' : 'mp4')
-    };
-  }
-
-  qualityMap.medium = {
-    itag: '18',
-    mime: 'video/mp4',
-    label: 'sd360',
-    needsAudio: false,
-    url: makeStreamUrl('18'),
-    stats: buildStats(getFormatStream('18'), 'mp4') || {
-      itag: '18',
-      label: '360p',
-      container: 'mp4',
-      codecs: 'avc1 / mp4a (muxed)',
-      audioSampleRate: '44100Hz',
-      bitrate: null
-    }
-  };
-
-  if (hasUHD) {
-    qualityMap.ultrahigh = {
-      itag: ultraItag,
-      mime: ultraMime,
-      label: 'ultrahigh',
-      needsAudio: true,
-      url: makeStreamUrl(ultraItag),
-      stats: buildStats(getAdaptiveFormat(ultraItag), ultraMime === 'video/webm' ? 'webm' : 'mp4')
-    };
-  }
-
-  if (has4K) {
-    qualityMap['4k'] = {
-      itag: fourKItag,
-      mime: fourKMime,
-      label: '4k',
-      needsAudio: true,
-      url: makeStreamUrl(fourKItag),
-      stats: buildStats(getAdaptiveFormat(fourKItag), fourKMime === 'video/webm' ? 'webm' : 'mp4')
-    };
-  }
-
-  const qualityOptions = [];
+  let qualityOptions = [];
   if (hasHD) qualityOptions.push("default");
   if (has1080) qualityOptions.push("force1080");
-  if (hasUHD) qualityOptions.push("ultrahigh");
+  if (hasUHD) qualityOptions.push("uhd");
   if (has4K) qualityOptions.push("4k");
 
-  const normalizedQua = typeof qua === 'string' ? qua.trim() : '';
-  const forceItagMatch = normalizedQua.match(/^forceitag-(\d+)$/);
-  const forcedItag = forceItagMatch ? forceItagMatch[1] : null;
-  const knownQualities = new Set(['default', 'force1080', 'medium', 'ultrahigh', '4k']);
-
-  let activeQuality = "medium";
-  let initialSource = qualityMap.medium;
-
-  if (forcedItag) {
-    const isForcedMuxed = muxedItags.has(forcedItag);
-    const forcedNeedsAudio = !isForcedMuxed && !audioOnlyItags.has(forcedItag);
-    const forcedFormat = isForcedMuxed
-      ? getFormatStream(forcedItag)
-      : (getAdaptiveFormat(forcedItag) || getFormatStream(forcedItag));
-
-    let forcedMime = webmItags.has(forcedItag) ? 'video/webm' : 'video/mp4';
-    if (forcedFormat && forcedFormat.container === 'webm') forcedMime = 'video/webm';
-    else if (forcedFormat && forcedFormat.container === 'mp4') forcedMime = 'video/mp4';
-
-    activeQuality = forcedItag === '18' ? 'medium' : 'forced';
-    initialSource = {
-      itag: forcedItag,
-      mime: forcedMime,
-      label: forcedItag === '18' ? 'sd360' : `itag-${forcedItag}`,
-      needsAudio: forcedNeedsAudio,
-      url: makeStreamUrl(forcedItag),
-      stats: buildStats(forcedFormat, forcedMime === 'video/webm' ? 'webm' : 'mp4')
-    };
-  } else if (normalizedQua === 'medium') {
-    activeQuality = 'medium';
-    initialSource = qualityMap.medium;
-  } else if (normalizedQua === 'force1080') {
-    activeQuality = has1080 ? 'force1080' : 'medium';
-    initialSource = has1080 ? qualityMap.force1080 : qualityMap.medium;
-  } else if (normalizedQua === 'ultrahigh') {
-    activeQuality = hasUHD ? 'ultrahigh' : 'medium';
-    initialSource = hasUHD ? qualityMap.ultrahigh : qualityMap.medium;
-  } else if (normalizedQua === '4k') {
-    activeQuality = has4K ? '4k' : 'medium';
-    initialSource = has4K ? qualityMap['4k'] : qualityMap.medium;
-  } else {
-    activeQuality = hasHD ? 'default' : 'medium';
-    initialSource = hasHD ? qualityMap.default : qualityMap.medium;
+  let activeQuality = "default";
+  if (forcedItag && forcedItag !== "18") {
+    activeQuality = "forced";
+  } else if (qualityOptions.length === 0 || isFallbackTo18) {
+    activeQuality = "medium";
+  } else if (qua === "medium") {
+    activeQuality = "medium";
+  } else if (qua === "force1080" && has1080) {
+    activeQuality = "force1080";
+  } else if (qua === "ultrahigh" && hasUHD) {
+    activeQuality = "ultrahigh";
+  } else if (qua === "4k" && has4K) {
+    activeQuality = "4k";
   }
+%>  
 
-  const initialNeedsAudio = Boolean(initialSource && initialSource.needsAudio);
-  const audioStreamUrl = makeStreamUrl('140');
-  const statsForNerdsQuality = initialSource ? initialSource.stats : null;
-
-  const clientQualityConfig = {
-    containerId: sha384(VideoData.videoId),
-    audioUrl: audioStreamUrl,
-    audioMime: 'audio/mp4',
-    initialQuality: activeQuality,
-    initialNeedsAudio: initialNeedsAudio,
-    hasExplicitQuality: Boolean(normalizedQua && (forcedItag || knownQualities.has(normalizedQua))),
-    qualities: qualityMap
-  };
-
-  let clientUsed = null;
-  for (const format of adaptiveFormats) {
-    if (!format.url) continue;
-    try {
-      const c = new URL(format.url).searchParams.get("c");
-      if (c) {
-        clientUsed = c;
-        break;
-      }
-    } catch {}
-  }
-%>
-
-<% if (initialNeedsAudio) { %>
-  <audio crossorigin="anonymous" id="aud" preload="auto" data-pt-audio="1">
-    <source src="<%= audioStreamUrl %>" type="audio/mp4" />
+<% if (itag && !isFallbackTo18 && itag !== '18') { %>
+  <audio crossorigin="anonymous" id="aud" preload>
+    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=itag%>&local=true" type="video/mp4" />
   </audio>
+<% } else { %>
+  <audio id="aud"></audio>
 <% } %>
 
-<% if (initialNeedsAudio) { %>
+<% if (!isFallbackTo18) { %>
 <noscript>
   <div class="error-card">
     <p>JavaScript is disabled, leading to no audio for HD quality and above. Manually change to Medium Definition for audio. </p>
@@ -1431,15 +1325,58 @@ Offical Discord Server! :3
 </noscript>
 <% } %>
 
-<video poster="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= VideoData.videoId %>/maxresdefault.jpg" class="video-js player video-ambient-container" id="video" crossorigin="anonymous" style="border-radius: 16px; box-sizing: border-box; min-width: 100%; display: block;" preload autoplay controls>
-  <source src="<%= initialSource.url %>" type="<%= initialSource.mime %>" label="<%= initialSource.label %>" selected="true">
-
-  <% if (Array.isArray(VideoData.captions)) { %>
-    <% VideoData.captions.forEach(x => { %>
-      <track src="/api/subtitles?v=<%=VideoData.videoId%>&h=<%= x.label %>" label="<%= x.label.replace("United States","Simplified - USA") %>" kind="subtitles">
-    <% }) %>
+<video poster="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= VideoData.videoId %>/maxresdefault.jpg" class="video-js player video-ambient-container" id="video" crossorigin="anonymous" style="border-radius: 16px; box-sizing: border-box; min-width: 100%; display: block;" preload autoplay controls> 
+  <% if (!qua) { %>
+    <% if (hasHD) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=defaultHdItag%>&local=true" type="<%=defaultHdMime%>" label="<%=defaultHdLabel%>" selected="true">
+    <% } else { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+    <% } %>
   <% } %>
+
+  <% if (qua === "force1080") { %>
+    <% if (has1080) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=hd1080Itag%>&local=true" type="<%=hd1080Mime%>" label="hd1080" selected="true">
+    <% } else { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+    <% } %>
+  <% } %>
+
+  <% if (forcedItag) { 
+    const webmItags = ['242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
+    let forcedMime = webmItags.includes(forcedItag) ? 'video/webm' : 'video/mp4';
+  %>
+    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=forcedItag%>&local=true" type="<%=forcedMime%>" label="itag-<%=forcedItag%>" selected="true">
+  <% } %>
+
+  <% if (qua === "medium") { %>
+    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+  <% } %>
+
+  <% if (qua === "ultrahigh") { %>
+    <% if (hasUHD) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=ultraItag%>&local=true" type="<%=ultraMime%>" label="ultrahigh" selected="true">
+    <% } else { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+    <% } %>
+  <% } %>
+
+  <% if (qua === "4k") { %>
+    <% if (has4K) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=fourKItag%>&local=true" type="<%=fourKMime%>" label="4k" selected="true">
+    <% } else { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+    <% } %>
+  <% } %>
+
+   <% if (Array.isArray(VideoData.captions)) { %> 
+    <% VideoData.captions.forEach(x => { %>
+      <track src="/api/subtitles?v=<%=VideoData.videoId%>&h=<%= x.label %>" label="<%= x.label.replace("United States","Simplified - USA") %>" kind="subtitles">      
+    <% }) %>   
+  <% } %>
+   
 </video>
+
 
 <% if (!a) { %>
   <canvas width="12" height="6" class="ambient-canvas" id="ambient-canvas-1"></canvas>
@@ -1448,42 +1385,37 @@ Offical Discord Server! :3
 
 <div class="pwp">
 <style>
-  .quality-2k,
+  
+   .quality-2k,
   .quality-4k {
     display: flex;
   }
-  .pt-q-sw .vjs-poster,
-  .pt-q-sw .vjs-big-play-button {
-    display: none !important;
-    opacity: 0 !important;
-    visibility: hidden !important;
-  }
-  .pwp a.quality-opt.pt-q-loading {
-    opacity: 0.65;
-  }
+ 
+
 </style>
 
 <% if (qualityOptions.length === 0) { %>
   <a><i style="display: block;" title="Medium Definition [Current]" class="fa-solid fa-standard-definition"></i> Medium Definition</a>
 <% } else { %>
   <% if (hasHD) { %>
-    <a class="quality-opt" data-quality="default" data-title="Default Resolution" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>" <% if (activeQuality !== "default") { %>href="/watch?v=<%=VideoData.videoId%>"<% } else { %>aria-current="true"<% } %>><i style="display: block;" title="Default Resolution<%= activeQuality === 'default' ? ' [Current]' : '' %>" class="<%= activeQuality === 'default' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Default Resolution</a>
+    <a <% if (activeQuality !== "default") { %>href="/watch?v=<%=VideoData.videoId%>"<% } %>><i style="display: block;" title="Default Resolution<%= activeQuality === 'default' ? ' [Current]' : '' %>" class="<%= activeQuality === 'default' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Default Resolution</a>
   <% } %>
 
   <% if (has1080) { %>
-    <a class="quality-opt quality-1080" data-quality="force1080" data-title="HD [1080p]" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=force1080" <% if (activeQuality !== "force1080") { %>href="/watch?v=<%=VideoData.videoId%>&quality=force1080"<% } else { %>aria-current="true"<% } %>><i style="display: block;" title="HD [1080p]<%= activeQuality === 'force1080' ? ' [Current]' : '' %>" class="<%= activeQuality === 'force1080' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> HD [1080p]</a>
+    <a class="quality-1080" <% if (activeQuality !== "force1080") { %>href="/watch?v=<%=VideoData.videoId%>&quality=force1080"<% } %>><i style="display: block;" title="HD [1080p]<%= activeQuality === 'force1080' ? ' [Current]' : '' %>" class="<%= activeQuality === 'force1080' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> HD [1080p]</a>
   <% } %>
 
-  <a class="quality-opt" data-quality="medium" data-title="Medium Definition" data-icon="fa-standard-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=medium" <% if (activeQuality !== "medium") { %>href="/watch?v=<%=VideoData.videoId%>&quality=medium"<% } else { %>aria-current="true"<% } %>><i style="display: block;" title="Medium Definition<%= activeQuality === 'medium' ? ' [Current]' : '' %>" class="<%= activeQuality === 'medium' ? 'fa-solid' : 'fa-light' %> fa-standard-definition"></i> Medium Definition</a>
+  <a <% if (activeQuality !== "medium") { %>href="/watch?v=<%=VideoData.videoId%>&quality=medium"<% } %>><i style="display: block;" title="Medium Definition<%= activeQuality === 'medium' ? ' [Current]' : '' %>" class="<%= activeQuality === 'medium' ? 'fa-solid' : 'fa-light' %> fa-standard-definition"></i> Medium Definition</a>
 
   <% if (hasUHD) { %>
-    <a class="quality-opt quality-2k" data-quality="ultrahigh" data-title="2K Definition" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh" <% if (activeQuality !== "ultrahigh") { %>href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"<% } else { %>aria-current="true"<% } %>><i style="display: block;" title="2K Definition<%= activeQuality === 'ultrahigh' ? ' [Current]' : '' %>" class="<%= activeQuality === 'ultrahigh' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 2K Definition</a>
+    <a class="quality-2k" <% if (activeQuality !== "ultrahigh") { %>href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"<% } %>><i style="display: block;" title="2K Definition<%= activeQuality === 'ultrahigh' ? ' [Current]' : '' %>" class="<%= activeQuality === 'ultrahigh' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 2K Definition</a>
   <% } %>
 
   <% if (has4K) { %>
-    <a class="quality-opt quality-4k" data-quality="4k" data-title="4K Definition" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=4k" <% if (activeQuality !== "4k") { %>href="/watch?v=<%=VideoData.videoId%>&quality=4k"<% } else { %>aria-current="true"<% } %>><i style="display: block;" title="4K Definition<%= activeQuality === '4k' ? ' [Current]' : '' %>" class="<%= activeQuality === '4k' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 4K Definition</a>
+    <a class="quality-4k" <% if (activeQuality !== "4k") { %>href="/watch?v=<%=VideoData.videoId%>&quality=4k"<% } %>><i style="display: block;" title="4K Definition<%= activeQuality === '4k' ? ' [Current]' : '' %>" class="<%= activeQuality === '4k' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 4K Definition</a>
   <% } %>
 <% } %>
+
 
 <noscript>
 <input type="checkbox" class="v" id="box" style="display:none">
@@ -1497,46 +1429,98 @@ Offical Discord Server! :3
   </div>
 </label>
 </noscript>
+ 
 
+ 
+                                                                        
+                                                                   
+                                                                           
+                                                     
 <!-- Stats for nerds -->
-<div class="div_box">
-  Video id : <%=VideoData.videoId%> <br>
-  ImmersiveAmbientModecolor: <% if (lightOrDark(color) == "light") { %><%=color%> (color 1)<% } %><% if (lightOrDark(color) == "dark") { %> <%=color2%> (color 2) <% } %> <br>
-  Video Format :
-  <span id="sfn-video-format"><% if (statsForNerdsQuality) { %><%= statsForNerdsQuality.itag %> (<%= statsForNerdsQuality.label %>) <%= statsForNerdsQuality.container %> | <%= statsForNerdsQuality.codecs %> | <%= statsForNerdsQuality.audioSampleRate %><% if (statsForNerdsQuality.bitrate) { %> | <%= statsForNerdsQuality.bitrate %> bps<% } %><% } %></span>
-  <br>
-  <span id="sfn-audio-format"<% if (!initialNeedsAudio) { %> style="display:none;"<% } %>>Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<br></span>
+<%
+  let statsForNerdsQuality = null;
 
-  PokeEncryptID: <%=sha384(VideoData.videoId)%> <br>
-  <% if (isvidious) { %>
-    Client Used: <%= clientUsed %><br>
-    Proxy/Companion URL : <%= u.replace("https://", "").replace(".poketube.fun", "") %> <br>
-  <% } %>
-  <% if (!isvidious) { %>
-    Proxy : tube-proxy.poketube.fun <br>
-  <% } %>
-  Date : <%- Date.now() %> (<%- new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).toLowerCase().replace(',', '') %> <%- new Date().toLocaleString('en-GB', { timeZoneName: 'short' }).split(' ').pop() %> (<%- new Intl.DateTimeFormat('en-GB', { timeZoneName: 'long' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName').value %>)) - <%- useragent.os.replace("Linux", "GNU/Linux") %> on <%- useragent.browser %> <br>
-  <% if (VideoData.authorId != "UCBQZwaNPFfJ1gZ1fLZpAEGw") { %>
-    <% if (isvidious) { %>
-      Mystery text : <%=btoa(VideoData.videoId + " i " + " lov " + " u " + u.replace("https://","") ) %> <br>
-    <% } %>
-    <% if (!isvidious) { %>
-      Mystery text : <%=btoa(VideoData.videoId + " i " + " lov " + " u " + "tube-proxy.poketube.fun" ) %> <br>
-    <% } %>
-  <% } %>
-  <% if (VideoData.authorId == "UCBQZwaNPFfJ1gZ1fLZpAEGw") { %>
-    Mystery text : <%=btoa(Date.now() + "dmaorg.info/found/15398642_14/clancy.html" + VideoData.videoId) %> <br>
-  <% } %>
+  if (forcedItag) {
+    let f = forcedItag === '18' ? getFormatStream('18') : (getAdaptiveFormat(forcedItag) || getFormatStream(forcedItag));
+    const webmItags = ['242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
+    statsForNerdsQuality = buildStats(f, webmItags.includes(forcedItag) ? 'webm' : 'mp4');
+  } else if (activeQuality === "default" && hasHD) {
+    statsForNerdsQuality = buildStats(getAdaptiveFormat(defaultHdItag), defaultHdMime === 'video/webm' ? 'webm' : 'mp4');
+  } else if (activeQuality === "force1080" && has1080) {
+    statsForNerdsQuality = buildStats(getAdaptiveFormat(hd1080Itag), hd1080Mime === 'video/webm' ? 'webm' : 'mp4');
+  } else if (activeQuality === "ultrahigh" && hasUHD) {
+    statsForNerdsQuality = buildStats(getAdaptiveFormat(ultraItag), ultraMime === 'video/webm' ? 'webm' : 'mp4');
+  } else if (activeQuality === "4k" && has4K) {
+    statsForNerdsQuality = buildStats(getAdaptiveFormat(fourKItag), fourKMime === 'video/webm' ? 'webm' : 'mp4');
+  } else {
+    statsForNerdsQuality = buildStats(getFormatStream('18'), 'mp4');
+  }
+%>                          
 
-  143 : true <br>
-</div>
+<%
+let clientUsed = null;
 
-</div>
+for (const format of adaptiveFormats) {
+  if (!format.url) continue;
 
-<script>
-(()=>{"use strict";const K="alabaster_",L=["4k","ultrahigh","force1080","default","medium"],C=<%-JSON.stringify(clientQualityConfig).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')%>,R=document.getElementById(C.containerId)||document.querySelector(".video-player-container"),B=R?Array.from(R.querySelectorAll(".pwp a.quality-opt[data-quality]")):[],SV=document.getElementById("sfn-video-format"),SA=document.getElementById("sfn-audio-format");let cq=C.initialQuality,ca=!!C.initialNeedsAudio,sw=!1,tk=0,ab=null,pt=null,pr=null,pp=null,lg=0,sa=null,vw=!1,df=0,la=-1;const gp=()=>{try{const j=window.videojs;if(!j)return null;if(typeof j.getPlayer=="function"){const p=j.getPlayer("video");if(p&&(!p.isDisposed||!p.isDisposed()))return p}if(j.players&&j.players.video&&(!j.players.video.isDisposed||!j.players.video.isDisposed()))return j.players.video}catch{}return null},gv=()=>{const e=document.getElementById("video");return !e?null:e.tagName==="VIDEO"?e:e.querySelector("video")},gw=(v,p)=>{if(p&&typeof p.el=="function"){const e=p.el();if(e)return e}if(!v)return null;const w=v.closest(".video-js");return w&&w!==v?w:v.parentElement},okV=v=>{if(!v||!v.isConnected||v.error)return !1;const p=gp();try{if(p&&typeof p.error=="function"&&p.error())return !1}catch{}return v.networkState!==HTMLMediaElement.NETWORK_NO_SOURCE},canA=v=>ca&&!sw&&okV(v)&&!v.paused&&!v.ended&&!v.seeking&&!vw&&v.readyState>=2,gS=()=>{try{return localStorage.getItem(K)}catch{return null}},sS=q=>{try{localStorage.setItem(K,q)}catch{}},pk=p=>{if(!p)return null;if(C.qualities[p])return p;const i=L.indexOf(p);if(i===-1)return null;for(let n=i+1;n<L.length;n++)if(C.qualities[L[n]])return L[n];for(let n=i-1;n>=0;n--)if(C.qualities[L[n]])return L[n];return null},ub=(k,ld)=>B.forEach(b=>{const ok=b.dataset.quality===k,ic=b.querySelector("i"),t=b.dataset.title||"",cl=b.dataset.icon||"fa-high-definition";ok?(b.removeAttribute("href"),b.setAttribute("aria-current","true")):(b.dataset.href&&b.setAttribute("href",b.dataset.href),b.removeAttribute("aria-current"));b.classList.toggle("pt-q-loading",!!(ld&&ok));b.setAttribute("aria-busy",ld&&ok?"true":"false");ic&&(ic.className=(ok?"fa-solid ":"fa-light ")+cl,ic.title=ok?t+" [Current]":t)}),us=q=>{if(SV&&q&&q.stats){const s=q.stats;SV.textContent=`${s.itag} (${s.label}) ${s.container} | ${s.codecs} | ${s.audioSampleRate}${s.bitrate?" | "+s.bitrate+" bps":""}`}SA&&(SA.style.display=q&&q.needsAudio?"":"none")},ro=()=>{(R||document).querySelectorAll("canvas.pt-q-overlay").forEach(e=>e.remove())},co=v=>{ro();if(!v||!v.isConnected||!okV(v)||v.readyState<2||!v.videoWidth||!v.videoHeight||!v.offsetWidth||!v.offsetHeight)return null;const p=v.parentElement;if(!p)return null;const vj=v.classList.contains("vjs-tech");if(!vj&&getComputedStyle(p).position==="static")return null;try{const w=v.videoWidth,h=v.videoHeight,c=document.createElement("canvas"),x=c.getContext("2d");if(!x)return null;c.width=w;c.height=h;x.drawImage(v,0,0,w,h);let tr=0;try{const sr=Math.min(16,h),d=x.getImageData(0,h-sr,w,sr).data,st=Math.max(1,(w/32)|0);for(let y=sr-1;y>=0;y--){let g=0,n=0;for(let j=0;j<w;j+=st){const i=(y*w+j)*4;d[i+1]>40&&d[i+1]>d[i]*2+20&&d[i+1]>d[i+2]*2+20&&g++;n++}if(n>0&&g/n>.5)tr=sr-y;else break}}catch{tr=h%16?Math.min(8,16-h%16):0}if(tr>0&&tr<h/4){const ch=Math.max(1,h-tr-2);x.clearRect(0,0,w,h);x.drawImage(v,0,0,w,ch,0,0,w,h)}const cs=getComputedStyle(v);c.className="pt-q-overlay";c.setAttribute("aria-hidden","true");c.style.cssText=vj?`position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;pointer-events:none;border-radius:${cs.borderRadius};opacity:1;transition:opacity .18s ease;`:`position:absolute;left:${v.offsetLeft}px;top:${v.offsetTop}px;width:${v.offsetWidth}px;height:${v.offsetHeight}px;object-fit:contain;pointer-events:none;border-radius:${cs.borderRadius};opacity:1;transition:opacity .18s ease;`;v.insertAdjacentElement("afterend",c);return c}catch{return null}},ds=()=>{sa&&(sa.abort(),sa=null);vw=!1;la=-1},ka=a=>{if(!a)return;a._ptDead=!0;try{a.pause()}catch{}try{a.muted=!0;a.volume=0}catch{}try{a.querySelectorAll("source").forEach(s=>s.remove());a.removeAttribute("src");a.removeAttribute("preload");"srcObject"in a&&(a.srcObject=null);a.load()}catch{}try{Object.defineProperty(a,"play",{value:()=>Promise.resolve(),configurable:!0})}catch{}try{a.remove()}catch{}},da=()=>{ds();const ns=new Set,id=document.getElementById("aud");id&&ns.add(id);document.querySelectorAll("audio[data-pt-audio],#aud").forEach(e=>ns.add(e));ns.forEach(ka)},ea=()=>{const all=Array.from(document.querySelectorAll("audio[data-pt-audio],#aud"));let r=null;for(const e of all)!r&&e.tagName==="AUDIO"&&e.isConnected&&!e._ptDead?r=e:ka(e);if(r){r.id="aud";r.dataset.ptAudio="1";const se=r.querySelector("source"),ok=se&&se.getAttribute("src")===C.audioUrl,hl=!r.error&&r.networkState!==HTMLMediaElement.NETWORK_NO_SOURCE;if(ok&&hl)return{el:r,reloaded:!1};r.pause();r.crossOrigin="anonymous";r.preload="auto";r.querySelectorAll("source").forEach(s=>s.remove());r.removeAttribute("src");const s=document.createElement("source");s.src=C.audioUrl;s.type=C.audioMime;r.appendChild(s);r.load();return{el:r,reloaded:!0}}const a=document.createElement("audio");a.id="aud";a.crossOrigin="anonymous";a.preload="auto";a.dataset.ptAudio="1";const s=document.createElement("source");s.src=C.audioUrl;s.type=C.audioMime;a.appendChild(s);const v=gv(),p=gp(),ib=p&&typeof p.el=="function"&&p.el()||v;ib&&ib.parentNode?ib.parentNode.insertBefore(a,ib):R?R.prepend(a):document.body.appendChild(a);a.load();return{el:a,reloaded:!0}},ct=(a,t)=>!Number.isFinite(t)||t<0?0:a&&Number.isFinite(a.duration)&&a.duration>.1?Math.min(t,a.duration-.05):t,sy=(v,a,tt)=>{if(!v||!a||a._ptDead)return;try{const rt=Number.isFinite(v.playbackRate)&&v.playbackRate>0?v.playbackRate:1;a.playbackRate!==rt&&(a.playbackRate=rt);sw||(a.muted!==v.muted&&(a.muted=v.muted),a.volume!==v.volume&&(a.volume=v.volume));if(a.readyState>=1&&Number.isFinite(v.currentTime)){const tg=ct(a,v.currentTime),d=Math.abs(a.currentTime-tg);(tt?d>.06:d>.28)&&(a.currentTime=tg)}}catch{}},pa=(v,a)=>{if(!a||!a.isConnected||a._ptDead)return;if(!canA(v)||Number.isFinite(a.duration)&&a.duration>0&&v.currentTime>=a.duration-.15){a.pause();return}sy(v,a,!1);if(a.paused){const p=a.play();p&&typeof p.catch=="function"&&p.catch(()=>{})}},as=(ve,ae,se)=>{ds();if(!ve||!ae||!ca)return;const ac=new AbortController,sg=ac.signal;sa=ac;const pA=()=>{if(!ae._ptDead)try{ae.pause()}catch{}},gA=()=>{canA(gv()||ve)||pA()},onGo=()=>{vw=!1;const v=gv()||ve;canA(v)?(sy(v,ae,!0),pa(v,ae)):pA()},onCan=()=>{vw=!1;const v=gv()||ve;canA(v)&&ae.paused&&(sy(v,ae,!0),pa(v,ae))},onErr=()=>{vw=!1;pA()},onSt=()=>{const v=gv()||ve;v.readyState<3&&(vw=!0,pA())};ae.addEventListener("play",gA,{signal:sg});ae.addEventListener("playing",gA,{signal:sg});ae.addEventListener("loadedmetadata",()=>{const v=gv()||ve;!sw&&okV(v)&&sy(v,ae,!0)},{signal:sg});ae.addEventListener("canplay",()=>{const v=gv()||ve;canA(v)&&ae.paused&&(sy(v,ae,!0),pa(v,ae))},{signal:sg});ve.addEventListener("playing",onGo,{signal:sg});ve.addEventListener("play",()=>{const v=gv()||ve;canA(v)?(sy(v,ae,!0),pa(v,ae)):pA()},{signal:sg});ve.addEventListener("canplay",onCan,{signal:sg});ve.addEventListener("canplaythrough",onCan,{signal:sg});ve.addEventListener("pause",pA,{signal:sg});ve.addEventListener("ended",pA,{signal:sg});ve.addEventListener("emptied",pA,{signal:sg});ve.addEventListener("error",onErr,{signal:sg});se&&se.addEventListener("error",onErr,{signal:sg});ve.addEventListener("waiting",onSt,{signal:sg});ve.addEventListener("stalled",onSt,{signal:sg});ve.addEventListener("seeking",()=>{pA();const v=gv()||ve;if(ae.readyState>=1&&Number.isFinite(v.currentTime))try{ae.currentTime=ct(ae,v.currentTime)}catch{}},{signal:sg});ve.addEventListener("seeked",()=>{const v=gv()||ve;okV(v)&&Number.isFinite(v.currentTime)&&v.currentTime>0&&(lg=v.currentTime);if(ae.readyState>=1&&Number.isFinite(v.currentTime)){const tg=ct(ae,v.currentTime);if(Math.abs(ae.currentTime-tg)>.08)try{ae.currentTime=tg}catch{}}canA(v)?pa(v,ae):pA()},{signal:sg});ve.addEventListener("ratechange",()=>{const v=gv()||ve,rt=Number.isFinite(v.playbackRate)&&v.playbackRate>0?v.playbackRate:1;try{ae.playbackRate=rt}catch{}},{signal:sg});ve.addEventListener("volumechange",()=>{if(sw)return;const v=gv()||ve;try{ae.muted=v.muted;ae.volume=v.volume}catch{}!v.muted&&canA(v)&&ae.paused&&(sy(v,ae,!0),pa(v,ae))},{signal:sg});ve.addEventListener("timeupdate",()=>{if(sw)return;const v=gv()||ve;okV(v)&&v.readyState>=1&&Number.isFinite(v.currentTime)&&v.currentTime>0&&(lg=v.currentTime);vw&&v.readyState>=3&&!v.paused&&!v.seeking&&v.currentTime!==la&&(vw=!1);la=v.currentTime;if(!canA(v)){ae.paused||pA();return}if(ae.paused&&ae.readyState>=2){sy(v,ae,!0);pa(v,ae);return}if(ae.readyState>=2&&!ae.seeking&&Number.isFinite(v.currentTime)){const tg=ct(ae,v.currentTime),d=Math.abs(ae.currentTime-tg),now=Date.now();if(d>.3&&now-df>800){df=now;try{ae.currentTime=tg}catch{}}}},{signal:sg});gA()},bt=v=>{if(!v||v._ptTimeTracked)return;v._ptTimeTracked=!0;const r=()=>{!sw&&okV(v)&&v.readyState>=1&&Number.isFinite(v.currentTime)&&v.currentTime>0&&(lg=v.currentTime)};v.addEventListener("timeupdate",r);v.addEventListener("seeked",r)},sv=(v,p,q,pa0)=>{pa0||(v.autoplay=!1,v.removeAttribute("autoplay"));if(p){if(!pa0)try{p.autoplay(!1)}catch{}try{typeof p.error=="function"&&p.error()&&p.error(null)}catch{}v.querySelectorAll("source").forEach(s=>s.remove());p.src({src:q.url,type:q.mime});const he=typeof p.error=="function"&&!!p.error();he||v.load();return null}v.querySelectorAll("source").forEach(s=>s.remove());v.removeAttribute("src");const s=document.createElement("source");s.src=q.url;s.type=q.mime;s.setAttribute("label",q.label);s.setAttribute("selected","true");const ft=v.querySelector("track");ft?v.insertBefore(s,ft):v.appendChild(s);v.load();return s},wm=(el,se,evs,chk,ms,sg,o={})=>new Promise(res=>{if(!el)return res("error");if(sg&&sg.aborted)return res("aborted");const p=o.player||null,he=()=>!!(el.error||p&&typeof p.error=="function"&&p.error());if(he())return res("error");if(!o.requireEvent&&chk&&chk())return res("ok");let st=0;const dn=r=>{if(st)return;st=1;clearTimeout(tm);evs.forEach(e=>el.removeEventListener(e,onS));el.removeEventListener("error",onE);se&&se.removeEventListener("error",onE);if(p&&typeof p.off=="function")try{p.off("error",onE)}catch{}sg&&sg.removeEventListener("abort",onA);res(r)},onS=()=>{if(he())return dn("error");(!o.eventCheck||o.eventCheck())&&dn("ok")},onE=()=>dn("error"),onA=()=>dn("aborted"),tm=setTimeout(()=>{he()||el.networkState===HTMLMediaElement.NETWORK_NO_SOURCE?dn("error"):chk&&chk()?dn("ok"):dn("timeout")},ms);evs.forEach(e=>el.addEventListener(e,onS));el.addEventListener("error",onE);se&&se.addEventListener("error",onE);if(p&&typeof p.on=="function")try{p.on("error",onE)}catch{}sg&&sg.addEventListener("abort",onA,{once:!0})}),wf=(v,sg,ms)=>new Promise(res=>{if(!v||sg&&sg.aborted)return res();let st=0;const fn=()=>{if(st)return;st=1;clearTimeout(tm);sg&&sg.removeEventListener("abort",fn);res()},tm=setTimeout(fn,ms);sg&&sg.addEventListener("abort",fn,{once:!0});if(typeof v.requestVideoFrameCallback=="function"&&!v.paused)try{v.requestVideoFrameCallback(fn);return}catch{}requestAnimationFrame(()=>requestAnimationFrame(fn))}),sq=async(k,o={})=>{const q=C.qualities[k];if(!q)return;const v=gv();if(!v)return;bt(v);if(!sw&&k===cq&&okV(v))return;if(sw&&k===pt)return;const ws=sw,p=gp(),W=gw(v,p),hn=okV(v),lt=hn&&v.readyState>=1&&Number.isFinite(v.currentTime)&&v.currentTime>0?v.currentTime:lg,rt=ws&&pr!==null?pr:o.isInit?0:lt,st=!!(W&&W.classList.contains("vjs-has-started")||rt>0||!v.paused),sp=ws&&pp!==null?pp:!v.paused||!hn||v.readyState===0||!st&&v.hasAttribute("autoplay"),sr=Number.isFinite(v.playbackRate)&&v.playbackRate>0?v.playbackRate:1,sv0=Number.isFinite(v.volume)?v.volume:1,sm=!!v.muted,trks=v.textTracks?Array.from(v.textTracks,t=>t.mode):[];ab&&(ab.abort(),ab=null);const ac=new AbortController,sg=ac.signal;ab=ac;const mt=++tk;sw=!0;pt=k;pr=rt;pp=sp;o.save!==!1&&sS(k);cq=k;ca=!!q.needsAudio;ub(k,!0);us(q);let ov=!ws&&!o.isInit&&st&&hn&&v.readyState>=2?co(v):(ro(),null),sp0=null;st&&(v.hasAttribute("poster")&&(sp0=v.getAttribute("poster"),v.removeAttribute("poster")),W&&W.classList.add("pt-q-sw"));let aw=0,sT=W?setTimeout(()=>{!sg.aborted&&mt===tk&&!W.classList.contains("vjs-waiting")&&(W.classList.add("vjs-waiting"),aw=1)},300):null;const cu=fd=>{sT&&clearTimeout(sT);aw&&W&&(W.classList.remove("vjs-waiting"),aw=0);const rp=()=>{mt===tk&&(W&&W.classList.remove("pt-q-sw"),sp0&&!v.hasAttribute("poster")&&v.setAttribute("poster",sp0))};if(ov&&fd&&ov.isConnected){const x=ov;ov=null;x.style.opacity="0";setTimeout(()=>{x.remove();rp()},180)}else{ro();ov=null;rp()}};sg.addEventListener("abort",()=>{sT&&clearTimeout(sT);aw&&W&&(W.classList.remove("vjs-waiting"),aw=0);sp0&&!v.hasAttribute("poster")&&v.setAttribute("poster",sp0)},{once:!0});try{vw=!1;try{v.pause()}catch{}let aud=null,ar=!1;if(q.needsAudio){ds();const e=ea();aud=e.el;ar=e.reloaded;aud&&(aud.pause(),aud.muted=!0)}else da();const se=sv(v,p,q,!1);st&&W&&W.classList.add("vjs-has-started");const mr=await wm(v,se,["loadedmetadata"],()=>v.readyState>=1,9000,sg,{player:p,requireEvent:!0,eventCheck:()=>v.readyState>=1});if(sg.aborted||mt!==tk)return;if(mr!=="ok"||!okV(v)){aud&&(aud.pause(),aud.muted=sm,aud.volume=sv0,as(v,aud,se));sw=!1;pt=pr=pp=null;ub(cq,!1);cu(!1);return}try{v.playbackRate=sr;v.muted=sm;v.volume=sv0;v.textTracks&&trks.forEach((m,i)=>{v.textTracks[i]&&(v.textTracks[i].mode=m)})}catch{}const tt=rt>0&&Number.isFinite(v.duration)&&v.duration>0?Math.min(rt,Math.max(0,v.duration-.1)):rt>0?rt:0;if(tt>0)try{v.currentTime=tt}catch{}const ts=[(async()=>{if(tt>0&&(v.seeking||Math.abs(v.currentTime-tt)>=.5)){const r=await wm(v,se,["seeked"],()=>!v.seeking&&Math.abs(v.currentTime-tt)<.5,7000,sg,{player:p,eventCheck:()=>!v.seeking});if(r==="aborted"||r==="error")return r}const m=sp?3:2;return wm(v,se,["canplay","canplaythrough","loadeddata"],()=>v.readyState>=m,9000,sg,{player:p,eventCheck:()=>v.readyState>=m})})()];q.needsAudio&&aud&&ts.push((async()=>{const aS=aud.querySelector("source");if(ar||aud.readyState<1){const r=await wm(aud,aS,["loadedmetadata"],()=>aud.readyState>=1,8000,sg,{requireEvent:ar,eventCheck:()=>aud.readyState>=1});if(r!=="ok")return r}if(sg.aborted)return"aborted";const aT=ct(aud,tt);try{Math.abs(aud.currentTime-aT)>.08&&(aud.currentTime=aT);aud.playbackRate=sr}catch{}return wm(aud,aS,["canplay","canplaythrough","seeked"],()=>aud.readyState>=3&&!aud.seeking,8000,sg,{eventCheck:()=>aud.readyState>=3&&!aud.seeking})})());const[vr]=await Promise.all(ts);if(sg.aborted||mt!==tk)return;const vp=vr!=="error"&&okV(v)&&v.readyState>=2;q.needsAudio&&aud&&as(v,aud,se);sw=!1;pt=pr=pp=null;ub(cq,!1);if(!vp){aud&&(aud.pause(),aud.muted=sm,aud.volume=sv0);cu(!1);return}if(q.needsAudio&&aud)try{aud.playbackRate=v.playbackRate||sr;aud.volume=v.volume;aud.muted=v.muted;if(aud.readyState>=1){const al=ct(aud,v.currentTime);Math.abs(aud.currentTime-al)>.06&&(aud.currentTime=al)}}catch{}if(sp){let vs=!1;try{await v.play();vs=!v.paused&&okV(v)&&v.readyState>=2}catch{vs=!1}if(sg.aborted||mt!==tk)return;if(vs&&q.needsAudio&&aud)try{if(aud.readyState>=1){const al=ct(aud,v.currentTime);Math.abs(aud.currentTime-al)>.08&&(aud.currentTime=al)}aud.paused&&await aud.play()}catch{}else aud&&aud.pause()}else aud&&aud.pause();ov&&!sg.aborted&&mt===tk&&await wf(v,sg,350);mt===tk&&cu(!0)}catch{if(mt===tk){sw=!1;pt=pr=pp=null;const a=document.getElementById("aud");if(a)try{a.pause()}catch{}ub(cq,!1);cu(!1)}}};B.forEach(b=>b.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;const q=b.dataset.quality;if(!q||!C.qualities[q])return;e.preventDefault();sq(q,{save:!0})}));const iv=gv();if(iv){bt(iv);const pf=!C.hasExplicitQuality&&B.length>0?pk(gS()):null;if(pf&&pf!==cq&&C.qualities[pf]){const q=C.qualities[pf],ep=gp();if(ep)sq(pf,{save:!1,isInit:!0});else{cq=pf;ca=!!q.needsAudio;const se=sv(iv,null,q,!0);if(ca){const{el}=ea();as(iv,el,se)}else da();ub(pf,!1);us(q)}}else if(ca){const{el}=ea();as(iv,el,iv.querySelector("source"))}else da()}window.addEventListener("pagehide",()=>{ab&&(ab.abort(),ab=null);ro();const a=document.getElementById("aud");if(a)try{a.pause()}catch{}});window.addEventListener("pageshow",e=>{if(!e.persisted)return;ro();if(!ca)da();else{const v=gv(),a=document.getElementById("aud");if(v&&a&&!canA(v))try{a.pause()}catch{}}})})();
-</script>
-</div>
+  try {
+    const c = new URL(format.url).searchParams.get("c");
+    if (c) {
+      clientUsed = c;
+      break;
+    }
+  } catch {}
+}
+%>
+
+           <div class="div_box">
+         Video id : <%=VideoData.videoId%> <br>
+       ImmersiveAmbientModecolor: <% if (lightOrDark(color) == "light") { %><%=color%> (color 1)<% } %><% if (lightOrDark(color) == "dark") { %> <%=color2%> (color 2) <% } %> <br>  
+     Video Format :
+  <% if (statsForNerdsQuality) { %>
+    <%= statsForNerdsQuality.itag %> (<%= statsForNerdsQuality.label %>) 
+    <%= statsForNerdsQuality.container %> | <%= statsForNerdsQuality.codecs %> | <%= statsForNerdsQuality.audioSampleRate %>
+    <% if (statsForNerdsQuality.bitrate) { %> | <%= statsForNerdsQuality.bitrate %> bps <% } %>
+  <% } %>
+     <br> 
+         <% if (!isFallbackTo18) { %>
+         Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<br>
+                                    <% } %>   
+     
+        PokeEncryptID: <%=sha384(VideoData.videoId)%> <br>
+                      <% if (isvidious) { %>
+       Client Used: <%= clientUsed %><br>
+
+       Proxy/Companion URL : <%= u.replace("https://", "").replace(".poketube.fun", "") %> <br>
+                          <% } %>
+                             <% if (!isvidious) { %>
+
+       Proxy : tube-proxy.poketube.fun <br>
+                          <% } %>   
+ Date : <%- Date.now() %> (<%- new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).toLowerCase().replace(',', '') %> <%- new Date().toLocaleString('en-GB', { timeZoneName: 'short' }).split(' ').pop() %> (<%- new Intl.DateTimeFormat('en-GB', { timeZoneName: 'long' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName').value %>)) - <%- useragent.os.replace("Linux", "GNU/Linux") %> on <%- useragent.browser %> <br>
+<% if (VideoData.authorId != "UCBQZwaNPFfJ1gZ1fLZpAEGw") { %> 
+
+                                                  <% if (isvidious) { %>
+
+       Mystery text :  <%=btoa(VideoData.videoId + " i " + " lov " + " u " + u.replace("https://","") ) %> <br>
+                                                                              <% } %>  
+                                                                                                                                  <% if (!isvidious) { %>
+
+       Mystery text :  <%=btoa(VideoData.videoId + " i " + " lov " + " u " + "tube-proxy.poketube.fun" ) %> <br>
+                                                                              <% } %>   
+                                                                              <% } %>   
+
+                                                <% if (VideoData.authorId == "UCBQZwaNPFfJ1gZ1fLZpAEGw") { %> 
+       Mystery text :  <%=btoa(Date.now() + "dmaorg.info/found/15398642_14/clancy.html" + VideoData.videoId) %>  <br>                                   
+                                                                              <% } %>   
+
+
+       143 : true <br>
+        </div>
+
+                      
+       </div>
+       </div>
 
        
 <div class="video-info" >           
