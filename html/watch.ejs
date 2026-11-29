@@ -1184,11 +1184,30 @@ Offical Discord Server! :3
   let itag = null;
   let hasHD = false, has1080 = false, hasUHD = false, has4K = false;
 
+  const adaptiveFormats = VideoData.adaptiveFormats || [];
+  const formatStreams = VideoData.formatStreams || [];
+
   const availableItags = new Set(
-    (VideoData.adaptiveFormats || []).map(format => String(format.itag))
+    adaptiveFormats.map(format => String(format.itag))
   );
 
-  VideoData.adaptiveFormats.forEach(format => {
+  function getAdaptiveFormat(targetItag) {
+    return adaptiveFormats.find(f => String(f.itag) === String(targetItag));
+  }
+
+  function getFormatStream(targetItag) {
+    return formatStreams.find(f => String(f.itag) === String(targetItag));
+  }
+
+  function getQualityHeight(format) {
+    if (!format) return null;
+    const label = format.qualityLabel || format.resolution;
+    if (!label) return null;
+    const match = String(label).match(/(\d+)\s*p/i);
+    return match ? parseInt(match[1], 10) : null;
+  }
+
+  adaptiveFormats.forEach(format => {
     if (['136', '247', '302', '137', '248'].includes(String(format.itag))) {
       itag = '140';
       hasHD = true;
@@ -1206,6 +1225,44 @@ Offical Discord Server! :3
       has4K = true;
     }
   });
+
+  let defaultHdItag = '247';
+  let defaultHdLabel = 'hd720';
+  let defaultHdMime = 'video/webm';
+
+  if (hasHD) {
+    const format247 = getAdaptiveFormat('247');
+    const height247 = getQualityHeight(format247);
+    const is247Below720 = height247 !== null && height247 < 720;
+
+    if (availableItags.has('302')) {
+      defaultHdItag = '302';
+      defaultHdLabel = 'hd720';
+      defaultHdMime = 'video/webm';
+    } else if (availableItags.has('247')) {
+      if (is247Below720 && availableItags.has('248')) {
+        defaultHdItag = '248';
+        defaultHdLabel = 'hd1080';
+        defaultHdMime = 'video/webm';
+      } else {
+        defaultHdItag = '247';
+        defaultHdLabel = 'hd720';
+        defaultHdMime = 'video/webm';
+      }
+    } else if (availableItags.has('136')) {
+      defaultHdItag = '136';
+      defaultHdLabel = 'hd720';
+      defaultHdMime = 'video/mp4';
+    } else if (availableItags.has('248')) {
+      defaultHdItag = '248';
+      defaultHdLabel = 'hd1080';
+      defaultHdMime = 'video/webm';
+    } else if (availableItags.has('137')) {
+      defaultHdItag = '137';
+      defaultHdLabel = 'hd1080';
+      defaultHdMime = 'video/mp4';
+    }
+  }
 
   const forceItagMatch = typeof qua === 'string' ? qua.match(/^forceitag-(\d+)$/) : null;
   const forcedItag = forceItagMatch ? forceItagMatch[1] : null;
@@ -1241,33 +1298,8 @@ Offical Discord Server! :3
 
 <video poster="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= VideoData.videoId %>/maxresdefault.jpg" class="video-js player video-ambient-container" id="video" crossorigin="anonymous" style="border-radius: 16px; box-sizing: border-box; min-width: 100%; display: block;" preload autoplay controls> 
   <% if (!qua) { %>
-    <% if (hasHD) { 
-      let hdItag = '247';
-      let hdLabel = 'hd720';
-      let hdMime = 'video/mp4';
-
-      if (availableItags.has('302')) {
-        hdItag = '302';
-        hdMime = 'video/webm';
-      } else if (availableItags.has('247')) {
-        hdItag = '247';
-        hdMime = 'video/webm';
-      } else if (availableItags.has('136')) {
-        hdItag = '136';
-        hdMime = 'video/mp4';
-      }
-
-      if (availableItags.has('248')) {
-        hdItag = '248';
-        hdLabel = 'hd1080';
-        hdMime = 'video/webm';
-      } else if (availableItags.has('137')) {
-        hdItag = '137';
-        hdLabel = 'hd1080';
-        hdMime = 'video/mp4';
-      }
-    %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=hdItag%>&local=true" type="<%=hdMime%>" label="<%=hdLabel%>" selected="true">
+    <% if (hasHD) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=defaultHdItag%>&local=true" type="<%=defaultHdMime%>" label="<%=defaultHdLabel%>" selected="true">
     <% } else { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
     <% } %>
@@ -1298,7 +1330,7 @@ Offical Discord Server! :3
   <% if (qua === "ultrahigh") { %>
     <% if (hasUHD) { 
       let ultraItag = null;
-      VideoData.adaptiveFormats.forEach(format => {
+      adaptiveFormats.forEach(format => {
         if (format.itag == '400') ultraItag = '271';
         else if (format.itag == '271' && !ultraItag) ultraItag = '271';
       });
@@ -1312,7 +1344,7 @@ Offical Discord Server! :3
   <% if (qua === "4k") { %>
     <% if (has4K) { 
       let fourKItag = null;
-      VideoData.adaptiveFormats.forEach(format => {
+      adaptiveFormats.forEach(format => {
         if (format.itag == '313') fourKItag = '313';
         else if (format.itag == '401' && !fourKItag) fourKItag = '401';
       });
@@ -1418,29 +1450,16 @@ Offical Discord Server! :3
                                                      
 <!-- Stats for nerds -->
 <%
-   function getAdaptiveFormat(itag) {
-    return VideoData.adaptiveFormats.find(f => f.itag == itag);
-  }
-  function getFormatStream(itag) {
-    return VideoData.formatStreams.find(f => f.itag == itag);
-  }
-
-   let statsForNerdsQuality = null;
+  let statsForNerdsQuality = null;
 
   if (!qua) {
-     let hdItag = '247';
-    VideoData.adaptiveFormats.forEach(format => {
-      if (format.itag == '302') {
-        hdItag = '302';
-      }
-    });
-    let f = getAdaptiveFormat(hdItag);
+    let f = hasHD ? getAdaptiveFormat(defaultHdItag) : getFormatStream(18);
     if (f) {
       statsForNerdsQuality = {
         itag: f.itag,
         label: f.qualityLabel,
-        container: f.container || "mp4",
-        codecs: f.encoding,
+        container: f.container || (hasHD && defaultHdMime === "video/webm" ? "webm" : "mp4"),
+        codecs: f.encoding || (f.mimeType ? f.mimeType : "unknown"),
         audioSampleRate: f.audioSampleRate || "44100Hz",
         bitrate: f.bitrate || null
       };
@@ -1463,7 +1482,7 @@ Offical Discord Server! :3
 
   if (qua === "ultrahigh") {
     let ultraItag = null;
-    VideoData.adaptiveFormats.forEach(format => {
+    adaptiveFormats.forEach(format => {
       if (format.itag == '400') {
         ultraItag = '400';
       } else if (format.itag == '271' && !ultraItag) {
@@ -1485,7 +1504,7 @@ Offical Discord Server! :3
 
   if (qua === "4k") {
     let fourKItag = null;
-    VideoData.adaptiveFormats.forEach(format => {
+    adaptiveFormats.forEach(format => {
       if (format.itag == '313') {
         fourKItag = '313';
       } else if (format.itag == '401' && !fourKItag) {
@@ -1509,7 +1528,7 @@ Offical Discord Server! :3
 <%
 let clientUsed = null;
 
-for (const format of (VideoData.adaptiveFormats || [])) {
+for (const format of adaptiveFormats) {
   if (!format.url) continue;
 
   try {
@@ -1570,6 +1589,7 @@ for (const format of (VideoData.adaptiveFormats || [])) {
                       
        </div>
        </div>
+       
 <div class="video-info" >           
      <% if (universe) { %>  
 
