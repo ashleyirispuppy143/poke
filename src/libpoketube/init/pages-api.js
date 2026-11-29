@@ -305,7 +305,7 @@ async function getYouTubePlayerId(fetch) {
   }
 }
 
-app.get("/api/innertube/v1/player", async (req, res) => {
+app.get(["/api/innertube/v1/player", "/oembed"], async (req, res) => {
   const id = req.query.v || req.query.videoId;
   if (!id) {
     return res.status(400).json({ error: "Missing video ID! :<" });
@@ -569,19 +569,37 @@ app.get("/api/subtitles", async (req, res) => {
       const baseUrl = config.videourl.replace(/\/+$/, "");
       const url = `${baseUrl}/companion/api/v1/captions/${encodeURIComponent(id)}?label=${encodeURIComponent(l)}`;
 
-      const f = await fetch(url, {
-        headers: {
-          "User-Agent": config.useragent,
-        },
-      });
+      const maxAttempts = 3;
+      const retryDelayMs = 300;
 
-      if (!f.ok) {
-        const errorText = await f.text();
-        return res.status(f.status).send(`Upstream error ${f.status}: ${errorText}`);
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const f = await fetch(url, {
+          headers: {
+            "User-Agent": config.useragent,
+          },
+        });
+
+        if (!f.ok) {
+          const errorText = await f.text();
+          return res.status(f.status).send(`Upstream error ${f.status}: ${errorText}`);
+        }
+
+        const text = await f.text();
+        contentType = f.headers.get("content-type") || contentType;
+
+        if (text.trim().length > 0) {
+          rawVtt = text;
+          break;
+        }
+
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        }
       }
 
-      rawVtt = await f.text();
-      contentType = f.headers.get("content-type") || contentType;
+      if (!rawVtt) {
+        return res.status(502).send("Cannot fetch Captions :<");
+      }
 
       subtitleCache.set(rawCacheKey, {
         body: rawVtt,
