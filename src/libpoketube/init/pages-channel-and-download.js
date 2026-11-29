@@ -473,7 +473,7 @@ const searchCache = new Map();
     }
   });
   
- function channelurlfixer(text) {
+function channelurlfixer(text) {
     const regex = /<a\s+href="\/channel\/([^"]+)"/g;
     const updatedDescription = text.replace(regex, '<a href="/channel?id=$1"');
     return updatedDescription;
@@ -531,7 +531,7 @@ const searchCache = new Map();
     let media_proxy = config.media_proxy;
 
     let ID = req.query.id;
-    if (!ID) {
+    if (!ID || typeof ID !== "string") {
       res.status(404);
       return renderTemplate(res, req, "404.ejs", {
         isMobile: req.useragent?.isMobile,
@@ -544,13 +544,52 @@ const searchCache = new Map();
       ID = ID.slice(0, -13);
     }
 
-    const tab = req.query.tab;
-    const continuation = req.query.continuation || req.query.continuationl || req.query.continuations || "";
-    const continuationParam = continuation ? `&continuation=${continuation}` : "";
-    const sort_by = req.query.sort_by || "newest";
+    const tab = typeof req.query.tab === "string" ? req.query.tab : undefined;
+    const normalizedTab = tab ? tab.trim().toLowerCase() : "";
+    const continuation =
+      (typeof req.query.continuation === "string" && req.query.continuation) ||
+      (typeof req.query.continuationl === "string" && req.query.continuationl) ||
+      (typeof req.query.continuations === "string" && req.query.continuations) ||
+      "";
+    const continuationParam = continuation ? `&continuation=${encodeURIComponent(continuation)}` : "";
+    const sort_by = typeof req.query.sort_by === "string" && req.query.sort_by ? req.query.sort_by : "newest";
 
-    const cacheKey = `${ID}_${sort_by}_${continuation}`;
-    const now = Date.now();
+    function resolveActiveTab(tabValue, query) {
+      if (!tabValue) {
+        if (query.continuationl) return "live";
+        if (query.continuations) return "shorts";
+        return "videos";
+      }
+      switch (tabValue) {
+        case "videos":
+        case "video":
+        case "home":
+          return "videos";
+        case "shorts":
+        case "short":
+          return "shorts";
+        case "playlists":
+        case "playlist":
+          return "playlists";
+        case "releases":
+        case "release":
+          return "releases";
+        case "live":
+        case "streams":
+        case "stream":
+          return "live";
+        case "community":
+        case "posts":
+        case "post":
+          return "community";
+        case "about":
+          return "about";
+        default:
+          return null;
+      }
+    }
+
+    const activeTab = resolveActiveTab(normalizedTab, req.query);
 
     function getThumbnailUrl(video) {
       const maxres = video?.videoThumbnails?.find(t => t.quality === "maxresdefault");
@@ -593,141 +632,202 @@ const searchCache = new Map();
       });
     };
 
-    if (channelCache.has(cacheKey)) {
-      const cached = channelCache.get(cacheKey);
-      if (now - cached.timestamp < CACHE_TTL) {
-        return sendRenderedResponse(cached.data);
+    const getCached = (key) => {
+      if (!channelCache.has(key)) return null;
+      const cached = channelCache.get(key);
+      if (Date.now() - cached.timestamp < CACHE_TTL) {
+        return cached.data;
       }
-      channelCache.delete(cacheKey);
-    }
+      channelCache.delete(key);
+      return null;
+    };
 
-    if (activeRequests.has(cacheKey)) {
-      try {
-        const cachedData = await activeRequests.get(cacheKey);
+    const getOrFetch = async (key, fetcher, shouldCache = (data) => data !== null && data !== undefined) => {
+      const cached = getCached(key);
+      if (cached !== null) return cached;
+
+      if (activeRequests.has(key)) {
+        const data = await activeRequests.get(key);
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-        return sendRenderedResponse(cachedData);
-      } catch (e) {
-        if (e.message === "REQUEST_DROPPED") return res.status(499).send("Request dropped by server.");
-        if (e.message === "CHANNEL_NOT_FOUND" || e.name === "AbortError") {
-          res.status(404);
-          return renderTemplate(res, req, "404.ejs", {
-            isMobile: req.useragent?.isMobile,
-          });
+        return data;
+      }
+
+      const promise = (async () => {
+        const data = await fetcher();
+        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+        if (shouldCache(data)) {
+          channelCache.set(key, { data, timestamp: Date.now() });
+        }
+        return data;
+      })();
+
+      activeRequests.set(key, promise);
+
+      try {
+        const data = await promise;
+        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+        return data;
+      } finally {
+        if (activeRequests.get(key) === promise) {
+          activeRequests.delete(key);
         }
       }
-    }
+    };
 
-    const fetchChannelData = async () => {
-      const abortController = new AbortController();
-      const { signal } = abortController;
+    const fetchChannelPublishedJSON = async (id, signal) => {
+      if (fetchFailureCache.has(id) && (Date.now() - fetchFailureCache.get(id)) < FETCH_FAILURE_TTL) {
+        return { ID: id, published: " " };
+      }
 
-      async function fetchChannelPublishedJSON(id) {
-        if (fetchFailureCache.has(id) && (Date.now() - fetchFailureCache.get(id)) < FETCH_FAILURE_TTL) {
-          return { ID: id, published: " " };
-        }
+      try {
+        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+        const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(id)}&g=${serverGeneration}`;
+        const response = await fetch(url, {
+          headers: { accept: "application/atom+xml" },
+          signal
+        });
 
-        try {
-          if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-          const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(id)}&g=${serverGeneration}`;
-          const response = await fetch(url, {
-            headers: { accept: "application/atom+xml" },
-            signal
-          });
+        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
 
-          if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-
-          if (!response.ok) {
-            fetchFailureCache.set(id, Date.now());
-            return { ID: id, published: " " };
-          }
-
-          const xml = await response.text();
-          const match = xml.match(/<feed[\s\S]*?<published>([^<]+)<\/published>/i);
-
-          if (!match) {
-            fetchFailureCache.set(id, Date.now());
-            return { ID: id, published: " " };
-          }
-
-          const date = new Date(match[1].trim());
-          if (Number.isNaN(date.getTime())) {
-            fetchFailureCache.set(id, Date.now());
-            return { ID: id, published: " " };
-          }
-
-          fetchFailureCache.delete(id);
-          return {
-            ID: id,
-            published: new Intl.DateTimeFormat("en-GB", {
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-              timeZone: "UTC"
-            }).format(date)
-          };
-        } catch (e) {
-          if (e.message === "REQUEST_DROPPED" || e.name === "AbortError") throw e;
+        if (!response.ok) {
           fetchFailureCache.set(id, Date.now());
           return { ID: id, published: " " };
         }
-      }
 
-      const getChannelData = async (url, haltOnFailure = false) => {
-        try {
-          if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-          const response = await fetch(url, {
-            headers: { "User-Agent": config.useragent },
-            signal
-          });
-          if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+        const xml = await response.text();
+        const match = xml.match(/<feed[\s\S]*?<published>([^<]+)<\/published>/i);
 
-          const txt = await response.text();
-
-          if (haltOnFailure) {
-            const parsed = getJson(txt);
-            if (
-              response.status === 500 ||
-              txt.includes("Could not get channel info.") ||
-              parsed?.error === "Could not get channel info."
-            ) {
-              abortController.abort();
-              throw new Error("CHANNEL_NOT_FOUND");
-            }
-            if (!response.ok) return null;
-            return parsed;
-          }
-
-          if (!response.ok) return null;
-          return getJson(txt);
-        } catch (e) {
-          if (
-            e.message === "REQUEST_DROPPED" ||
-            e.message === "CHANNEL_NOT_FOUND" ||
-            e.name === "AbortError"
-          ) {
-            throw e;
-          }
-          return null;
+        if (!match) {
+          fetchFailureCache.set(id, Date.now());
+          return { ID: id, published: " " };
         }
-      };
 
-      const apiUrl = config.invapi + "/channels/";
-      const btoaCommunity = btoa(ChannelTabs.community);
-      const channelUrl = `${apiUrl}${ID}/${atob(ChannelTabs.videos)}?sort_by=${sort_by}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
-      const shortsUrl = `${apiUrl}${ID}/${atob(ChannelTabs.shorts)}?sort_by=${sort_by}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
-      const streamUrl = `${apiUrl}${ID}/${atob(ChannelTabs.streams)}?sort_by=${sort_by}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
-      const communityUrl = `${apiUrl}${ID}/${atob(ChannelTabs.community)}?hl=en-US&h=${ChannelTabs.community}&g=${serverGeneration}`;
-      const PlaylistUrl = `${apiUrl}${ID}/${atob(ChannelTabs.playlist)}?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
-      const releasesUrl = `${apiUrl}${ID}/releases?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
-      const channelINVUrl = `${apiUrl}${ID}/?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
+        const date = new Date(match[1].trim());
+        if (Number.isNaN(date.getTime())) {
+          fetchFailureCache.set(id, Date.now());
+          return { ID: id, published: " " };
+        }
 
-      let [
-        createdAccountGetDate,
-        cinv
-      ] = await Promise.all([
-        fetchChannelPublishedJSON(ID),
-        getChannelData(channelINVUrl, true)
-      ]);
+        fetchFailureCache.delete(id);
+        return {
+          ID: id,
+          published: new Intl.DateTimeFormat("en-GB", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC"
+          }).format(date)
+        };
+      } catch (e) {
+        if (e.message === "REQUEST_DROPPED" || e.name === "AbortError") throw e;
+        fetchFailureCache.set(id, Date.now());
+        return { ID: id, published: " " };
+      }
+    };
+
+    const getChannelData = async (url, abortController, haltOnFailure = false) => {
+      try {
+        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+        const response = await fetch(url, {
+          headers: { "User-Agent": config.useragent },
+          signal: abortController.signal
+        });
+        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+
+        const txt = await response.text();
+
+        if (haltOnFailure) {
+          const parsed = getJson(txt);
+          if (
+            response.status === 500 ||
+            txt.includes("Could not get channel info.") ||
+            parsed?.error === "Could not get channel info."
+          ) {
+            abortController.abort();
+            throw new Error("CHANNEL_NOT_FOUND");
+          }
+          if (!response.ok) return null;
+          return parsed;
+        }
+
+        if (!response.ok) return null;
+        return getJson(txt);
+      } catch (e) {
+        if (
+          e.message === "REQUEST_DROPPED" ||
+          e.message === "CHANNEL_NOT_FOUND" ||
+          e.name === "AbortError"
+        ) {
+          throw e;
+        }
+        return null;
+      }
+    };
+
+    const apiUrl = config.invapi + "/channels/";
+    const btoaCommunity = btoa(ChannelTabs.community);
+    const channelINVUrl = `${apiUrl}${ID}/?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
+
+    const tabConfig = {
+      videos: {
+        field: "tj",
+        names: ["videos"],
+        url: `${apiUrl}${ID}/${atob(ChannelTabs.videos)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        haltOnFailure: true,
+        cacheKey: `tab:${ID}:videos:${sort_by}:${continuation}`
+      },
+      shorts: {
+        field: "shorts",
+        names: ["shorts"],
+        url: `${apiUrl}${ID}/${atob(ChannelTabs.shorts)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        haltOnFailure: false,
+        cacheKey: `tab:${ID}:shorts:${sort_by}:${continuation}`
+      },
+      playlists: {
+        field: "playlist",
+        names: ["playlists", "playlist"],
+        url: `${apiUrl}${ID}/${atob(ChannelTabs.playlist)}?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        haltOnFailure: false,
+        cacheKey: `tab:${ID}:playlists`
+      },
+      releases: {
+        field: "released",
+        names: ["releases", "release"],
+        url: `${apiUrl}${ID}/releases?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        haltOnFailure: false,
+        cacheKey: `tab:${ID}:releases`
+      },
+      live: {
+        field: "stream",
+        names: ["live", "streams", "stream"],
+        url: `${apiUrl}${ID}/${atob(ChannelTabs.streams)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        haltOnFailure: false,
+        cacheKey: `tab:${ID}:live:${sort_by}:${continuation}`
+      },
+      community: {
+        field: "c",
+        names: ["posts", "community"],
+        url: `${apiUrl}${ID}/${atob(ChannelTabs.community)}?hl=en-US&h=${ChannelTabs.community}&g=${serverGeneration}`,
+        haltOnFailure: false,
+        cacheKey: `tab:${ID}:community`
+      }
+    };
+
+    try {
+      const baseData = await getOrFetch(
+        `base:${ID}`,
+        async () => {
+          const abortController = new AbortController();
+          const [createdAccountGetDate, cinv] = await Promise.all([
+            fetchChannelPublishedJSON(ID, abortController.signal),
+            getChannelData(channelINVUrl, abortController, true)
+          ]);
+          return { createdAccountGetDate, cinv };
+        },
+        (data) => Boolean(data?.cinv)
+      );
+
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
 
       const bannedchannels = [];
       const bypassQuery = "bypass";
@@ -738,62 +838,46 @@ const searchCache = new Map();
         !("tab" in req.query) &&
         !("continuation" in req.query);
 
-      let tj = " ";
-      let shorts = " ";
-      let playlist = " ";
-      let released = " ";
-      let stream = " ";
-      let c = " ";
+      const responseData = {
+        tj: " ",
+        shorts: " ",
+        playlist: " ",
+        released: " ",
+        stream: " ",
+        c: " ",
+        cinv: baseData.cinv,
+        createdAccountGetDate: baseData.createdAccountGetDate
+      };
 
       if (isBlockedChannel) {
-        cinv = {
+        responseData.cinv = {
           error: `this channel may include disinformation. If you still wanna view content <a href="/channel?id=${ID}&bypass=${bypassQuery}">click here</a> to bypass this restriction.`
         };
-      } else {
-        const tabs = Array.isArray(cinv?.tabs)
-          ? new Set(cinv.tabs.map(tabName => String(tabName).toLowerCase()))
+      } else if (activeTab && tabConfig[activeTab]) {
+        const currentTab = tabConfig[activeTab];
+        const tabs = Array.isArray(baseData.cinv?.tabs)
+          ? new Set(baseData.cinv.tabs.map(tabName => String(tabName).toLowerCase()))
           : null;
 
-        const hasTab = (...tabNames) => {
-          if (!tabs) return true;
-          return tabNames.some(tabName => tabs.has(String(tabName).toLowerCase()));
-        };
+        const hasTab = !tabs || currentTab.names.some(tabName => tabs.has(tabName));
 
-        [
-          tj,
-          shorts,
-          playlist,
-          released,
-          stream,
-          c
-        ] = await Promise.all([
-          hasTab("videos") ? getChannelData(channelUrl, true) : " ",
-          hasTab("shorts") ? getChannelData(shortsUrl) : " ",
-          hasTab("playlists", "playlist") ? getChannelData(PlaylistUrl) : " ",
-          hasTab("releases", "release") ? getChannelData(releasesUrl) : " ",
-          hasTab("live", "streams", "stream") ? getChannelData(streamUrl) : " ",
-          hasTab("posts", "community") ? getChannelData(communityUrl) : " "
-        ]);
+        if (hasTab) {
+          const tabData = await getOrFetch(
+            currentTab.cacheKey,
+            async () => {
+              const abortController = new AbortController();
+              return getChannelData(currentTab.url, abortController, currentTab.haltOnFailure);
+            }
+          );
+
+          if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+
+          responseData[currentTab.field] = tabData ?? " ";
+        }
       }
 
-      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-
-      return { tj, shorts, stream, c, cinv, released, playlist, createdAccountGetDate };
-    };
-
-    const requestPromise = fetchChannelData();
-    activeRequests.set(cacheKey, requestPromise);
-
-    try {
-      const data = await requestPromise;
-      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-
-      channelCache.set(cacheKey, { data, timestamp: Date.now() });
-      activeRequests.delete(cacheKey);
-
-      return sendRenderedResponse(data);
+      return sendRenderedResponse(responseData);
     } catch (error) {
-      activeRequests.delete(cacheKey);
       if (error && error.message === "REQUEST_DROPPED") {
         return res.status(499).send("Request cancelled by server.");
       }
