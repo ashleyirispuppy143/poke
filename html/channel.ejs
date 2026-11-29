@@ -1,4 +1,4 @@
- <!--
+<!--
    This Source Code Form is subject to the terms of the GNU General Public License:
    
     Copyright (C) 2021-2026 PokeTube Of Poke Project, a part of The Poke Project Initiative (initiative.poketube.fun) 
@@ -608,6 +608,155 @@ color:#ea9999 !important;
                  <% } %>
 
    <!-- STYLES END -->
+
+<style>
+.channel-page .video-grid.longform-video,
+.channel-page .video-grid.streams {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 32px;
+  padding: 20px 24px;
+  max-width: 1440px;
+  max-inline-size: 1440px;
+  margin: 0 auto;
+  box-sizing: border-box;
+  background-color: transparent;
+  justify-content: initial;
+  text-align: left;
+}
+
+.video-grid.longform-video > p,
+.video-grid.streams > p {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.video-grid.longform-video > .media-card,
+.video-grid.streams > .media-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: #f1f1f1;
+  background: transparent;
+  border: none;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+}
+
+.video-grid.longform-video > .media-card:visited,
+.video-grid.streams > .media-card:visited,
+.video-grid.longform-video > .media-card:hover,
+.video-grid.streams > .media-card:hover {
+  color: #f1f1f1;
+  text-decoration: none;
+  border: none;
+}
+
+.media-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: #181818;
+  overflow: hidden;
+}
+
+.media-duration {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #ffffff;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.2px;
+}
+
+.media-info {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+  gap: 6px;
+  text-align: left;
+}
+
+.media-title {
+  color: #f1f1f1;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+}
+
+.media-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: #aaaaaa;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.media-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #aaaaaa;
+}
+
+.media-views i {
+  font-size: 11px;
+  color: #aaaaaa;
+}
+
+.media-dot,
+.media-date {
+  color: #aaaaaa;
+}
+
+@media screen and (max-width: 1100px) {
+  .channel-page .video-grid.longform-video,
+  .channel-page .video-grid.streams {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .channel-page .video-grid.longform-video,
+  .channel-page .video-grid.streams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 16px;
+  }
+}
+
+@media screen and (max-width: 500px) {
+  .channel-page .video-grid.longform-video,
+  .channel-page .video-grid.streams {
+    grid-template-columns: 1fr;
+    row-gap: 24px;
+    padding: 12px;
+  }
+}
+</style>
   </head>
 <body>
 
@@ -1551,7 +1700,7 @@ function authorVerifiedChecker4000() {
  <% } %>
 
  
-    	<div class="video-grid" >
+    	<div class="video-grid longform-video" >
              <%  if (!Array.isArray( tj?.videos)) { %> 
 <p> No content on this channel :c <%  if (Array?.isArray( shorts.videos)) { %> try <a href="/channel?id=<%=ID%>&tab=shorts"> Try Looking at shorts maybe lol :p</a> </p>                              
   <% } %>
@@ -1560,11 +1709,21 @@ function authorVerifiedChecker4000() {
              <%  if (Array.isArray( tj?.videos)) { %> 
 
    <% tj.videos.forEach (x =>  { %>
-			<a href="/watch?v=<%- x.videoId %>" class="video">
-				<div class="thumbnail" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');border-radius: 9.5px;"><span class="video-length"><%- turntomins(x.lengthSeconds) %></span></div>
-				<div class="info">
-					<span class="title max-lines-2" style="font-family:PokeTube flex,sans-serif;font-weight: 1000;font-stretch: ultra-expanded;"><%- x.title %></span>
-			 
+			<a href="/watch?v=<%- x.videoId %>" class="media-card">
+				<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');"><span class="media-duration"><%- turntomins(x.lengthSeconds) %></span></div>
+				<div class="media-info">
+					<span class="media-title"><%- x.title %></span>
+					<div class="media-meta">
+						<% if (x.viewCountText) { %>
+							<span class="media-views"><i class="fa-light fa-play"></i> <%- x.viewCountText %></span>
+						<% } %>
+						<% if (x.viewCountText && x.publishedText) { %>
+							<span class="media-dot">•</span>
+						<% } %>
+						<% if (x.publishedText) { %>
+							<span class="media-date"><%- x.publishedText %></span>
+						<% } %>
+					</div>
             </div>
  			</a>	
  		 	               <% }) %>   
@@ -1720,17 +1879,27 @@ function authorVerifiedChecker4000() {
  <% } %>
 
  
-    	<div class="video-grid" >
+    	<div class="video-grid streams" >
             
    
              <%  if (Array.isArray( stream.videos)) { %> 
 
    <% stream.videos.forEach (x =>  { %>
-			<a href="/watch?v=<%- x.videoId %>" class="video">
-				<div class="thumbnail" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');border-radius: 9.5px;"><span class="video-length"><%- turntomins(x.lengthSeconds) %></span></div>
-				<div class="info">
-					<span class="title max-lines-2" style="font-family:PokeTube flex,sans-serif;font-weight: 1000;font-stretch: ultra-expanded;"><%- x.title %></span>
-			 
+			<a href="/watch?v=<%- x.videoId %>" class="media-card">
+				<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');"><span class="media-duration"><%- turntomins(x.lengthSeconds) %></span></div>
+				<div class="media-info">
+					<span class="media-title"><%- x.title %></span>
+					<div class="media-meta">
+						<% if (x.viewCountText) { %>
+							<span class="media-views"><i class="fa-light fa-play"></i> <%- x.viewCountText %></span>
+						<% } %>
+						<% if (x.viewCountText && x.publishedText) { %>
+							<span class="media-dot">•</span>
+						<% } %>
+						<% if (x.publishedText) { %>
+							<span class="media-date"><%- x.publishedText %></span>
+						<% } %>
+					</div>
             </div>
  			</a>	
  		 	               <% }) %>   
@@ -2161,7 +2330,7 @@ document.getElementById('search').addEventListener('keyup', function () {
   var value = this.value.toLowerCase();
 
   // get the videos and the community posts from the document :3
-  var videos = document.querySelectorAll('.video, .shorts-video, .community-content');
+  var videos = document.querySelectorAll('.video, .media-card, .shorts-video, .community-content');
 
 // get for each
   videos.forEach(function (video) {
@@ -2170,7 +2339,11 @@ document.getElementById('search').addEventListener('keyup', function () {
     if (text.indexOf(value) > -1) {
       video.style.visibility = 'visible';
       //if its community content, use block instead of grid 
-      video.style.display = video.classList.contains('community-content') ? 'block' : 'grid';
+      if (video.classList.contains('media-card')) {
+        video.style.display = 'flex';
+      } else {
+        video.style.display = video.classList.contains('community-content') ? 'block' : 'grid';
+      }
     } else {
       // dont display if we cant find any, lol :3c
       video.style.visibility = 'hidden';
@@ -2236,6 +2409,3 @@ document.addEventListener('keydown', function (event) {
    
  
 </html>
-
- 
- 
