@@ -614,11 +614,11 @@ color:#ea9999 !important;
 .channel-page .video-grid.streams {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  column-gap: 16px;
-  row-gap: 32px;
-  padding: 20px 24px;
-  max-width: 1440px;
-  max-inline-size: 1440px;
+  column-gap: 22px;
+  row-gap: 38px;
+  padding: 22px 24px;
+  max-width: 1640px;
+  max-inline-size: 1640px;
   margin: 0 auto;
   box-sizing: border-box;
   background-color: transparent;
@@ -636,7 +636,6 @@ color:#ea9999 !important;
 .video-grid.streams > .media-card {
   display: flex;
   flex-direction: column;
-  text-decoration: none;
   color: #f1f1f1;
   background: transparent;
   border: none;
@@ -646,13 +645,10 @@ color:#ea9999 !important;
   text-align: left;
 }
 
-.video-grid.longform-video > .media-card:visited,
-.video-grid.streams > .media-card:visited,
-.video-grid.longform-video > .media-card:hover,
-.video-grid.streams > .media-card:hover {
-  color: #f1f1f1;
+.media-thumb-link {
+  display: block;
+  width: 100%;
   text-decoration: none;
-  border: none;
 }
 
 .media-thumb {
@@ -673,7 +669,7 @@ color:#ea9999 !important;
   bottom: 8px;
   background: rgba(0, 0, 0, 0.82);
   color: #ffffff;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "PokeTube Flex", sans-serif;
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
@@ -692,9 +688,10 @@ color:#ea9999 !important;
 
 .media-title {
   color: #f1f1f1;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  font-size: 14.5px;
-  font-weight: 500;
+  text-decoration: none;
+  font-family: "PokeTube Flex", sans-serif;
+  font-size: 15px;
+  font-weight: 600;
   line-height: 1.35;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -702,6 +699,14 @@ color:#ea9999 !important;
   overflow: hidden;
   text-overflow: ellipsis;
   word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.media-title:visited,
+.media-title:hover {
+  color: #f1f1f1;
+  text-decoration: none;
 }
 
 .media-meta {
@@ -714,6 +719,8 @@ color:#ea9999 !important;
   font-size: 13px;
   font-weight: 400;
   line-height: 1.3;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .media-views {
@@ -733,7 +740,7 @@ color:#ea9999 !important;
   color: #aaaaaa;
 }
 
-@media screen and (max-width: 1100px) {
+@media screen and (max-width: 1180px) {
   .channel-page .video-grid.longform-video,
   .channel-page .video-grid.streams {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -752,7 +759,7 @@ color:#ea9999 !important;
   .channel-page .video-grid.longform-video,
   .channel-page .video-grid.streams {
     grid-template-columns: 1fr;
-    row-gap: 24px;
+    row-gap: 28px;
     padding: 12px;
   }
 }
@@ -1709,13 +1716,15 @@ function authorVerifiedChecker4000() {
              <%  if (Array.isArray( tj?.videos)) { %> 
 
    <% tj.videos.forEach (x =>  { %>
-			<a href="/watch?v=<%- x.videoId %>" class="media-card">
-				<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');"><span class="media-duration"><%- turntomins(x.lengthSeconds) %></span></div>
+			<div class="media-card">
+				<a href="/watch?v=<%- x.videoId %>" class="media-thumb-link">
+					<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');"><span class="media-duration"><%- turntomins(x.lengthSeconds) %></span></div>
+				</a>
 				<div class="media-info">
-					<span class="media-title"><%- x.title %></span>
+					<a href="/watch?v=<%- x.videoId %>" class="media-title" draggable="false"><%- x.title %></a>
 					<div class="media-meta">
 						<% if (x.viewCountText) { %>
-							<span class="media-views"><i class="fa-light fa-play"></i> <%- x.viewCountText %></span>
+							<span class="media-views"><i class="fa-light fa-play"></i> <%- String(x.viewCountText).replace(/\s*views?$/i, '') %></span>
 						<% } %>
 						<% if (x.viewCountText && x.publishedText) { %>
 							<span class="media-dot">•</span>
@@ -1725,7 +1734,7 @@ function authorVerifiedChecker4000() {
 						<% } %>
 					</div>
             </div>
- 			</a>	
+ 			</div>	
  		 	               <% }) %>   
  <% } %>
            
@@ -1819,6 +1828,7 @@ function authorVerifiedChecker4000() {
   display: block;
 }
 .shorts-title {
+    font-family: "PokeTube Flex", sans-serif;
     overflow-wrap: break-word;
     display: -webkit-box;
     -webkit-line-clamp: 3;
@@ -1885,13 +1895,15 @@ function authorVerifiedChecker4000() {
              <%  if (Array.isArray( stream.videos)) { %> 
 
    <% stream.videos.forEach (x =>  { %>
-			<a href="/watch?v=<%- x.videoId %>" class="media-card">
-				<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');"><span class="media-duration"><%- turntomins(x.lengthSeconds) %></span></div>
+			<div class="media-card">
+				<a href="/watch?v=<%- x.videoId %>" class="media-thumb-link">
+					<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');"><span class="media-duration"><%- turntomins(x.lengthSeconds) %></span></div>
+				</a>
 				<div class="media-info">
-					<span class="media-title"><%- x.title %></span>
+					<a href="/watch?v=<%- x.videoId %>" class="media-title" draggable="false"><%- x.title %></a>
 					<div class="media-meta">
 						<% if (x.viewCountText) { %>
-							<span class="media-views"><i class="fa-light fa-play"></i> <%- x.viewCountText %></span>
+							<span class="media-views"><i class="fa-light fa-play"></i> <%- String(x.viewCountText).replace(/\s*views?$/i, '') %></span>
 						<% } %>
 						<% if (x.viewCountText && x.publishedText) { %>
 							<span class="media-dot">•</span>
@@ -1901,7 +1913,7 @@ function authorVerifiedChecker4000() {
 						<% } %>
 					</div>
             </div>
- 			</a>	
+ 			</div>	
  		 	               <% }) %>   
  <% } %>
 
