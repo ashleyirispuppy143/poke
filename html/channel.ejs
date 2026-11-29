@@ -611,7 +611,9 @@ color:#ea9999 !important;
 
 <style>
 .channel-page .video-grid.longform-video,
-.channel-page .video-grid.streams {
+.channel-page .video-grid.streams,
+.channel-page .video-grid.releases,
+.channel-page .video-grid.playlists {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   column-gap: 22px;
@@ -627,13 +629,17 @@ color:#ea9999 !important;
 }
 
 .video-grid.longform-video > p,
-.video-grid.streams > p {
+.video-grid.streams > p,
+.video-grid.releases > p,
+.video-grid.playlists > p {
   grid-column: 1 / -1;
   text-align: center;
 }
 
 .video-grid.longform-video > .media-card,
-.video-grid.streams > .media-card {
+.video-grid.streams > .media-card,
+.video-grid.releases > .media-card,
+.video-grid.playlists > .media-card {
   display: flex;
   flex-direction: column;
   color: #f1f1f1;
@@ -667,6 +673,9 @@ color:#ea9999 !important;
   position: absolute;
   right: 8px;
   bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   background: rgba(0, 0, 0, 0.82);
   color: #ffffff;
   font-family: "PokeTube Flex", sans-serif;
@@ -742,14 +751,18 @@ color:#ea9999 !important;
 
 @media screen and (max-width: 1180px) {
   .channel-page .video-grid.longform-video,
-  .channel-page .video-grid.streams {
+  .channel-page .video-grid.streams,
+  .channel-page .video-grid.releases,
+  .channel-page .video-grid.playlists {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media screen and (max-width: 768px) {
   .channel-page .video-grid.longform-video,
-  .channel-page .video-grid.streams {
+  .channel-page .video-grid.streams,
+  .channel-page .video-grid.releases,
+  .channel-page .video-grid.playlists {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 16px;
   }
@@ -757,7 +770,9 @@ color:#ea9999 !important;
 
 @media screen and (max-width: 500px) {
   .channel-page .video-grid.longform-video,
-  .channel-page .video-grid.streams {
+  .channel-page .video-grid.streams,
+  .channel-page .video-grid.releases,
+  .channel-page .video-grid.playlists {
     grid-template-columns: 1fr;
     row-gap: 28px;
     padding: 12px;
@@ -1941,23 +1956,25 @@ function authorVerifiedChecker4000() {
              <div align="center">
    
  
-    	<div class="video-grid" >
+    	<div class="video-grid releases" >
             
    
              <%  if (Array.isArray(released.playlists)) { %> 
 
    <% released.playlists.forEach (x =>  { %>
-			<a href="/playlist?list=<%- x.playlistId %>" class="video">
-<div class="thumbnail" style="background-image: url('<%- media_proxy_url %>/proxy?url=<%- x.playlistThumbnail %>?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');border-radius: 9.5px;">
-    <span class="video-length"> 
-        <i class="fa-light fa-music-note"></i> 
-        <%- x.videoCount %> <%- x.videoCount == 1 ? 'Song' : 'Songs' %> 
-    </span>
-</div>				<div class="info">
-					<span class="title max-lines-2" style="font-family:PokeTube flex,sans-serif;font-weight: 1000;font-stretch: ultra-expanded;"><%- x.title %></span>
-			 
-            </div>
- 			</a>	
+			<div class="media-card">
+				<a href="/playlist?list=<%- x.playlistId %>" class="media-thumb-link">
+					<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=<%- x.playlistThumbnail %>?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');">
+						<span class="media-duration">
+							<i class="fa-light fa-music-note"></i>
+							<%- x.videoCount %> <%- x.videoCount == 1 ? 'Song' : 'Songs' %>
+						</span>
+					</div>
+				</a>
+				<div class="media-info">
+					<a href="/playlist?list=<%- x.playlistId %>" class="media-title" draggable="false"><%- x.title %></a>
+				</div>
+			</div>	
  		 	               <% }) %>   
  <% } %>
 
@@ -1979,7 +1996,7 @@ function authorVerifiedChecker4000() {
              <div align="center">
    
  
-    	<div class="video-grid" >
+    	<div class="video-grid playlists" >
             
    
              <%  if (Array.isArray(playlist.playlists)) { %> 
@@ -2037,17 +2054,19 @@ function authorVerifiedChecker4000() {
         }
     %>
 
-    <a href="/playlist?list=<%- x.playlistId %>" class="video">
-        <div class="thumbnail" style="background-image: url('<%- media_proxy_url %>/proxy?url=<%- x.playlistThumbnail %>?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');border-radius: 9.5px;">
-            <span class="video-length">
-                <i class="fa-light <%- iconClass %>"></i>
-                <%- displayCount %> <%- displayCount == 1 ? unitText : unitText + 's' %> 
-            </span>
+    <div class="media-card">
+        <a href="/playlist?list=<%- x.playlistId %>" class="media-thumb-link">
+            <div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=<%- x.playlistThumbnail %>?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');">
+                <span class="media-duration">
+                    <i class="fa-light <%- iconClass %>"></i>
+                    <%- displayCount %> <%- displayCount == 1 ? unitText : unitText + 's' %>
+                </span>
+            </div>
+        </a>
+        <div class="media-info">
+            <a href="/playlist?list=<%- x.playlistId %>" class="media-title" draggable="false"><%- x.title %></a>
         </div>
-        <div class="info">
-            <span class="title max-lines-2" style="font-family:PokeTube flex,sans-serif;font-weight: 1000;font-stretch: ultra-expanded;"><%- x.title %></span>
-        </div>
-    </a>     
+    </div>     
 <% }) %>
  <% } %>
 
