@@ -1199,12 +1199,16 @@ Offical Discord Server! :3
     return formatStreams.find(f => String(f.itag) === String(targetItag));
   }
 
-  function getQualityHeight(format) {
-    if (!format) return null;
-    const label = format.qualityLabel || format.resolution;
-    if (!label) return null;
-    const match = String(label).match(/(\d+)\s*p/i);
-    return match ? parseInt(match[1], 10) : null;
+  function buildStats(f, fallbackContainer) {
+    if (!f) return null;
+    return {
+      itag: f.itag,
+      label: f.qualityLabel || "",
+      container: f.container || fallbackContainer || "mp4",
+      codecs: f.encoding || (f.mimeType ? f.mimeType : "unknown"),
+      audioSampleRate: f.audioSampleRate || "44100Hz",
+      bitrate: f.bitrate || null
+    };
   }
 
   adaptiveFormats.forEach(format => {
@@ -1231,24 +1235,14 @@ Offical Discord Server! :3
   let defaultHdMime = 'video/webm';
 
   if (hasHD) {
-    const format247 = getAdaptiveFormat('247');
-    const height247 = getQualityHeight(format247);
-    const is247Below720 = height247 !== null && height247 < 720;
-
     if (availableItags.has('302')) {
       defaultHdItag = '302';
       defaultHdLabel = 'hd720';
       defaultHdMime = 'video/webm';
     } else if (availableItags.has('247')) {
-      if (is247Below720 && availableItags.has('248')) {
-        defaultHdItag = '248';
-        defaultHdLabel = 'hd1080';
-        defaultHdMime = 'video/webm';
-      } else {
-        defaultHdItag = '247';
-        defaultHdLabel = 'hd720';
-        defaultHdMime = 'video/webm';
-      }
+      defaultHdItag = '247';
+      defaultHdLabel = 'hd720';
+      defaultHdMime = 'video/webm';
     } else if (availableItags.has('136')) {
       defaultHdItag = '136';
       defaultHdLabel = 'hd720';
@@ -1264,6 +1258,21 @@ Offical Discord Server! :3
     }
   }
 
+  const hd1080Itag = has1080 ? (availableItags.has('248') ? '248' : '137') : null;
+  const hd1080Mime = hd1080Itag === '248' ? 'video/webm' : 'video/mp4';
+
+  let ultraItag = null;
+  if (hasUHD) {
+    ultraItag = availableItags.has('271') ? '271' : '400';
+  }
+  const ultraMime = ultraItag === '271' ? 'video/webm' : 'video/mp4';
+
+  let fourKItag = null;
+  if (has4K) {
+    fourKItag = availableItags.has('313') ? '313' : '401';
+  }
+  const fourKMime = fourKItag === '313' ? 'video/webm' : 'video/mp4';
+
   const forceItagMatch = typeof qua === 'string' ? qua.match(/^forceitag-(\d+)$/) : null;
   const forcedItag = forceItagMatch ? forceItagMatch[1] : null;
 
@@ -1278,6 +1287,86 @@ Offical Discord Server! :3
     (qua === 'force1080' && !has1080) ||
     (qua === 'ultrahigh' && !hasUHD) ||
     (qua === '4k' && !has4K);
+
+  function makeStreamUrl(targetItag) {
+    return `${u}/companion/latest_version?id=${VideoData.videoId}&itag=${targetItag}&local=true`;
+  }
+
+  const qualityMap = {};
+
+  if (hasHD) {
+    qualityMap.default = {
+      itag: defaultHdItag,
+      mime: defaultHdMime,
+      label: defaultHdLabel,
+      needsAudio: true,
+      url: makeStreamUrl(defaultHdItag),
+      stats: buildStats(getAdaptiveFormat(defaultHdItag), defaultHdMime === 'video/webm' ? 'webm' : 'mp4')
+    };
+  }
+
+  if (has1080) {
+    qualityMap.force1080 = {
+      itag: hd1080Itag,
+      mime: hd1080Mime,
+      label: 'hd1080',
+      needsAudio: true,
+      url: makeStreamUrl(hd1080Itag),
+      stats: buildStats(getAdaptiveFormat(hd1080Itag), hd1080Mime === 'video/webm' ? 'webm' : 'mp4')
+    };
+  }
+
+  qualityMap.medium = {
+    itag: '18',
+    mime: 'video/mp4',
+    label: 'sd360',
+    needsAudio: false,
+    url: makeStreamUrl('18'),
+    stats: buildStats(getFormatStream('18'), 'mp4')
+  };
+
+  if (hasUHD) {
+    qualityMap.ultrahigh = {
+      itag: ultraItag,
+      mime: ultraMime,
+      label: 'ultrahigh',
+      needsAudio: true,
+      url: makeStreamUrl(ultraItag),
+      stats: buildStats(getAdaptiveFormat(ultraItag), ultraMime === 'video/webm' ? 'webm' : 'mp4')
+    };
+  }
+
+  if (has4K) {
+    qualityMap['4k'] = {
+      itag: fourKItag,
+      mime: fourKMime,
+      label: '4k',
+      needsAudio: true,
+      url: makeStreamUrl(fourKItag),
+      stats: buildStats(getAdaptiveFormat(fourKItag), fourKMime === 'video/webm' ? 'webm' : 'mp4')
+    };
+  }
+
+  let qualityOptions = [];
+  if (hasHD) qualityOptions.push("default");
+  if (has1080) qualityOptions.push("force1080");
+  if (hasUHD) qualityOptions.push("uhd");
+  if (has4K) qualityOptions.push("4k");
+
+  let activeQuality = "default";
+  if (forcedItag && forcedItag !== "18") {
+    activeQuality = "forced";
+  } else if (qualityOptions.length === 0 || isFallbackTo18) {
+    activeQuality = "medium";
+  } else if (qua === "medium") {
+    activeQuality = "medium";
+  } else if (qua === "force1080" && has1080) {
+    activeQuality = "force1080";
+  } else if (qua === "ultrahigh" && hasUHD) {
+    activeQuality = "ultrahigh";
+  } else if (qua === "4k" && has4K) {
+    activeQuality = "4k";
+  }
 %>  
 
 <% if (itag && !isFallbackTo18 && itag !== '18') { %>
@@ -1291,7 +1380,7 @@ Offical Discord Server! :3
 <% if (!isFallbackTo18) { %>
 <noscript>
   <div class="error-card">
-    <p>JavaScript is disabled, leading to no audio for HD quality and above. Manually change to SD quality for audio. </p>
+    <p>JavaScript is disabled, leading to no audio for HD quality and above. Manually change to Medium Definition for audio. </p>
   </div>
 </noscript>
 <% } %>
@@ -1306,11 +1395,8 @@ Offical Discord Server! :3
   <% } %>
 
   <% if (qua === "force1080") { %>
-    <% if (has1080) { 
-      let f1080Itag = availableItags.has('248') ? '248' : '137';
-      let f1080Mime = f1080Itag === '248' ? 'video/webm' : 'video/mp4';
-    %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=f1080Itag%>&local=true" type="<%=f1080Mime%>" label="hd1080" selected="true">
+    <% if (has1080) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=hd1080Itag%>&local=true" type="<%=hd1080Mime%>" label="hd1080" selected="true">
     <% } else { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
     <% } %>
@@ -1328,28 +1414,16 @@ Offical Discord Server! :3
   <% } %>
 
   <% if (qua === "ultrahigh") { %>
-    <% if (hasUHD) { 
-      let ultraItag = null;
-      adaptiveFormats.forEach(format => {
-        if (format.itag == '400') ultraItag = '271';
-        else if (format.itag == '271' && !ultraItag) ultraItag = '271';
-      });
-    %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=ultraItag%>&local=true" type="video/mp4" label="ultrahigh" selected="true">
+    <% if (hasUHD) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=ultraItag%>&local=true" type="<%=ultraMime%>" label="ultrahigh" selected="true">
     <% } else { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
     <% } %>
   <% } %>
 
   <% if (qua === "4k") { %>
-    <% if (has4K) { 
-      let fourKItag = null;
-      adaptiveFormats.forEach(format => {
-        if (format.itag == '313') fourKItag = '313';
-        else if (format.itag == '401' && !fourKItag) fourKItag = '401';
-      });
-    %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=fourKItag%>&local=true" type="video/mp4" label="4k" selected="true">
+    <% if (has4K) { %>
+      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=fourKItag%>&local=true" type="<%=fourKMime%>" label="4k" selected="true">
     <% } else { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
     <% } %>
@@ -1380,51 +1454,25 @@ Offical Discord Server! :3
 
 </style>
 
-<%
-  let qualityOptions = [];
-  if (hasHD) qualityOptions.push("hd");
-  if (hasUHD) qualityOptions.push("uhd");
-  if (has4K) qualityOptions.push("4k");
-%>
-
 <% if (qualityOptions.length === 0) { %>
-  <a><i style="display: block;" title="Standard Definition [Current]" class="fa-solid fa-standard-definition"></i> Standard Definition</a>
+  <a><i style="display: block;" title="Medium Definition [Current]" class="fa-solid fa-standard-definition"></i> Medium Definition</a>
 <% } else { %>
-  <% if (!qua) { %> 
-    <a><i style="display: block;" title="High Definition [Current]" class="fa-solid fa-high-definition"></i> High Definition</a>
-    <a href="/watch?v=<%=VideoData.videoId%>&quality=medium"><i style="display: block;" title="Standard Definition" class="fa-light fa-standard-definition"></i> Standard Definition</a>
-    <% if (hasUHD) { %>
-      <a class="quality-2k" href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"><i style="display: block;" title="2K Definition" class="fa-light fa-high-definition"></i> 2K Definition</a>
-    <% } %>
-    <% if (has4K) { %>
-      <a class="quality-4k" href="/watch?v=<%=VideoData.videoId%>&quality=4k"><i style="display: block;" title="4K Definition" class="fa-light fa-high-definition"></i> 4K Definition</a>
-    <% } %>
+  <% if (hasHD) { %>
+    <a class="quality-opt" data-quality="default" data-title="Default Resolution" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>" <% if (activeQuality !== "default") { %>href="/watch?v=<%=VideoData.videoId%>"<% } %>><i style="display: block;" title="Default Resolution<%= activeQuality === 'default' ? ' [Current]' : '' %>" class="<%= activeQuality === 'default' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Default Resolution</a>
   <% } %>
-  <% if (qua === "medium") { %> 
-    <a href="/watch?v=<%=VideoData.videoId%>"><i style="display: block;" title="High Definition" class="fa-light fa-high-definition"></i> High Definition</a>
-    <a><i style="display: block;" title="Standard Definition [Current]" class="fa-solid fa-standard-definition"></i> Standard Definition</a>
-    <% if (hasUHD) { %>
-      <a class="quality-2k" href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"><i style="display: block;" title="2K Definition" class="fa-light fa-high-definition"></i> 2K Definition</a>
-    <% } %>
-    <% if (has4K) { %>
-      <a class="quality-4k" href="/watch?v=<%=VideoData.videoId%>&quality=4k"><i style="display: block;" title="4K Definition" class="fa-light fa-high-definition"></i> 4K Definition</a>
-    <% } %>
+
+  <% if (has1080) { %>
+    <a class="quality-opt quality-1080" data-quality="force1080" data-title="HD [1080p]" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=force1080" <% if (activeQuality !== "force1080") { %>href="/watch?v=<%=VideoData.videoId%>&quality=force1080"<% } %>><i style="display: block;" title="HD [1080p]<%= activeQuality === 'force1080' ? ' [Current]' : '' %>" class="<%= activeQuality === 'force1080' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> HD [1080p]</a>
   <% } %>
-  <% if (qua === "ultrahigh" && hasUHD) { %> 
-    <a href="/watch?v=<%=VideoData.videoId%>"><i style="display: block;" title="High Definition" class="fa-light fa-high-definition"></i> High Definition</a>
-    <a href="/watch?v=<%=VideoData.videoId%>&quality=medium"><i style="display: block;" title="Standard Definition" class="fa-light fa-standard-definition"></i> Standard Definition</a>
-    <a class="quality-2k"><i style="display: block;" title="2K Definition [Current]" class="fa-solid fa-high-definition"></i> 2K Definition</a>
-    <% if (has4K) { %>
-      <a class="quality-4k" href="/watch?v=<%=VideoData.videoId%>&quality=4k"><i style="display: block;" title="4K Definition" class="fa-light fa-high-definition"></i> 4K Definition</a>
-    <% } %>
+
+  <a class="quality-opt" data-quality="medium" data-title="Medium Definition" data-icon="fa-standard-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=medium" <% if (activeQuality !== "medium") { %>href="/watch?v=<%=VideoData.videoId%>&quality=medium"<% } %>><i style="display: block;" title="Medium Definition<%= activeQuality === 'medium' ? ' [Current]' : '' %>" class="<%= activeQuality === 'medium' ? 'fa-solid' : 'fa-light' %> fa-standard-definition"></i> Medium Definition</a>
+
+  <% if (hasUHD) { %>
+    <a class="quality-opt quality-2k" data-quality="ultrahigh" data-title="2K Definition" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh" <% if (activeQuality !== "ultrahigh") { %>href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"<% } %>><i style="display: block;" title="2K Definition<%= activeQuality === 'ultrahigh' ? ' [Current]' : '' %>" class="<%= activeQuality === 'ultrahigh' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 2K Definition</a>
   <% } %>
-  <% if (qua === "4k" && has4K) { %> 
-    <a href="/watch?v=<%=VideoData.videoId%>"><i style="display: block;" title="High Definition" class="fa-light fa-high-definition"></i> High Definition</a>
-    <a href="/watch?v=<%=VideoData.videoId%>&quality=medium"><i style="display: block;" title="Standard Definition" class="fa-light fa-standard-definition"></i> Standard Definition</a>
-    <% if (hasUHD) { %>
-      <a class="quality-2k" href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"><i style="display: block;" title="2K Definition" class="fa-light fa-high-definition"></i> 2K Definition</a>
-    <% } %>
-    <a class="quality-4k"><i style="display: block;" title="4K Definition [Current]" class="fa-solid fa-high-definition"></i> 4K Definition</a>
+
+  <% if (has4K) { %>
+    <a class="quality-opt quality-4k" data-quality="4k" data-title="4K Definition" data-icon="fa-high-definition" data-href="/watch?v=<%=VideoData.videoId%>&quality=4k" <% if (activeQuality !== "4k") { %>href="/watch?v=<%=VideoData.videoId%>&quality=4k"<% } %>><i style="display: block;" title="4K Definition<%= activeQuality === '4k' ? ' [Current]' : '' %>" class="<%= activeQuality === '4k' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 4K Definition</a>
   <% } %>
 <% } %>
 
@@ -1452,77 +1500,20 @@ Offical Discord Server! :3
 <%
   let statsForNerdsQuality = null;
 
-  if (!qua) {
-    let f = hasHD ? getAdaptiveFormat(defaultHdItag) : getFormatStream(18);
-    if (f) {
-      statsForNerdsQuality = {
-        itag: f.itag,
-        label: f.qualityLabel,
-        container: f.container || (hasHD && defaultHdMime === "video/webm" ? "webm" : "mp4"),
-        codecs: f.encoding || (f.mimeType ? f.mimeType : "unknown"),
-        audioSampleRate: f.audioSampleRate || "44100Hz",
-        bitrate: f.bitrate || null
-      };
-    }
+  if (forcedItag) {
+    let f = forcedItag === '18' ? getFormatStream('18') : (getAdaptiveFormat(forcedItag) || getFormatStream(forcedItag));
+    const webmItags = ['242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
+    statsForNerdsQuality = buildStats(f, webmItags.includes(forcedItag) ? 'webm' : 'mp4');
+  } else if (qualityMap[activeQuality]) {
+    statsForNerdsQuality = qualityMap[activeQuality].stats;
   }
 
-  if (qua === "medium") {
-    let f = getFormatStream(18);
-    if (f) {
-      statsForNerdsQuality = {
-        itag: f.itag,
-        label: f.qualityLabel,
-        container: f.container || "mp4",
-        codecs: f.encoding || (f.mimeType ? f.mimeType : "unknown"),
-        audioSampleRate: f.audioSampleRate || "44100Hz",
-        bitrate: f.bitrate || null
-      };
-    }
-  }
-
-  if (qua === "ultrahigh") {
-    let ultraItag = null;
-    adaptiveFormats.forEach(format => {
-      if (format.itag == '400') {
-        ultraItag = '400';
-      } else if (format.itag == '271' && !ultraItag) {
-        ultraItag = '271';
-      }
-    });
-    let f = ultraItag ? getAdaptiveFormat(ultraItag) : null;
-    if (f) {
-      statsForNerdsQuality = {
-        itag: f.itag,
-        label: f.qualityLabel,
-        container: f.container || "mp4",
-        codecs: f.encoding || (f.mimeType ? f.mimeType : "unknown"),
-        audioSampleRate: f.audioSampleRate || "44100Hz",
-        bitrate: f.bitrate || null
-      };
-    }
-  }
-
-  if (qua === "4k") {
-    let fourKItag = null;
-    adaptiveFormats.forEach(format => {
-      if (format.itag == '313') {
-        fourKItag = '313';
-      } else if (format.itag == '401' && !fourKItag) {
-        fourKItag = '401';
-      }
-    });
-    let f = fourKItag ? getAdaptiveFormat(fourKItag) : null;
-    if (f) {
-      statsForNerdsQuality = {
-        itag: f.itag,
-        label: f.qualityLabel,
-        container: f.container || "mp4",
-        codecs: f.encoding || (f.mimeType ? f.mimeType : "unknown"),
-        audioSampleRate: f.audioSampleRate || "44100Hz",
-        bitrate: f.bitrate || null
-      };
-    }
-  }
+  const clientQualityConfig = {
+    audioUrl: makeStreamUrl('140'),
+    initialQuality: activeQuality,
+    hasExplicitQuality: Boolean(qua),
+    qualities: qualityMap
+  };
 %>                          
 
 <%
@@ -1545,15 +1536,9 @@ for (const format of adaptiveFormats) {
          Video id : <%=VideoData.videoId%> <br>
        ImmersiveAmbientModecolor: <% if (lightOrDark(color) == "light") { %><%=color%> (color 1)<% } %><% if (lightOrDark(color) == "dark") { %> <%=color2%> (color 2) <% } %> <br>  
      Video Format :
-  <% if (statsForNerdsQuality) { %>
-    <%= statsForNerdsQuality.itag %> (<%= statsForNerdsQuality.label %>) 
-    <%= statsForNerdsQuality.container %> | <%= statsForNerdsQuality.codecs %> | <%= statsForNerdsQuality.audioSampleRate %>
-    <% if (statsForNerdsQuality.bitrate) { %> | <%= statsForNerdsQuality.bitrate %> bps <% } %>
-  <% } %>
+  <span id="sfn-video-format"><% if (statsForNerdsQuality) { %><%= statsForNerdsQuality.itag %> (<%= statsForNerdsQuality.label %>) <%= statsForNerdsQuality.container %> | <%= statsForNerdsQuality.codecs %> | <%= statsForNerdsQuality.audioSampleRate %><% if (statsForNerdsQuality.bitrate) { %> | <%= statsForNerdsQuality.bitrate %> bps<% } %><% } %></span>
      <br> 
-         <% if (qua !== "medium") { %>
-         Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<br>
-                                    <% } %>   
+         <span id="sfn-audio-format"<% if (isFallbackTo18) { %> style="display:none;"<% } %>>Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<br></span>
      
         PokeEncryptID: <%=sha384(VideoData.videoId)%> <br>
                       <% if (isvidious) { %>
@@ -1588,7 +1573,10 @@ for (const format of adaptiveFormats) {
         
                       
        </div>
+
+<script>(()=>{const K="alabaster_",C=<%-JSON.stringify(clientQualityConfig).replace(/</g,'\\u003c')%>,V=document.getElementById("video"),A=document.getElementById("aud"),B=document.querySelectorAll(".pwp a.quality-opt[data-quality]"),SV=document.getElementById("sfn-video-format"),SA=document.getElementById("sfn-audio-format"),O=["4k","ultrahigh","force1080","default","medium"];if(!V||!B.length)return;let cur=C.initialQuality,tok=0,busy=0,last=0;const gS=()=>{try{return localStorage.getItem(K)}catch{return null}},sS=q=>{try{localStorage.setItem(K,q)}catch{}},pick=p=>!p?null:C.qualities[p]?p:O.find(k=>C.qualities[k])||null,lock=f=>{busy=f;B.forEach(b=>{b.style.pointerEvents=f?"none":"";b.style.opacity=f?".55":"";b.setAttribute("aria-busy",f?"true":"false")})},btns=k=>B.forEach(b=>{const ok=b.dataset.quality===k,ic=b.querySelector("i"),t=b.dataset.title||"",cl=b.dataset.icon||"fa-high-definition";ok?b.removeAttribute("href"):b.dataset.href&&b.setAttribute("href",b.dataset.href);ic&&(ic.className=(ok?"fa-solid ":"fa-light ")+cl,ic.title=ok?t+" [Current]":t)}),sfn=q=>{if(SV&&q.stats){const s=q.stats;SV.textContent=`${s.itag} (${s.label}) ${s.container} | ${s.codecs} | ${s.audioSampleRate}${s.bitrate?" | "+s.bitrate+" bps":""}`}SA&&(SA.style.display=q.needsAudio?"":"none")},snap=()=>{if(!V.videoWidth||!V.videoHeight||V.readyState<2)return null;try{const p=V.parentElement;if(!p)return null;getComputedStyle(p).position==="static"&&(p.style.position="relative");const c=document.createElement("canvas"),cs=getComputedStyle(V),z=(parseInt(cs.zIndex)||0)+1;c.width=V.videoWidth;c.height=V.videoHeight;c.getContext("2d").drawImage(V,0,0,c.width,c.height);c.style.cssText=`position:absolute;left:${V.offsetLeft}px;top:${V.offsetTop}px;width:${V.offsetWidth}px;height:${V.offsetHeight}px;border-radius:${cs.borderRadius};pointer-events:none;z-index:${z};object-fit:contain;opacity:1;transition:opacity .2s ease`;p.appendChild(c);return c}catch{return null}},fade=(el,to)=>{if(!el||el.muted||to<=0)return;const st=performance.now();try{el.volume=0}catch{return}const step=n=>{const p=Math.min(1,(n-st)/140);try{el.volume=to*p}catch{return}p<1&&requestAnimationFrame(step)};requestAnimationFrame(step)},wait=(el,evs,ok,ms)=>new Promise(r=>{if(!el||ok())return r();let d=0;const f=()=>{if(d)return;d=1;clearTimeout(t);evs.forEach(e=>el.removeEventListener(e,f));r()},t=setTimeout(f,ms);evs.forEach(e=>el.addEventListener(e,f,{once:!0}))}),apply=(k,o)=>{o=o||{};const q=C.qualities[k];if(!q||k===cur)return;if(!o.init&&(busy||Date.now()-last<650))return;const id=++tok,init=!!o.init,play=init?!V.paused||V.hasAttribute("autoplay"):!V.paused,tm=init?0:V.currentTime||0,rate=V.playbackRate||1,vol=A&&A.querySelector("source")?A.volume:V.volume,muted=V.muted,trks=V.textTracks?Array.from(V.textTracks,x=>x.mode):[],h=V.getBoundingClientRect().height,ov=init?null:snap();cur=k;last=Date.now();!init&&lock(1);o.save!==!1&&sS(k);h>0&&(V.style.minHeight=h+"px");V.pause();A&&A.pause();V.querySelectorAll("source").forEach(e=>e.remove());V.removeAttribute("src");const s=document.createElement("source");s.src=q.url;s.type=q.mime;s.setAttribute("label",q.label);s.setAttribute("selected","true");const tr=V.querySelector("track");tr?V.insertBefore(s,tr):V.appendChild(s);let al=0;if(A){if(!q.needsAudio){A.querySelectorAll("source").forEach(e=>e.remove());A.removeAttribute("src");A.load()}else{const es=A.querySelector("source");if(!es||es.getAttribute("src")!==C.audioUrl){A.crossOrigin="anonymous";A.preload="auto";A.querySelectorAll("source").forEach(e=>e.remove());A.removeAttribute("src");const as=document.createElement("source");as.src=C.audioUrl;as.type="video/mp4";A.appendChild(as);A.load();al=1}}}V.load();btns(k);sfn(q);let cl=0,gd;const fin=()=>{if(cl)return;cl=1;clearTimeout(gd);V.style.minHeight="";if(ov){ov.style.opacity="0";setTimeout(()=>ov.remove(),220)}id===tok&&lock(0)};gd=setTimeout(fin,6000);(async()=>{await wait(V,["loadedmetadata","error"],()=>V.readyState>=1,5000);if(id!==tok)return fin();try{tm>0&&(V.currentTime=tm);V.playbackRate=rate;V.muted=muted;!q.needsAudio&&(V.volume=vol);V.textTracks&&trks.forEach((m,i)=>{V.textTracks[i]&&(V.textTracks[i].mode=m)})}catch{}const ts=[(async()=>{if(tm>0)await wait(V,["seeked","error"],()=>!V.seeking&&Math.abs(V.currentTime-tm)<.5,3500);await wait(V,["canplay","error"],()=>V.readyState>=3,3500)})()];A&&q.needsAudio&&ts.push((async()=>{if(al||A.readyState<1)await wait(A,["loadedmetadata","error"],()=>A.readyState>=1,4500);if(id!==tok)return;try{A.currentTime=tm>0?tm:0;A.playbackRate=rate;A.muted=muted;A.volume=vol}catch{}await wait(A,["canplay","seeked","error"],()=>A.readyState>=3,4500)})());await Promise.all(ts);if(id!==tok)return fin();if(A&&q.needsAudio)try{A.currentTime=V.currentTime}catch{}if(play){!init&&fade(A&&q.needsAudio?A:V,vol);const ps=[V.play().catch(()=>{})];A&&q.needsAudio&&ps.push(A.play().catch(()=>{}));await Promise.all(ps)}fin()})()};B.forEach(b=>b.addEventListener("click",e=>{const q=b.dataset.quality;if(!q||!C.qualities[q])return;e.preventDefault();apply(q,{save:!0})}));if(!C.hasExplicitQuality){const r=pick(gS());r&&r!==cur&&apply(r,{save:!1,init:1})}})();</script>
        </div>
+ 
        
 <div class="video-info" >           
      <% if (universe) { %>  
