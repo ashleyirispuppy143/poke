@@ -713,13 +713,13 @@ const searchCache = new Map();
 
       const apiUrl = config.invapi + "/channels/";
       const btoaCommunity = btoa(ChannelTabs.community);
-      const channelUrl = `${apiUrl}${ID}/${atob(ChannelTabs.videos)}?sort_by=${sort_by}${continuationParam}&h=${btoaCommunity}&g=${serverGeneration}`;
-      const shortsUrl = `${apiUrl}${ID}/${atob(ChannelTabs.shorts)}?sort_by=${sort_by}${continuationParam}&h=${btoaCommunity}&g=${serverGeneration}`;
-      const streamUrl = `${apiUrl}${ID}/${atob(ChannelTabs.streams)}?sort_by=${sort_by}${continuationParam}&h=${btoaCommunity}&g=${serverGeneration}`;
+      const channelUrl = `${apiUrl}${ID}/${atob(ChannelTabs.videos)}?sort_by=${sort_by}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
+      const shortsUrl = `${apiUrl}${ID}/${atob(ChannelTabs.shorts)}?sort_by=${sort_by}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
+      const streamUrl = `${apiUrl}${ID}/${atob(ChannelTabs.streams)}?sort_by=${sort_by}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
       const communityUrl = `${apiUrl}${ID}/${atob(ChannelTabs.community)}?hl=en-US&h=${ChannelTabs.community}&g=${serverGeneration}`;
       const PlaylistUrl = `${apiUrl}${ID}/${atob(ChannelTabs.playlist)}?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
       const releasesUrl = `${apiUrl}${ID}/releases?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
-      const channelINVUrl = `${apiUrl}${ID}/?h=${btoaCommunity}&g=${serverGeneration}`;
+      const channelINVUrl = `${apiUrl}${ID}/?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
 
       let [
         createdAccountGetDate,
