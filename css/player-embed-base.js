@@ -782,6 +782,13 @@
             ambientCanvas = document.createElement('canvas');
             ambientCanvas.className = 'ambient-canvas';
             ambientCanvas.setAttribute('aria-hidden', 'true');
+            Object.assign(ambientCanvas.style, {
+                imageRendering: 'pixelated',
+                filter: 'blur(50px) saturate(1.45) brightness(0.72)',
+                transform: 'scale(1.2) translateZ(0)',
+                backfaceVisibility: 'hidden',
+                opacity: '0.92'
+            });
             ambientLayer.appendChild(ambientCanvas);
         }
 
@@ -1684,9 +1691,9 @@
             }
 
             const ambientConfig = {
-                internalWidth: 16,
-                internalHeight: 9,
-                interval: 110
+                internalWidth: 64,
+                internalHeight: 36,
+                interval: 50
             };
 
             ambientCanvas.width = ambientConfig.internalWidth;
@@ -1699,10 +1706,9 @@
             });
 
             if (ambientCtx) {
-                ambientCtx.imageSmoothingEnabled = true;
                 ambientCtx.fillStyle = '#000000';
                 ambientCtx.fillRect(0, 0, ambientConfig.internalWidth, ambientConfig.internalHeight);
-                ambientCtx.globalAlpha = 0.35;
+                ambientCtx.globalAlpha = 0.4;
             }
 
             const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
@@ -1723,7 +1729,6 @@
                 !prefersReducedMotion &&
                 isVisible &&
                 !document.hidden &&
-                !isScrubbing &&
                 !video.paused &&
                 !video.ended &&
                 video.readyState >= 2 &&
@@ -1891,7 +1896,7 @@
                 ambientLayer.style.clipPath = `inset(${topInset}px ${rightInset}px ${bottomInset}px ${leftInset}px)`;
                 ambientLayer.style.display = 'block';
                 if (video.readyState >= 2) {
-                    drawFrame(frameAlphaSettled ? 0.55 : 0.85);
+                    drawFrame(frameAlphaSettled ? 0.6 : 0.85);
                 }
                 drawStart();
             }
@@ -1900,17 +1905,16 @@
                 if (video.videoWidth && video.videoHeight) {
                     const ratio = video.videoWidth / video.videoHeight;
                     if (Number.isFinite(ratio) && ratio > 0) {
-                        const nextH = Math.max(6, Math.min(32, Math.round(ambientConfig.internalWidth / ratio)));
+                        const nextH = Math.max(16, Math.min(128, Math.round(ambientConfig.internalWidth / ratio)));
                         if (nextH !== ambientConfig.internalHeight) {
                             ambientConfig.internalHeight = nextH;
                             ambientCanvas.height = nextH;
-                            if (ambientCtx) ambientCtx.imageSmoothingEnabled = true;
                             clearCanvas();
                         }
                     }
                 }
                 if (ambientCtx) {
-                    ambientCtx.globalAlpha = 0.18;
+                    ambientCtx.globalAlpha = 0.15;
                     frameAlphaSettled = true;
                 }
                 syncBounds();
@@ -1937,7 +1941,7 @@
             }
 
             function watchdog() {
-                if (canRun() && (!running || performance.now() - lastDrawTime > 600)) {
+                if (canRun() && (!running || performance.now() - lastDrawTime > 500)) {
                     running = false;
                     drawStart();
                 }
@@ -2001,7 +2005,7 @@
             };
             document.addEventListener('visibilitychange', onVisibility, { passive: true });
             window.addEventListener('storage', syncFromStorage);
-            ambientSyncInterval = setInterval(syncFromStorage, 2000);
+            ambientSyncInterval = setInterval(syncFromStorage, 1500);
 
             const cleanup = () => {
                 drawPause();
@@ -3386,7 +3390,6 @@
             event.stopPropagation();
             closeAllPanels();
             isScrubbing = true;
-            ambientController.pause();
             clearTimeout(hideTimeout);
             progressContainer.classList.add('is-scrubbing');
             try { progressContainer.setPointerCapture(event.pointerId); } catch (err) {}
@@ -3403,7 +3406,6 @@
             isScrubbing = false;
             progressContainer.classList.remove('is-scrubbing');
             try { progressContainer.releasePointerCapture(event.pointerId); } catch (err) {}
-            ambientController.start();
             showControls();
         };
         progressContainer.addEventListener('pointerup', endScrub);
