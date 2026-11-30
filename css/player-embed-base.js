@@ -1,3 +1,4 @@
+
 (function() {
     const config = window.__POKE_EMBED_DATA__;
     if (!config) return;
@@ -464,23 +465,28 @@
     const volIcon = 'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z';
     const muteIcon = 'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z';
     const settingsIcon = 'M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49-.12-.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z';
+    const settingsOutlineIcon = 'M19.43 12.98c.04-.32.07-.64.07-.98 0-.34-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.09-.16-.26-.25-.44-.25-.06 0-.12.01-.17.03l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.06-.02-.12-.03-.18-.03-.17 0-.34.09-.43.25l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98 0 .33.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.09.16.26.25.44.25.06 0 .12-.01.17-.03l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.06.02.12.03.18.03.17 0 .34-.09.43-.25l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zm-1.98-1.71c.04.31.05.52.05.73 0 .21-.02.43-.05.73l-.14 1.13.89.7 1.08.84-.7 1.21-1.27-.51-1.04-.42-.9.68c-.43.32-.84.56-1.25.73l-1.06.43-.16 1.13-.2 1.35h-1.4l-.19-1.35-.16-1.13-1.06-.43c-.43-.18-.83-.41-1.23-.71l-.91-.7-1.06.43-1.27.51-.7-1.21 1.08-.84.89-.7-.14-1.13c-.03-.31-.05-.54-.05-.74s.02-.43.05-.73l.14-1.13-.89-.7-1.08-.84.7-1.21 1.27.51 1.04.42.9-.68c.43-.32.84-.56 1.25-.73l1.06-.43.16-1.13.2-1.35h1.39l.19 1.35.16 1.13 1.06.43c.43.18.83.41 1.23.71l.91.7 1.06-.43 1.27-.51.7 1.21-1.07.85-.89.7.14 1.13zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z';
     const fullscreenIcon = 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z';
     const fullscreenExitIcon = 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z';
+    const mobileFsEnterIcon = 'M5 5h6v2H8.41l2.79 2.79-1.41 1.41L7 8.41V11H5V5zm14 14h-6v-2h2.59l-2.79-2.79 1.41-1.41L17 15.59V13h2v6z';
+    const mobileFsExitIcon = 'M11 11H5V9h2.59L4.8 6.21 6.21 4.8 9 7.59V5h2v6zm2 2h6v2h-2.59l2.79 2.79-1.41 1.41L15 16.41V19h-2v-6z';
     const speedIcon = 'M10 8v8l6-4-6-4zm2-6C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z';
     const loopIcon = 'M7 7h11v3l4-4-4-4v3H5v6h2V7zm10 10H6v-3l-4 4 4 4v-3h13v-6h-2v4z';
+    const ambientIcon = 'M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7zm2.85 11.1l-.85.6V16h-4v-2.3l-.85-.6A4.997 4.997 0 0 1 7 9c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.63-.8 3.16-2.15 4.1z';
     const moreIcon = 'M14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7zM5 5h7V3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7H5V5z';
     const chevronIcon = 'M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6-1.41-1.41z';
-    const chevronUpIcon = 'M7.41 15.41L12 10.83l4.59 4.58L18 14l-6-6-6 6z';
     const qualityIcon = 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z';
     const codeIcon = 'M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z';
     const statsIcon = 'M19 8h-1.81c-.45-.78-1.07-1.45-1.82-1.96l1.06-1.06-1.42-1.42-1.43 1.43C12.85 4.8 12.44 4.75 12 4.75s-.85.05-1.58.24L8.99 3.56 7.57 4.98 8.63 6.04C7.88 6.55 7.26 7.22 6.81 8H5v2h1.09c-.05.33-.09.66-.09 1v1H4v2h2v1c0 .34.04.67.09 1H5v2h1.81c1.04 1.79 2.97 3 5.19 3s4.15-1.21 5.19-3H19v-2h-1.09c.05-.33.09-.66.09-1v-1h2v-2h-2v-1c0-.34-.04-.67-.09-1H19V8zm-6 8h-2v-2h2v2zm0-4h-2V8h2v4z';
     const checkIcon = 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z';
     const ccIcon = 'M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z';
+    const ccOutlineIcon = 'M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 14H5V6h14v12zM7 15h3c.55 0 1-.45 1-1v-1H9.5v.5h-2v-3h2v.5H11v-1c0-.55-.45-1-1-1H7c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1zm7 0h3c.55 0 1-.45 1-1v-1h-1.5v.5h-2v-3h2v.5H18v-1c0-.55-.45-1-1-1h-3c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1z';
     const closeIcon = 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z';
     const verifiedIcon = 'M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z';
     const replayIcon = 'M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z';
-    const rewind10Icon = 'M11.99 5V1l-5 5 5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6h-2c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8zm-1.1 11h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09V16zm4.28-1.76c0 .32-.03.6-.1.82s-.17.42-.29.57-.28.26-.45.33-.37.1-.59.1-.41-.03-.59-.1-.33-.18-.46-.33-.23-.34-.3-.57-.11-.5-.11-.82v-.74c0-.32.03-.6.1-.82s.17-.42.29-.57.28-.26.45-.33.37-.1.59-.1.41.03.59.1.33.18.46.33.23.34.3.57.11.5.11.82v.74zm-.85-.86c0-.19-.01-.35-.04-.48s-.07-.23-.12-.31-.11-.14-.19-.17-.16-.05-.25-.05-.18.02-.25.05-.14.09-.19.17-.09.18-.12.31-.04.29-.04.48v.97c0 .19.01.35.04.48s.07.24.12.32.11.14.19.17.16.05.25.05.18-.02.25-.05.14-.09.19-.17.09-.19.12-.32.04-.29.04-.48v-.97z';
-    const forward10Icon = 'M18 13c0 3.31-2.69 6-6 6s-6-2.69-6-6 2.69-6 6-6v4l5-5-5-5v4c-4.42 0-8 3.58-8 8s3.58 8 8 8 8-3.58 8-8h-2zm-7.11 3h-.85v-3.26l-1.01.31v-.69l1.77-.63h.09V16zm4.28-1.76c0 .32-.03.6-.1.82s-.17.42-.29.57-.28.26-.45.33-.37.1-.59.1-.41-.03-.59-.1-.33-.18-.46-.33-.23-.34-.3-.57-.11-.5-.11-.82v-.74c0-.32.03-.6.1-.82s.17-.42.29-.57.28-.26.45-.33.37-.1.59-.1.41.03.59.1.33.18.46.33.23.34.3.57.11.5.11.82v.74zm-.85-.86c0-.19-.01-.35-.04-.48s-.07-.23-.12-.31-.11-.14-.19-.17-.16-.05-.25-.05-.18.02-.25.05-.14.09-.19.17-.09.18-.12.31-.04.29-.04.48v.97c0 .19.01.35.04.48s.07.24.12.32.11.14.19.17.16.05.25.05.18-.02.25-.05.14-.09.19-.17.09-.19.12-.32.04-.29.04-.48v-.97z';
+    const prevIcon = 'M6 6h2v12H6zm3.5 6l8.5 6V6z';
+    const nextIcon = 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z';
+    const fastForwardIcon = 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z';
 
     if (config.mode === 'audio') {
         const playerLink = document.querySelector('.player-link');
@@ -688,13 +694,34 @@
     const autoplayDisabled = urlParams.get('autoplay') === '0' || urlParams.get('autoplay') === 'false' || config.autoplay === false;
     let hasPlayerInitialized = false;
 
-    function navigateToVideo(targetVideoId) {
+    function navigateToVideo(targetVideoId, redirectTop = false) {
         if (!targetVideoId) return;
         const targetUrl = '/watch?v=' + encodeURIComponent(targetVideoId);
         try {
             if (window.parent && window.parent !== window) {
                 window.parent.postMessage({ type: 'poke:selectVideo', videoId: targetVideoId, url: targetUrl }, '*');
             }
+        } catch (err) {}
+        if (redirectTop) {
+            try {
+                window.top.location.href = targetUrl;
+            } catch (err) {
+                window.location.href = targetUrl;
+            }
+        }
+    }
+
+    function readAmbientPref() {
+        try {
+            return localStorage.getItem('ambientState') !== 'false';
+        } catch (err) {
+            return true;
+        }
+    }
+
+    function writeAmbientPref(enabled) {
+        try {
+            localStorage.setItem('ambientState', enabled ? 'true' : 'false');
         } catch (err) {}
     }
 
@@ -747,6 +774,13 @@
         audio.setAttribute('x-webkit-airplay', 'allow');
         audio.style.display = 'none';
 
+        let ambientCanvas = null;
+        if (isMobileMode) {
+            ambientCanvas = document.createElement('canvas');
+            ambientCanvas.className = 'ambient-canvas';
+            ambientCanvas.setAttribute('aria-hidden', 'true');
+        }
+
         const posterImg = playerLink.querySelector('.player-image');
         const posterSrc = posterImg ? (posterImg.currentSrc || posterImg.src) : '';
         if (posterSrc && !(isMobileMode && isAutoplayLaunch)) {
@@ -755,6 +789,7 @@
 
         const hasRecommendations = Array.isArray(invMeta.recommendations) && invMeta.recommendations.length > 0;
         const hasCaptions = Array.isArray(invMeta.captions) && invMeta.captions.length > 0;
+        const initialAmbientEnabled = isMobileMode ? readAmbientPref() : false;
 
         const endOverlay = document.createElement('div');
         if (isMobileMode) {
@@ -765,7 +800,7 @@
                         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${replayIcon}"/></svg>
                     </button>
                     <button type="button" class="mobile-end-action-btn mobile-end-fs-btn" title="Exit fullscreen" aria-label="Exit fullscreen">
-                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${fullscreenExitIcon}"/></svg>
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${mobileFsExitIcon}"/></svg>
                     </button>
                 </div>
                 <div class="mobile-end-content" style="width: 100%; display: flex; justify-content: center;"></div>
@@ -850,11 +885,7 @@
                 topInfoHtml = `
                     <div class="top-video-info is-mobile-desc-trigger" role="button" tabindex="0" aria-label="Show video description">
                         <div class="top-video-meta">
-                            ${invMeta.title ? `
-                            <div class="top-title-row">
-                                <span class="top-video-title" title="${escapeHtml(invMeta.title)}">${escapeHtml(invMeta.title)}</span>
-                                <svg class="top-title-chevron" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg>
-                            </div>` : ''}
+                            ${invMeta.title ? `<span class="top-video-title" title="${escapeHtml(invMeta.title)}">${escapeHtml(invMeta.title)}</span>` : ''}
                             ${invMeta.author ? `<span class="top-channel-name">${escapeHtml(invMeta.author)}</span>` : ''}
                         </div>
                     </div>
@@ -893,17 +924,6 @@
         const mobileMoreSheetHtml = (isMobileMode && hasRecommendations) ? `
             <div class="mobile-more-backdrop"></div>
             <div class="mobile-more-sheet" aria-hidden="true">
-                <div class="mobile-more-sheet-header">
-                    <div class="mobile-more-sheet-grabber-area">
-                        <div class="mobile-more-grabber"></div>
-                    </div>
-                    <div class="mobile-more-sheet-title-row">
-                        <span class="mobile-more-sheet-title">More videos</span>
-                        <button type="button" class="mobile-more-sheet-close" aria-label="Close more videos">
-                            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${closeIcon}"/></svg>
-                        </button>
-                    </div>
-                </div>
                 <div class="more-videos-drawer">
                     ${invMeta.recommendations.map(rec => {
                         const durText = rec.lengthTextPadded || formatPaddedDuration(rec.lengthSeconds) || rec.lengthText || '';
@@ -981,7 +1001,7 @@
             </button>
         ` : '';
 
-        const moreVideosBtnThumb = invMeta.firstRecThumb || posterSrc;
+        const moreVideosBtnThumb = invMeta.firstRecThumb || (hasRecommendations && invMeta.recommendations[0].thumb) || posterSrc;
 
         const subtitlesListHtml = `
             <div class="subtitle-list-item is-active" data-sub-idx="-1">
@@ -1014,16 +1034,16 @@
 
         const centerControlsHtml = isMobileMode ? `
             <div class="mobile-center-controls">
-                <button class="mobile-skip-btn mobile-rewind-btn" type="button" aria-label="Rewind 10 seconds">
-                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${rewind10Icon}"/></svg>
+                <button class="mobile-skip-btn mobile-prev-btn is-disabled" type="button" aria-label="Previous or restart">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${prevIcon}"/></svg>
                 </button>
                 <div class="center-play-overlay play-pause-btn" title="Play/Pause" role="button" aria-label="Play or pause" tabindex="0">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path class="play-pause-path" d="${pauseIcon}"/>
                     </svg>
                 </div>
-                <button class="mobile-skip-btn mobile-forward-btn" type="button" aria-label="Forward 10 seconds">
-                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${forward10Icon}"/></svg>
+                <button class="mobile-skip-btn mobile-next-btn${hasRecommendations ? '' : ' is-disabled'}" type="button" aria-label="Next video">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${nextIcon}"/></svg>
                 </button>
             </div>
         ` : `
@@ -1036,12 +1056,13 @@
 
         const bottomControlsRowHtml = isMobileMode ? (
             hasRecommendations ? `
-                <div class="mobile-more-handle" role="button" tabindex="0" aria-label="Drag up for more videos">
-                    <div class="mobile-more-grabber"></div>
-                    <div class="mobile-more-label">
-                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronUpIcon}"/></svg>
-                        <span>More videos</span>
-                    </div>
+                <div class="mobile-more-bar">
+                    <button class="mobile-more-pill" type="button" aria-label="More videos">
+                        <span class="mobile-more-pill-text">More videos</span>
+                        <span class="mobile-more-pill-thumb">
+                            ${moreVideosBtnThumb ? `<img src="${escapeHtml(moreVideosBtnThumb)}" alt="">` : ''}
+                        </span>
+                    </button>
                 </div>
             ` : ''
         ) : `
@@ -1065,23 +1086,22 @@
             </div>
         `;
 
-        const controls = document.createElement('div');
-        controls.className = 'custom-controls';
-        controls.innerHTML = `
-            ${topInfoHtml}
-            ${moreVideosCloseHtml}
-            <div class="toast-indicator"></div>
-            ${isMobileMode ? `
-                <div class="mobile-speed-pill" aria-hidden="true"><span>2x</span><span>»</span></div>
-                <div class="mobile-seek-feedback left" aria-hidden="true">
-                    <div class="mobile-seek-arrows">«</div>
-                    <div class="mobile-seek-label">10 seconds</div>
-                </div>
-                <div class="mobile-seek-feedback right" aria-hidden="true">
-                    <div class="mobile-seek-arrows">»</div>
-                    <div class="mobile-seek-label">10 seconds</div>
-                </div>
-            ` : ''}
+        const topRightGroupHtml = isMobileMode ? `
+            <div class="top-right-group">
+                ${hasCaptions ? `
+                <button class="icon-btn cc-btn" type="button" title="Subtitles/CC (c)" aria-label="Subtitles">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path class="cc-path" d="${ccOutlineIcon}"/>
+                    </svg>
+                </button>
+                ` : ''}
+                <button class="icon-btn settings-btn" type="button" title="Settings" aria-label="Settings" aria-expanded="false">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="${settingsOutlineIcon}"/>
+                    </svg>
+                </button>
+            </div>
+        ` : `
             <div class="top-right-group">
                 <div class="vol-group">
                     <button class="icon-btn mute-btn" type="button" title="Mute/Unmute" aria-label="Mute or unmute">
@@ -1089,18 +1109,17 @@
                             <path class="mute-path" d="${volIcon}"/>
                         </svg>
                     </button>
-                    ${!isMobileMode ? `
                     <div class="vol-slider-wrap">
                         <div class="volume-slider-bg">
                             <div class="volume-slider-fill"></div>
                             <div class="volume-slider-thumb"></div>
                         </div>
-                    </div>` : ''}
+                    </div>
                 </div>
                 ${hasCaptions ? `
                 <button class="icon-btn cc-btn" type="button" title="Subtitles/CC (c)" aria-label="Subtitles">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="${ccIcon}"/>
+                        <path class="cc-path" d="${ccIcon}"/>
                     </svg>
                 </button>
                 ` : ''}
@@ -1110,6 +1129,32 @@
                     </svg>
                 </button>
             </div>
+        `;
+
+        const controls = document.createElement('div');
+        controls.className = 'custom-controls';
+        controls.innerHTML = `
+            ${isMobileMode ? '<div class="mobile-controls-scrim"></div>' : ''}
+            ${topInfoHtml}
+            ${moreVideosCloseHtml}
+            <div class="toast-indicator"></div>
+            ${isMobileMode ? `
+                <div class="mobile-speed-pill" aria-hidden="true">
+                    <span class="mobile-speed-pill-text">2x</span>
+                    <svg class="mobile-speed-pill-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="${fastForwardIcon}"/>
+                    </svg>
+                </div>
+                <div class="mobile-seek-feedback left" aria-hidden="true">
+                    <div class="mobile-seek-arrows">«</div>
+                    <div class="mobile-seek-label">10 seconds</div>
+                </div>
+                <div class="mobile-seek-feedback right" aria-hidden="true">
+                    <div class="mobile-seek-arrows">»</div>
+                    <div class="mobile-seek-label">10 seconds</div>
+                </div>
+            ` : ''}
+            ${topRightGroupHtml}
 
             <div class="buffering-wrapper">
                 <div class="buffering-spinner"></div>
@@ -1145,6 +1190,13 @@
                     <span class="settings-value loop-value">Off</span>
                     <span class="settings-chevron"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg></span>
                 </button>
+                ${isMobileMode ? `
+                <button class="settings-row ambient-row" type="button">
+                    <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${ambientIcon}"/></svg></span>
+                    <span class="settings-label">Ambient mode</span>
+                    <span class="settings-value ambient-value">${initialAmbientEnabled ? 'On' : 'Off'}</span>
+                    <span class="settings-chevron"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg></span>
+                </button>` : ''}
                 ${!isMobileMode ? `
                 <button class="settings-row embed-row" type="button">
                     <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${codeIcon}"/></svg></span>
@@ -1256,13 +1308,13 @@
                 ${desktopRecsDrawerHtml}
                 <div class="controls-row-top">
                     <div class="time-chapter-group" style="display: flex; align-items: center; gap: 12px;">
-                        <div class="time-display-pill time-display" title="Toggle time remaining">0:00 / 0:00</div>
+                        <div class="time-display-pill time-display" title="Toggle time remaining">${isMobileMode ? '<span class="time-current">0:00</span><span class="time-total"> / 0:00</span>' : '0:00 / 0:00'}</div>
                         <div class="chapter-title" style="color: #fff; font-size: 14px; font-weight: 600; font-family: 'PokeTube Flex', Arial, sans-serif; text-shadow: 0 1px 3px rgba(0,0,0,0.8);"></div>
                     </div>
                     <div class="fs-group">
                         <button class="fs-circle-btn fs-btn" type="button" title="Fullscreen" aria-label="Fullscreen">
                             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                <path class="fs-path" d="${fullscreenIcon}"/>
+                                <path class="fs-path" d="${isMobileMode ? mobileFsEnterIcon : fullscreenIcon}"/>
                             </svg>
                         </button>
                     </div>
@@ -1281,6 +1333,7 @@
             ${mobileDescOverlayHtml}
         `;
 
+        if (ambientCanvas) wrapper.appendChild(ambientCanvas);
         wrapper.appendChild(audio);
         wrapper.appendChild(video);
         wrapper.appendChild(endOverlay);
@@ -1448,6 +1501,7 @@
 
             const subValEl = controls.querySelector('.subtitles-value');
             const ccBtnEl = controls.querySelector('.cc-btn');
+            const ccPathEl = controls.querySelector('.cc-path');
             const subItems = controls.querySelectorAll('.subtitle-list-item');
 
             subItems.forEach(item => {
@@ -1458,10 +1512,12 @@
             if (idx >= 0 && invMeta.captions[idx]) {
                 if (subValEl) subValEl.innerText = invMeta.captions[idx].label;
                 if (ccBtnEl) ccBtnEl.classList.add('is-active');
+                if (isMobileMode && ccPathEl) ccPathEl.setAttribute('d', ccIcon);
                 if (!silent) showToast(`Subtitles: ${invMeta.captions[idx].label}`, 1800);
             } else {
                 if (subValEl) subValEl.innerText = 'Off';
                 if (ccBtnEl) ccBtnEl.classList.remove('is-active');
+                if (isMobileMode && ccPathEl) ccPathEl.setAttribute('d', ccOutlineIcon);
                 if (!silent) showToast('Subtitles: Off', 1800);
             }
         }
@@ -1481,18 +1537,16 @@
         const controlsRowBottom = controls.querySelector('.controls-row-bottom');
         const moreVideosCloseBtn = controls.querySelector('.more-videos-close-btn');
         const mobileCenterControls = controls.querySelector('.mobile-center-controls');
-        const mobileRewindBtn = controls.querySelector('.mobile-rewind-btn');
-        const mobileForwardBtn = controls.querySelector('.mobile-forward-btn');
+        const mobilePrevBtn = controls.querySelector('.mobile-prev-btn');
+        const mobileNextBtn = controls.querySelector('.mobile-next-btn');
         const scrubPreviewPill = controls.querySelector('.scrub-preview-pill');
         const mobileSpeedPill = controls.querySelector('.mobile-speed-pill');
         const seekFeedbackLeft = controls.querySelector('.mobile-seek-feedback.left');
         const seekFeedbackRight = controls.querySelector('.mobile-seek-feedback.right');
 
-        const mobileMoreHandle = controls.querySelector('.mobile-more-handle');
+        const mobileMorePill = controls.querySelector('.mobile-more-pill');
         const mobileMoreBackdrop = controls.querySelector('.mobile-more-backdrop');
         const mobileMoreSheet = controls.querySelector('.mobile-more-sheet');
-        const mobileMoreSheetHeader = controls.querySelector('.mobile-more-sheet-header');
-        const mobileMoreSheetClose = controls.querySelector('.mobile-more-sheet-close');
 
         const mobileDescOverlay = controls.querySelector('.mobile-desc-overlay');
         const mobileDescBackdrop = controls.querySelector('.mobile-desc-backdrop');
@@ -1517,6 +1571,8 @@
         const progressFill = controls.querySelector('.progress-fill');
         const progressThumb = controls.querySelector('.progress-thumb');
         const timeDisplay = controls.querySelector('.time-display');
+        const timeCurrentEl = controls.querySelector('.time-current');
+        const timeTotalEl = controls.querySelector('.time-total');
         const bufferingWrapper = controls.querySelector('.buffering-wrapper');
         const moreVideosDrawer = controls.querySelector('.more-videos-drawer');
         const toastEl = controls.querySelector('.toast-indicator');
@@ -1549,6 +1605,9 @@
         const loopRow = controls.querySelector('.loop-row');
         const loopValue = controls.querySelector('.loop-value');
 
+        const ambientRow = controls.querySelector('.ambient-row');
+        const ambientValueEl = controls.querySelector('.ambient-value');
+
         const embedPanel = controls.querySelector('.embed-popup-container');
         const embedRow = controls.querySelector('.embed-row');
         const embedWidth = controls.querySelector('.embed-width');
@@ -1568,6 +1627,258 @@
         const endFsBtn = endOverlay.querySelector('.mobile-end-fs-btn');
         const linkBtn = controls.querySelector('.link-btn');
         const moreVideosBtn = controls.querySelector('.more-videos-pill');
+
+        const ambientController = (function createAmbientController() {
+            if (!isMobileMode || !ambientCanvas) {
+                return {
+                    toggle() {},
+                    apply() {},
+                    pause() {},
+                    start() {},
+                    sync() {},
+                    drawOnce() {},
+                    hide() {}
+                };
+            }
+
+            const ambientConfig = {
+                internalWidth: 64,
+                internalHeight: 36,
+                interval: 50
+            };
+
+            ambientCanvas.width = ambientConfig.internalWidth;
+            ambientCanvas.height = ambientConfig.internalHeight;
+
+            const ambientCtx = ambientCanvas.getContext('2d', {
+                alpha: false,
+                desynchronized: true,
+                willReadFrequently: false
+            });
+
+            if (ambientCtx) {
+                ambientCtx.fillStyle = '#000000';
+                ambientCtx.fillRect(0, 0, ambientConfig.internalWidth, ambientConfig.internalHeight);
+                ambientCtx.globalAlpha = 0.4;
+            }
+
+            const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+            const prefersReducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            let ambientEnabled = initialAmbientEnabled;
+            let isVisible = true;
+            let running = false;
+            let rafId = 0;
+            let rvfcId = 0;
+            let lastDrawTime = 0;
+            let ambientSyncInterval = 0;
+            let frameAlphaSettled = false;
+
+            const canRun = () =>
+                ambientEnabled &&
+                !prefersReducedMotion &&
+                isVisible &&
+                !document.hidden &&
+                !video.paused &&
+                !video.ended &&
+                video.readyState >= 2 &&
+                video.style.display !== 'none';
+
+            function clearCanvas() {
+                if (!ambientCtx) return;
+                const prevAlpha = ambientCtx.globalAlpha;
+                ambientCtx.globalAlpha = 1;
+                ambientCtx.fillStyle = '#000000';
+                ambientCtx.fillRect(0, 0, ambientConfig.internalWidth, ambientConfig.internalHeight);
+                ambientCtx.globalAlpha = prevAlpha;
+            }
+
+            function drawFrame(overrideAlpha) {
+                if (!ambientCtx || !ambientEnabled || video.readyState < 2 || video.style.display === 'none') return;
+                const prevAlpha = ambientCtx.globalAlpha;
+                if (typeof overrideAlpha === 'number') {
+                    ambientCtx.globalAlpha = overrideAlpha;
+                }
+                try {
+                    ambientCtx.drawImage(video, 0, 0, ambientConfig.internalWidth, ambientConfig.internalHeight);
+                } catch (err) {}
+                if (typeof overrideAlpha === 'number') {
+                    ambientCtx.globalAlpha = prevAlpha;
+                }
+            }
+
+            function drawPause() {
+                running = false;
+                if (hasRVFC && rvfcId) {
+                    try { video.cancelVideoFrameCallback(rvfcId); } catch (err) {}
+                    rvfcId = 0;
+                }
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = 0;
+                }
+            }
+
+            function loop(now) {
+                if (!running || !canRun()) {
+                    running = false;
+                    return;
+                }
+                const ts = typeof now === 'number' ? now : performance.now();
+                if (ts - lastDrawTime >= ambientConfig.interval) {
+                    lastDrawTime = ts;
+                    drawFrame();
+                }
+                if (hasRVFC) {
+                    rvfcId = video.requestVideoFrameCallback(loop);
+                } else {
+                    rafId = requestAnimationFrame(loop);
+                }
+            }
+
+            function drawStart() {
+                if (!ambientCtx || running || !canRun()) return;
+                running = true;
+                drawFrame();
+                lastDrawTime = performance.now();
+                if (hasRVFC) {
+                    if (rvfcId) {
+                        try { video.cancelVideoFrameCallback(rvfcId); } catch (err) {}
+                    }
+                    rvfcId = video.requestVideoFrameCallback(loop);
+                } else {
+                    if (rafId) cancelAnimationFrame(rafId);
+                    rafId = requestAnimationFrame(loop);
+                }
+            }
+
+            function updateDimensions() {
+                if (!video.videoWidth || !video.videoHeight) return;
+                const ratio = video.videoWidth / video.videoHeight;
+                if (!Number.isFinite(ratio) || ratio <= 0) return;
+                const nextH = Math.max(16, Math.min(128, Math.round(ambientConfig.internalWidth / ratio)));
+                if (nextH !== ambientConfig.internalHeight) {
+                    ambientConfig.internalHeight = nextH;
+                    ambientCanvas.height = nextH;
+                    clearCanvas();
+                }
+                if (ambientCtx) {
+                    ambientCtx.globalAlpha = 0.15;
+                    frameAlphaSettled = true;
+                }
+                if (ambientEnabled && video.readyState >= 2) {
+                    drawFrame(0.65);
+                }
+            }
+
+            function applyState() {
+                if (ambientValueEl) {
+                    ambientValueEl.innerText = ambientEnabled ? 'On' : 'Off';
+                }
+                if (ambientEnabled && video.style.display !== 'none') {
+                    ambientCanvas.style.display = 'block';
+                    if (video.readyState >= 2) {
+                        drawFrame(frameAlphaSettled ? 0.6 : 0.85);
+                    }
+                    drawStart();
+                } else {
+                    ambientCanvas.style.display = 'none';
+                    drawPause();
+                    clearCanvas();
+                }
+            }
+
+            function syncFromStorage() {
+                const stored = readAmbientPref();
+                if (stored !== ambientEnabled) {
+                    ambientEnabled = stored;
+                    applyState();
+                }
+            }
+
+            function watchdog() {
+                if (canRun() && (!running || performance.now() - lastDrawTime > 500)) {
+                    running = false;
+                    drawStart();
+                }
+            }
+
+            let observer = null;
+            if ('IntersectionObserver' in window) {
+                observer = new IntersectionObserver((entries) => {
+                    isVisible = Boolean(entries[0] && entries[0].isIntersecting);
+                    if (isVisible && canRun()) {
+                        drawStart();
+                    } else {
+                        drawPause();
+                    }
+                }, { threshold: 0 });
+                observer.observe(video);
+            }
+
+            video.addEventListener('loadedmetadata', updateDimensions, { passive: true });
+            video.addEventListener('loadeddata', () => {
+                if (ambientEnabled) drawFrame(0.85);
+            }, { passive: true });
+            video.addEventListener('play', drawStart, { passive: true });
+            video.addEventListener('playing', () => {
+                if (ambientEnabled) {
+                    drawFrame(0.5);
+                    drawStart();
+                }
+            }, { passive: true });
+            video.addEventListener('pause', drawPause, { passive: true });
+            video.addEventListener('ended', drawPause, { passive: true });
+            video.addEventListener('seeked', () => {
+                if (ambientEnabled) {
+                    drawFrame(0.85);
+                    drawStart();
+                }
+            }, { passive: true });
+            video.addEventListener('timeupdate', watchdog, { passive: true });
+
+            const onVisibility = () => {
+                if (document.hidden) {
+                    drawPause();
+                } else {
+                    syncFromStorage();
+                    requestAnimationFrame(() => drawStart());
+                }
+            };
+            document.addEventListener('visibilitychange', onVisibility, { passive: true });
+            window.addEventListener('storage', syncFromStorage);
+            ambientSyncInterval = setInterval(syncFromStorage, 1500);
+
+            const cleanup = () => {
+                drawPause();
+                clearInterval(ambientSyncInterval);
+                if (observer) observer.disconnect();
+                document.removeEventListener('visibilitychange', onVisibility);
+                window.removeEventListener('storage', syncFromStorage);
+            };
+            window.addEventListener('pagehide', cleanup);
+
+            applyState();
+
+            return {
+                toggle() {
+                    ambientEnabled = !ambientEnabled;
+                    writeAmbientPref(ambientEnabled);
+                    applyState();
+                },
+                apply: applyState,
+                pause: drawPause,
+                start: drawStart,
+                sync: syncFromStorage,
+                drawOnce() {
+                    if (ambientEnabled) drawFrame(0.85);
+                },
+                hide() {
+                    ambientCanvas.style.display = 'none';
+                    drawPause();
+                    clearCanvas();
+                }
+            };
+        })();
 
         let toastTimeout = null;
         function showToast(msg, duration = 3000) {
@@ -1629,7 +1940,11 @@
             wrapper.classList.toggle('is-fullscreen', fs);
             wrapper.classList.toggle('is-pseudo-fullscreen', isPseudoFullscreen);
             if (fsPathEl) {
-                fsPathEl.setAttribute('d', fs ? fullscreenExitIcon : fullscreenIcon);
+                if (isMobileMode) {
+                    fsPathEl.setAttribute('d', fs ? mobileFsExitIcon : mobileFsEnterIcon);
+                } else {
+                    fsPathEl.setAttribute('d', fs ? fullscreenExitIcon : fullscreenIcon);
+                }
             }
             if (!fs && isMobileMode) {
                 setMobileDescOpen(false);
@@ -1640,6 +1955,7 @@
                     }
                 } catch (e) {}
             } else if (fs && isMobileMode) {
+                ambientController.apply();
                 try {
                     if (screen.orientation && typeof screen.orientation.lock === 'function') {
                         const isPortraitVideo = video.videoHeight > video.videoWidth && video.videoWidth > 0;
@@ -1849,12 +2165,7 @@
                 setHandler('nexttrack', () => {
                     const nextRec = invMeta.recommendations[0];
                     if (nextRec && nextRec.videoId) {
-                        navigateToVideo(nextRec.videoId);
-                        if (isMobileMode) {
-                            try { window.top.location.href = '/watch?v=' + encodeURIComponent(nextRec.videoId); } catch (e) {
-                                window.location.href = '/watch?v=' + encodeURIComponent(nextRec.videoId);
-                            }
-                        }
+                        navigateToVideo(nextRec.videoId, isMobileMode);
                     }
                 });
             }
@@ -2182,6 +2493,7 @@
             closeAllPanels();
             setBuffering(false);
             pauseMedia();
+            ambientController.hide();
             video.removeAttribute('poster');
             video.style.display = 'none';
             audio.style.display = 'none';
@@ -2232,6 +2544,7 @@
                     playerLink.style.display = 'none';
                     if (logoLink) logoLink.style.display = 'none';
                     if (posterSrc && !isMobileMode) video.poster = posterSrc;
+                    ambientController.apply();
 
                     isIntendedToPlay = true;
                     updatePlayPauseUI();
@@ -2315,12 +2628,21 @@
                     lastWidth = newWidth;
                 }
 
-                const newText = showRemainingTime
-                    ? `-${formatTime(duration - current)} / ${formatTime(duration)}`
-                    : `${formatTime(current)} / ${formatTime(duration)}`;
+                if (mobilePrevBtn) {
+                    mobilePrevBtn.classList.toggle('is-disabled', current < 3);
+                }
+
+                const leftPart = showRemainingTime ? `-${formatTime(duration - current)}` : formatTime(current);
+                const rightPart = formatTime(duration);
+                const newText = `${leftPart} / ${rightPart}`;
 
                 if (lastText !== newText) {
-                    timeDisplay.innerText = newText;
+                    if (isMobileMode && timeCurrentEl && timeTotalEl) {
+                        timeCurrentEl.textContent = leftPart;
+                        timeTotalEl.textContent = ` / ${rightPart}`;
+                    } else {
+                        timeDisplay.innerText = newText;
+                    }
                     lastText = newText;
                 }
                 isRafPending = false;
@@ -2493,6 +2815,7 @@
                     showToast(`Switched to ${activeQualityObj.label}`, 2000);
                     video.style.opacity = '1';
                 }
+                ambientController.drawOnce();
             }
         }
 
@@ -2861,19 +3184,24 @@
             }
         });
 
-        if (mobileRewindBtn) {
-            mobileRewindBtn.addEventListener('click', (evt) => {
+        if (mobilePrevBtn) {
+            mobilePrevBtn.addEventListener('click', (evt) => {
                 evt.stopPropagation();
-                seekBy(-10);
-                triggerSeekFeedback('left', 10);
+                if (getCurrentTime() < 3) return;
+                setCurrentTime(0);
+                updateTime();
+                showControls();
             });
         }
 
-        if (mobileForwardBtn) {
-            mobileForwardBtn.addEventListener('click', (evt) => {
+        if (mobileNextBtn) {
+            mobileNextBtn.addEventListener('click', (evt) => {
                 evt.stopPropagation();
-                seekBy(10);
-                triggerSeekFeedback('right', 10);
+                if (!hasRecommendations) return;
+                const nextRec = invMeta.recommendations[0];
+                if (nextRec && nextRec.videoId) {
+                    navigateToVideo(nextRec.videoId, true);
+                }
             });
         }
 
@@ -2897,17 +3225,19 @@
             });
         }
 
-        muteBtn.addEventListener('click', (event) => {
-            event.stopPropagation();
-            closeAllPanels();
-            if (!isMobileMode) setVolumeOpen(true);
-            if (getPrimaryMedia().muted || lastVolume === 0) {
-                setMediaVolume(lastVolume > 0 ? lastVolume : 1);
-            } else {
-                setMediaVolume(0);
-            }
-            showControls();
-        });
+        if (muteBtn) {
+            muteBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                closeAllPanels();
+                if (!isMobileMode) setVolumeOpen(true);
+                if (getPrimaryMedia().muted || lastVolume === 0) {
+                    setMediaVolume(lastVolume > 0 ? lastVolume : 1);
+                } else {
+                    setMediaVolume(0);
+                }
+                showControls();
+            });
+        }
 
         timeDisplay.addEventListener('click', (event) => {
             event.stopPropagation();
@@ -3172,6 +3502,14 @@
             showControls(true);
         });
 
+        if (ambientRow) {
+            ambientRow.addEventListener('click', (event) => {
+                event.stopPropagation();
+                ambientController.toggle();
+                showControls(true);
+            });
+        }
+
         if (embedPanel && embedRow) {
             embedWidth.addEventListener('input', updateEmbedCode);
             embedHeight.addEventListener('input', updateEmbedCode);
@@ -3260,6 +3598,14 @@
                     evt.stopPropagation();
                     if (!isInFullscreen()) return;
                     setMobileDescOpen(true);
+                });
+                topVideoInfo.addEventListener('keydown', (evt) => {
+                    if (evt.key === 'Enter' || evt.key === ' ') {
+                        evt.preventDefault();
+                        evt.stopPropagation();
+                        if (!isInFullscreen()) return;
+                        setMobileDescOpen(true);
+                    }
                 });
             }
 
@@ -3366,53 +3712,45 @@
                     });
                 }
 
-                if (mobileMoreSheetClose) {
-                    mobileMoreSheetClose.addEventListener('click', (evt) => {
-                        evt.stopPropagation();
-                        setMoreVideosOpen(false);
-                        showControls();
-                    });
-                }
+                if (mobileMorePill) {
+                    let pDragging = false;
+                    let pStartY = 0;
+                    let pMoved = false;
+                    let pDeltaY = 0;
+                    let sheetHeight = 220;
 
-                if (mobileMoreHandle) {
-                    let hDragging = false;
-                    let hStartY = 0;
-                    let hMoved = false;
-                    let hDeltaY = 0;
-                    let sheetHeight = 260;
-
-                    mobileMoreHandle.addEventListener('pointerdown', (evt) => {
+                    mobileMorePill.addEventListener('pointerdown', (evt) => {
                         if (!isInFullscreen()) return;
                         evt.stopPropagation();
-                        hDragging = true;
-                        hStartY = evt.clientY;
-                        hMoved = false;
-                        hDeltaY = 0;
-                        sheetHeight = mobileMoreSheet.offsetHeight || 260;
+                        pDragging = true;
+                        pStartY = evt.clientY;
+                        pMoved = false;
+                        pDeltaY = 0;
+                        sheetHeight = mobileMoreSheet.offsetHeight || 220;
                         clearTimeout(hideTimeout);
-                        try { mobileMoreHandle.setPointerCapture(evt.pointerId); } catch (e) {}
+                        try { mobileMorePill.setPointerCapture(evt.pointerId); } catch (e) {}
                     });
 
-                    mobileMoreHandle.addEventListener('pointermove', (evt) => {
-                        if (!hDragging) return;
+                    mobileMorePill.addEventListener('pointermove', (evt) => {
+                        if (!pDragging) return;
                         evt.stopPropagation();
-                        hDeltaY = evt.clientY - hStartY;
-                        if (Math.abs(hDeltaY) > 6) hMoved = true;
-                        if (hDeltaY < 0) {
+                        pDeltaY = evt.clientY - pStartY;
+                        if (Math.abs(pDeltaY) > 6) pMoved = true;
+                        if (pDeltaY < 0) {
                             mobileMoreSheet.classList.add('is-dragging');
-                            const offset = Math.max(0, sheetHeight + hDeltaY);
+                            const offset = Math.max(0, sheetHeight + pDeltaY);
                             mobileMoreSheet.style.transform = `translateY(${offset}px)`;
                         }
                     });
 
-                    const endHandleDrag = (evt) => {
-                        if (!hDragging) return;
+                    const endPillDrag = (evt) => {
+                        if (!pDragging) return;
                         evt.stopPropagation();
-                        hDragging = false;
+                        pDragging = false;
                         mobileMoreSheet.classList.remove('is-dragging');
-                        try { mobileMoreHandle.releasePointerCapture(evt.pointerId); } catch (e) {}
+                        try { mobileMorePill.releasePointerCapture(evt.pointerId); } catch (e) {}
 
-                        if (!hMoved || hDeltaY < -45) {
+                        if (!pMoved || pDeltaY < -40) {
                             setMoreVideosOpen(true);
                         } else {
                             setMoreVideosOpen(false);
@@ -3421,51 +3759,72 @@
                         lastDragEndTime = Date.now();
                     };
 
-                    mobileMoreHandle.addEventListener('pointerup', endHandleDrag);
-                    mobileMoreHandle.addEventListener('pointercancel', endHandleDrag);
+                    mobileMorePill.addEventListener('pointerup', endPillDrag);
+                    mobileMorePill.addEventListener('pointercancel', endPillDrag);
                 }
 
-                if (mobileMoreSheetHeader) {
-                    let sDragging = false;
-                    let sStartY = 0;
-                    let sDeltaY = 0;
+                let sTracking = false;
+                let sDragging = false;
+                let sPointerId = null;
+                let sStartX = 0;
+                let sStartY = 0;
+                let sDeltaY = 0;
 
-                    mobileMoreSheetHeader.addEventListener('pointerdown', (evt) => {
-                        if (evt.target.closest('.mobile-more-sheet-close')) return;
-                        evt.stopPropagation();
-                        sDragging = true;
-                        sStartY = evt.clientY;
-                        sDeltaY = 0;
-                        mobileMoreSheet.classList.add('is-dragging');
-                        try { mobileMoreSheetHeader.setPointerCapture(evt.pointerId); } catch (e) {}
-                    });
+                mobileMoreSheet.addEventListener('pointerdown', (evt) => {
+                    if (!isMoreVideosOpen) return;
+                    sTracking = true;
+                    sDragging = false;
+                    sPointerId = evt.pointerId;
+                    sStartX = evt.clientX;
+                    sStartY = evt.clientY;
+                    sDeltaY = 0;
+                });
 
-                    mobileMoreSheetHeader.addEventListener('pointermove', (evt) => {
-                        if (!sDragging) return;
-                        evt.stopPropagation();
-                        sDeltaY = Math.max(0, evt.clientY - sStartY);
-                        mobileMoreSheet.style.transform = `translateY(${sDeltaY}px)`;
-                    });
-
-                    const endSheetDrag = (evt) => {
-                        if (!sDragging) return;
-                        evt.stopPropagation();
-                        sDragging = false;
-                        mobileMoreSheet.classList.remove('is-dragging');
-                        try { mobileMoreSheetHeader.releasePointerCapture(evt.pointerId); } catch (e) {}
-
-                        if (sDeltaY > 55) {
-                            setMoreVideosOpen(false);
-                            showControls();
-                        } else {
-                            mobileMoreSheet.style.transform = '';
+                mobileMoreSheet.addEventListener('pointermove', (evt) => {
+                    if (!sTracking || evt.pointerId !== sPointerId) return;
+                    const dx = evt.clientX - sStartX;
+                    const dy = evt.clientY - sStartY;
+                    if (!sDragging) {
+                        if (Math.abs(dx) > 10 && Math.abs(dx) >= Math.abs(dy)) {
+                            sTracking = false;
+                            return;
                         }
-                        lastDragEndTime = Date.now();
-                    };
+                        if (dy > 12 && dy > Math.abs(dx) * 1.25) {
+                            sDragging = true;
+                            mobileMoreSheet.classList.add('is-dragging');
+                            try { mobileMoreSheet.setPointerCapture(evt.pointerId); } catch (e) {}
+                        }
+                    }
+                    if (sDragging) {
+                        evt.stopPropagation();
+                        sDeltaY = Math.max(0, dy);
+                        mobileMoreSheet.style.transform = `translateY(${sDeltaY}px)`;
+                    }
+                });
 
-                    mobileMoreSheetHeader.addEventListener('pointerup', endSheetDrag);
-                    mobileMoreSheetHeader.addEventListener('pointercancel', endSheetDrag);
-                }
+                const endSheetDrag = (evt) => {
+                    if (!sTracking && !sDragging) return;
+                    if (sPointerId !== null && evt.pointerId !== sPointerId) return;
+                    const wasDragging = sDragging;
+                    sTracking = false;
+                    sDragging = false;
+                    sPointerId = null;
+                    if (!wasDragging) return;
+                    evt.stopPropagation();
+                    mobileMoreSheet.classList.remove('is-dragging');
+                    try { mobileMoreSheet.releasePointerCapture(evt.pointerId); } catch (e) {}
+
+                    if (sDeltaY > 50) {
+                        setMoreVideosOpen(false);
+                        showControls();
+                    } else {
+                        mobileMoreSheet.style.transform = '';
+                    }
+                    lastDragEndTime = Date.now();
+                };
+
+                mobileMoreSheet.addEventListener('pointerup', endSheetDrag);
+                mobileMoreSheet.addEventListener('pointercancel', endSheetDrag);
             }
 
             let gActive = false;
@@ -3476,7 +3835,7 @@
             let gMoved = false;
             let gType = null;
             let gHoldTimer = null;
-            let gSheetHeight = 260;
+            let gSheetHeight = 220;
 
             let lastTapTime = 0;
             let lastTapZone = '';
@@ -3511,7 +3870,7 @@
                 gLastDy = 0;
                 gMoved = false;
                 gType = null;
-                gSheetHeight = mobileMoreSheet ? (mobileMoreSheet.offsetHeight || 260) : 260;
+                gSheetHeight = mobileMoreSheet ? (mobileMoreSheet.offsetHeight || 220) : 220;
 
                 clearTimeout(gHoldTimer);
                 gHoldTimer = setTimeout(() => {
