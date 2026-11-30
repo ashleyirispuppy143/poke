@@ -1,19 +1,45 @@
-<% 
+<%
     const isShowHow = typeof showHow !== 'undefined' && (showHow === true || showHow === 'true');
     const isAudioType = typeof type !== 'undefined' && type === 'audio';
+    const isMobileType = typeof type !== 'undefined' && type === 'mobile';
+
+    function formatCompact(num) {
+        if (num === null || num === undefined || isNaN(Number(num))) return '0';
+        const n = Number(num);
+        if (n >= 1e9) return n >= 1e10 ? Math.floor(n / 1e9) + 'B' : (Math.floor(n / 1e8) / 10).toString().replace(/\.0$/, '') + 'B';
+        if (n >= 1e6) return n >= 1e7 ? Math.floor(n / 1e6) + 'M' : (Math.floor(n / 1e5) / 10).toString().replace(/\.0$/, '') + 'M';
+        if (n >= 1e3) return n >= 1e4 ? Math.floor(n / 1e3) + 'K' : (Math.floor(n / 1e2) / 10).toString().replace(/\.0$/, '') + 'K';
+        return String(Math.floor(n));
+    }
 
     function formatCount(num) {
         if (num === null || num === undefined) return '0';
         return new Intl.NumberFormat('en-US', { notation: 'compact', compactDisplay: 'short' }).format(num);
     }
 
-    function formatLength(s) {
+    function formatLength(s, padMinutes) {
         if (!s || isNaN(s)) return '';
         const h = Math.floor(s / 3600);
         const m = Math.floor((s % 3600) / 60);
         const sec = Math.floor(s % 60);
         if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
-        return m + ':' + String(sec).padStart(2, '0');
+        return (padMinutes ? String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
+    }
+
+    function formatRecViews(rec) {
+        if (!rec) return '';
+        if (rec.viewCount !== undefined && rec.viewCount !== null && !isNaN(Number(rec.viewCount))) {
+            return formatCompact(Number(rec.viewCount));
+        }
+        if (rec.viewCountText) {
+            const cleaned = String(rec.viewCountText).replace(/\s*views?$/i, '').trim();
+            if (/^[\d,.\s]+$/.test(cleaned)) {
+                const parsed = parseInt(cleaned.replace(/[^\d]/g, ''), 10);
+                if (!isNaN(parsed)) return formatCompact(parsed);
+            }
+            return cleaned;
+        }
+        return '';
     }
 
     function safeJson(val) {
@@ -51,6 +77,20 @@
     const videoTitle = hasInvvid && invvid.title ? invvid.title : '';
     const channelName = hasInvvid && invvid.author ? invvid.author : '';
     const channelUrl = hasInvvid && invvid.authorId ? '/channel?id=' + invvid.authorId : (hasInvvid && invvid.authorUrl ? invvid.authorUrl : '#');
+    const authorVerified = Boolean(hasInvvid && invvid.authorVerified);
+
+    const videoViewCount = (hasInvvid && invvid.viewCount !== undefined && invvid.viewCount !== null)
+        ? Number(invvid.viewCount)
+        : ((typeof engagement !== 'undefined' && engagement !== null && engagement.viewCount !== undefined && engagement.viewCount !== null) ? Number(engagement.viewCount) : null);
+
+    const videoLikeCount = (hasInvvid && invvid.likeCount !== undefined && invvid.likeCount !== null)
+        ? Number(invvid.likeCount)
+        : ((typeof engagement !== 'undefined' && engagement !== null && engagement.likes !== undefined && engagement.likes !== null) ? Number(engagement.likes) : null);
+
+    const videoPublished = (hasInvvid && invvid.published !== undefined && invvid.published !== null) ? Number(invvid.published) : null;
+    const videoPublishedText = (hasInvvid && invvid.publishedText) ? String(invvid.publishedText) : '';
+    const videoDescriptionHtml = (hasInvvid && invvid.descriptionHtml) ? String(invvid.descriptionHtml) : '';
+    const videoDescription = (hasInvvid && invvid.description) ? String(invvid.description) : '';
 
     let rawAvatarUrl = '';
     if (hasInvvid && Array.isArray(invvid.authorThumbnails) && invvid.authorThumbnails.length > 0) {
@@ -83,7 +123,12 @@
         title: r.title || '',
         author: r.author || '',
         publishedText: r.publishedText || '',
-        lengthText: formatLength(r.lengthSeconds),
+        lengthSeconds: Number(r.lengthSeconds) || 0,
+        lengthText: formatLength(r.lengthSeconds, false),
+        lengthTextPadded: formatLength(r.lengthSeconds, true),
+        viewCount: (r.viewCount !== undefined && r.viewCount !== null) ? Number(r.viewCount) : null,
+        viewCountText: r.viewCountText || '',
+        shortViewCount: formatRecViews(r),
         thumb: getRecThumbUrl(r)
     }));
 
@@ -160,9 +205,11 @@
     const rToken = Math.random().toString(36).substring(2, 15);
 
     const embedConfig = {
-        mode: isShowHow ? 'showhow' : (isAudioType ? 'audio' : 'video'),
+        mode: isShowHow ? 'showhow' : (isAudioType ? 'audio' : (isMobileType ? 'mobile' : 'video')),
+        isMobile: isMobileType,
         v: v,
         actualHost: actualHost,
+        proxyBase: proxyBase,
         encodedVidUrl: encodedVidUrl,
         obfPath: pathArr,
         rToken: rToken,
@@ -171,7 +218,14 @@
             title: videoTitle,
             author: channelName,
             authorUrl: channelUrl,
+            authorVerified: authorVerified,
             avatar: proxiedAvatarUrl,
+            viewCount: videoViewCount,
+            likeCount: videoLikeCount,
+            published: videoPublished,
+            publishedText: videoPublishedText,
+            descriptionHtml: videoDescriptionHtml,
+            description: videoDescription,
             firstRecThumb: firstRecThumb,
             recommendations: clientRecs,
             captions: clientCaptions,
@@ -180,7 +234,11 @@
     };
 %><!DOCTYPE html><html lang="en"><head>
     <meta charset="UTF-8">
+    <% if (isMobileType) { %>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <% } else { %>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <% } %>
     <title><%= videoTitle ? videoTitle : v %><%= isShowHow ? ' - Embed Guide' : '' %></title>
     <style>
         @font-face {
@@ -204,6 +262,12 @@
         body.mode-video {
             background-color: #000;
             overflow: hidden;
+        }
+
+        body.mode-mobile {
+            overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
         }
 
         body.mode-audio {
@@ -347,6 +411,15 @@
             overflow: hidden;
         }
 
+        .video-wrapper.is-pseudo-fullscreen {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            z-index: 9999;
+        }
+
         .player-link {
             position: relative;
             display: block;
@@ -356,6 +429,14 @@
             overflow: hidden;
             background-color: #000;
             z-index: 10;
+        }
+
+        body.mode-mobile .player-link {
+            display: none;
+        }
+
+        body.mode-mobile.mobile-show-poster .player-link {
+            display: block;
         }
 
         .player-image {
@@ -633,6 +714,10 @@
         .icon-btn svg {
             width: 27px;
             height: 27px;
+        }
+
+        .icon-btn.is-active {
+            color: #ffabcc;
         }
 
         .vol-group {
@@ -1031,7 +1116,7 @@
             transform: translate(-50%, -50%);
             opacity: 0;
             pointer-events: none;
-            transition: opacity 0.1s ease;
+            transition: opacity 0.1s ease, transform 0.12s ease;
             box-shadow: 0 1px 5px rgba(0,0,0,0.5);
             will-change: left, opacity;
         }
@@ -1183,6 +1268,7 @@
             width: 100%;
             box-sizing: border-box;
             flex-shrink: 0;
+            touch-action: none;
         }
 
         .settings-grabber-area:active,
@@ -1360,6 +1446,7 @@
             padding: 6px 0;
             scrollbar-width: thin;
             scrollbar-color: rgba(255, 255, 255, 0.35) transparent;
+            -webkit-overflow-scrolling: touch;
         }
 
         .subtitle-list-item,
@@ -1886,6 +1973,967 @@
             transform: scale(1.05);
         }
 
+
+        body.mode-mobile .custom-controls {
+            transition: none;
+        }
+
+        body.mode-mobile .custom-controls .top-video-info,
+        body.mode-mobile .custom-controls .top-right-group,
+        body.mode-mobile .custom-controls .mobile-center-controls,
+        body.mode-mobile .custom-controls .bottom-area {
+            transition: opacity 0.22s ease;
+        }
+
+        body.mode-mobile .custom-controls.is-controls-hidden .top-video-info,
+        body.mode-mobile .custom-controls.is-controls-hidden .top-right-group,
+        body.mode-mobile .custom-controls.is-controls-hidden .mobile-center-controls,
+        body.mode-mobile .custom-controls.is-controls-hidden .bottom-area {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        body.mode-mobile .custom-controls.is-controls-hidden .top-video-info *,
+        body.mode-mobile .custom-controls.is-controls-hidden .top-right-group *,
+        body.mode-mobile .custom-controls.is-controls-hidden .mobile-center-controls *,
+        body.mode-mobile .custom-controls.is-controls-hidden .bottom-area * {
+            pointer-events: none !important;
+        }
+
+        body.mode-mobile .custom-controls.is-mobile-more-open .top-video-info,
+        body.mode-mobile .custom-controls.is-mobile-more-open .top-right-group,
+        body.mode-mobile .custom-controls.is-mobile-more-open .mobile-center-controls,
+        body.mode-mobile .custom-controls.is-mobile-more-open .bottom-area {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        body.mode-mobile .custom-controls.is-mobile-desc-open .top-video-info,
+        body.mode-mobile .custom-controls.is-mobile-desc-open .top-right-group,
+        body.mode-mobile .custom-controls.is-mobile-desc-open .mobile-center-controls,
+        body.mode-mobile .custom-controls.is-mobile-desc-open .bottom-area {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+
+        body.mode-mobile .top-video-info {
+            display: none;
+            padding: max(14px, env(safe-area-inset-top)) max(148px, calc(136px + env(safe-area-inset-right))) 24px max(18px, env(safe-area-inset-left));
+        }
+
+        body.mode-mobile .video-wrapper.is-fullscreen .top-video-info {
+            display: flex;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        body.mode-mobile .top-video-info.is-mobile-desc-trigger .top-video-meta {
+            max-width: 100%;
+            gap: 3px;
+        }
+
+        body.mode-mobile .top-title-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        body.mode-mobile .top-title-chevron {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            color: rgba(255, 255, 255, 0.85);
+            filter: drop-shadow(0 1px 3px rgba(0,0,0,0.7));
+        }
+
+        body.mode-mobile .top-video-title:hover {
+            text-decoration: none;
+        }
+
+        body.mode-mobile .top-right-group {
+            top: max(10px, env(safe-area-inset-top));
+            right: max(10px, env(safe-area-inset-right));
+            gap: 8px;
+        }
+
+        body.mode-mobile .icon-btn,
+        body.mode-mobile .vol-group {
+            width: 42px;
+            height: 42px;
+            background: rgba(15, 15, 15, 0.56);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+        }
+
+        body.mode-mobile .icon-btn svg {
+            width: 23px;
+            height: 23px;
+        }
+
+        body.mode-mobile .vol-slider-wrap {
+            display: none !important;
+        }
+
+        .mobile-center-controls {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(22px, 8vw, 56px);
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        .mobile-center-controls > * {
+            pointer-events: auto;
+        }
+
+        body.mode-mobile .center-play-overlay {
+            position: static;
+            transform: none;
+            width: clamp(56px, 14vmin, 72px);
+            height: clamp(56px, 14vmin, 72px);
+            background: rgba(0, 0, 0, 0.52);
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+        }
+
+        body.mode-mobile .center-play-overlay:hover {
+            transform: none;
+            background: rgba(0, 0, 0, 0.62);
+        }
+
+        body.mode-mobile .center-play-overlay:active {
+            transform: scale(0.92);
+        }
+
+        body.mode-mobile .center-play-overlay svg {
+            width: clamp(32px, 8vmin, 42px);
+            height: clamp(32px, 8vmin, 42px);
+        }
+
+        .mobile-skip-btn {
+            width: clamp(44px, 10vmin, 52px);
+            height: clamp(44px, 10vmin, 52px);
+            border-radius: 50%;
+            border: none;
+            background: rgba(0, 0, 0, 0.45);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: transform 0.14s ease, background-color 0.16s ease;
+        }
+
+        .mobile-skip-btn:active {
+            transform: scale(0.88);
+            background: rgba(0, 0, 0, 0.68);
+        }
+
+        .mobile-skip-btn svg {
+            width: clamp(24px, 5.5vmin, 30px);
+            height: clamp(24px, 5.5vmin, 30px);
+        }
+
+        body.mode-mobile .bottom-area {
+            padding: 20px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+            gap: 10px;
+        }
+
+        body.mode-mobile .fs-circle-btn {
+            width: 40px;
+            height: 40px;
+        }
+
+        body.mode-mobile .fs-circle-btn svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        body.mode-mobile .time-display-pill {
+            padding: 7px 12px;
+            font-size: 13px;
+        }
+
+        body.mode-mobile .progress-container {
+            height: 4px;
+            margin: 4px 0;
+        }
+
+        body.mode-mobile .progress-container::before {
+            content: '';
+            position: absolute;
+            top: -16px;
+            bottom: -16px;
+            left: -4px;
+            right: -4px;
+        }
+
+        body.mode-mobile .progress-container.is-scrubbing {
+            height: 6px;
+        }
+
+        body.mode-mobile .progress-thumb {
+            width: 14px;
+            height: 14px;
+            opacity: 1;
+        }
+
+        body.mode-mobile .progress-container.is-scrubbing .progress-thumb {
+            transform: translate(-50%, -50%) scale(1.3);
+        }
+
+        .scrub-preview-pill {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            transform: translateX(-50%);
+            background: rgba(15, 15, 15, 0.92);
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.12s ease;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+        }
+
+        .progress-container.is-scrubbing .scrub-preview-pill {
+            opacity: 1;
+        }
+
+        .mobile-seek-feedback {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 42%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            color: #ffffff;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 24;
+            transition: opacity 0.2s ease;
+        }
+
+        .mobile-seek-feedback.left {
+            left: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0) 78%);
+            border-top-right-radius: 50%;
+            border-bottom-right-radius: 50%;
+        }
+
+        .mobile-seek-feedback.right {
+            right: 0;
+            background: radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0) 78%);
+            border-top-left-radius: 50%;
+            border-bottom-left-radius: 50%;
+        }
+
+        .mobile-seek-feedback.is-active {
+            opacity: 1;
+        }
+
+        .mobile-seek-arrows {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+        }
+
+        .mobile-seek-label {
+            font-size: 13px;
+            font-weight: 600;
+            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+        }
+
+        /* Hold-to-2x Pill */
+        .mobile-speed-pill {
+            position: absolute;
+            top: max(16px, env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%) scale(0.95);
+            background: rgba(15, 15, 15, 0.86);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            z-index: 70;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease, transform 0.15s ease;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .mobile-speed-pill.is-visible {
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        .mobile-more-handle {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 6px 18px 2px 18px;
+            margin: 0 auto;
+            cursor: grab;
+            touch-action: none;
+            color: rgba(255, 255, 255, 0.9);
+            user-select: none;
+        }
+
+        .mobile-more-handle:active {
+            cursor: grabbing;
+        }
+
+        body.mode-mobile .video-wrapper.is-fullscreen .mobile-more-handle {
+            display: flex;
+        }
+
+        .mobile-more-grabber {
+            width: 38px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.52);
+        }
+
+        .mobile-more-label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 12.5px;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+        }
+
+        .mobile-more-label svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .mobile-more-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 42;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.24s ease;
+        }
+
+        .mobile-more-backdrop.is-open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .mobile-more-sheet {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 46;
+            background: linear-gradient(to top, rgba(12, 12, 12, 0.96) 0%, rgba(18, 18, 18, 0.9) 85%, rgba(18, 18, 18, 0.78) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px 18px 0 0;
+            padding: 0 max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            box-sizing: border-box;
+            transform: translateY(105%);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+            display: none;
+            flex-direction: column;
+        }
+
+        body.mode-mobile .video-wrapper.is-fullscreen .mobile-more-sheet {
+            display: flex;
+        }
+
+        .mobile-more-sheet.is-dragging {
+            transition: none !important;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .mobile-more-sheet.is-open {
+            transform: translateY(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .mobile-more-sheet-header {
+            display: flex;
+            flex-direction: column;
+            touch-action: none;
+            cursor: grab;
+        }
+
+        .mobile-more-sheet-header:active {
+            cursor: grabbing;
+        }
+
+        .mobile-more-sheet-grabber-area {
+            padding: 10px 0 4px 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .mobile-more-sheet-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 2px 0 10px 0;
+        }
+
+        .mobile-more-sheet-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .mobile-more-sheet-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .mobile-more-sheet-close:active {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        .mobile-more-sheet-close svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .mobile-more-sheet .more-videos-drawer {
+            display: flex;
+            padding: 2px 0 6px 0;
+            gap: 14px;
+            touch-action: pan-x;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-x: contain;
+        }
+
+        .mobile-more-sheet .rec-card {
+            flex: 0 0 clamp(175px, 28vw, 230px);
+            width: clamp(175px, 28vw, 230px);
+            gap: 6px;
+        }
+
+        .mobile-more-sheet .rec-card:hover {
+            transform: none;
+        }
+
+        .mobile-more-sheet .rec-card:active {
+            opacity: 0.85;
+            transform: scale(0.98);
+        }
+
+        .mobile-more-sheet .rec-author {
+            font-size: 11.5px;
+            color: rgba(255, 255, 255, 0.7);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+ 
+        .mobile-desc-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 65;
+            display: none;
+            pointer-events: none;
+        }
+
+        body.mode-mobile .video-wrapper.is-fullscreen .mobile-desc-overlay {
+            display: block;
+        }
+
+        .mobile-desc-backdrop {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.52);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.24s ease;
+        }
+
+        .mobile-desc-overlay.is-open .mobile-desc-backdrop {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .mobile-desc-panel {
+            position: absolute;
+            top: max(10px, env(safe-area-inset-top));
+            right: max(10px, env(safe-area-inset-right));
+            bottom: max(10px, env(safe-area-inset-bottom));
+            width: min(410px, 48vw);
+            min-width: min(320px, calc(100% - 20px));
+            background: rgba(15, 16, 19, 0.9);
+            backdrop-filter: blur(26px);
+            -webkit-backdrop-filter: blur(26px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            box-shadow: 0 14px 42px rgba(0, 0, 0, 0.65);
+            color: #f1f1f1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateX(108%);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+            font-family: "PokeTube Flex", Arial, sans-serif;
+        }
+
+        .mobile-desc-overlay.is-open .mobile-desc-panel {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .mobile-desc-grabber-area {
+            display: none;
+            padding: 10px 0 4px 0;
+            justify-content: center;
+            flex-shrink: 0;
+            touch-action: none;
+        }
+
+        .mobile-desc-grabber {
+            width: 40px;
+            height: 4px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .mobile-desc-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 18px 16px 12px 18px;
+            flex-shrink: 0;
+        }
+
+        .mobile-desc-title {
+            font-size: 18px;
+            font-weight: 700;
+            line-height: 1.3;
+            color: #ffffff;
+            margin: 0;
+            word-break: break-word;
+        }
+
+        .mobile-desc-close {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: none;
+            background: transparent;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            flex-shrink: 0;
+            margin-top: -4px;
+            margin-right: -4px;
+        }
+
+        .mobile-desc-close:active {
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .mobile-desc-close svg {
+            width: 24px;
+            height: 24px;
+        }
+
+        .mobile-desc-scroll {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior: contain;
+            touch-action: pan-y;
+            padding: 0 18px 24px 18px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+        }
+
+        .mobile-desc-channel {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .mobile-desc-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #222;
+            flex-shrink: 0;
+        }
+
+        .mobile-desc-author {
+            font-size: 15px;
+            font-weight: 600;
+            color: #f1f1f1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .mobile-desc-verified {
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            color: #f1f1f1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mobile-desc-verified svg {
+            width: 16px;
+            height: 16px;
+            display: block;
+        }
+
+        .mobile-desc-stats {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.055);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 15px 10px;
+            margin-bottom: 18px;
+            text-align: center;
+        }
+
+        .mobile-desc-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-width: 0;
+            gap: 3px;
+        }
+
+        .mobile-desc-stat-val {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.2;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .mobile-desc-stat-lbl {
+            font-size: 12.5px;
+            font-weight: 500;
+            color: rgba(255, 255, 255, 0.68);
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .mobile-desc-body {
+            font-size: 14.5px;
+            font-weight: 500;
+            line-height: 1.5;
+            color: #f1f1f1;
+            word-break: break-word;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        .mobile-desc-body.is-prewrap {
+            white-space: pre-wrap;
+        }
+
+        .mobile-desc-body p {
+            margin: 0 0 12px 0;
+        }
+
+        .mobile-desc-body p:last-child {
+            margin-bottom: 0;
+        }
+
+        .mobile-desc-body .desc-link {
+            color: #3ea6ff;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .mobile-desc-body .desc-link:active {
+            text-decoration: underline;
+        }
+
+        @media (max-aspect-ratio: 1/1), (max-width: 559px) {
+            .mobile-desc-panel {
+                top: auto;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                width: 100%;
+                min-width: 0;
+                height: 78%;
+                max-height: calc(100% - 48px);
+                border-radius: 20px 20px 0 0;
+                border-left: none;
+                border-right: none;
+                border-bottom: none;
+                transform: translateY(105%);
+                padding-bottom: env(safe-area-inset-bottom);
+            }
+
+            .mobile-desc-overlay.is-open .mobile-desc-panel {
+                transform: translateY(0);
+            }
+
+            .mobile-desc-grabber-area {
+                display: flex;
+            }
+
+            .mobile-desc-header {
+                padding-top: 6px;
+            }
+        }
+
+ 
+        .mobile-end-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.94);
+            z-index: 42;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+            box-sizing: border-box;
+            color: #ffffff;
+            font-family: "PokeTube Flex", Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        .mobile-end-overlay.is-visible {
+            display: flex;
+        }
+
+        .mobile-end-actions {
+            position: absolute;
+            top: max(10px, env(safe-area-inset-top));
+            right: max(10px, env(safe-area-inset-right));
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            z-index: 5;
+        }
+
+        .mobile-end-action-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: transform 0.14s ease, background-color 0.16s ease;
+        }
+
+        .mobile-end-action-btn:active {
+            transform: scale(0.92);
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        .mobile-end-action-btn svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        .mobile-end-fs-btn {
+            display: none;
+        }
+
+        .video-wrapper.is-fullscreen .mobile-end-fs-btn {
+            display: flex;
+        }
+
+        .mobile-end-grid {
+            width: 100%;
+            max-width: 1080px;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: clamp(10px, 2vw, 22px);
+            align-items: start;
+        }
+
+        .mobile-end-card {
+            display: flex;
+            flex-direction: column;
+            text-decoration: none;
+            color: #ffffff;
+            min-width: 0;
+            cursor: pointer;
+            transition: transform 0.15s ease, opacity 0.15s ease;
+        }
+
+        .mobile-end-card:active {
+            transform: scale(0.97);
+            opacity: 0.88;
+        }
+
+        .mobile-end-thumb-wrap {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            border-radius: clamp(6px, 1.4vmin, 12px);
+            overflow: hidden;
+            background: #181818;
+            margin-bottom: clamp(6px, 1.3vmin, 12px);
+        }
+
+        .mobile-end-thumb {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .mobile-end-duration {
+            position: absolute;
+            bottom: clamp(4px, 0.9vmin, 8px);
+            right: clamp(4px, 0.9vmin, 8px);
+            background: rgba(0, 0, 0, 0.84);
+            color: #ffffff;
+            font-size: clamp(9.5px, 1.6vmin, 12px);
+            font-weight: 700;
+            padding: clamp(1px, 0.35vmin, 3px) clamp(4px, 0.8vmin, 6px);
+            border-radius: 5px;
+            line-height: 1.25;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 0.02em;
+        }
+
+        .mobile-end-title {
+            font-size: clamp(11px, 2.2vmin, 16px);
+            font-weight: 700;
+            color: #ffffff;
+            line-height: 1.28;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: clamp(3px, 0.7vmin, 6px);
+        }
+
+        .mobile-end-author,
+        .mobile-end-meta {
+            font-size: clamp(9.5px, 1.65vmin, 12.5px);
+            font-weight: 400;
+            color: #a3a3a3;
+            line-height: 1.35;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .mobile-end-empty {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mobile-end-replay-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+            padding: 10px 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: "PokeTube Flex", Arial, sans-serif;
+        }
+
+        .mobile-end-replay-pill svg {
+            width: 20px;
+            height: 20px;
+        }
+
+        body.mode-mobile .settings-panel,
+        body.mode-mobile .quality-panel,
+        body.mode-mobile .speed-panel,
+        body.mode-mobile .subtitles-panel {
+            bottom: max(10px, env(safe-area-inset-bottom));
+            max-height: calc(100% - 24px);
+            border-radius: 16px;
+        }
+
+        body.mode-mobile .settings-row,
+        body.mode-mobile .subtitle-list-item,
+        body.mode-mobile .quality-list-item {
+            min-height: 48px;
+        }
+
         @media (max-width: 560px) {
             .top-right-group {
                 top: 10px;
@@ -2256,38 +3304,47 @@
                 font-size: 20px;
             }
         }
-    </style></head><body class="<%= isShowHow ? 'mode-showhow' : (isAudioType ? 'mode-audio' : 'mode-video') %>" data-forcequality="<%= typeof forcequality !== 'undefined' ? forcequality : '' %>">
+    </style></head><body class="<%= isShowHow ? 'mode-showhow' : (isAudioType ? 'mode-audio' : (isMobileType ? 'mode-video mode-mobile' : 'mode-video')) %>" data-forcequality="<%= typeof forcequality !== 'undefined' ? forcequality : '' %>">
 
-    <% if (!isShowHow && (typeof VideoError === 'undefined' || !VideoError)) { %>
+    <% if (!isShowHow && !isMobileType && (typeof VideoError === 'undefined' || !VideoError)) { %>
     <script>
-        window._failsBotCheck = false;
-        try {
-            if (window.self !== window.top && (window.innerWidth < 10 || window.innerHeight < 10)) {
+        (function() {
+            var params = new URLSearchParams(window.location.search);
+            if (params.get('type') === 'mobile') {
+                document.body.classList.add('mode-mobile');
+                window._failsBotCheck = false;
+                return;
+            }
+
+            window._failsBotCheck = false;
+            try {
+                if (window.self !== window.top && (window.innerWidth < 10 || window.innerHeight < 10)) {
+                    window._failsBotCheck = true;
+                }
+            } catch(e) {
                 window._failsBotCheck = true;
             }
-        } catch(e) {
-            window._failsBotCheck = true;
-        }
 
-        const _isDir = window.self === window.top;
+            var _isDir = window.self === window.top;
 
-        if (_isDir || window._failsBotCheck) {
-            document.write('<style>body { background-color: #0f0f0f; } .video-wrapper, .audio-wrapper { display: none !important; }</style>');
-            if (_isDir) {
-                document.write(`
-                    <div class="pt-cfg-error">
-                        <div class="pt-cfg-content">
-                            <a href="/" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: inline-block;">
-                                <img src="/css/logo-poke.svg?v=10112026" alt="Poke" class="pt-cfg-logo">
-                            </a>
-                            <div class="pt-cfg-title">Video player configuration error</div>
-                            <div class="pt-cfg-sub">Error 153 - The Embed needs to be inside a iframe :3</div>
-                            <a href="/watch?v=<%- encodeURIComponent(v) %>" target="_blank" rel="noopener noreferrer" class="pt-cfg-btn">Watch video on Poke</a>
+            if (_isDir || window._failsBotCheck) {
+                document.write('<style>body { background-color: #0f0f0f; } .video-wrapper, .audio-wrapper { display: none !important; }</style>');
+                if (_isDir) {
+                    document.write(`
+                        <div class="pt-cfg-error">
+                            <div class="pt-cfg-content">
+                                <a href="/" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: inline-block;">
+                                    <img src="/css/logo-poke.svg?v=10112026" alt="Poke" class="pt-cfg-logo">
+                                </a>
+                                <div class="pt-cfg-title">Video player configuration error</div>
+                                <div class="pt-cfg-sub">Error 153 - The Embed needs to be inside a iframe :3</div>
+                                <a href="/watch?v=<%- encodeURIComponent(v) %>" target="_blank" rel="noopener noreferrer" class="pt-cfg-btn">Watch video on Poke</a>
+                            </div>
                         </div>
-                    </div>
-                `);
+                    `);
+                }
             }
-        }
+        })();
     </script>
     <% } %>
 
@@ -2299,9 +3356,11 @@
             <div class="error-text">
                 <div class="error-title"><%= VideoError.message %></div>
             </div>
+            <% if (!isMobileType) { %>
             <a href="/" target="_blank" rel="noopener noreferrer" class="logo-link">
                 <img src="/css/logo-poke.svg?v=10112026" alt="Poke Logo" class="logo-img">
             </a>
+            <% } %>
         </div>
     <% } else if (isShowHow) { %>
         <header class="showhow-topbar">
@@ -2353,7 +3412,7 @@
         </main>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=1"></script>
+        <script src="/static/player-embed-base.js?v=2"></script>
     <% } else if (isAudioType) { %>
         <div class="audio-wrapper">
             <a href="#" class="audio-start-link player-link">
@@ -2366,13 +3425,13 @@
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=1"></script>
+        <script src="/static/player-embed-base.js?v=2"></script>
     <% } else { %>
         <div class="video-wrapper">
-            <a href="/watch?v=<%- encodeURIComponent(v) %>" target="_blank" rel="noopener noreferrer" class="player-link">
+            <a href="/watch?v=<%- encodeURIComponent(v) %>" target="<%= isMobileType ? '_self' : '_blank' %>" rel="noopener noreferrer" class="player-link">
                 <img src="<%- proxyBase %>/proxy?url=https://i.ytimg.com/vi/<%- encodeURIComponent(v) %>/maxresdefault.jpg" alt="Play Video" class="player-image" onerror="this.src='<%- proxyBase %>/proxy?url=https://i.ytimg.com/vi/<%- encodeURIComponent(v) %>/hqdefault.jpg';">
 
-                <% if (videoTitle || channelName || proxiedAvatarUrl) { %>
+                <% if (!isMobileType && (videoTitle || channelName || proxiedAvatarUrl)) { %>
                 <div class="top-video-info">
                     <% if (proxiedAvatarUrl) { %>
                     <span class="top-channel-avatar-link">
@@ -2390,12 +3449,12 @@
                 </div>
                 <% } %>
 
-                <% if (typeof engagement !== 'undefined' && engagement !== null) { %>
+                <% if (!isMobileType && typeof engagement !== 'undefined' && engagement !== null) { %>
                 <div class="engagement-stats">
-                    <% if (engagement.viewCount !== undefined && engagement.viewCount !== null) { %>
+                    <% if (videoViewCount !== null) { %>
                     <span class="stat-item" title="Views">
                         <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
-                        <span><%= formatCount(engagement.viewCount) %></span>
+                        <span><%= formatCount(videoViewCount) %></span>
                     </span>
                     <% } %>
                     <span class="stat-item" title="Likes">
@@ -2416,13 +3475,15 @@
                 </div>
             </a>
 
+            <% if (!isMobileType) { %>
             <a href="/" target="_blank" rel="noopener noreferrer" class="logo-link">
                 <img src="/css/logo-poke.svg?v=10112026" alt="Poke Logo" class="logo-img">
             </a>
+            <% } %>
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=1"></script>
+        <script src="/static/player-embed-base.js?v=2"></script>
     <% } %>
 
 </body></html>
