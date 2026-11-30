@@ -302,6 +302,7 @@
     const statsIcon = 'M19 8h-1.81c-.45-.78-1.07-1.45-1.82-1.96l1.06-1.06-1.42-1.42-1.43 1.43C12.85 4.8 12.44 4.75 12 4.75s-.85.05-1.58.24L8.99 3.56 7.57 4.98 8.63 6.04C7.88 6.55 7.26 7.22 6.81 8H5v2h1.09c-.05.33-.09.66-.09 1v1H4v2h2v1c0 .34.04.67.09 1H5v2h1.81c1.04 1.79 2.97 3 5.19 3s4.15-1.21 5.19-3H19v-2h-1.09c.05-.33.09-.66.09-1v-1h2v-2h-2v-1c0-.34-.04-.67-.09-1H19V8zm-6 8h-2v-2h2v2zm0-4h-2V8h2v4z';
     const checkIcon = 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z';
     const ccIcon = 'M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z';
+    const closeIcon = 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z';
 
     if (config.mode === 'audio') {
         const playerLink = document.querySelector('.player-link');
@@ -542,9 +543,6 @@
             });
         }
 
-        const subtitleOverlay = document.createElement('div');
-        subtitleOverlay.className = 'subtitle-overlay';
-
         const audio = document.createElement('audio');
         audio.className = 'custom-audio-player';
         audio.preload = 'auto';
@@ -570,7 +568,7 @@
         statsOverlayWrapper.className = 'stats-overlay';
         statsOverlayWrapper.innerHTML = `
             <button class="stats-close" type="button" aria-label="Close stats">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="${closeIcon}"/></svg>
             </button>
             <div class="stats-content"></div>
         `;
@@ -588,7 +586,8 @@
             </div>
         ` : '';
 
-        const recsDrawerHtml = invMeta.recommendations && invMeta.recommendations.length > 0 ? `
+        const hasRecommendations = Array.isArray(invMeta.recommendations) && invMeta.recommendations.length > 0;
+        const recsDrawerHtml = hasRecommendations ? `
             <div class="more-videos-drawer">
                 ${invMeta.recommendations.map(rec => `
                     <a href="/watch?v=${encodeURIComponent(rec.videoId)}" target="_blank" rel="noopener noreferrer" class="rec-card">
@@ -601,6 +600,12 @@
                     </a>
                 `).join('')}
             </div>
+        ` : '';
+
+        const moreVideosCloseHtml = hasRecommendations ? `
+            <button class="more-videos-close-btn" type="button" title="Close" aria-label="Close" style="display: none; position: absolute; top: 14px; right: 14px; z-index: 60; pointer-events: auto; background: transparent; border: none; color: #ffffff; cursor: pointer; padding: 6px; align-items: center; justify-content: center; line-height: 0;">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="${closeIcon}"/></svg>
+            </button>
         ` : '';
 
         const moreVideosBtnThumb = invMeta.firstRecThumb || posterSrc;
@@ -639,6 +644,7 @@
         controls.className = 'custom-controls';
         controls.innerHTML = `
             ${topInfoHtml}
+            ${moreVideosCloseHtml}
             <div class="toast-indicator"></div>
             <div class="top-right-group">
                 <div class="vol-group">
@@ -654,6 +660,13 @@
                         </div>
                     </div>
                 </div>
+                ${hasCaptions ? `
+                <button class="icon-btn cc-btn" type="button" title="Subtitles/CC (c)" aria-label="Subtitles">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="${ccIcon}"/>
+                    </svg>
+                </button>
+                ` : ''}
                 <button class="icon-btn settings-btn" type="button" title="Settings" aria-label="Settings" aria-expanded="false">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <path d="${settingsIcon}"/>
@@ -733,87 +746,9 @@
                 </div>
                 <div class="subtitles-header">
                     <span class="subtitles-header-title">Subtitles/CC</span>
-                    <button type="button" class="subtitles-customize-btn">Options</button>
                 </div>
                 <div class="subtitles-list">
                     ${subtitlesListHtml}
-                </div>
-            </div>
-
-            <div class="substyle-panel" aria-hidden="true">
-                <div class="substyle-grabber-area">
-                    <div class="substyle-panel-grabber"></div>
-                </div>
-                <div class="subtitles-header-title" style="margin-bottom: 6px;">Subtitle Options</div>
-                <div class="substyle-grid">
-                    <div class="substyle-row">
-                        <label>Font Size</label>
-                        <select class="substyle-size">
-                            <option value="14">Small (75%)</option>
-                            <option value="18" selected>Normal (100%)</option>
-                            <option value="22">Large (125%)</option>
-                            <option value="27">Extra Large (150%)</option>
-                            <option value="34">Huge (200%)</option>
-                        </select>
-                    </div>
-                    <div class="substyle-row">
-                        <label>Font Color</label>
-                        <select class="substyle-color">
-                            <option value="#ffffff" selected>White</option>
-                            <option value="#ffff00">Yellow</option>
-                            <option value="#00ff00">Green</option>
-                            <option value="#00ffff">Cyan</option>
-                            <option value="#ffabcc">Pink</option>
-                        </select>
-                    </div>
-                    <div class="substyle-row">
-                        <label>Font Family</label>
-                        <select class="substyle-font">
-                            <option value='"PokeTube Flex", Arial, sans-serif' selected>Default</option>
-                            <option value="Arial, Helvetica, sans-serif">Sans-serif</option>
-                            <option value="Georgia, serif">Serif</option>
-                            <option value='"Courier New", monospace'>Monospace</option>
-                        </select>
-                    </div>
-                    <div class="substyle-row">
-                        <label>Background Color</label>
-                        <select class="substyle-bgcolor">
-                            <option value="0,0,0" selected>Black</option>
-                            <option value="30,30,30">Dark Gray</option>
-                            <option value="0,0,128">Blue</option>
-                            <option value="128,0,64">Purple</option>
-                        </select>
-                    </div>
-                    <div class="substyle-row">
-                        <label>Background Opacity</label>
-                        <select class="substyle-bgopacity">
-                            <option value="0">0%</option>
-                            <option value="0.25">25%</option>
-                            <option value="0.5">50%</option>
-                            <option value="0.75" selected>75%</option>
-                            <option value="1">100%</option>
-                        </select>
-                    </div>
-                    <div class="substyle-row">
-                        <label>Edge Style</label>
-                        <select class="substyle-edge">
-                            <option value="none">None</option>
-                            <option value="shadow" selected>Drop Shadow</option>
-                            <option value="outline">Outline</option>
-                        </select>
-                    </div>
-                    <div class="substyle-row">
-                        <label>Position</label>
-                        <select class="substyle-pos">
-                            <option value="10%" selected>Bottom</option>
-                            <option value="22%">Raised</option>
-                            <option value="78%">Top</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="substyle-actions">
-                    <button type="button" class="substyle-reset-btn">Reset</button>
-                    <button type="button" class="substyle-done-btn">Done</button>
                 </div>
             </div>
 
@@ -842,7 +777,7 @@
 
             <div class="embed-popup-container" aria-hidden="true">
                 <button class="embed-popup-close" type="button" aria-label="Close">
-                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="${closeIcon}"/></svg>
                 </button>
                 <div class="embed-left">
                     <div class="embed-popup-header">Customize</div>
@@ -889,13 +824,6 @@
                         <div class="chapter-title" style="color: #fff; font-size: 14px; font-weight: 600; font-family: 'PokeTube Flex', Arial, sans-serif; text-shadow: 0 1px 3px rgba(0,0,0,0.8);"></div>
                     </div>
                     <div class="fs-group">
-                        ${hasCaptions ? `
-                        <button class="fs-circle-btn cc-btn" type="button" title="Subtitles/CC (c)" aria-label="Subtitles">
-                            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                <path d="${ccIcon}"/>
-                            </svg>
-                        </button>
-                        ` : ''}
                         <button class="fs-circle-btn fs-btn" type="button" title="Fullscreen" aria-label="Fullscreen">
                             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                 <path d="${fullscreenIcon}"/>
@@ -932,7 +860,6 @@
 
         wrapper.appendChild(audio);
         wrapper.appendChild(video);
-        wrapper.appendChild(subtitleOverlay);
         wrapper.appendChild(endOverlay);
         wrapper.appendChild(statsOverlayWrapper);
         wrapper.appendChild(controls);
@@ -943,6 +870,7 @@
         let lastVolume = 1;
         let currentPlaybackRate = 1;
         let isSwitchingQuality = false;
+        let isMoreVideosOpen = false;
 
         let pendingSeekTime = 0;
         let videoSeekPending = false;
@@ -956,27 +884,6 @@
 
         let activeSubIdx = -1;
         let lastEnabledSubIdx = 0;
-
-        const defaultSubStyle = {
-            size: '18',
-            color: '#ffffff',
-            font: '"PokeTube Flex", Arial, sans-serif',
-            bgColor: '0,0,0',
-            bgOpacity: '0.75',
-            edge: 'shadow',
-            pos: '10%'
-        };
-        let subStyle = Object.assign({}, defaultSubStyle);
-        try {
-            const saved = localStorage.getItem('poke_embed_substyle');
-            if (saved) subStyle = Object.assign({}, defaultSubStyle, JSON.parse(saved));
-        } catch (err) {}
-
-        function saveSubStyle() {
-            try {
-                localStorage.setItem('poke_embed_substyle', JSON.stringify(subStyle));
-            } catch (err) {}
-        }
 
         function saveSubPref(idx) {
             try {
@@ -1014,79 +921,15 @@
             return -1;
         }
 
-        function getSubEdgeCss(edge) {
-            if (edge === 'outline') {
-                return '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000';
-            }
-            if (edge === 'shadow') {
-                return '0 2px 4px rgba(0,0,0,0.9)';
-            }
-            return 'none';
-        }
-
-        function applySubStyle() {
-            subtitleOverlay.style.bottom = subStyle.pos;
-            const cues = subtitleOverlay.querySelectorAll('.subtitle-cue');
-            cues.forEach(cueEl => {
-                cueEl.style.fontSize = subStyle.size + 'px';
-                cueEl.style.color = subStyle.color;
-                cueEl.style.fontFamily = subStyle.font;
-                cueEl.style.backgroundColor = `rgba(${subStyle.bgColor}, ${subStyle.bgOpacity})`;
-                cueEl.style.textShadow = getSubEdgeCss(subStyle.edge);
-            });
-        }
-
-        const entityDecoder = document.createElement('textarea');
-        function parseCaptionText(raw) {
-            if (!raw) return '';
-            const text = String(raw)
-                .replace(/<br\s*\/?>/gi, '\n')
-                .replace(/<[^>]*>/g, '')
-                .replace(/\\r\\n|\\n|\\r/g, '\n')
-                .replace(/\\t/g, '    ');
-            entityDecoder.innerHTML = text;
-            let decoded = entityDecoder.value;
-            if (/&(?:#\d+|#x[\da-f]+|[a-z]+);/i.test(decoded)) {
-                entityDecoder.innerHTML = decoded;
-                decoded = entityDecoder.value;
-            }
-            return decoded.replace(/\r\n|\r/g, '\n').trim();
-        }
-
-        function renderActiveCues() {
-            subtitleOverlay.innerHTML = '';
-            if (activeSubIdx < 0 || !video.textTracks || !video.textTracks[activeSubIdx]) return;
-            const track = video.textTracks[activeSubIdx];
-            const cues = track.activeCues;
-            if (!cues || cues.length === 0) return;
-            for (let i = 0; i < cues.length; i++) {
-                const parsed = parseCaptionText(cues[i].text);
-                if (!parsed) continue;
-                const span = document.createElement('span');
-                span.className = 'subtitle-cue';
-                span.textContent = parsed;
-                subtitleOverlay.appendChild(span);
-            }
-            applySubStyle();
-        }
-
         function setSubtitleTrack(idx, silent = false, shouldSave = true) {
             activeSubIdx = idx;
             if (idx >= 0) lastEnabledSubIdx = idx;
             if (shouldSave) saveSubPref(idx);
             if (video.textTracks) {
                 for (let i = 0; i < video.textTracks.length; i++) {
-                    const t = video.textTracks[i];
-                    t.oncuechange = null;
-                    if (i === idx) {
-                        t.mode = 'hidden';
-                        t.oncuechange = renderActiveCues;
-                    } else {
-                        t.mode = 'disabled';
-                    }
+                    video.textTracks[i].mode = i === idx ? 'showing' : 'disabled';
                 }
             }
-            renderActiveCues();
 
             const subValEl = controls.querySelector('.subtitles-value');
             const ccBtnEl = controls.querySelector('.cc-btn');
@@ -1116,6 +959,12 @@
                 setSubtitleTrack(lastEnabledSubIdx < invMeta.captions.length ? lastEnabledSubIdx : 0);
             }
         }
+
+        const topVideoInfo = controls.querySelector('.top-video-info');
+        const topRightGroup = controls.querySelector('.top-right-group');
+        const controlsRowTop = controls.querySelector('.controls-row-top');
+        const controlsRowBottom = controls.querySelector('.controls-row-bottom');
+        const moreVideosCloseBtn = controls.querySelector('.more-videos-close-btn');
 
         const playPauseBtn = controls.querySelector('.play-pause-btn');
         const playPausePathEl = controls.querySelector('.play-pause-path');
@@ -1149,19 +998,6 @@
         const subtitlesPanel = controls.querySelector('.subtitles-panel');
         const subtitlesGrabberArea = controls.querySelector('.subtitles-grabber-area');
         const subtitleListItems = controls.querySelectorAll('.subtitle-list-item');
-        const subtitlesCustomizeBtn = controls.querySelector('.subtitles-customize-btn');
-
-        const substylePanel = controls.querySelector('.substyle-panel');
-        const substyleGrabberArea = controls.querySelector('.substyle-grabber-area');
-        const substyleSize = controls.querySelector('.substyle-size');
-        const substyleColor = controls.querySelector('.substyle-color');
-        const substyleFont = controls.querySelector('.substyle-font');
-        const substyleBgColor = controls.querySelector('.substyle-bgcolor');
-        const substyleBgOpacity = controls.querySelector('.substyle-bgopacity');
-        const substyleEdge = controls.querySelector('.substyle-edge');
-        const substylePos = controls.querySelector('.substyle-pos');
-        const substyleResetBtn = controls.querySelector('.substyle-reset-btn');
-        const substyleDoneBtn = controls.querySelector('.substyle-done-btn');
 
         const speedRow = controls.querySelector('.speed-row');
         const speedValue = controls.querySelector('.speed-value');
@@ -1357,7 +1193,7 @@
                 playPauseBtn.style.display = 'none';
             } else {
                 bufferingWrapper.classList.remove('is-buffering');
-                playPauseBtn.style.display = 'flex';
+                playPauseBtn.style.display = isMoreVideosOpen ? 'none' : 'flex';
             }
         }
 
@@ -1444,18 +1280,6 @@
             loadQuality(qualityObj, getCurrentTime(), null, false, false);
         }
 
-        function syncSubstyleInputs() {
-            if (substyleSize) substyleSize.value = subStyle.size;
-            if (substyleColor) substyleColor.value = subStyle.color;
-            if (substyleFont) substyleFont.value = subStyle.font;
-            if (substyleBgColor) substyleBgColor.value = subStyle.bgColor;
-            if (substyleBgOpacity) substyleBgOpacity.value = subStyle.bgOpacity;
-            if (substyleEdge) substyleEdge.value = subStyle.edge;
-            if (substylePos) substylePos.value = subStyle.pos;
-        }
-        syncSubstyleInputs();
-        applySubStyle();
-
         if (hasCaptions) {
             const browserLangs = (navigator.languages && navigator.languages.length) ? Array.from(navigator.languages) : [navigator.language || 'en'];
             let savedSubPref = null;
@@ -1468,18 +1292,14 @@
                 const prefLangs = savedSubPref.lang ? [savedSubPref.lang, ...browserLangs] : browserLangs;
                 const matchedIdx = findMatchingSubIdx(prefLangs, savedSubPref.label);
                 if (savedSubPref.enabled) {
-                    if (matchedIdx >= 0) {
-                        setSubtitleTrack(matchedIdx, true, false);
-                    }
+                    setSubtitleTrack(matchedIdx >= 0 ? matchedIdx : -1, true, false);
                 } else {
                     lastEnabledSubIdx = matchedIdx >= 0 ? matchedIdx : 0;
                     setSubtitleTrack(-1, true, false);
                 }
             } else {
                 const defaultIdx = findMatchingSubIdx(browserLangs, '');
-                if (defaultIdx >= 0) {
-                    setSubtitleTrack(defaultIdx, true, false);
-                }
+                setSubtitleTrack(defaultIdx >= 0 ? defaultIdx : -1, true, false);
             }
         }
 
@@ -1514,7 +1334,6 @@
                 if (speedPanel) speedPanel.classList.remove('is-open');
                 if (qualityPanel) qualityPanel.classList.remove('is-open');
                 if (subtitlesPanel) subtitlesPanel.classList.remove('is-open');
-                if (substylePanel) substylePanel.classList.remove('is-open');
                 if (embedPanel) embedPanel.classList.remove('is-open');
             }
             settingsPanel.style.transform = '';
@@ -1523,11 +1342,54 @@
             settingsBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
         }
 
+        function setMoreVideosOpen(open) {
+            if (!moreVideosDrawer) return;
+            const nextState = Boolean(open);
+            if (!nextState && !isMoreVideosOpen) return;
+            isMoreVideosOpen = nextState;
+
+            if (isMoreVideosOpen) {
+                setSettingsOpen(false);
+                setVolumeOpen(false);
+                [speedPanel, qualityPanel, subtitlesPanel, embedPanel].forEach(p => {
+                    if (p) {
+                        p.classList.remove('is-open');
+                        p.setAttribute('aria-hidden', 'true');
+                        p.style.transform = '';
+                    }
+                });
+                if (statsOverlay) {
+                    statsOverlay.classList.remove('is-visible');
+                    clearInterval(statsUpdateInterval);
+                }
+                if (endOverlay) endOverlay.classList.remove('is-visible');
+            }
+
+            moreVideosDrawer.classList.toggle('is-open', isMoreVideosOpen);
+            if (moreVideosCloseBtn) {
+                moreVideosCloseBtn.style.display = isMoreVideosOpen ? 'flex' : 'none';
+            }
+
+            const hiddenDisplay = isMoreVideosOpen ? 'none' : '';
+            if (topVideoInfo) topVideoInfo.style.display = hiddenDisplay;
+            if (topRightGroup) topRightGroup.style.display = hiddenDisplay;
+            if (toastEl) toastEl.style.display = hiddenDisplay;
+            if (bufferingWrapper) bufferingWrapper.style.display = hiddenDisplay;
+            if (controlsRowTop) controlsRowTop.style.display = hiddenDisplay;
+            if (progressContainer) progressContainer.style.display = hiddenDisplay;
+            if (controlsRowBottom) controlsRowBottom.style.display = hiddenDisplay;
+            if (playPauseBtn) {
+                playPauseBtn.style.display = isMoreVideosOpen
+                    ? 'none'
+                    : (bufferingWrapper.classList.contains('is-buffering') ? 'none' : 'flex');
+            }
+        }
+
         function closeAllPanels() {
             setSettingsOpen(false);
             setVolumeOpen(false);
-            if (moreVideosDrawer) moreVideosDrawer.classList.remove('is-open');
-            [speedPanel, qualityPanel, subtitlesPanel, substylePanel, embedPanel, settingsPanel].forEach(p => {
+            setMoreVideosOpen(false);
+            [speedPanel, qualityPanel, subtitlesPanel, embedPanel, settingsPanel].forEach(p => {
                 if (p) {
                     p.classList.remove('is-open');
                     p.setAttribute('aria-hidden', 'true');
@@ -1702,7 +1564,6 @@
                 speedPanel.classList.contains('is-open') ||
                 qualityPanel.classList.contains('is-open') ||
                 subtitlesPanel.classList.contains('is-open') ||
-                substylePanel.classList.contains('is-open') ||
                 embedPanel.classList.contains('is-open') ||
                 volGroup.classList.contains('is-volume-open');
         }
@@ -1840,7 +1701,7 @@
                 video.currentTime = pendingSeekTime;
                 videoSeekPending = false;
             }
-            if (activeSubIdx >= 0) {
+            if (hasCaptions) {
                 setSubtitleTrack(activeSubIdx, true, false);
             }
             updateTime();
@@ -1880,7 +1741,6 @@
             video.style.opacity = '1';
             if (!isRetrying && !isDualPlaying) setBuffering(false);
             checkReadyWhilePaused();
-            renderActiveCues();
         });
 
         video.addEventListener('error', () => {
@@ -1904,6 +1764,7 @@
 
             if (isNaturalEnd && !hasSeekedNearEnd && dur >= 120) {
                 hasTriggeredEnd = true;
+                closeAllPanels();
                 endOverlay.classList.add('is-visible');
                 controls.style.display = 'none';
                 pauseMedia();
@@ -2065,13 +1926,11 @@
         makeDraggable(qualityPanel, qualityGrabberArea);
         makeDraggable(speedPanel, speedGrabberArea);
         makeDraggable(subtitlesPanel, subtitlesGrabberArea);
-        makeDraggable(substylePanel, substyleGrabberArea);
 
         settingsPanel.addEventListener('click', (evt) => evt.stopPropagation());
         qualityPanel.addEventListener('click', (evt) => evt.stopPropagation());
         speedPanel.addEventListener('click', (evt) => evt.stopPropagation());
         subtitlesPanel.addEventListener('click', (evt) => evt.stopPropagation());
-        substylePanel.addEventListener('click', (evt) => evt.stopPropagation());
         embedPanel.addEventListener('click', (evt) => evt.stopPropagation());
         statsOverlay.addEventListener('click', (evt) => evt.stopPropagation());
         controls.querySelector('.bottom-area').addEventListener('click', (evt) => evt.stopPropagation());
@@ -2342,50 +2201,6 @@
             });
         });
 
-        if (subtitlesCustomizeBtn) {
-            subtitlesCustomizeBtn.addEventListener('click', (event) => {
-                event.stopPropagation();
-                subtitlesPanel.classList.remove('is-open');
-                subtitlesPanel.setAttribute('aria-hidden', 'true');
-                substylePanel.style.transform = '';
-                substylePanel.classList.add('is-open');
-                substylePanel.setAttribute('aria-hidden', 'false');
-            });
-        }
-
-        function onSubstyleChange() {
-            subStyle.size = substyleSize.value;
-            subStyle.color = substyleColor.value;
-            subStyle.font = substyleFont.value;
-            subStyle.bgColor = substyleBgColor.value;
-            subStyle.bgOpacity = substyleBgOpacity.value;
-            subStyle.edge = substyleEdge.value;
-            subStyle.pos = substylePos.value;
-            saveSubStyle();
-            applySubStyle();
-        }
-
-        [substyleSize, substyleColor, substyleFont, substyleBgColor, substyleBgOpacity, substyleEdge, substylePos].forEach(el => {
-            if (el) el.addEventListener('change', onSubstyleChange);
-        });
-
-        if (substyleResetBtn) {
-            substyleResetBtn.addEventListener('click', () => {
-                subStyle = Object.assign({}, defaultSubStyle);
-                syncSubstyleInputs();
-                saveSubStyle();
-                applySubStyle();
-                showToast('Subtitle options reset', 1500);
-            });
-        }
-
-        if (substyleDoneBtn) {
-            substyleDoneBtn.addEventListener('click', () => {
-                substylePanel.classList.remove('is-open');
-                substylePanel.setAttribute('aria-hidden', 'true');
-            });
-        }
-
         speedRow.addEventListener('click', (event) => {
             event.stopPropagation();
             setSettingsOpen(false);
@@ -2484,15 +2299,20 @@
         if (moreVideosBtn) {
             moreVideosBtn.addEventListener('click', (event) => {
                 event.stopPropagation();
-                if (moreVideosDrawer && invMeta.recommendations && invMeta.recommendations.length > 0) {
-                    const willOpen = !moreVideosDrawer.classList.contains('is-open');
-                    setSettingsOpen(false);
-                    setVolumeOpen(false);
-                    moreVideosDrawer.classList.toggle('is-open', willOpen);
+                if (moreVideosDrawer && hasRecommendations) {
+                    setMoreVideosOpen(!isMoreVideosOpen);
                     showControls();
                 } else {
                     window.open('/home', '_blank');
                 }
+            });
+        }
+
+        if (moreVideosCloseBtn) {
+            moreVideosCloseBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                setMoreVideosOpen(false);
+                showControls();
             });
         }
 
