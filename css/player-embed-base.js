@@ -774,11 +774,16 @@
         audio.setAttribute('x-webkit-airplay', 'allow');
         audio.style.display = 'none';
 
+        let ambientLayer = null;
         let ambientCanvas = null;
         if (isMobileMode) {
+            ambientLayer = document.createElement('div');
+            ambientLayer.className = 'ambient-layer';
+            ambientLayer.setAttribute('aria-hidden', 'true');
             ambientCanvas = document.createElement('canvas');
             ambientCanvas.className = 'ambient-canvas';
             ambientCanvas.setAttribute('aria-hidden', 'true');
+            ambientLayer.appendChild(ambientCanvas);
         }
 
         const posterImg = playerLink.querySelector('.player-image');
@@ -881,12 +886,11 @@
 
         let topInfoHtml = '';
         if (isMobileMode) {
-            if (invMeta.title || invMeta.author) {
+            if (invMeta.title) {
                 topInfoHtml = `
                     <div class="top-video-info is-mobile-desc-trigger" role="button" tabindex="0" aria-label="Show video description">
                         <div class="top-video-meta">
-                            ${invMeta.title ? `<span class="top-video-title" title="${escapeHtml(invMeta.title)}">${escapeHtml(invMeta.title)}</span>` : ''}
-                            ${invMeta.author ? `<span class="top-channel-name">${escapeHtml(invMeta.author)}</span>` : ''}
+                            <span class="top-video-title" title="${escapeHtml(invMeta.title)}">${escapeHtml(invMeta.title)}</span>
                         </div>
                     </div>
                 `;
@@ -1333,7 +1337,7 @@
             ${mobileDescOverlayHtml}
         `;
 
-        if (ambientCanvas) wrapper.appendChild(ambientCanvas);
+        if (ambientLayer) wrapper.appendChild(ambientLayer);
         wrapper.appendChild(audio);
         wrapper.appendChild(video);
         wrapper.appendChild(endOverlay);
@@ -1629,13 +1633,14 @@
         const moreVideosBtn = controls.querySelector('.more-videos-pill');
 
         const ambientController = (function createAmbientController() {
-            if (!isMobileMode || !ambientCanvas) {
+            if (!isMobileMode || !ambientCanvas || !ambientLayer) {
                 return {
                     toggle() {},
                     apply() {},
                     pause() {},
                     start() {},
                     sync() {},
+                    syncBounds() {},
                     drawOnce() {},
                     hide() {}
                 };
@@ -1666,6 +1671,7 @@
             const prefersReducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
             let ambientEnabled = initialAmbientEnabled;
             let isVisible = true;
+            let hasSideSpaces = false;
             let running = false;
             let rafId = 0;
             let rvfcId = 0;
@@ -1675,6 +1681,7 @@
 
             const canRun = () =>
                 ambientEnabled &&
+                hasSideSpaces &&
                 !prefersReducedMotion &&
                 isVisible &&
                 !document.hidden &&
@@ -1693,7 +1700,7 @@
             }
 
             function drawFrame(overrideAlpha) {
-                if (!ambientCtx || !ambientEnabled || video.readyState < 2 || video.style.display === 'none') return;
+                if (!ambientCtx || !ambientEnabled || !hasSideSpaces || video.readyState < 2 || video.style.display === 'none') return;
                 const prevAlpha = ambientCtx.globalAlpha;
                 if (typeof overrideAlpha === 'number') {
                     ambientCtx.globalAlpha = overrideAlpha;
@@ -1751,6 +1758,54 @@
                 }
             }
 
+            function syncBounds() {
+                if (!ambientLayer) return;
+                if (!ambientEnabled || video.style.display === 'none') {
+                    hasSideSpaces = false;
+                    ambientLayer.style.display = 'none';
+                    drawPause();
+                    return;
+                }
+
+                const wRect = wrapper.getBoundingClientRect();
+                const vRect = video.getBoundingClientRect();
+                if (!wRect.width || !wRect.height || !vRect.width || !vRect.height) {
+                    hasSideSpaces = false;
+                    ambientLayer.style.display = 'none';
+                    drawPause();
+                    return;
+                }
+
+                const sideGap = (wRect.width - vRect.width) / 2;
+                let showSides = sideGap > 2;
+                let topInset = 0;
+                let bottomInset = 0;
+
+                if (showSides) {
+                    topInset = Math.max(0, Math.round(vRect.top - wRect.top));
+                    bottomInset = Math.max(0, Math.round(wRect.bottom - vRect.bottom));
+                } else if (video.videoWidth && video.videoHeight) {
+                    const videoRatio = video.videoWidth / video.videoHeight;
+                    const boxRatio = vRect.width / vRect.height;
+                    if (videoRatio < boxRatio - 0.02) {
+                        showSides = true;
+                    }
+                }
+
+                hasSideSpaces = showSides;
+                if (showSides) {
+                    ambientLayer.style.clipPath = `inset(${topInset}px 0px ${bottomInset}px 0px)`;
+                    ambientLayer.style.display = 'block';
+                    if (video.readyState >= 2) {
+                        drawFrame(frameAlphaSettled ? 0.6 : 0.85);
+                    }
+                    drawStart();
+                } else {
+                    ambientLayer.style.display = 'none';
+                    drawPause();
+                }
+            }
+
             function updateDimensions() {
                 if (!video.videoWidth || !video.videoHeight) return;
                 const ratio = video.videoWidth / video.videoHeight;
@@ -1765,9 +1820,7 @@
                     ambientCtx.globalAlpha = 0.15;
                     frameAlphaSettled = true;
                 }
-                if (ambientEnabled && video.readyState >= 2) {
-                    drawFrame(0.65);
-                }
+                syncBounds();
             }
 
             function applyState() {
@@ -1775,13 +1828,10 @@
                     ambientValueEl.innerText = ambientEnabled ? 'On' : 'Off';
                 }
                 if (ambientEnabled && video.style.display !== 'none') {
-                    ambientCanvas.style.display = 'block';
-                    if (video.readyState >= 2) {
-                        drawFrame(frameAlphaSettled ? 0.6 : 0.85);
-                    }
-                    drawStart();
+                    syncBounds();
                 } else {
-                    ambientCanvas.style.display = 'none';
+                    hasSideSpaces = false;
+                    ambientLayer.style.display = 'none';
                     drawPause();
                     clearCanvas();
                 }
@@ -1817,11 +1867,16 @@
 
             video.addEventListener('loadedmetadata', updateDimensions, { passive: true });
             video.addEventListener('loadeddata', () => {
-                if (ambientEnabled) drawFrame(0.85);
+                syncBounds();
+                if (ambientEnabled && hasSideSpaces) drawFrame(0.85);
             }, { passive: true });
-            video.addEventListener('play', drawStart, { passive: true });
+            video.addEventListener('play', () => {
+                syncBounds();
+                drawStart();
+            }, { passive: true });
             video.addEventListener('playing', () => {
-                if (ambientEnabled) {
+                syncBounds();
+                if (ambientEnabled && hasSideSpaces) {
                     drawFrame(0.5);
                     drawStart();
                 }
@@ -1829,19 +1884,27 @@
             video.addEventListener('pause', drawPause, { passive: true });
             video.addEventListener('ended', drawPause, { passive: true });
             video.addEventListener('seeked', () => {
-                if (ambientEnabled) {
+                if (ambientEnabled && hasSideSpaces) {
                     drawFrame(0.85);
                     drawStart();
                 }
             }, { passive: true });
             video.addEventListener('timeupdate', watchdog, { passive: true });
 
+            const onResize = () => {
+                requestAnimationFrame(syncBounds);
+            };
+            window.addEventListener('resize', onResize, { passive: true });
+
             const onVisibility = () => {
                 if (document.hidden) {
                     drawPause();
                 } else {
                     syncFromStorage();
-                    requestAnimationFrame(() => drawStart());
+                    requestAnimationFrame(() => {
+                        syncBounds();
+                        drawStart();
+                    });
                 }
             };
             document.addEventListener('visibilitychange', onVisibility, { passive: true });
@@ -1852,6 +1915,7 @@
                 drawPause();
                 clearInterval(ambientSyncInterval);
                 if (observer) observer.disconnect();
+                window.removeEventListener('resize', onResize);
                 document.removeEventListener('visibilitychange', onVisibility);
                 window.removeEventListener('storage', syncFromStorage);
             };
@@ -1869,11 +1933,13 @@
                 pause: drawPause,
                 start: drawStart,
                 sync: syncFromStorage,
+                syncBounds,
                 drawOnce() {
-                    if (ambientEnabled) drawFrame(0.85);
+                    if (ambientEnabled && hasSideSpaces) drawFrame(0.85);
                 },
                 hide() {
-                    ambientCanvas.style.display = 'none';
+                    hasSideSpaces = false;
+                    ambientLayer.style.display = 'none';
                     drawPause();
                     clearCanvas();
                 }
@@ -1949,13 +2015,15 @@
             if (!fs && isMobileMode) {
                 setMobileDescOpen(false);
                 setMoreVideosOpen(false);
+                requestAnimationFrame(() => ambientController.syncBounds());
                 try {
                     if (screen.orientation && typeof screen.orientation.unlock === 'function') {
                         screen.orientation.unlock();
                     }
                 } catch (e) {}
             } else if (fs && isMobileMode) {
-                ambientController.apply();
+                requestAnimationFrame(() => ambientController.syncBounds());
+                setTimeout(() => ambientController.syncBounds(), 120);
                 try {
                     if (screen.orientation && typeof screen.orientation.lock === 'function') {
                         const isPortraitVideo = video.videoHeight > video.videoWidth && video.videoWidth > 0;
@@ -3713,54 +3781,15 @@
                 }
 
                 if (mobileMorePill) {
-                    let pDragging = false;
-                    let pStartY = 0;
-                    let pMoved = false;
-                    let pDeltaY = 0;
-                    let sheetHeight = 220;
-
                     mobileMorePill.addEventListener('pointerdown', (evt) => {
+                        evt.stopPropagation();
+                    });
+                    mobileMorePill.addEventListener('click', (evt) => {
+                        evt.preventDefault();
+                        evt.stopPropagation();
                         if (!isInFullscreen()) return;
-                        evt.stopPropagation();
-                        pDragging = true;
-                        pStartY = evt.clientY;
-                        pMoved = false;
-                        pDeltaY = 0;
-                        sheetHeight = mobileMoreSheet.offsetHeight || 220;
-                        clearTimeout(hideTimeout);
-                        try { mobileMorePill.setPointerCapture(evt.pointerId); } catch (e) {}
+                        setMoreVideosOpen(true);
                     });
-
-                    mobileMorePill.addEventListener('pointermove', (evt) => {
-                        if (!pDragging) return;
-                        evt.stopPropagation();
-                        pDeltaY = evt.clientY - pStartY;
-                        if (Math.abs(pDeltaY) > 6) pMoved = true;
-                        if (pDeltaY < 0) {
-                            mobileMoreSheet.classList.add('is-dragging');
-                            const offset = Math.max(0, sheetHeight + pDeltaY);
-                            mobileMoreSheet.style.transform = `translateY(${offset}px)`;
-                        }
-                    });
-
-                    const endPillDrag = (evt) => {
-                        if (!pDragging) return;
-                        evt.stopPropagation();
-                        pDragging = false;
-                        mobileMoreSheet.classList.remove('is-dragging');
-                        try { mobileMorePill.releasePointerCapture(evt.pointerId); } catch (e) {}
-
-                        if (!pMoved || pDeltaY < -40) {
-                            setMoreVideosOpen(true);
-                        } else {
-                            setMoreVideosOpen(false);
-                            showControls();
-                        }
-                        lastDragEndTime = Date.now();
-                    };
-
-                    mobileMorePill.addEventListener('pointerup', endPillDrag);
-                    mobileMorePill.addEventListener('pointercancel', endPillDrag);
                 }
 
                 let sTracking = false;
@@ -3814,7 +3843,7 @@
                     mobileMoreSheet.classList.remove('is-dragging');
                     try { mobileMoreSheet.releasePointerCapture(evt.pointerId); } catch (e) {}
 
-                    if (sDeltaY > 50) {
+                    if (sDeltaY > 45) {
                         setMoreVideosOpen(false);
                         showControls();
                     } else {
@@ -3836,6 +3865,8 @@
             let gType = null;
             let gHoldTimer = null;
             let gSheetHeight = 220;
+            let gBottomPullOnly = false;
+            let gFromBottomCenter = false;
 
             let lastTapTime = 0;
             let lastTapZone = '';
@@ -3860,8 +3891,18 @@
 
             wrapper.addEventListener('pointerdown', (evt) => {
                 if (evt.button !== 0 && evt.pointerType === 'mouse') return;
-                if (evt.target !== wrapper && evt.target !== video && evt.target !== controls) return;
                 if (endOverlay.classList.contains('is-visible')) return;
+
+                const isBottomPullTarget = isInFullscreen() && hasRecommendations && Boolean(
+                    evt.target.closest('.bottom-area') &&
+                    !evt.target.closest('.progress-container, button, a, .time-display-pill')
+                );
+
+                if (evt.target !== wrapper && evt.target !== video && evt.target !== controls && !isBottomPullTarget) return;
+
+                const rect = wrapper.getBoundingClientRect();
+                const relX = rect.width ? (evt.clientX - rect.left) / rect.width : 0.5;
+                const relY = rect.height ? (evt.clientY - rect.top) / rect.height : 0.5;
 
                 gActive = true;
                 gPointerId = evt.pointerId;
@@ -3870,14 +3911,18 @@
                 gLastDy = 0;
                 gMoved = false;
                 gType = null;
+                gBottomPullOnly = isBottomPullTarget;
+                gFromBottomCenter = isBottomPullTarget || (relX >= 0.15 && relX <= 0.85 && relY >= 0.62);
                 gSheetHeight = mobileMoreSheet ? (mobileMoreSheet.offsetHeight || 220) : 220;
 
                 clearTimeout(gHoldTimer);
-                gHoldTimer = setTimeout(() => {
-                    if (gActive && !gMoved) {
-                        startHold2x();
-                    }
-                }, 450);
+                if (!gBottomPullOnly) {
+                    gHoldTimer = setTimeout(() => {
+                        if (gActive && !gMoved) {
+                            startHold2x();
+                        }
+                    }, 450);
+                }
             });
 
             wrapper.addEventListener('pointermove', (evt) => {
@@ -3886,23 +3931,31 @@
                 const dy = evt.clientY - gStartY;
                 gLastDy = dy;
 
-                if (!gMoved && Math.hypot(dx, dy) > 12) {
+                if (!gMoved && Math.hypot(dx, dy) > 10) {
                     gMoved = true;
                     clearTimeout(gHoldTimer);
                 }
 
                 if (isHolding2x || isAnyPanelOpen()) return;
 
-                if (!gType && Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx) * 1.25) {
-                    if (isInFullscreen()) {
-                        if (dy < 0 && hasRecommendations && mobileMoreSheet) {
-                            gType = 'swipe-more';
-                            mobileMoreSheet.classList.add('is-dragging');
-                        } else if (dy > 0) {
-                            gType = 'swipe-exit-fs';
+                if (!gType) {
+                    const pullThreshold = gFromBottomCenter ? 12 : 18;
+                    if (Math.abs(dy) > pullThreshold && Math.abs(dy) > Math.abs(dx) * 1.15) {
+                        if (isInFullscreen()) {
+                            if (dy < 0 && hasRecommendations && mobileMoreSheet && gFromBottomCenter) {
+                                gType = 'swipe-more';
+                                clearTimeout(hideTimeout);
+                                mobileMoreSheet.classList.add('is-dragging');
+                            } else if (!gBottomPullOnly && dy < 0 && hasRecommendations && mobileMoreSheet) {
+                                gType = 'swipe-more';
+                                clearTimeout(hideTimeout);
+                                mobileMoreSheet.classList.add('is-dragging');
+                            } else if (!gBottomPullOnly && dy > 0) {
+                                gType = 'swipe-exit-fs';
+                            }
+                        } else if (!gBottomPullOnly && dy < 0) {
+                            gType = 'swipe-enter-fs';
                         }
-                    } else if (dy < 0) {
-                        gType = 'swipe-enter-fs';
                     }
                 }
 
@@ -3924,14 +3977,18 @@
 
                 if (gType === 'swipe-more' && mobileMoreSheet) {
                     mobileMoreSheet.classList.remove('is-dragging');
-                    if (gLastDy < -55) {
+                    const openThreshold = gFromBottomCenter ? -35 : -55;
+                    if (gLastDy < openThreshold) {
                         setMoreVideosOpen(true);
                     } else {
                         setMoreVideosOpen(false);
+                        showControls();
                     }
                     lastDragEndTime = Date.now();
                     return;
                 }
+
+                if (gBottomPullOnly) return;
 
                 if (gType === 'swipe-exit-fs' && gLastDy > 65) {
                     exitFullscreen();
