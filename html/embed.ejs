@@ -246,6 +246,7 @@
             font-family: "PokeTube Flex";
             src: url("/static/robotoflex.ttf");
             font-style: normal;
+            font-weight: 100 1000;
             font-stretch: 1% 800%;
             font-display: swap;
         }
@@ -432,6 +433,7 @@
             pointer-events: none;
             overflow: hidden;
             display: none;
+            contain: strict;
         }
 
         .ambient-canvas {
@@ -440,11 +442,10 @@
             width: 100%;
             height: 100%;
             pointer-events: none;
-            image-rendering: pixelated;
-            filter: blur(50px) saturate(1.45) brightness(0.72);
-            transform: scale(1.2) translateZ(0);
+            image-rendering: auto;
+            transform: scale(1.06) translateZ(0);
             backface-visibility: hidden;
-            opacity: 0.92;
+            opacity: 0.68;
         }
 
         .player-link {
@@ -529,6 +530,15 @@
 
         .top-video-title:hover {
             text-decoration: underline;
+        }
+
+        body.mode-mobile .top-video-title {
+            font-family: "PokeTube Flex", Arial, sans-serif;
+            font-size: clamp(16px, 3vmin, 22px);
+            font-weight: 800;
+            font-stretch: extra-expanded;
+            font-variation-settings: "wght" 800, "wdth" 151;
+            letter-spacing: 0.01em;
         }
 
         .top-channel-name {
@@ -662,29 +672,6 @@
 
         body.mode-mobile .custom-video-player {
             background-color: transparent;
-        }
-
-        body.mode-mobile .video-wrapper.is-fullscreen .custom-video-player {
-            top: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            height: 100%;
-            min-height: 100%;
-            width: auto;
-            max-width: calc(100% - max(env(safe-area-inset-left, 0px), clamp(28px, 7.5vw, 104px)) - max(env(safe-area-inset-right, 0px), clamp(28px, 7.5vw, 104px)));
-            object-fit: cover;
-        }
-
-        @media (max-aspect-ratio: 1/1) {
-            body.mode-mobile .video-wrapper.is-fullscreen .custom-video-player {
-                left: 0;
-                transform: none;
-                width: 100%;
-                max-width: none;
-                height: 100%;
-                min-height: 0;
-                object-fit: contain;
-            }
         }
 
         .custom-video-player::-webkit-media-controls {
@@ -987,15 +974,20 @@
             z-index: 25;
         }
 
+        .bottom-area.is-more-open {
+            background: transparent !important;
+            padding-bottom: 26px !important;
+        }
+
         .more-videos-drawer {
             display: none;
             width: 100%;
+            background: transparent !important;
             overflow-x: auto;
             overflow-y: hidden;
             gap: 12px;
             padding: 8px 0 4px 0;
-            scrollbar-width: thin;
-            scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+            scrollbar-width: none;
         }
 
         .more-videos-drawer.is-open {
@@ -1003,17 +995,9 @@
         }
 
         .more-videos-drawer::-webkit-scrollbar {
-            height: 4px;
-        }
-
-        .more-videos-drawer::-webkit-scrollbar-track {
-            background: rgba(255, 255, 255, 0.12);
-            border-radius: 999px;
-        }
-
-        .more-videos-drawer::-webkit-scrollbar-thumb {
-            background: rgba(255, 255, 255, 0.55);
-            border-radius: 999px;
+            display: none;
+            height: 0;
+            background: transparent;
         }
 
         .rec-card {
@@ -2075,8 +2059,14 @@
         body.mode-mobile .custom-controls.is-mobile-more-open .top-video-info,
         body.mode-mobile .custom-controls.is-mobile-more-open .top-right-group,
         body.mode-mobile .custom-controls.is-mobile-more-open .mobile-center-controls,
-        body.mode-mobile .custom-controls.is-mobile-more-open .bottom-area {
+        body.mode-mobile .custom-controls.is-mobile-more-open .bottom-area,
+        body.mode-mobile .custom-controls.is-mobile-more-dragging .mobile-controls-scrim,
+        body.mode-mobile .custom-controls.is-mobile-more-dragging .top-video-info,
+        body.mode-mobile .custom-controls.is-mobile-more-dragging .top-right-group,
+        body.mode-mobile .custom-controls.is-mobile-more-dragging .mobile-center-controls,
+        body.mode-mobile .custom-controls.is-mobile-more-dragging .bottom-area {
             opacity: 0 !important;
+            visibility: hidden !important;
             pointer-events: none !important;
         }
 
@@ -2086,6 +2076,7 @@
         body.mode-mobile .custom-controls.is-mobile-desc-open .mobile-center-controls,
         body.mode-mobile .custom-controls.is-mobile-desc-open .bottom-area {
             opacity: 0 !important;
+            visibility: hidden !important;
             pointer-events: none !important;
         }
 
@@ -2507,7 +2498,7 @@
         .mobile-more-backdrop {
             position: absolute;
             inset: 0;
-            background: transparent;
+            background: transparent !important;
             z-index: 42;
             opacity: 0;
             pointer-events: none;
@@ -2525,12 +2516,13 @@
             right: 0;
             bottom: 0;
             z-index: 46;
-            background: transparent;
-            backdrop-filter: none;
-            -webkit-backdrop-filter: none;
-            border: none;
+            background: transparent !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+            border: none !important;
+            box-shadow: none !important;
             border-radius: 0;
-            padding: 8px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+            padding: 8px max(18px, env(safe-area-inset-right)) max(28px, calc(20px + env(safe-area-inset-bottom))) max(18px, env(safe-area-inset-left));
             box-sizing: border-box;
             transform: translateY(105%);
             opacity: 0;
@@ -2558,6 +2550,7 @@
 
         .mobile-more-sheet .more-videos-drawer {
             display: flex;
+            background: transparent !important;
             padding: 4px 0;
             gap: 14px;
             touch-action: pan-x;
@@ -2680,8 +2673,11 @@
         }
 
         .mobile-desc-title {
-            font-size: 18px;
-            font-weight: 700;
+            font-family: "PokeTube Flex", Arial, sans-serif;
+            font-size: 19px;
+            font-weight: 800;
+            font-stretch: extra-expanded;
+            font-variation-settings: "wght" 800, "wdth" 151;
             line-height: 1.3;
             color: #ffffff;
             margin: 0;
@@ -3538,7 +3534,7 @@
         </main>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=31565656"></script>
+        <script src="/static/player-embed-base.js?v=33435342"></script>
     <% } else if (isAudioType) { %>
         <div class="audio-wrapper">
             <a href="#" class="audio-start-link player-link">
@@ -3551,7 +3547,7 @@
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=3565461"></script>
+        <script src="/static/player-embed-base.js?v=343343454542"></script>
     <% } else { %>
         <div class="video-wrapper">
             <a href="/watch?v=<%- encodeURIComponent(v) %>" target="<%= isMobileType ? '_self' : '_blank' %>" rel="noopener noreferrer" class="player-link">
@@ -3609,7 +3605,7 @@
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=3441"></script>
+        <script src="/static/player-embed-base.js?v=34344434434"></script>
     <% } %>
 
 </body></html>
