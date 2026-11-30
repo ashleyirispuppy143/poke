@@ -3572,47 +3572,16 @@ a {
         </nav>
 	   <div class="mobile-page">
 	<div class="primary" >
-		<div class="video-player-container" style="background-color:#000">
-
-<video style="border-radius: 16px;" class="player" id="video" autoplay controls poster="<%- proxyurl %>/https://i.ytimg.com/vi/<%=VideoData.videoId%>/maxresdefault.jpg?v=607ddcd4" onerror="">
-          
-
-  
-        
-                
-           <% if (!qua) { %>  
-
-
-                     
-<source
-  src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true"
-  type='video/mp4; codecs="avc1.64001F, mp4a.40.2"'
-  label="hd720"
-  selected="true"
-  onerror="setTimeout(() => location.reload(), 1000)"
-/>
-
-                                                                             <% } %>                
-
-     
-
-            
-                
-               <%  if (Array.isArray( VideoData.captions)) { %> 
-   <% VideoData.captions?.forEach(x => { %>
-     <track src="/api/subtitles?v=<%=VideoData.videoId%>&h=<%= x.label %>" label="<%= x.label.replace("United States","Simplified - USA") %>" kind="subtitles">      
-     
-       <!-- <img src="https://t.poketube.fun/t/rep.gif?v=<%=btoa(VideoData.videoId)%>&h=<%= x.label %>" id="subtitle_usage_rate" style="border:0;width: 0;visibility: hidden;"> -->
-         <% }) %>   
-                                                                                                       <% } %>                     
-     <%  if (!Array.isArray( VideoData.captions)) { %> 
-     <track src="/api/subtitles?v=<%=VideoData.videoId%>&h=<%=   %>" label="<%=  video.Subtitles.Subtitle.language.replace("United States","Simplified - USA") %>" kind="subtitles">      
-     
-       <!-- <img loading="lazy" src="https://t.poketube.fun/t/rep.gif?v=<%=btoa(VideoData.videoId)%>&h=<%= video.Subtitles.Subtitle.language %>" id="subtitle_usage_rate" style="border:0;width: 0;visibility: hidden;"> -->
-            
-                                                           <% } %>         
-                                                     
- 					</video>
+<div class="video-player-container" style="background-color:#000">
+  <iframe
+    src="/embed/<%= VideoData.videoId %>?type=mobile"
+    class="player"
+    id="video"
+    style="border-radius: 16px; border: 0; width: 100%; aspect-ratio: 16 / 9;"
+    allow="autoplay; fullscreen; picture-in-picture"
+    allowfullscreen
+  ></iframe>
+</div>
                    <div id="shadow"></div>
                                 
  		</div>
