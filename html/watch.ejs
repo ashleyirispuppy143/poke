@@ -3574,7 +3574,7 @@ a {
 	<div class="primary" >
 <div class="video-player-container" style="background-color:#000">
   <iframe
-    src="/embed/<%= VideoData.videoId %>?type=mobile"
+    src="/embed/<%= VideoData.videoId %>?type=mobile&cache=<%=engagement?.viewCount%>"
     class="player"
     id="video"
     style="border-radius: 16px; border: 0; width: 100%; aspect-ratio: 16 / 9;"
