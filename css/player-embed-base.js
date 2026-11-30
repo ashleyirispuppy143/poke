@@ -1,4 +1,3 @@
-
 (function() {
     const config = window.__POKE_EMBED_DATA__;
     if (!config) return;
@@ -796,6 +795,61 @@
         const hasCaptions = Array.isArray(invMeta.captions) && invMeta.captions.length > 0;
         const initialAmbientEnabled = isMobileMode ? readAmbientPref() : false;
 
+        let isDualPlaying = !activeQualityObj.muxed;
+        let isIntendedToPlay = true;
+        let isLooping = false;
+        let lastVolume = 1;
+        let currentPlaybackRate = 1;
+        let isSwitchingQuality = false;
+        let isMoreVideosOpen = false;
+        let isMobileDescOpen = false;
+        let isPseudoFullscreen = false;
+        let isControlsVisible = true;
+
+        let pendingSeekTime = 0;
+        let videoSeekPending = false;
+        let audioSeekPending = false;
+        let lastKnownTime = 0;
+
+        let lastPlayToggle = 0;
+        let qualityChangeTimestamps = [];
+        let hasTriggeredEnd = false;
+        let lastDragEndTime = 0;
+        let internalPauseUntil = 0;
+        let foregroundSyncUntil = 0;
+        let lastMediaSessionUpdate = 0;
+        let wakeLockSentinel = null;
+
+        let activeSubIdx = -1;
+        let lastEnabledSubIdx = 0;
+
+        let showRemainingTime = false;
+        let retryCount = 0;
+        let retryTimer = null;
+        const maxAdaptiveRetries = 2;
+        const maxMuxedRetries = 4;
+        let isRetrying = false;
+        let lastWidth = '';
+        let lastText = '';
+        let isRafPending = false;
+        let hideTimeout = null;
+        let isScrubbing = false;
+        let isVolScrubbing = false;
+        let isHolding2x = false;
+        let statsUpdateInterval = null;
+        let isNaturalEnd = true;
+        let hasSeekedNearEnd = false;
+        const sCPN = Math.random().toString(36).substring(2, 14).toUpperCase();
+        let toastTimeout = null;
+
+        const SEEK_STEP = 10;
+        const SEEK_STEP_BIG = 30;
+        const VOLUME_STEP = 0.05;
+        const SPEED_STEP = 0.25;
+        let rememberedVolume = 1;
+        let seekFeedbackTimerLeft = null;
+        let seekFeedbackTimerRight = null;
+
         const endOverlay = document.createElement('div');
         if (isMobileMode) {
             endOverlay.className = 'mobile-end-overlay';
@@ -1343,34 +1397,6 @@
         wrapper.appendChild(endOverlay);
         wrapper.appendChild(statsOverlayWrapper);
         wrapper.appendChild(controls);
-
-        let isDualPlaying = !activeQualityObj.muxed;
-        let isIntendedToPlay = true;
-        let isLooping = false;
-        let lastVolume = 1;
-        let currentPlaybackRate = 1;
-        let isSwitchingQuality = false;
-        let isMoreVideosOpen = false;
-        let isMobileDescOpen = false;
-        let isPseudoFullscreen = false;
-        let isControlsVisible = true;
-
-        let pendingSeekTime = 0;
-        let videoSeekPending = false;
-        let audioSeekPending = false;
-        let lastKnownTime = 0;
-
-        let lastPlayToggle = 0;
-        let qualityChangeTimestamps = [];
-        let hasTriggeredEnd = false;
-        let lastDragEndTime = 0;
-        let internalPauseUntil = 0;
-        let foregroundSyncUntil = 0;
-        let lastMediaSessionUpdate = 0;
-        let wakeLockSentinel = null;
-
-        let activeSubIdx = -1;
-        let lastEnabledSubIdx = 0;
 
         function markInternalPause(ms = 400) {
             internalPauseUntil = Math.max(internalPauseUntil, Date.now() + ms);
@@ -2013,7 +2039,6 @@
             };
         })();
 
-        let toastTimeout = null;
         function showToast(msg, duration = 3000) {
             if (!toastEl) return;
             toastEl.innerText = msg;
@@ -2148,22 +2173,6 @@
         ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(evtName => {
             document.addEventListener(evtName, syncFullscreenState);
         });
-
-        let showRemainingTime = false;
-        let retryCount = 0;
-        let retryTimer = null;
-        const maxAdaptiveRetries = 2;
-        const maxMuxedRetries = 4;
-        let isRetrying = false;
-        let lastWidth = '';
-        let lastText = '';
-        let isRafPending = false;
-        let hideTimeout = null;
-        let isScrubbing = false;
-        let statsUpdateInterval = null;
-        let isNaturalEnd = true;
-        let hasSeekedNearEnd = false;
-        const sCPN = Math.random().toString(36).substring(2, 14).toUpperCase();
 
         function handleAutoplayBlocked() {
             isIntendedToPlay = false;
@@ -2462,7 +2471,6 @@
             return m + ':' + String(sec).padStart(2, '0');
         }
 
-        let isVolScrubbing = false;
         function handleVolumeEvent(evt) {
             if (!volSliderBg) return;
             const rect = volSliderBg.getBoundingClientRect();
@@ -3079,8 +3087,6 @@
         video.addEventListener('ended', onEndedHandler);
         audio.addEventListener('ended', onEndedHandler);
 
-        let isHolding2x = false;
-
         setInterval(() => {
             if (!isIntendedToPlay || isRetrying) return;
 
@@ -3429,12 +3435,6 @@
             showControls();
         });
 
-        const SEEK_STEP = 10;
-        const SEEK_STEP_BIG = 30;
-        const VOLUME_STEP = 0.05;
-        const SPEED_STEP = 0.25;
-        let rememberedVolume = 1;
-
         function toggleMute() {
             closeAllPanels();
             const pm = getPrimaryMedia();
@@ -3479,8 +3479,6 @@
             showControls();
         }
 
-        let seekFeedbackTimerLeft = null;
-        let seekFeedbackTimerRight = null;
         function triggerSeekFeedback(side, seconds) {
             const el = side === 'left' ? seekFeedbackLeft : seekFeedbackRight;
             if (!el) return;
