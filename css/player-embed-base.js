@@ -763,6 +763,23 @@
         } catch (err) {}
     }
 
+    function readAutoplayPref() {
+        try {
+            const val = localStorage.getItem('poke_autoplay_next');
+            if (val !== null) return val === 'true';
+            const legacy = localStorage.getItem('autoplayState');
+            if (legacy !== null) return legacy === 'true';
+        } catch (err) {}
+        return true;
+    }
+
+    function writeAutoplayPref(enabled) {
+        try {
+            localStorage.setItem('poke_autoplay_next', enabled ? 'true' : 'false');
+            localStorage.setItem('autoplayState', enabled ? 'true' : 'false');
+        } catch (err) {}
+    }
+
     function initVideoPlayer(isAutoplayLaunch) {
         if (hasPlayerInitialized || wrapper.dataset.pokePlayerInit === '1') return;
         hasPlayerInitialized = true;
@@ -863,6 +880,7 @@
         const hasRecommendations = Array.isArray(invMeta.recommendations) && invMeta.recommendations.length > 0;
         const hasCaptions = Array.isArray(invMeta.captions) && invMeta.captions.length > 0;
         const initialAmbientEnabled = isMobileMode ? readAmbientPref() : false;
+        let isAutoplayEnabled = readAutoplayPref();
 
         let isDualPlaying = !activeQualityObj.muxed;
         let isIntendedToPlay = true;
@@ -886,6 +904,7 @@
         let videoSeekPending = false;
         let audioSeekPending = false;
         let isSeekingSync = false;
+        let isAudioBufferingHold = true;
         let hasAlignedAudioForSeek = false;
         let seekStartTime = 0;
         let lastKnownTime = 0;
@@ -1230,8 +1249,21 @@
             </div>
         `;
 
+        const autoplaySwitchHtml = `
+            <button class="icon-btn autoplay-btn${isAutoplayEnabled ? ' is-on' : ''}" type="button" role="switch" aria-checked="${isAutoplayEnabled ? 'true' : 'false'}" title="${isAutoplayEnabled ? 'Autoplay is on' : 'Autoplay is off'}" aria-label="Autoplay" style="width: auto; height: auto; padding: 6px; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; cursor: pointer;">
+                <span class="autoplay-switch-track" style="position: relative; width: 36px; height: 20px; border-radius: 999px; background: ${isAutoplayEnabled ? '#ffffff' : 'rgba(255, 255, 255, 0.26)'}; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); transition: background-color 0.2s ease; display: inline-flex; align-items: center; padding: 2px; box-sizing: border-box;">
+                    <span class="autoplay-switch-thumb" style="width: 16px; height: 16px; border-radius: 50%; background: ${isAutoplayEnabled ? '#0f0f0f' : '#ffffff'}; transform: translateX(${isAutoplayEnabled ? '16px' : '0px'}); transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);">
+                        <svg class="autoplay-switch-svg" viewBox="0 0 24 24" width="11" height="11" fill="${isAutoplayEnabled ? '#ffffff' : '#0f0f0f'}" aria-hidden="true" style="display: block;">
+                            <path class="autoplay-switch-path" d="${isAutoplayEnabled ? playIcon : pauseIcon}"/>
+                        </svg>
+                    </span>
+                </span>
+            </button>
+        `;
+
         const topRightGroupHtml = isMobileMode ? `
             <div class="top-right-group">
+                ${autoplaySwitchHtml}
                 ${hasCaptions ? `
                 <button class="icon-btn cc-btn" type="button" title="Subtitles/CC (c)" aria-label="Subtitles">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1260,6 +1292,7 @@
                         </div>
                     </div>
                 </div>
+                ${autoplaySwitchHtml}
                 ${hasCaptions ? `
                 <button class="icon-btn cc-btn" type="button" title="Subtitles/CC (c)" aria-label="Subtitles">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1556,15 +1589,31 @@
             const dur = getDuration();
             if (!Number.isFinite(dur) || dur <= 0) return;
             const pos = Math.max(0, Math.min(dur, getCurrentTime()));
-            const rate = Math.max(0.25, Math.min(4, getTargetPlaybackRate() || 1));
+            const pm = getPrimaryMedia();
+            const isCurrentlyBuffering = Boolean(bufferingWrapper && bufferingWrapper.classList.contains('is-buffering')) ||
+                isAudioBufferingHold ||
+                isSeekingSync ||
+                videoSeekPending ||
+                audioSeekPending ||
+                pm.paused;
+            const activeRate = Math.max(0.25, Math.min(4, getTargetPlaybackRate() || 1));
+            const reportedRate = (!isIntendedToPlay || isCurrentlyBuffering) ? 1e-7 : activeRate;
             lastMediaSessionUpdate = now;
             try {
                 navigator.mediaSession.setPositionState({
                     duration: dur,
-                    playbackRate: rate,
+                    playbackRate: reportedRate,
                     position: pos
                 });
-            } catch (err) {}
+            } catch (err) {
+                try {
+                    navigator.mediaSession.setPositionState({
+                        duration: dur,
+                        playbackRate: activeRate,
+                        position: pos
+                    });
+                } catch (e) {}
+            }
         }
 
         setupMediaSessionMetadata();
@@ -1683,6 +1732,11 @@
         const volThumb = controls.querySelector('.volume-slider-thumb');
         const fsBtn = controls.querySelector('.fs-btn');
         const fsPathEl = controls.querySelector('.fs-path');
+        const autoplayBtn = controls.querySelector('.autoplay-btn');
+        const autoplayTrack = controls.querySelector('.autoplay-switch-track');
+        const autoplayThumb = controls.querySelector('.autoplay-switch-thumb');
+        const autoplaySvg = controls.querySelector('.autoplay-switch-svg');
+        const autoplayPath = controls.querySelector('.autoplay-switch-path');
         const ccBtn = controls.querySelector('.cc-btn');
         const progressContainer = controls.querySelector('.progress-container');
         const progressFill = controls.querySelector('.progress-fill');
@@ -1750,6 +1804,43 @@
         const endFsBtn = endOverlay.querySelector('.mobile-end-fs-btn');
         const linkBtn = controls.querySelector('.link-btn');
         const moreVideosBtn = controls.querySelector('.more-videos-pill');
+
+        function updateAutoplayUI(silent = false) {
+            if (!autoplayBtn) return;
+            autoplayBtn.classList.toggle('is-on', isAutoplayEnabled);
+            autoplayBtn.setAttribute('aria-checked', isAutoplayEnabled ? 'true' : 'false');
+            autoplayBtn.setAttribute('title', isAutoplayEnabled ? 'Autoplay is on' : 'Autoplay is off');
+            if (autoplayTrack) {
+                autoplayTrack.style.background = isAutoplayEnabled ? '#ffffff' : 'rgba(255, 255, 255, 0.26)';
+            }
+            if (autoplayThumb) {
+                autoplayThumb.style.background = isAutoplayEnabled ? '#0f0f0f' : '#ffffff';
+                autoplayThumb.style.transform = isAutoplayEnabled ? 'translateX(16px)' : 'translateX(0px)';
+            }
+            if (autoplaySvg) {
+                autoplaySvg.setAttribute('fill', isAutoplayEnabled ? '#ffffff' : '#0f0f0f');
+            }
+            if (autoplayPath) {
+                autoplayPath.setAttribute('d', isAutoplayEnabled ? playIcon : pauseIcon);
+            }
+            if (!silent) {
+                showToast(isAutoplayEnabled ? 'Autoplay is on' : 'Autoplay is off', 1800);
+            }
+        }
+
+        function toggleAutoplay() {
+            isAutoplayEnabled = !isAutoplayEnabled;
+            writeAutoplayPref(isAutoplayEnabled);
+            updateAutoplayUI(false);
+        }
+
+        if (autoplayBtn) {
+            autoplayBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                toggleAutoplay();
+                showControls();
+            });
+        }
 
         function isInFullscreen() {
             return Boolean(
@@ -2134,7 +2225,7 @@
 
         function hasBufferedAhead(el, minAhead = 0.15) {
             if (!el) return false;
-            if (el.readyState >= 3) return true;
+            if (el.readyState >= 4) return true;
             if (el.readyState < 2) return false;
             const cur = el.currentTime || 0;
             const dur = el.duration || lastKnownDuration || 0;
@@ -2142,11 +2233,11 @@
             try {
                 for (let i = 0; i < el.buffered.length; i++) {
                     if (el.buffered.start(i) <= cur + 0.15 && el.buffered.end(i) >= cur + minAhead) {
-                        return true;
+                        return el.readyState >= 3 || (el.buffered.end(i) >= cur + Math.max(0.45, minAhead));
                     }
                 }
             } catch (e) {}
-            return false;
+            return el.readyState >= 3 && minAhead <= 0.25;
         }
 
         function getDuration() {
@@ -2194,18 +2285,24 @@
             videoStallTicks = 0;
             lastCheckedVideoTime = -1;
             hasAlignedAudioForSeek = false;
+            isAudioBufferingHold = true;
+
+            internalPauseElement(video);
+            if (isDualPlaying) {
+                internalPauseElement(audio);
+            }
+            if (!isScrubbing) {
+                setBuffering(true);
+            }
 
             if (isDualPlaying && (fromMediaSession || document.hidden)) {
-                isSeekingSync = false;
+                isSeekingSync = !document.hidden;
                 if (audio.getAttribute('src')) {
                     if (audio.readyState >= 1) {
                         audioSeekPending = false;
                         try { audio.currentTime = clamped; } catch (e) {}
                     } else {
                         audioSeekPending = true;
-                    }
-                    if (isIntendedToPlay && audio.paused) {
-                        safePlay(audio);
                     }
                 }
                 if (!document.hidden) {
@@ -2216,9 +2313,6 @@
                     } else {
                         videoSeekPending = true;
                     }
-                    if (isIntendedToPlay && video.paused) {
-                        safePlay(video);
-                    }
                 } else {
                     videoSeekPending = false;
                 }
@@ -2228,22 +2322,10 @@
             }
 
             isSeekingSync = true;
-            if (isDualPlaying) {
-                internalPauseElement(audio);
-            }
-            if (isScrubbing || !isIntendedToPlay) {
-                internalPauseElement(video);
-            }
-            if (!isScrubbing) {
-                setBuffering(true);
-            }
 
             if (video.readyState >= 1) {
                 videoSeekPending = false;
                 try { video.currentTime = clamped; } catch (e) {}
-                if (isDualPlaying && isIntendedToPlay && !isScrubbing && !document.hidden && video.paused) {
-                    safePlay(video);
-                }
             } else {
                 videoSeekPending = true;
             }
@@ -2453,7 +2535,6 @@
             };
             setHandler('play', () => {
                 playMedia();
-                if (isDualPlaying && audio.paused) safePlay(audio);
             });
             setHandler('pause', pauseMedia);
             setHandler('stop', () => {
@@ -2542,6 +2623,7 @@
         }
 
         function setBuffering(isBuffering) {
+            const wasBuffering = bufferingWrapper.classList.contains('is-buffering');
             if (isBuffering) {
                 if (!loadingStallStartTime) loadingStallStartTime = Date.now();
                 bufferingWrapper.classList.add('is-buffering');
@@ -2558,6 +2640,9 @@
                 } else {
                     playPauseBtn.style.display = isMoreVideosOpen ? 'none' : 'flex';
                 }
+            }
+            if (wasBuffering !== Boolean(isBuffering)) {
+                updateMediaSessionPosition(true);
             }
         }
 
@@ -2587,6 +2672,7 @@
             seekStartTime = Date.now();
             loadingStallStartTime = Date.now();
             isSeekingSync = true;
+            isAudioBufferingHold = true;
             hasAlignedAudioForSeek = false;
             videoStallTicks = 0;
             lastCheckedVideoTime = -1;
@@ -3213,7 +3299,20 @@
             const optimalRes = `${optW}x${optH}@${cand.fps || 30}`;
             const vCodec = extractCodecName(cand.type);
             const codecStr = cand.muxed ? `${vCodec} (${cand.itag})` : `${vCodec} (${cand.itag}) / mp4a.40.2 (140)`;
-            const syncDriftMs = isDualPlaying ? Math.round((audio.currentTime - video.currentTime) * 1000) : 0;
+            const rawDriftMs = isDualPlaying ? ((audio.currentTime - video.currentTime) * 1000) : 0;
+            const absDriftMs = Math.abs(rawDriftMs);
+            const syncDriftMs = Math.round(rawDriftMs);
+            let syncInfoStr = '';
+            if (isDualPlaying) {
+                const sign = rawDriftMs >= 0 ? '+' : '-';
+                const stateLabel = (isAudioBufferingHold || isSeekingSync)
+                    ? 'Buffering'
+                    : (absDriftMs <= 20 ? 'Locked' : (absDriftMs <= 80 ? 'Nudging' : 'Correcting'));
+                const rateStr = (video.playbackRate || 1).toFixed(3) + 'x';
+                syncInfoStr = `${sign}${absDriftMs.toFixed(1)} ms (${stateLabel} @ ${rateStr})`;
+            } else {
+                syncInfoStr = `0.0 ms (Muxed @ ${(video.playbackRate || 1).toFixed(2)}x)`;
+            }
 
             statsContent.innerHTML = `
                 <div class="stats-line"><span class="stats-label">Video ID / sCPN</span><span class="stats-value">${escapeHtml(videoId)} / ${sCPN}</span></div>
@@ -3224,6 +3323,7 @@
                 <div class="stats-line"><span class="stats-label">Color</span><span class="stats-value">bt709 / bt709</span></div>
                 <div class="stats-line"><span class="stats-label">Client</span><span class="stats-value">${isMobileMode ? 'MOBILE_WEB_PLAYER' : 'WEB_EMBEDDED_PLAYER'}</span></div>
                 <div class="stats-line"><span class="stats-label">Buffer Health</span><span class="stats-value">${bufferHealth.toFixed(2)} s</span></div>
+                <div class="stats-line"><span class="stats-label">A/V Sync</span><span class="stats-value">${escapeHtml(syncInfoStr)}</span></div>
                 <div class="stats-line"><span class="stats-label">Network Activity</span><span class="stats-value">${pm.networkState === 2 ? 'Downloading' : 'Idle'}</span></div>
                 <div class="stats-line"><span class="stats-label">Mystery Text</span><span class="stats-value">vd:y, q:${escapeHtml(activeQualityObj.label)}, itag:${cand.itag}, sync:${syncDriftMs}ms, r:${retryCount}</span></div>
             `;
@@ -3234,6 +3334,7 @@
             const ready = isDualPlaying ? (video.readyState >= 2 && audio.readyState >= 2) : (video.readyState >= 2);
             if (ready) {
                 isSeekingSync = false;
+                isAudioBufferingHold = false;
                 setBuffering(false);
                 if (isSwitchingQuality) {
                     isSwitchingQuality = false;
@@ -3254,6 +3355,16 @@
                 setCurrentTime(0);
                 playMedia();
                 return;
+            }
+
+            if (isAutoplayEnabled && hasRecommendations) {
+                hasTriggeredEnd = true;
+                pauseMedia();
+                const nextRec = invMeta.recommendations[0];
+                if (nextRec && nextRec.videoId) {
+                    navigateToVideo(nextRec.videoId, true);
+                    return;
+                }
             }
 
             if (isMobileMode) {
@@ -3312,7 +3423,9 @@
             }
 
             if (videoSeekPending || audioSeekPending) {
+                isAudioBufferingHold = true;
                 setBuffering(true);
+                if (!video.paused) internalPauseElement(video);
                 if (isDualPlaying && !audio.paused) internalPauseElement(audio);
                 return;
             }
@@ -3321,13 +3434,14 @@
 
             if (!isDualPlaying) {
                 if (video.ended && !isLooping) return;
-                if (video.seeking || !hasBufferedAhead(video, 0.2)) {
+                const minVideoAhead = isAudioBufferingHold ? 0.75 : 0.15;
+                if (video.seeking || !hasBufferedAhead(video, minVideoAhead)) {
+                    isAudioBufferingHold = true;
                     setBuffering(true);
-                    if (!video.seeking && video.readyState >= 1 && video.paused) {
-                        safePlay(video);
-                    }
+                    if (!video.paused) internalPauseElement(video);
                     return;
                 }
+                isAudioBufferingHold = false;
                 isSeekingSync = false;
                 setBuffering(false);
                 if (isSwitchingQuality) {
@@ -3347,30 +3461,35 @@
 
             const vSeeking = video.seeking;
             const aSeeking = audio.seeking;
-            const aReady = !aSeeking && hasBufferedAhead(audio, 0.15);
+            const requiredAudioBuffer = isAudioBufferingHold ? 0.85 : 0.15;
+            const aReady = !aSeeking && hasBufferedAhead(audio, requiredAudioBuffer);
 
             if (document.hidden) {
                 if (!video.paused) internalPauseElement(video);
                 if (!aReady) {
+                    isAudioBufferingHold = true;
+                    if (!audio.paused) internalPauseElement(audio);
                     setBuffering(true);
+                    updateMediaSessionPosition(true);
                 } else {
+                    const wasHold = isAudioBufferingHold;
+                    isAudioBufferingHold = false;
                     isSeekingSync = false;
                     setBuffering(false);
                     if (Math.abs(audio.playbackRate - targetRate) > 0.001) audio.playbackRate = targetRate;
                     const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
                     if (audio.paused && !atAudioEnd) safePlay(audio);
+                    if (wasHold) updateMediaSessionPosition(true);
                 }
                 return;
             }
 
             if (isSeekingSync) {
                 if (!audio.paused) internalPauseElement(audio);
-
-                if (video.readyState >= 1 && video.paused && !vSeeking) {
-                    safePlay(video);
-                }
+                if (!video.paused) internalPauseElement(video);
 
                 if (vSeeking || aSeeking || video.readyState < 2 || audio.readyState < 2) {
+                    isAudioBufferingHold = true;
                     setBuffering(true);
                     return;
                 }
@@ -3381,24 +3500,23 @@
 
                 if (seekDiff > 0.015 && (!hasAlignedAudioForSeek || seekDiff > 0.12)) {
                     hasAlignedAudioForSeek = true;
+                    isAudioBufferingHold = true;
                     setBuffering(true);
-                    if (!video.paused) internalPauseElement(video);
                     try { audio.currentTime = vTime; } catch (e) {}
                     return;
                 }
 
-                const vHasFuture = hasBufferedAhead(video, 0.2);
-                const aHasFuture = hasBufferedAhead(audio, 0.15);
+                const aHasFuture = hasBufferedAhead(audio, 0.75);
+                const vHasFuture = hasBufferedAhead(video, 0.35) || (aHasFuture && video.readyState >= 2 && (now - seekStartTime > 550));
 
                 if (!vHasFuture || !aHasFuture) {
+                    isAudioBufferingHold = true;
                     setBuffering(true);
-                    if (!vHasFuture && video.paused) {
-                        safePlay(video);
-                    }
                     return;
                 }
 
                 isSeekingSync = false;
+                isAudioBufferingHold = false;
                 hasAlignedAudioForSeek = false;
                 lastKnownTime = video.currentTime || pendingSeekTime;
                 lastCheckedVideoTime = video.currentTime;
@@ -3415,6 +3533,7 @@
                 const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
                 if (video.paused && !atVideoEnd) safePlay(video);
                 if (audio.paused && !atAudioEnd) safePlay(audio);
+                updateMediaSessionPosition(true);
                 return;
             }
 
@@ -3430,24 +3549,26 @@
                 lastCheckedVideoTime = video.currentTime;
             }
 
-            const vReady = !vSeeking && hasBufferedAhead(video, 0.15) && videoStallTicks < 5;
+            const requiredVideoBuffer = isAudioBufferingHold ? 0.45 : 0.15;
+            const vReady = !vSeeking && (hasBufferedAhead(video, requiredVideoBuffer) || (aReady && isAudioBufferingHold && video.readyState >= 2)) && videoStallTicks < 5;
             const inForegroundGrace = now < foregroundSyncUntil;
             const isBuf = inForegroundGrace ? !aReady : (!vReady || !aReady);
 
             if (isBuf) {
+                isAudioBufferingHold = true;
                 setBuffering(true);
-                if (!vReady && !audio.paused) {
+                if (!audio.paused) {
                     internalPauseElement(audio);
                 }
-                if (!aReady && !video.paused) {
+                if (!video.paused) {
                     internalPauseElement(video);
                 }
-                if (!vSeeking && video.readyState >= 1 && video.paused && aReady) {
-                    safePlay(video);
-                }
+                updateMediaSessionPosition(true);
                 return;
             }
 
+            const wasHold = isAudioBufferingHold;
+            isAudioBufferingHold = false;
             setBuffering(false);
             if (isSwitchingQuality) {
                 isSwitchingQuality = false;
@@ -3523,6 +3644,7 @@
 
             if (audio.paused && !atAudioEnd) safePlay(audio);
             if (video.paused && !atVideoEnd) safePlay(video);
+            if (wasHold) updateMediaSessionPosition(true);
         }
 
         const bindMediaEvent = (evt, handler) => {
@@ -3596,23 +3718,44 @@
 
         video.addEventListener('waiting', () => {
             if (isRetrying) return;
+            isAudioBufferingHold = true;
             if (isDualPlaying && !document.hidden && !audio.paused) {
                 internalPauseElement(audio);
             }
-            setBuffering(true);
-        });
-
-        audio.addEventListener('waiting', () => {
-            if (!isDualPlaying || isRetrying) return;
             if (!video.paused) {
                 internalPauseElement(video);
             }
             setBuffering(true);
+            updateMediaSessionPosition(true);
+        });
+
+        audio.addEventListener('waiting', () => {
+            if (!isDualPlaying || isRetrying) return;
+            isAudioBufferingHold = true;
+            if (!audio.paused) {
+                internalPauseElement(audio);
+            }
+            if (!video.paused) {
+                internalPauseElement(video);
+            }
+            setBuffering(true);
+            updateMediaSessionPosition(true);
+        });
+
+        audio.addEventListener('stalled', () => {
+            if (!isDualPlaying || isRetrying) return;
+            if (!hasBufferedAhead(audio, 0.25)) {
+                isAudioBufferingHold = true;
+                if (!audio.paused) internalPauseElement(audio);
+                if (!video.paused) internalPauseElement(video);
+                setBuffering(true);
+                updateMediaSessionPosition(true);
+            }
         });
 
         function handleExternalPause(sourceEl) {
             if (Date.now() < internalPauseUntil) return;
-            if (isRetrying || isScrubbing || isSeekingSync || videoSeekPending || audioSeekPending || hasTriggeredEnd) return;
+            if (isRetrying || isScrubbing || isSeekingSync || isAudioBufferingHold || videoSeekPending || audioSeekPending || hasTriggeredEnd) return;
             if (sourceEl.ended || sourceEl.seeking) return;
             const isPrimary = isDualPlaying ? (sourceEl === audio) : (sourceEl === video);
             if (!isPrimary) return;
@@ -3698,9 +3841,7 @@
                 if (isDualPlaying && isIntendedToPlay && !isRetrying) {
                     isSeekingSync = false;
                     internalPauseElement(video);
-                    if (audio.paused && !audio.ended) {
-                        safePlay(audio);
-                    }
+                    stepPlaybackSync();
                 }
             } else {
                 if (isIntendedToPlay) requestWakeLock();
