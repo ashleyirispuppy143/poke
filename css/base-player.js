@@ -77,7 +77,8 @@ window.SyncLevel = SyncLevel;
     { id: 'sub_autotranslate_code', key: 'alabaster_subtitles_autotranslate_code', legacy: null },
     { id: 'sub_autotranslate_name', key: 'alabaster_subtitles_autotranslate_name', legacy: null },
     { id: 'browser_check_bypass_forever', key: 'alabaster_bypass_browser_check', legacy: null },
-    { id: 'browser_check_hit_count', key: 'alabaster_browser_check_count', legacy: null }
+    { id: 'browser_check_hit_count', key: 'alabaster_browser_check_count', legacy: null },
+    { id: 'theater_mode', key: 'theaterMode', legacy: null }
   ];
 
   function findStorageKeyEntry(idOrKey) {
@@ -2239,6 +2240,19 @@ window.SyncLevel = SyncLevel;
       '  height: auto !important;',
       '  max-height: none !important;',
       '}',
+      '.video-js .vjs-title-bar, .vjs-title-bar {',
+      '  z-index: 10 !important;',
+      '}',
+      '.video-js .vjs-control-bar {',
+      '  z-index: 15 !important;',
+      '}',
+      '.video-js .vjs-progress-control {',
+      '  z-index: 20 !important;',
+      '}',
+      '.video-js .vjs-mouse-display, .vjs-mouse-display,',
+      '.video-js .vjs-mouse-display .vjs-time-tooltip, .vjs-mouse-display .vjs-time-tooltip {',
+      '  z-index: 25 !important;',
+      '}',
       '.video-js .vjs-title-bar-title, .vjs-title-bar-title, [class*="vjs-title-bar-title"] {',
       '  display: inline-flex !important;',
       '  align-items: center !important;',
@@ -2525,6 +2539,23 @@ window.SyncLevel = SyncLevel;
       '  color: #f1f1f1 !important;',
       '}',
       '.video-js .vjs-alabaster-comments-btn, .vjs-alabaster-comments-btn {',
+      '  width:var(--poke-custom-player-button-size)!important;',
+      '  height:var(--poke-custom-player-button-size)!important;',
+      '  min-width:var(--poke-custom-player-button-size)!important;',
+      '  cursor:pointer!important;',
+      '  border-radius:50%!important;',
+      '  background:var(--poke-custom-player-button-bg)!important;',
+      '  background-color:var(--poke-custom-player-button-bg)!important;',
+      '  background-image:none!important;',
+      '  border:1px solid var(--poke-custom-player-button-border)!important;',
+      '  box-shadow:var(--poke-custom-player-button-shadow)!important;',
+      '  display:none;',
+      '  align-items:center!important;',
+      '  justify-content:center!important;',
+      '  color:#ffffff!important;',
+      '  padding:0!important;',
+      '}',
+      '.video-js .vjs-alabaster-theater-btn, .vjs-alabaster-theater-btn {',
       '  width:var(--poke-custom-player-button-size)!important;',
       '  height:var(--poke-custom-player-button-size)!important;',
       '  min-width:var(--poke-custom-player-button-size)!important;',
@@ -4185,7 +4216,7 @@ window.SyncLevel = SyncLevel;
             window.Alabaster._onPlayOverlayClick();
           } else {
             var vEl = (rootEl && rootEl.querySelector('video')) || document.querySelector('video.video-js, video');
-            if (vEl) vEl.play();
+            if (vEl) compat.safePlay(function() { return vEl.play(); });
           }
         }, false);
 
@@ -4269,6 +4300,13 @@ window.SyncLevel = SyncLevel;
 
       var fsAutoplayBtn = null;
       var syncAutoplayNextBtnUI = null;
+
+      var fsTheaterBtn = null;
+      var lastTheaterMode = null;
+      var syncTheaterBtnUI = null;
+      var applyTheaterMode = null;
+      var toggleTheaterMode = null;
+      var checkTheaterMode = null;
 
       var fsSettingsBtn = null;
       var fsSettingsPopup = null;
@@ -4708,7 +4746,26 @@ window.SyncLevel = SyncLevel;
         if (!barElNode) return;
         var pipEl = barElNode.querySelector('.vjs-picture-in-picture-control');
         var fsEl = barElNode.querySelector('.vjs-fullscreen-control');
-        var anchorEl = (pipEl && pipEl.parentNode === barElNode) ? pipEl : ((fsEl && fsEl.parentNode === barElNode) ? fsEl : null);
+        var fsOrderVal = '';
+        if (fsEl && window.getComputedStyle) {
+          var compFsOrder = window.getComputedStyle(fsEl).order;
+          if (compFsOrder && compFsOrder !== '0' && compFsOrder !== 'auto') {
+            fsOrderVal = compFsOrder;
+          }
+        }
+        if (fsTheaterBtn) {
+          if (fsEl && fsEl.parentNode === barElNode) {
+            if (fsTheaterBtn.nextSibling !== fsEl) {
+              barElNode.insertBefore(fsTheaterBtn, fsEl);
+            }
+            if (fsOrderVal) fsTheaterBtn.style.order = fsOrderVal;
+          } else if (fsTheaterBtn.parentNode !== barElNode) {
+            barElNode.appendChild(fsTheaterBtn);
+          }
+        }
+        var anchorEl = (pipEl && pipEl.parentNode === barElNode)
+          ? pipEl
+          : ((fsTheaterBtn && fsTheaterBtn.parentNode === barElNode) ? fsTheaterBtn : ((fsEl && fsEl.parentNode === barElNode) ? fsEl : null));
         var orderVal = '';
         if (anchorEl && window.getComputedStyle) {
           var computedOrder = window.getComputedStyle(anchorEl).order;
@@ -8899,6 +8956,78 @@ window.SyncLevel = SyncLevel;
           positionCustomButtons();
         }
 
+        if (cBarForSettings && !cBarForSettings.querySelector('.vjs-alabaster-theater-btn')) {
+          var theaterOffSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><rect x="2" y="6" width="20" height="12" rx="2"></rect></svg>';
+          var theaterOnSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><rect x="4" y="5" width="16" height="14" rx="2"></rect><line x1="15" y1="5" x2="15" y2="19"></line></svg>';
+
+          fsTheaterBtn = document.createElement('button');
+          fsTheaterBtn.type = 'button';
+          fsTheaterBtn.className = 'vjs-alabaster-theater-btn vjs-control vjs-button';
+          fsTheaterBtn.setAttribute('aria-label', 'Theater mode');
+          fsTheaterBtn.setAttribute('title', 'Theater mode');
+          fsTheaterBtn.setAttribute('aria-pressed', 'false');
+          fsTheaterBtn.innerHTML = theaterOffSvg;
+
+          syncTheaterBtnUI = function(isTheaterMode) {
+            if (!fsTheaterBtn) return;
+            var active = Boolean(isTheaterMode);
+            var label = active ? 'Default view' : 'Theater mode';
+            fsTheaterBtn.classList.toggle('is-active', active);
+            fsTheaterBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            fsTheaterBtn.setAttribute('aria-label', label);
+            fsTheaterBtn.setAttribute('title', label);
+            fsTheaterBtn.title = label;
+            fsTheaterBtn.innerHTML = active ? theaterOnSvg : theaterOffSvg;
+          };
+
+          applyTheaterMode = function(isTheaterMode) {
+            var active = Boolean(isTheaterMode);
+            var videoPlayerContainer = document.querySelector('.video-player-container');
+            var watchPage = document.querySelector('.watch-page');
+            if (!videoPlayerContainer || !watchPage) {
+              syncTheaterBtnUI(active);
+              return;
+            }
+            videoPlayerContainer.classList.toggle('theatermodeon', active);
+            watchPage.style.display = active ? 'grid' : 'flex';
+            lastTheaterMode = active;
+            syncTheaterBtnUI(active);
+          };
+
+          toggleTheaterMode = function() {
+            var videoPlayerContainer = document.querySelector('.video-player-container');
+            if (!videoPlayerContainer) return;
+            var isTheaterMode = !videoPlayerContainer.classList.contains('theatermodeon');
+            setStorageValue('theaterMode', String(isTheaterMode));
+            applyTheaterMode(isTheaterMode);
+          };
+
+          checkTheaterMode = function() {
+            var isTheaterMode = getStorageValue('theaterMode') === 'true';
+            if (isTheaterMode !== lastTheaterMode) {
+              applyTheaterMode(isTheaterMode);
+            } else {
+              syncTheaterBtnUI(isTheaterMode);
+            }
+          };
+
+          ['mousedown', 'pointerdown', 'touchstart', 'touchend'].forEach(function(evName) {
+            fsTheaterBtn.addEventListener(evName, function(evt) {
+              evt.stopPropagation();
+            }, false);
+          });
+
+          fsTheaterBtn.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            if (checkIsPlayerFullscreen()) return;
+            toggleTheaterMode();
+          });
+
+          checkTheaterMode();
+          positionCustomButtons();
+        }
+
         if (cBarForSettings && !cBarForSettings.querySelector('.vjs-alabaster-autoplay-btn')) {
           fsAutoplayBtn = document.createElement('button');
           fsAutoplayBtn.type = 'button';
@@ -9168,6 +9297,7 @@ window.SyncLevel = SyncLevel;
                 cls.indexOf('vjs-fullscreen-control') !== -1 ||
                 cls.indexOf('vjs-picture-in-picture') !== -1 ||
                 cls.indexOf('vjs-alabaster-autoplay-btn') !== -1 ||
+                cls.indexOf('vjs-alabaster-theater-btn') !== -1 ||
                 cls.indexOf('vjs-alabaster-comments-btn') !== -1 ||
                 cls.indexOf('vjs-alabaster-settings-btn') !== -1 ||
                 cls.indexOf('vjs-menu') !== -1 ||
@@ -9189,7 +9319,7 @@ window.SyncLevel = SyncLevel;
             if (tRect.width > 0) leftBoundary = Math.max(leftBoundary, tRect.right + 16);
           }
 
-          var rightButtons = bar.querySelectorAll('.vjs-alabaster-autoplay-btn, .vjs-alabaster-comments-btn, .vjs-alabaster-settings-btn, .vjs-picture-in-picture-control, .vjs-fullscreen-control, .vjs-subs-caps-button, .vjs-playback-rate, .vjs-quality-selector');
+          var rightButtons = bar.querySelectorAll('.vjs-alabaster-autoplay-btn, .vjs-alabaster-theater-btn, .vjs-alabaster-comments-btn, .vjs-alabaster-settings-btn, .vjs-picture-in-picture-control, .vjs-fullscreen-control, .vjs-subs-caps-button, .vjs-playback-rate, .vjs-quality-selector');
           for (var i = 0; i < rightButtons.length; i++) {
             var rbRect = rightButtons[i].getBoundingClientRect();
             if (rbRect.width > 0 && rbRect.left > barRect.left + barRect.width * 0.45) {
@@ -10184,6 +10314,10 @@ window.SyncLevel = SyncLevel;
           syncAutoplayNextBtnUI();
         }
 
+        if (typeof checkTheaterMode === 'function') {
+          checkTheaterMode();
+        }
+
         if (skipEndscreenSync !== true && isEndscreenVisible && !isStorageFlagEnabled('play_next_video')) {
           if (isStorageFlagEnabled('disable_endscreen_rec')) {
             if (typeof clearUpNextTimer === 'function') clearUpNextTimer();
@@ -10267,6 +10401,15 @@ window.SyncLevel = SyncLevel;
             fsCommentsBtn.setAttribute('aria-expanded', 'false');
             fsCommentsDrawer.classList.remove('is-visible');
             fsCommentsDrawer.style.display = 'none';
+          }
+        }
+
+        if (fsTheaterBtn) {
+          var hasTheaterContainers = Boolean(document.querySelector('.video-player-container') && document.querySelector('.watch-page'));
+          if (!isFs && hasTheaterContainers) {
+            fsTheaterBtn.style.setProperty('display', 'inline-flex', 'important');
+          } else {
+            fsTheaterBtn.style.setProperty('display', 'none', 'important');
           }
         }
 
@@ -10473,7 +10616,7 @@ window.SyncLevel = SyncLevel;
                 nodesNow.v.pause();
               } else {
                 unlockManualStart();
-                nodesNow.v.play();
+                compat.safePlay(function() { return nodesNow.v.play(); });
               }
             }
             return;
@@ -10552,7 +10695,7 @@ window.SyncLevel = SyncLevel;
                 nodes.v.pause();
               } else {
                 unlockManualStart();
-                nodes.v.play();
+                compat.safePlay(function() { return nodes.v.play(); });
               }
             }
           }
@@ -11251,7 +11394,7 @@ window.SyncLevel = SyncLevel;
         try { if (typeof player.error === 'function') player.error(null); } catch (_) {}
         player.removeClass('vjs-error');
         player.load();
-        player.play();
+        compat.safePlay(function() { return player.play(); });
       });
       window.Alabaster.muxedMode = true;
       SyncLevel.status = 'muxed-single-stream';
@@ -11363,6 +11506,16 @@ window.SyncLevel = SyncLevel;
           savedTime: 0,
           tickTimer: 0
         };
+
+        var origMuxPlayerError = typeof player.error === 'function' ? player.error.bind(player) : null;
+        if (origMuxPlayerError) {
+          player.error = function(err) {
+            if (arguments.length > 0 && err !== null && err !== undefined && muxState.retrying) {
+              return player;
+            }
+            return origMuxPlayerError.apply(player, arguments);
+          };
+        }
 
         function clearMuxVjsError() {
           try {
@@ -11662,7 +11815,7 @@ window.SyncLevel = SyncLevel;
             if (resumePos > 0.1) {
               try { videoEl.currentTime = resumePos; } catch (_) {}
             }
-            try { nativeMuxPlay(); } catch (_) {}
+            compat.safePlay(nativeMuxPlay);
           };
           if (videoEl.readyState >= 1) {
             onManualRetryMeta();
@@ -11686,12 +11839,29 @@ window.SyncLevel = SyncLevel;
           }
           muxState.wantPlaying = true;
           resetMuxVideoHealthBaseline();
+          if (muxState.retrying) {
+            return window.Promise ? Promise.resolve() : undefined;
+          }
           if (muxState.needsReloadOnPlay && !muxState.retrying && (videoEl.error || videoEl.networkState === 3 || videoEl.readyState < 2)) {
             muxState.needsReloadOnPlay = false;
             triggerSilentMuxVideoRetry();
             return window.Promise ? Promise.resolve() : undefined;
           }
-          return nativeMuxPlay();
+          var pPlay = nativeMuxPlay();
+          if (pPlay && typeof pPlay.catch === 'function') {
+            return pPlay.catch(function(err) {
+              if (err && err.name === 'NotAllowedError') {
+                muxState.wantPlaying = false;
+                window.Alabaster._awaitingManualStart = true;
+                try { nativeMuxPause(); } catch (_) {}
+                markPlayerPausedUI(player);
+                showPlayOverlay();
+              } else if (err && (err.name === 'NotSupportedError' || videoEl.error)) {
+                triggerSilentMuxVideoRetry();
+              }
+            });
+          }
+          return pPlay;
         };
 
         window.Alabaster._onPlayOverlayClick = function() {
@@ -11699,6 +11869,9 @@ window.SyncLevel = SyncLevel;
           hidePlayOverlay();
           muxState.wantPlaying = true;
           resetMuxVideoHealthBaseline();
+          if (muxState.retrying) {
+            return;
+          }
           if (muxState.needsReloadOnPlay && !muxState.retrying && (videoEl.error || videoEl.networkState === 3 || videoEl.readyState < 2)) {
             muxState.needsReloadOnPlay = false;
             triggerSilentMuxVideoRetry();
@@ -11789,16 +11962,26 @@ window.SyncLevel = SyncLevel;
             muxState.wantPlaying = false;
           }
         }, false);
-        videoEl.addEventListener('error', function(evt) {
+        var muxVideoErrorHost = (rootEl && rootEl.contains && rootEl.contains(videoEl)) ? rootEl : videoEl;
+        var onMuxVideoError = function(evt) {
+          var isSourceTarget = Boolean(evt && evt.target && evt.target !== videoEl && evt.target.tagName && evt.target.tagName.toLowerCase() === 'source' && videoEl.contains(evt.target));
+          if (!evt || !evt.target || (evt.target !== videoEl && !isSourceTarget)) return;
           if (window.Alabaster.testErrorActive) return;
           if (muxState.retrying) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            evt.stopImmediatePropagation();
             clearMuxVjsError();
             return;
           }
-          var isSourceTarget = Boolean(evt && evt.target && evt.target !== videoEl && evt.target.tagName && evt.target.tagName.toLowerCase() === 'source');
           var err = videoEl.error;
           if (!isSourceTarget && !err) return;
-          if (!isSourceTarget && err && err.code === 1 && videoEl.readyState >= 2) return;
+          if (!isSourceTarget && err && err.code === 1 && videoEl.readyState >= 2) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            evt.stopImmediatePropagation();
+            return;
+          }
           if (isSourceTarget) {
             var nextSibling = evt.target.nextElementSibling;
             while (nextSibling) {
@@ -11808,6 +11991,9 @@ window.SyncLevel = SyncLevel;
               nextSibling = nextSibling.nextElementSibling;
             }
           }
+          evt.preventDefault();
+          evt.stopPropagation();
+          evt.stopImmediatePropagation();
           clearMuxVjsError();
           if (!muxState.wantPlaying || window.Alabaster._awaitingManualStart) {
             muxState.needsReloadOnPlay = true;
@@ -11818,7 +12004,8 @@ window.SyncLevel = SyncLevel;
             return;
           }
           triggerSilentMuxVideoRetry();
-        }, true);
+        };
+        muxVideoErrorHost.addEventListener('error', onMuxVideoError, true);
 
         player.on('error', function() {
           if (window.Alabaster.testErrorActive) return;
@@ -11861,7 +12048,7 @@ window.SyncLevel = SyncLevel;
           if (window.Alabaster._gifMakerOpen) return;
           if (videoEl.paused) {
             unlockManualStart();
-            videoEl.play();
+            compat.safePlay(function() { return videoEl.play(); });
           } else {
             videoEl.pause();
           }
@@ -11926,6 +12113,10 @@ window.SyncLevel = SyncLevel;
             clearInterval(muxState.tickTimer);
             muxState.tickTimer = 0;
           }
+          if (origMuxPlayerError) {
+            player.error = origMuxPlayerError;
+          }
+          muxVideoErrorHost.removeEventListener('error', onMuxVideoError, true);
           document.removeEventListener('keydown', onMuxKeyUnlock, true);
           document.removeEventListener('visibilitychange', onMuxVisibilityChange, false);
           window.Alabaster._onPlayOverlayClick = null;
@@ -12288,6 +12479,16 @@ window.SyncLevel = SyncLevel;
         reprimeMetaHandler: null,
         lastPausedAt: 0
       };
+
+      var origPlayerError = typeof player.error === 'function' ? player.error.bind(player) : null;
+      if (origPlayerError) {
+        player.error = function(err) {
+          if (arguments.length > 0 && err !== null && err !== undefined && (state.videoRetrying || state.audioRetrying)) {
+            return player;
+          }
+          return origPlayerError.apply(player, arguments);
+        };
+      }
 
       function clearVjsErrorState() {
         try {
@@ -14237,16 +14438,26 @@ window.SyncLevel = SyncLevel;
         }
       }
 
-      listen(videoEl, 'error', function(evt) {
+      var videoErrorHost = (rootEl && rootEl.contains && rootEl.contains(videoEl)) ? rootEl : videoEl;
+      listen(videoErrorHost, 'error', function(evt) {
+        var isSourceTarget = Boolean(evt && evt.target && evt.target !== videoEl && evt.target.tagName && evt.target.tagName.toLowerCase() === 'source' && videoEl.contains(evt.target));
+        if (!evt || !evt.target || (evt.target !== videoEl && !isSourceTarget)) return;
         if (window.Alabaster.testErrorActive) return;
         if (state.videoRetrying) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          evt.stopImmediatePropagation();
           clearVjsErrorState();
           return;
         }
-        var isSourceTarget = Boolean(evt && evt.target && evt.target !== videoEl && evt.target.tagName && evt.target.tagName.toLowerCase() === 'source');
         var err = videoEl.error;
         if (!isSourceTarget && !err) return;
-        if (!isSourceTarget && err && err.code === 1 && videoEl.readyState >= 2) return;
+        if (!isSourceTarget && err && err.code === 1 && videoEl.readyState >= 2) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          evt.stopImmediatePropagation();
+          return;
+        }
         if (isSourceTarget) {
           var nextSibling = evt.target.nextElementSibling;
           while (nextSibling) {
@@ -14256,6 +14467,9 @@ window.SyncLevel = SyncLevel;
             nextSibling = nextSibling.nextElementSibling;
           }
         }
+        evt.preventDefault();
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
         clearVjsErrorState();
         if (isVideoBypassed() || isEffectivelyHidden()) {
           state.videoNeedsReloadOnPlay = true;
@@ -14272,12 +14486,25 @@ window.SyncLevel = SyncLevel;
         triggerSilentVideoRetry();
       }, true);
 
-      listen(audioEl, 'error', function(evt) {
-        if (window.Alabaster.testErrorActive || state.audioRetrying) return;
-        var isSourceTarget = Boolean(evt && evt.target && evt.target !== audioEl && evt.target.tagName && evt.target.tagName.toLowerCase() === 'source');
+      var audioErrorHost = (audioEl.parentNode && audioEl.parentNode.contains && audioEl.parentNode.contains(audioEl)) ? audioEl.parentNode : audioEl;
+      listen(audioErrorHost, 'error', function(evt) {
+        var isSourceTarget = Boolean(evt && evt.target && evt.target !== audioEl && evt.target.tagName && evt.target.tagName.toLowerCase() === 'source' && audioEl.contains(evt.target));
+        if (!evt || !evt.target || (evt.target !== audioEl && !isSourceTarget)) return;
+        if (window.Alabaster.testErrorActive) return;
+        if (state.audioRetrying) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          evt.stopImmediatePropagation();
+          return;
+        }
         var err = audioEl.error;
         if (!isSourceTarget && !err) return;
-        if (!isSourceTarget && err && err.code === 1 && audioEl.readyState >= 2) return;
+        if (!isSourceTarget && err && err.code === 1 && audioEl.readyState >= 2) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          evt.stopImmediatePropagation();
+          return;
+        }
         if (isSourceTarget) {
           var nextSibling = evt.target.nextElementSibling;
           while (nextSibling) {
@@ -14287,6 +14514,9 @@ window.SyncLevel = SyncLevel;
             nextSibling = nextSibling.nextElementSibling;
           }
         }
+        evt.preventDefault();
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
         if (!state.wantPlaying && !state.userSeeking) {
           state.audioNeedsReloadOnPlay = true;
           return;
@@ -16361,6 +16591,9 @@ window.SyncLevel = SyncLevel;
         clearWakeFrameCheck();
         clearRateTransitionTimer();
         clearAudioFadeTimer();
+        if (origPlayerError) {
+          player.error = origPlayerError;
+        }
         for (var i = 0; i < registeredEvents.length; i++) {
           var ev = registeredEvents[i];
           ev.target.removeEventListener(ev.type, ev.fn, ev.capture);
