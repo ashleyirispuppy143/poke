@@ -1,6 +1,6 @@
-const fs = require("fs")
-const fsp = fs.promises
-const path = require("path")
+const fs = require("node:fs")
+const fsp = require("node:fs/promises")
+const path = require("node:path")
 
 const SETTINGS = Object.freeze({
   telemetry: {
@@ -267,7 +267,7 @@ async function atomicWriteJson(filePath, data) {
       if (shouldBackup) {
         try {
           await fsp.access(filePath, fs.constants.F_OK)
-        } catch (error) {
+        } catch {
           shouldBackup = false
         }
       }
@@ -301,7 +301,7 @@ function compactStatsForSave(input) {
   const sortedVideos = Object.entries(input.videos && typeof input.videos === "object" ? input.videos : {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, SETTINGS.telemetry.jsonLimit)
-    
+
   const videos = {}
   for (const [id, count] of sortedVideos) {
     videos[id] = count
@@ -594,10 +594,10 @@ const genreNameCache = new Map()
 function normaliseGenreName(value) {
   const str = String(value || "")
   if (genreNameCache.has(str)) return genreNameCache.get(str)
-  
+
   const raw = str.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase()
   const result = raw ? (GENRE_ALIASES[raw] || raw.replace(/\s+/g, "_")) : ""
-  
+
   if (genreNameCache.size > 2000) genreNameCache.clear()
   genreNameCache.set(str, result)
   return result
@@ -608,7 +608,7 @@ function collectGenreValues(...values) {
 
   function add(value) {
     if (out.length >= 20) return
-    
+
     if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i++) add(value[i])
       return
@@ -883,23 +883,23 @@ function normalizeTrending(input) {
 
 function computeTrendingEntry(entry, nowMs) {
   const cleanTitle = cleanPageTitle(entry.title || "")
-  
+
   // Don't heavily re-calculate genre strings if the entry already has one.
   let category = entry.category
   if (!category || category === "uncategorized") {
-      const genreInfo = getTrendingGenreInfo(cleanTitle, {
-        categoryId: entry.categoryId || entry.videoCategoryId,
-        category: entry.category,
-        genre: entry.genre,
-        videoGenre: entry.videoGenre,
-        tags: entry.tags,
-        genreTags: entry.genreTags,
-        videoGenreTags: entry.videoGenreTags,
-        videoTags: entry.videoTags
-      })
-      category = genreInfo.category
+    const genreInfo = getTrendingGenreInfo(cleanTitle, {
+      categoryId: entry.categoryId || entry.videoCategoryId,
+      category: entry.category,
+      genre: entry.genre,
+      videoGenre: entry.videoGenre,
+      tags: entry.tags,
+      genreTags: entry.genreTags,
+      videoGenreTags: entry.videoGenreTags,
+      videoTags: entry.videoTags
+    })
+    category = genreInfo.category
   }
-  
+
   const buckets = entry.buckets && typeof entry.buckets === "object" ? entry.buckets : {}
   let recentViews = 0
   let weightedViews = 0
@@ -1050,7 +1050,7 @@ function recordTrendingView(trending, videoId, title, genreInfo, metadata = {}) 
   const hourKey = getHourKey(now)
   const cleanTitle = cleanPageTitle(title || "")
   const genreTags = collectGenreValues(metadata.genreTags, metadata.videoGenreTags, metadata.tags, metadata.videoTags)
-  
+
   const resolvedGenreInfo = genreInfo || getTrendingGenreInfo(cleanTitle, {
     categoryId: metadata.categoryId || metadata.videoCategoryId,
     category: metadata.category,
@@ -1061,7 +1061,7 @@ function recordTrendingView(trending, videoId, title, genreInfo, metadata = {}) 
     videoGenreTags: metadata.videoGenreTags,
     videoTags: metadata.videoTags
   })
-  
+
   const videos = trending.videos || (trending.videos = {})
   const existing = videos[videoId]
 
@@ -1113,7 +1113,7 @@ function recordTrendingView(trending, videoId, title, genreInfo, metadata = {}) 
 }
 
 function getTrendingPayload(trending, rawLimit, rawCategory) {
-  const parsedLimit = parseInt(String(rawLimit || SETTINGS.trending.defaultLimit), 10)
+  const parsedLimit = Number.parseInt(String(rawLimit || SETTINGS.trending.defaultLimit), 10)
   const limit = Number.isFinite(parsedLimit)
     ? Math.max(1, Math.min(parsedLimit, SETTINGS.trending.itemLimit))
     : SETTINGS.trending.defaultLimit
@@ -1326,7 +1326,7 @@ function renderServerBreakdown(data, kind) {
 }
 
 function getTelemetrySnapshot(stats, rawLimit) {
-  const parsedLimit = parseInt(String(rawLimit || "100"), 10)
+  const parsedLimit = Number.parseInt(String(rawLimit || "100"), 10)
   const limit = Number.isFinite(parsedLimit)
     ? Math.max(1, Math.min(parsedLimit, SETTINGS.telemetry.jsonLimit))
     : 100
@@ -1520,13 +1520,13 @@ function renderTelemetryNoJsPage(query, stats, trending, telemetryOn) {
       <h2>API usage</h2>
       <p class="note">
         These API views expose anonymous local telemetry collected by Poke from <code>telemetry.json</code>.<br><br>
-        • Live GUI view: <code><a href="/api/stats?view=gui">/api/stats?view=gui</a></code><br>
-        • No-JavaScript GUI view: <code><a href="/api/stats?view=gui&amp;nojs=1">/api/stats?view=gui&amp;nojs=1</a></code><br>
-        • JSON view: <code><a href="/api/stats?view=json">/api/stats?view=json</a></code><br>
-        • Trending API: <code><a href="/api/trending">/api/trending</a></code><br>
-        • Trending API with genre: <code><a href="/api/trending?category=music">/api/trending?category=music</a></code><br>
-        • JSON with custom limit: <code><a href="/api/stats?view=json&amp;limit=3000">/api/stats?view=json&amp;limit=3000</a></code><br>
-        • Opt out for this browser: <code><a href="/api/stats/optout">/api/stats/optout</a></code>
+- Live GUI view: <code><a href="/api/stats?view=gui">/api/stats?view=gui</a></code><br>
+- No-JavaScript GUI view: <code><a href="/api/stats?view=gui&amp;nojs=1">/api/stats?view=gui&amp;nojs=1</a></code><br>
+- JSON view: <code><a href="/api/stats?view=json">/api/stats?view=json</a></code><br>
+- Trending API: <code><a href="/api/trending">/api/trending</a></code><br>
+- Trending API with genre: <code><a href="/api/trending?category=music">/api/trending?category=music</a></code><br>
+- JSON with custom limit: <code><a href="/api/stats?view=json&amp;limit=3000">/api/stats?view=json&amp;limit=3000</a></code><br>
+- Opt out for this browser: <code><a href="/api/stats/optout">/api/stats/optout</a></code>
       </p>
     </div>
   </section>`
@@ -1862,7 +1862,7 @@ module.exports = function (app, config, renderTemplate) {
   setInterval(() => {
     if (needsSave && firstUnsavedAt && Date.now() - firstUnsavedAt >= SETTINGS.telemetry.save.maxUnsavedMs) scheduleTelemetrySave(true)
     if (trendingNeedsSave && trendingFirstUnsavedAt && Date.now() - trendingFirstUnsavedAt >= SETTINGS.trending.save.maxUnsavedMs) scheduleTrendingSave(true)
-  }, Math.max(Math.min(SETTINGS.telemetry.save.minIntervalMs, SETTINGS.trending.save.minIntervalMs), 1000))
+  }, Math.max(Math.min(SETTINGS.telemetry.save.minIntervalMs, SETTINGS.trending.save.minIntervalMs), 1000)).unref()
 
   process.once("SIGINT", async () => {
     try {
@@ -1900,15 +1900,15 @@ module.exports = function (app, config, renderTemplate) {
     const rawPageTitle = typeof body.pageTitle === "string" ? body.pageTitle : typeof body.title === "string" ? body.title : ""
     const pageTitle = cleanPageTitle(rawPageTitle)
     const categoryId = typeof body.categoryId === "string" ? body.categoryId.trim() : typeof body.videoCategoryId === "string" ? body.videoCategoryId.trim() : ""
-    
+
     const suppliedCategory = typeof body.category === "string"
       ? body.category
       : typeof body.genre === "string"
         ? body.genre
         : typeof body.videoGenre === "string" ? body.videoGenre : ""
-        
+
     const genreTags = collectGenreValues(body.genreTags, body.videoGenreTags, body.tags, body.videoTags, body.tag)
-    
+
     const genreInfo = getTrendingGenreInfo(pageTitle, {
       categoryId,
       category: suppliedCategory,
@@ -1929,13 +1929,13 @@ module.exports = function (app, config, renderTemplate) {
     if (shouldReplaceRecordedTitle(memoryStats.pageTitles[videoId], pageTitle)) {
       memoryStats.pageTitles[videoId] = cleanPageTitle(pageTitle)
     }
-    
+
     memoryStats.browsers[parsed.browser] = (memoryStats.browsers[parsed.browser] || 0) + 1
     memoryStats.os[parsed.os] = (memoryStats.os[parsed.os] || 0) + 1
     memoryStats.users[userId] = true
-    
+
     touchRecentVideo(videoId)
-    
+
     memoryTrending = recordTrendingView(memoryTrending, videoId, pageTitle, genreInfo, {
       categoryId,
       category: suppliedCategory,
@@ -2375,16 +2375,16 @@ module.exports = function (app, config, renderTemplate) {
         <h2>API usage</h2>
         <p class="note">
           These API views expose anonymous local telemetry collected by Poke from <code>telemetry.json</code>.<br><br>
-          • GUI view: <code><a href="/api/stats?view=gui">/api/stats?view=gui</a></code><br>
-          • GUI top videos tab: <code><a href="/api/stats?view=gui&amp;tab=topvideos">/api/stats?view=gui&amp;tab=topvideos</a></code><br>
-          • GUI trending tab: <code><a href="/api/stats?view=gui&amp;tab=trending">/api/stats?view=gui&amp;tab=trending</a></code><br>
-          • No-JavaScript GUI: <code><a href="/api/stats?view=gui&amp;nojs=1">/api/stats?view=gui&amp;nojs=1</a></code><br>
-          • JSON view: <code><a href="/api/stats?view=json">/api/stats?view=json</a></code><br>
-          • Trending API: <code><a href="/api/trending">/api/trending</a></code><br>
-          • Trending by genre: <code><a href="/api/trending?category=music">/api/trending?category=music</a></code><br>
-          • JSON default limit: <code><a href="/api/stats?view=json">/api/stats?view=json</a></code> (8 videos)<br>
-          • JSON with custom limit: <code><a href="/api/stats?view=json&limit=3000">/api/stats?view=json&limit=3000</a></code><br>
-          • Opt out for this browser: <code><a href="/api/stats/optout">/api/stats/optout</a></code>
+- GUI view: <code><a href="/api/stats?view=gui">/api/stats?view=gui</a></code><br>
+- GUI top videos tab: <code><a href="/api/stats?view=gui&amp;tab=topvideos">/api/stats?view=gui&amp;tab=topvideos</a></code><br>
+- GUI trending tab: <code><a href="/api/stats?view=gui&amp;tab=trending">/api/stats?view=gui&amp;tab=trending</a></code><br>
+- No-JavaScript GUI: <code><a href="/api/stats?view=gui&amp;nojs=1">/api/stats?view=gui&amp;nojs=1</a></code><br>
+- JSON view: <code><a href="/api/stats?view=json">/api/stats?view=json</a></code><br>
+- Trending API: <code><a href="/api/trending">/api/trending</a></code><br>
+- Trending by genre: <code><a href="/api/trending?category=music">/api/trending?category=music</a></code><br>
+- JSON default limit: <code><a href="/api/stats?view=json">/api/stats?view=json</a></code> (8 videos)<br>
+- JSON with custom limit: <code><a href="/api/stats?view=json&limit=3000">/api/stats?view=json&limit=3000</a></code><br>
+- Opt out for this browser: <code><a href="/api/stats/optout">/api/stats/optout</a></code>
         </p>
       </div>
     </section>
