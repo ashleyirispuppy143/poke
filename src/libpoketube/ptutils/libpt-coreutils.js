@@ -18,7 +18,7 @@ const compactFormatter = new Intl.NumberFormat("en-GB", {
   maximumFractionDigits: 1, 
 });
 
-const compactLegacyFormatter = new Intl.NumberFormat("en-GB", {
+const compactLegacyFormatter = new Intl.NumberFormat("en-US", {
   notation: "compact",
 });
 
