@@ -8,7 +8,6 @@ const {
   initlog,
   init,
 } = require("../libpoketube-initsys.js");
-const { curly } = require("node-libcurl");
 
 const {
   IsJsonString,
@@ -59,43 +58,41 @@ const ChannelTabs = {
 };
 
 module.exports = function (app, config, renderTemplate) {
-app.get("/download", async (req, res) => {
-  try {
-    const v = req.query.v;
-    if (!v) return res.redirect("/");
+  app.get("/download", async (req, res) => {
+    try {
+      const v = req.query.v;
+      if (!v) return res.redirect("/");
 
-    const { fetch } = await import("undici");
-    const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`;
-    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
+      const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`;
+      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
 
-    const [colors, oembed] = await Promise.all([
-      modules.getColors(thumbnailUrl),
-      fetch(oembedUrl)
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-    ]);
+      const [colors, oembed] = await Promise.all([
+        modules.getColors(thumbnailUrl),
+        fetch(oembedUrl)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
 
-    const color = colors[0].hex();
+      const color = colors[0].hex();
 
-    renderTemplate(res, req, "download.ejs", {
-      v,
-      color,
-      isMobile: req.useragent.isMobile,
-      oembed,
-      title: oembed?.title || "Unknown Title",
-      author: oembed?.author_name || "Unknown Author",
-      authorUrl: oembed?.author_url || null,
-    });
-  } catch (error) {
-    res.redirect("/");
-  }
-});
+      renderTemplate(res, req, "download.ejs", {
+        v,
+        color,
+        isMobile: req.useragent.isMobile,
+        oembed,
+        title: oembed?.title || "Unknown Title",
+        author: oembed?.author_name || "Unknown Author",
+        authorUrl: oembed?.author_url || null,
+      });
+    } catch {
+      res.redirect("/");
+    }
+  });
 
-  
   app.get("/old/watch", async function (req, res) {
-    var v = req.query.v;
-    var e = req.query.e;
-    if (!v) res.redirect("/");
+    const v = req.query.v;
+    const e = req.query.e;
+    if (!v) return res.redirect("/");
 
     res.redirect(`/watch?v=${v}`);
   });
@@ -103,8 +100,8 @@ app.get("/download", async (req, res) => {
   app.get("/api/getchanneltabs", async function (req, res) {
     res.json(ChannelTabs);
   });
-  
-const searchCache = new Map();
+
+  const searchCache = new Map();
   const activeSearchTasks = new Map();
   const searchRateLimitCache = new Map();
 
@@ -120,10 +117,10 @@ const searchCache = new Map();
     for (const [ip, data] of searchRateLimitCache.entries()) {
       if (now - data.firstRequest > SEARCH_RATE_LIMIT_WINDOW) searchRateLimitCache.delete(ip);
     }
-  }, 10 * 60 * 1000);
+  }, 10 * 60 * 1000).unref();
 
   app.get("/search", async (req, res) => {
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
     const nowTime = Date.now();
     const requestEpoch = currentEpoch;
     const userRateInfo = searchRateLimitCache.get(ip) || { count: 0, firstRequest: nowTime };
@@ -139,19 +136,13 @@ const searchCache = new Map();
     }
     searchRateLimitCache.set(ip, userRateInfo);
 
-    const { fetch } = await import("undici");
     const query = req.query.query;
     const tab = req.query.tab || "";
-    var media_proxy = config.media_proxy;
-    var uaos = req.useragent.os;
-    var IsOldWindows = false;
-
-    if (
-      (uaos == "Windows 7" && req.useragent.browser == "Firefox") ||
-      (uaos == "Windows 8" && req.useragent.browser == "Firefox")
-    ) {
-      IsOldWindows = true;
-    }
+    const media_proxy = config.media_proxy;
+    const uaos = req.useragent.os;
+    const IsOldWindows =
+      (uaos === "Windows 7" || uaos === "Windows 8") &&
+      req.useragent.browser === "Firefox";
 
     if (typeof query === "string") {
       const trimmedQuery = query.trim();
@@ -178,11 +169,9 @@ const searchCache = new Map();
       }
     }
 
-  if (query && query.length > 2 && /(?:^|\s)![^\s]+/.test(query)) {
-  return res.redirect("https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(query));
-}  
-    
-
+    if (query && query.length > 2 && /(?:^|\s)![^\s]+/.test(query)) {
+      return res.redirect("https://lite.duckduckgo.com/lite/?q=" + encodeURIComponent(query));
+    }
 
     if (!query) {
       return res.redirect("/home");
@@ -217,19 +206,19 @@ const searchCache = new Map();
       return res.status(500).send(htmlErrorPage);
     }
 
-    let continuation = req.query.continuation || "";
-    let date = req.query.date || "";
-    let type = req.query.type || "all";
-    let duration = req.query.duration || "";
-    let sort = req.query.sort || "";
-    let from = req.query.from || "";
+    const continuation = req.query.continuation || "";
+    const date = req.query.date || "";
+    const type = req.query.type || "all";
+    const duration = req.query.duration || "";
+    const sort = req.query.sort || "";
+    const from = req.query.from || "";
 
     const cacheKey = `${query}_${continuation}_${date}_${type}_${duration}_${sort}_${tab}_${from}`;
 
     const sendRenderedResponse = (xmlData) => {
       renderTemplate(res, req, "search.ejs", {
         invresults: xmlData,
-        turntomins, 
+        turntomins,
         date,
         type,
         duration,
@@ -271,36 +260,30 @@ const searchCache = new Map();
 
     const executeFetch = async (fetchUrl) => {
       if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
-      
-      try {
-        const response = await fetch(fetchUrl, {
-          headers: {
-            "User-Agent": config.useragent,
-          },
-          signal: controller.signal,
-        });
 
-        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      const response = await fetch(fetchUrl, {
+        headers: {
+          "User-Agent": config.useragent,
+        },
+        signal: AbortSignal.timeout(5000),
+      });
 
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
 
-        const txt = await response.text();
-        const parsedData = getJson(txt); 
-
-        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-
-        if (!parsedData) {
-          throw new Error("Parse failed");
-        }
-
-        return parsedData;
-      } finally {
-        clearTimeout(timeoutId);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
       }
+
+      const txt = await response.text();
+      const parsedData = getJson(txt);
+
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+
+      if (!parsedData) {
+        throw new Error("Parse failed");
+      }
+
+      return parsedData;
     };
 
     const performSearchProcess = async () => {
@@ -312,23 +295,23 @@ const searchCache = new Map();
       } catch (err1) {
         if (err1.message === "REQUEST_DROPPED") throw err1;
         lastError = err1;
-        
+
         try {
           xmlData = await executeFetch(searchUrl);
         } catch (err2) {
           if (err2.message === "REQUEST_DROPPED") throw err2;
           lastError = err2;
-          
+
           try {
             const modifiedQuery = query + "+";
             let modifiedSearchUrl;
-            
+
             if (from === "hashtag") {
               modifiedSearchUrl = `${config.invapi}/hashtag/${modifiedQuery}?hl=en-gb&g=${serverGeneration}`;
             } else {
               modifiedSearchUrl = `${config.invapi}/search?q=${encodeURIComponent(modifiedQuery)}&page=${encodeURIComponent(continuation)}&date=${date}&type=${type}&duration=${duration}&sort=${sort}&hl=en-US&region=US&g=${serverGeneration}`;
             }
-            
+
             xmlData = await executeFetch(modifiedSearchUrl);
           } catch (err3) {
             lastError = err3;
@@ -348,17 +331,17 @@ const searchCache = new Map();
 
       searchCache.set(cacheKey, { data: xmlData, timestamp: Date.now() });
       activeSearchTasks.delete(cacheKey);
-      
+
       return sendRenderedResponse(xmlData);
     } catch (error) {
       activeSearchTasks.delete(cacheKey);
 
-      if (error && error.message === "REQUEST_DROPPED") {
+      if (error?.message === "REQUEST_DROPPED") {
         return res.status(499).send("Request cancelled by server.");
       }
-      
+
       const errorStack = error ? (error.stack || error.message || String(error)) : "Unknown Error occurred during fetch operations.";
-      
+
       const htmlErrorPage = `
         <!DOCTYPE html>
         <html lang="en">
@@ -384,11 +367,11 @@ const searchCache = new Map();
         </body>
         </html>
       `;
-      
+
       res.status(500).send(htmlErrorPage);
     }
   });
-  
+
   app.get("/im-feeling-lucky", function (req, res) {
     res.send("WIP");
   });
@@ -403,10 +386,10 @@ const searchCache = new Map();
     const requestEpoch = currentEpoch;
 
     if (homeCache.data && now - homeCache.timestamp < HOME_CACHE_TTL) {
-      return renderTemplate(res, req, "home.ejs", { 
-        inv: homeCache.data, 
-        turntomins, 
-        isMobile 
+      return renderTemplate(res, req, "home.ejs", {
+        inv: homeCache.data,
+        turntomins,
+        isMobile,
       });
     }
 
@@ -422,29 +405,23 @@ const searchCache = new Map();
 
     const fetchHomeData = async () => {
       if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 5000);
 
-      try {
-        const response = await fetch(`${config.invapi}/trending?type=Gaming&hl=en-US&region=US&g=${serverGeneration}`, {
-          headers: { "User-Agent": config.useragent },
-          signal: controller.signal
-        });
+      const response = await fetch(`${config.invapi}/trending?type=Gaming&hl=en-US&region=US&g=${serverGeneration}`, {
+        headers: { "User-Agent": config.useragent },
+        signal: AbortSignal.timeout(5000),
+      });
 
-        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
 
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-        const text = await response.text();
-        const inv = getJson(text);
+      const text = await response.text();
+      const inv = getJson(text);
 
-        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-        if (!inv) throw new Error("Parse failed");
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      if (!inv) throw new Error("Parse failed");
 
-        return inv;
-      } finally {
-        clearTimeout(timeoutId);
-      }
+      return inv;
     };
 
     activeHomeFetch = fetchHomeData();
@@ -452,7 +429,7 @@ const searchCache = new Map();
     try {
       const inv = await activeHomeFetch;
       if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-      
+
       homeCache.data = inv;
       homeCache.timestamp = Date.now();
       activeHomeFetch = null;
@@ -460,20 +437,20 @@ const searchCache = new Map();
       return renderTemplate(res, req, "home.ejs", { inv, turntomins, isMobile });
     } catch (error) {
       activeHomeFetch = null;
-      if (error && error.message === "REQUEST_DROPPED") {
+      if (error?.message === "REQUEST_DROPPED") {
         return res.status(499).send("Request cancelled by server.");
       }
-      
+
       const fallbackData = homeCache.data || [];
-      return renderTemplate(res, req, "home.ejs", { 
-        inv: fallbackData, 
-        turntomins, 
-        isMobile 
+      return renderTemplate(res, req, "home.ejs", {
+        inv: fallbackData,
+        turntomins,
+        isMobile,
       });
     }
   });
-  
-function channelurlfixer(text) {
+
+  function channelurlfixer(text) {
     const regex = /<a\s+href="\/channel\/([^"]+)"/g;
     const updatedDescription = text.replace(regex, '<a href="/channel?id=$1"');
     return updatedDescription;
@@ -489,8 +466,6 @@ function channelurlfixer(text) {
   const RATE_LIMIT_WINDOW = 60000;
   const MAX_REQUESTS_PER_WINDOW = 40;
 
-  let undiciFetch;
-
   setInterval(() => {
     const now = Date.now();
     for (const [key, value] of channelCache.entries()) {
@@ -502,10 +477,10 @@ function channelurlfixer(text) {
     for (const [ip, data] of rateLimitCache.entries()) {
       if (now - data.firstRequest > RATE_LIMIT_WINDOW) rateLimitCache.delete(ip);
     }
-  }, 10 * 60 * 1000);
+  }, 10 * 60 * 1000).unref();
 
   app.get("/channel/", async (req, res) => {
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
     const nowTime = Date.now();
     const requestEpoch = currentEpoch;
     const userRateInfo = rateLimitCache.get(ip) || { count: 0, firstRequest: nowTime };
@@ -521,14 +496,7 @@ function channelurlfixer(text) {
     }
     rateLimitCache.set(ip, userRateInfo);
 
-    if (!undiciFetch) {
-      const undici = await import("undici");
-      undiciFetch = undici.fetch;
-    }
-
-    const fetch = undiciFetch;
-
-    let media_proxy = config.media_proxy;
+    const media_proxy = config.media_proxy;
 
     let ID = req.query.id;
     if (!ID || typeof ID !== "string") {
@@ -592,7 +560,7 @@ function channelurlfixer(text) {
     const activeTab = resolveActiveTab(normalizedTab, req.query);
 
     function getThumbnailUrl(video) {
-      const maxres = video?.videoThumbnails?.find(t => t.quality === "maxresdefault");
+      const maxres = video?.videoThumbnails?.find((t) => t.quality === "maxresdefault");
       if (maxres) {
         return `https://vid.puffyan.us/vi/${video.videoId}/maxresdefault.jpg`;
       }
@@ -628,7 +596,7 @@ function channelurlfixer(text) {
         isMobile: req.useragent?.isMobile,
         about: "",
         playlist: cachedData.playlist,
-        subs: typeof subsCached === "string" ? subsCached.replace("subscribers", "").trim() : "None"
+        subs: typeof subsCached === "string" ? subsCached.replace("subscribers", "").trim() : "None",
       });
     };
 
@@ -675,7 +643,7 @@ function channelurlfixer(text) {
     };
 
     const fetchChannelPublishedJSON = async (id, signal) => {
-      if (fetchFailureCache.has(id) && (Date.now() - fetchFailureCache.get(id)) < FETCH_FAILURE_TTL) {
+      if (fetchFailureCache.has(id) && Date.now() - fetchFailureCache.get(id) < FETCH_FAILURE_TTL) {
         return { ID: id, published: " " };
       }
 
@@ -684,7 +652,7 @@ function channelurlfixer(text) {
         const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(id)}&g=${serverGeneration}`;
         const response = await fetch(url, {
           headers: { accept: "application/atom+xml" },
-          signal
+          signal,
         });
 
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
@@ -715,8 +683,8 @@ function channelurlfixer(text) {
             day: "numeric",
             month: "long",
             year: "numeric",
-            timeZone: "UTC"
-          }).format(date)
+            timeZone: "UTC",
+          }).format(date),
         };
       } catch (e) {
         if (e.message === "REQUEST_DROPPED" || e.name === "AbortError") throw e;
@@ -730,7 +698,7 @@ function channelurlfixer(text) {
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
         const response = await fetch(url, {
           headers: { "User-Agent": config.useragent },
-          signal: abortController.signal
+          signal: abortController.signal,
         });
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
 
@@ -774,43 +742,43 @@ function channelurlfixer(text) {
         names: ["videos"],
         url: `${apiUrl}${ID}/${atob(ChannelTabs.videos)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: true,
-        cacheKey: `tab:${ID}:videos:${sort_by}:${continuation}`
+        cacheKey: `tab:${ID}:videos:${sort_by}:${continuation}`,
       },
       shorts: {
         field: "shorts",
         names: ["shorts"],
         url: `${apiUrl}${ID}/${atob(ChannelTabs.shorts)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
-        cacheKey: `tab:${ID}:shorts:${sort_by}:${continuation}`
+        cacheKey: `tab:${ID}:shorts:${sort_by}:${continuation}`,
       },
       playlists: {
         field: "playlist",
         names: ["playlists", "playlist"],
         url: `${apiUrl}${ID}/${atob(ChannelTabs.playlist)}?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
-        cacheKey: `tab:${ID}:playlists`
+        cacheKey: `tab:${ID}:playlists`,
       },
       releases: {
         field: "released",
         names: ["releases", "release"],
         url: `${apiUrl}${ID}/releases?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
-        cacheKey: `tab:${ID}:releases`
+        cacheKey: `tab:${ID}:releases`,
       },
       live: {
         field: "stream",
         names: ["live", "streams", "stream"],
         url: `${apiUrl}${ID}/${atob(ChannelTabs.streams)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
-        cacheKey: `tab:${ID}:live:${sort_by}:${continuation}`
+        cacheKey: `tab:${ID}:live:${sort_by}:${continuation}`,
       },
       community: {
         field: "c",
         names: ["posts", "community"],
         url: `${apiUrl}${ID}/${atob(ChannelTabs.community)}?hl=en-US&h=${ChannelTabs.community}&g=${serverGeneration}`,
         haltOnFailure: false,
-        cacheKey: `tab:${ID}:community`
-      }
+        cacheKey: `tab:${ID}:community`,
+      },
     };
 
     try {
@@ -820,7 +788,7 @@ function channelurlfixer(text) {
           const abortController = new AbortController();
           const [createdAccountGetDate, cinv] = await Promise.all([
             fetchChannelPublishedJSON(ID, abortController.signal),
-            getChannelData(channelINVUrl, abortController, true)
+            getChannelData(channelINVUrl, abortController, true),
           ]);
           return { createdAccountGetDate, cinv };
         },
@@ -846,20 +814,20 @@ function channelurlfixer(text) {
         stream: " ",
         c: " ",
         cinv: baseData.cinv,
-        createdAccountGetDate: baseData.createdAccountGetDate
+        createdAccountGetDate: baseData.createdAccountGetDate,
       };
 
       if (isBlockedChannel) {
         responseData.cinv = {
-          error: `this channel may include disinformation. If you still wanna view content <a href="/channel?id=${ID}&bypass=${bypassQuery}">click here</a> to bypass this restriction.`
+          error: `this channel may include disinformation. If you still wanna view content <a href="/channel?id=${ID}&bypass=${bypassQuery}">click here</a> to bypass this restriction.`,
         };
       } else if (activeTab && tabConfig[activeTab]) {
         const currentTab = tabConfig[activeTab];
         const tabs = Array.isArray(baseData.cinv?.tabs)
-          ? new Set(baseData.cinv.tabs.map(tabName => String(tabName).toLowerCase()))
+          ? new Set(baseData.cinv.tabs.map((tabName) => String(tabName).toLowerCase()))
           : null;
 
-        const hasTab = !tabs || currentTab.names.some(tabName => tabs.has(tabName));
+        const hasTab = !tabs || currentTab.names.some((tabName) => tabs.has(tabName));
 
         if (hasTab) {
           const tabData = await getOrFetch(
@@ -878,7 +846,7 @@ function channelurlfixer(text) {
 
       return sendRenderedResponse(responseData);
     } catch (error) {
-      if (error && error.message === "REQUEST_DROPPED") {
+      if (error?.message === "REQUEST_DROPPED") {
         return res.status(499).send("Request cancelled by server.");
       }
       if (error && (error.message === "CHANNEL_NOT_FOUND" || error.name === "AbortError")) {
@@ -890,7 +858,4 @@ function channelurlfixer(text) {
       throw error;
     }
   });
-
-  
-
 };
