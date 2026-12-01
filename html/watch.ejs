@@ -1393,24 +1393,34 @@ Offical Discord Server! :3
 </style>
 
 <% if (qualityOptions.length === 0) { %>
-  <a><i style="display: block;" title="Medium Definition [Current]" class="fa-solid fa-standard-definition"></i> Medium Definition</a>
+  <a><i style="display: block;" title="Standard Quality [Current]" class="fa-solid fa-standard-definition"></i> Standard Quality</a>
 <% } else { %>
   <% if (hasHD) { %>
-    <a <% if (activeQuality !== "default") { %>href="/watch?v=<%=VideoData.videoId%>"<% } %>><i style="display: block;" title="Default Resolution<%= activeQuality === 'default' ? ' [Current]' : '' %>" class="<%= activeQuality === 'default' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Default Resolution</a>
+    <a <% if (activeQuality !== "default") { %>href="/watch?v=<%=VideoData.videoId%>"<% } %>>
+      <i style="display: block;" title="Standard HD<%= activeQuality === 'default' ? ' [Current]' : '' %>" class="<%= activeQuality === 'default' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Standard HD
+    </a>
   <% } %>
 
   <% if (has1080) { %>
-    <a class="quality-1080" <% if (activeQuality !== "force1080") { %>href="/watch?v=<%=VideoData.videoId%>&quality=force1080"<% } %>><i style="display: block;" title="HD [1080p]<%= activeQuality === 'force1080' ? ' [Current]' : '' %>" class="<%= activeQuality === 'force1080' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> HD [1080p]</a>
+    <a class="quality-1080" <% if (activeQuality !== "force1080") { %>href="/watch?v=<%=VideoData.videoId%>&quality=force1080"<% } %>>
+      <i style="display: block;" title="Full HD<%= activeQuality === 'force1080' ? ' [Current]' : '' %>" class="<%= activeQuality === 'force1080' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Full HD
+    </a>
   <% } %>
 
-  <a <% if (activeQuality !== "medium") { %>href="/watch?v=<%=VideoData.videoId%>&quality=medium"<% } %>><i style="display: block;" title="Medium Definition<%= activeQuality === 'medium' ? ' [Current]' : '' %>" class="<%= activeQuality === 'medium' ? 'fa-solid' : 'fa-light' %> fa-standard-definition"></i> Medium Definition</a>
+  <a <% if (activeQuality !== "medium") { %>href="/watch?v=<%=VideoData.videoId%>&quality=medium"<% } %>>
+    <i style="display: block;" title="Standard Quality<%= activeQuality === 'medium' ? ' [Current]' : '' %>" class="<%= activeQuality === 'medium' ? 'fa-solid' : 'fa-light' %> fa-standard-definition"></i> Standard Quality
+  </a>
 
   <% if (hasUHD) { %>
-    <a class="quality-2k" <% if (activeQuality !== "ultrahigh") { %>href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"<% } %>><i style="display: block;" title="2K Definition<%= activeQuality === 'ultrahigh' ? ' [Current]' : '' %>" class="<%= activeQuality === 'ultrahigh' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 2K Definition</a>
+    <a class="quality-2k" <% if (activeQuality !== "ultrahigh") { %>href="/watch?v=<%=VideoData.videoId%>&quality=ultrahigh"<% } %>>
+      <i style="display: block;" title="Quad HD (2K)<%= activeQuality === 'ultrahigh' ? ' [Current]' : '' %>" class="<%= activeQuality === 'ultrahigh' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Quad HD (2K)
+    </a>
   <% } %>
 
   <% if (has4K) { %>
-    <a class="quality-4k" <% if (activeQuality !== "4k") { %>href="/watch?v=<%=VideoData.videoId%>&quality=4k"<% } %>><i style="display: block;" title="4K Definition<%= activeQuality === '4k' ? ' [Current]' : '' %>" class="<%= activeQuality === '4k' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> 4K Definition</a>
+    <a class="quality-4k" <% if (activeQuality !== "4k") { %>href="/watch?v=<%=VideoData.videoId%>&quality=4k"<% } %>>
+      <i style="display: block;" title="Ultra HD (4K)<%= activeQuality === '4k' ? ' [Current]' : '' %>" class="<%= activeQuality === '4k' ? 'fa-solid' : 'fa-light' %> fa-high-definition"></i> Ultra HD (4K)
+    </a>
   <% } %>
 <% } %>
 
