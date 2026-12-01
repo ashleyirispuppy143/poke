@@ -593,7 +593,7 @@ cd /sdcard/Download
             <% audioFormats.forEach((fmt) => { %>
               <article class="chip" tabindex="0">
                 <div class="meta">
-                  <span class="label"><%= fmt.ext %> — <%= fmt.bitrateKbps || fmt.audioQuality || `itag ${fmt.itag}` %></span>
+                  <span class="label"><%= fmt.ext %> / <%= fmt.bitrateKbps || fmt.audioQuality || `itag ${fmt.itag}` %></span>
                   <span class="hint">
                     <%= [fmt.encodingLabel, fmt.audioSampleRate ? `${(fmt.audioSampleRate / 1000).toFixed(1)}kHz` : null, fmt.sizeLabel].filter(Boolean).join(' • ') %>
                   </span>
@@ -617,7 +617,7 @@ cd /sdcard/Download
             <% videoFormats.forEach((fmt) => { %>
               <article class="chip" tabindex="0">
                 <div class="meta">
-                  <span class="label"><%= fmt.qualityLabel || fmt.resolution || `itag ${fmt.itag}` %> — <%= fmt.containerLabel %></span>
+                  <span class="label"><%= fmt.qualityLabel || fmt.resolution || `itag ${fmt.itag}` %> / <%= fmt.containerLabel %></span>
                   <span class="hint">
                     <%= [fmt.encodingLabel, fmt.fps && fmt.fps > 30 ? `${fmt.fps}fps` : null, fmt.sizeLabel].filter(Boolean).join(' • ') %>
                   </span>
