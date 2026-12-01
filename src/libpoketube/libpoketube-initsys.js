@@ -17,15 +17,30 @@ const core = require("../libpoketube/libpoketube-youtube-player.js");
 const INNERTUBE = require("../libpoketube/libpoketube-youtube-player.js");
 const musicInfo = require("music-info");
 const wiki = require("wikipedia");
-const config = require("../../config.json")
-const fetch = require("node-fetch");
-const toJson = require("xml2json").toJson;
+const config = require("../../config.json");
+const fetch = globalThis.fetch;
+const { XMLParser } = require("fast-xml-parser");
 const express = require("express");
 const useragent = require("express-useragent");
-const path = require("path");
-const hash = require("js-sha512").sha384;
-const moment = require("moment");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const moment = require("dayjs");
 const getColors = require("get-image-colors");
+
+const xmlParser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: "",
+  textNodeName: "$t"
+});
+
+function toJson(xml, options = {}) {
+  const parsed = xmlParser.parse(xml);
+  return options.object ? parsed : JSON.stringify(parsed);
+}
+
+function hash(input) {
+  return crypto.createHash("sha384").update(input).digest("hex");
+}
 
 /**
  * Logs a message to the console with a specific prefix
