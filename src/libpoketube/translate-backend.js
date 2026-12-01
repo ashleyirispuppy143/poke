@@ -23,8 +23,6 @@ async function translate(text, from = "auto", to = "en") {
     };
   }
 
-  const { fetch } = await import("undici");
-
   const endpoint = "https://translate.google.com/_/TranslateWebserverUi/data/batchexecute?rpcids=MkEWBc&rt=c";
   const reqJSON = [[text, detectedSourceLanguage, to || "en", true], [null]];
   const reqPayload = [[["MkEWBc", JSON.stringify(reqJSON), null, "generic"]]];
@@ -86,7 +84,7 @@ async function translate(text, from = "auto", to = "en") {
                   for (const synBox of defBox[5]) {
                     const synType = synBox?.[1]?.[0]?.[0] ?? "";
                     if (Array.isArray(synBox?.[0])) {
-                      synonymsMap[synType] = synBox[0].map(w => w?.[0]).filter(Boolean);
+                      synonymsMap[synType] = synBox[0].map((w) => w?.[0]).filter(Boolean);
                     }
                   }
                   entry.synonyms = synonymsMap;
