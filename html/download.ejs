@@ -117,7 +117,7 @@
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
     .yt-primary { flex: 1; min-width: 0; }
-    .yt-secondary { width: 400px; flex-shrink: 0; }
+    .yt-secondary { width: 420px; flex-shrink: 0; }
 
     .player-wrap {
       position: relative;
@@ -220,6 +220,7 @@
 
     .chip {
       display: flex; align-items: center; justify-content: space-between;
+      gap: 8px;
       padding: 8px 12px;
       border-radius: var(--radius-md);
       transition: background 0.2s;
@@ -227,13 +228,14 @@
     .chip:hover { background: var(--bg-card); }
     .chip:focus-within { background: var(--bg-card); outline: 2px solid var(--text-primary); }
 
-    .chip .meta { display: flex; flex-direction: column; gap: 2px; }
+    .chip .meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .chip .label { font-weight: 500; font-size: 14px; color: var(--text-primary); }
     .chip .hint { font-size: 12px; color: var(--text-secondary); }
 
     .btn {
       display: inline-flex; align-items: center; gap: 6px;
-      height: 32px; padding: 0 16px;
+      flex-shrink: 0;
+      height: 32px; padding: 0 14px;
       border-radius: var(--radius-pill);
       background: var(--bg-active);
       color: var(--text-inverse);
@@ -457,7 +459,7 @@
       <h1 class="video-title"><%= title %></h1>
       
       <div class="video-meta">
-          <div class="subtitle">By <%= author %></div>
+        <div class="subtitle">By <%= author %></div>
         <span class="subtitle">•</span>
         <div class="subtitle">ID: <code><%= v %></code></div>
       </div>
@@ -560,35 +562,48 @@ cd /sdcard/Download
         <h2 id="muxed"><span><i class="fa-light fa-film-canister"></i> Muxed Formats</span></h2>
         <p class="helper">youtube only gives one muxed format. <a href="https://github.com/iv-org/invidious/issues/4759">they removed HD muxed video.</a></p>
         <div class="grid">
-          <article class="chip" tabindex="0">
-            <div class="meta">
-              <span class="label">MP4 — 480p</span>
-              <span class="hint">Audio + Video • Ready to play</span>
-            </div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=18"><i class="fa-light fa-download"></i> Get</a>
-          </article>
+          <% if (formatStreams && formatStreams.length > 0) { %>
+            <% formatStreams.forEach((fmt) => { %>
+              <article class="chip" tabindex="0">
+                <div class="meta">
+                  <span class="label"><%= fmt.containerLabel %> — <%= fmt.qualityLabel || fmt.resolution || fmt.quality || 'Standard' %></span>
+                  <span class="hint">
+                    Audio + Video<%= fmt.fps ? ` • ${fmt.fps}fps` : '' %><%= fmt.bitrateKbps ? ` • ${fmt.bitrateKbps}` : '' %><%= fmt.sizeLabel ? ` • ${fmt.sizeLabel}` : '' %>
+                  </span>
+                </div>
+                <a class="btn" href="/api/video/download?v=<%= v %>&q=<%= fmt.itag %>&f=<%= fmt.ext %>"><i class="fa-light fa-download"></i> Get</a>
+              </article>
+            <% }) %>
+          <% } else { %>
+            <article class="chip" tabindex="0">
+              <div class="meta">
+                <span class="label">MP4 — 360p</span>
+                <span class="hint">Audio + Video • Ready to play</span>
+              </div>
+              <a class="btn" href="/api/video/download?v=<%= v %>&q=18"><i class="fa-light fa-download"></i> Get</a>
+            </article>
+          <% } %>
         </div>
       </section>
 
       <section class="section">
         <h2 id="audio"><span><i class="fa-light fa-music"></i> Audio Only</span></h2>
         <div class="grid">
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">m4a — low</span><span class="hint">Small size</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=139&f=webm"><i class="fa-light fa-download"></i> Get</a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">m4a — high</span><span class="hint">Best Quality</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=140&f=webm"><i class="fa-light fa-download"></i> Get</a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">webm — low</span><span class="hint">Opus • Efficient</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=249&f=webm"><i class="fa-light fa-download"></i> Get</a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">webm — high</span><span class="hint">Opus • High Bitrate</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=251&f=webm"><i class="fa-light fa-download"></i> Get</a>
-          </article>
+          <% if (audioFormats && audioFormats.length > 0) { %>
+            <% audioFormats.forEach((fmt) => { %>
+              <article class="chip" tabindex="0">
+                <div class="meta">
+                  <span class="label"><%= fmt.ext %> — <%= fmt.bitrateKbps || fmt.audioQuality || `itag ${fmt.itag}` %></span>
+                  <span class="hint">
+                    <%= [fmt.encodingLabel, fmt.audioSampleRate ? `${(fmt.audioSampleRate / 1000).toFixed(1)}kHz` : null, fmt.sizeLabel].filter(Boolean).join(' • ') %>
+                  </span>
+                </div>
+                <a class="btn" href="/api/video/download?v=<%= v %>&q=<%= fmt.itag %>&f=<%= fmt.ext %>"><i class="fa-light fa-download"></i> Get</a>
+              </article>
+            <% }) %>
+          <% } else { %>
+            <p class="helper">No adaptive audio streams were returned for this video :< </p>
+          <% } %>
         </div>
       </section>
 
@@ -598,59 +613,32 @@ cd /sdcard/Download
           No audio!! You will need to merge this with an audio track. <a href="#mux-content-section" id="open-mux-modal" style="font-weight: 600;">Learn how <i class="fa-solid fa-arrow-right" style="font-size: 10px;"></i></a>
         </p>
         <div class="grid-2col">
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">144p — MP4</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=160&f=mp4"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">144p — WEBM</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=278&f=webm"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">240p — MP4</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=133&f=mp4"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">240p — WEBM</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=242&f=webm"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">360p — MP4</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=134&f=mp4"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">360p — WEBM</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=243&f=webm"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">480p — MP4</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=135&f=mp4"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">480p — WEBM</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=244&f=webm"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">720p — MP4</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=136&f=mp4"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">720p — WEBM</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=247&f=webm"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">1080p — MP4</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=137&f=mp4"><i class="fa-light fa-download"></i></a>
-          </article>
-          <article class="chip" tabindex="0">
-            <div class="meta"><span class="label">1080p — WEBM</span></div>
-            <a class="btn" href="/api/video/download?v=<%= v %>&q=248&f=webm"><i class="fa-light fa-download"></i></a>
-          </article>
+          <% if (videoFormats && videoFormats.length > 0) { %>
+            <% videoFormats.forEach((fmt) => { %>
+              <article class="chip" tabindex="0">
+                <div class="meta">
+                  <span class="label"><%= fmt.qualityLabel || fmt.resolution || `itag ${fmt.itag}` %> — <%= fmt.containerLabel %></span>
+                  <span class="hint">
+                    <%= [fmt.encodingLabel, fmt.fps && fmt.fps > 30 ? `${fmt.fps}fps` : null, fmt.sizeLabel].filter(Boolean).join(' • ') %>
+                  </span>
+                </div>
+                <a class="btn" href="/api/video/download?v=<%= v %>&q=<%= fmt.itag %>&f=<%= fmt.ext %>" aria-label="Download <%= fmt.qualityLabel || fmt.resolution %> <%= fmt.containerLabel %>"><i class="fa-light fa-download"></i></a>
+              </article>
+            <% }) %>
+          <% } else { %>
+            <p class="helper">No adaptive video streams were returned for this video :</p>
+          <% } %>
         </div>
       </section>
     </div>
   </main>
 
+  <script>
+    window.__POKE_FORMATS__ = {
+      formatStreams: <%- JSON.stringify(formatStreams || []) %>,
+      adaptiveFormats: <%- JSON.stringify(adaptiveFormats || []) %>
+    };
+  </script>
   <script src="/css/custom-css.js?v=54"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -715,10 +703,10 @@ cd /sdcard/Download
 
       document.querySelectorAll('.chip').forEach(chip => {
         const btn = chip.querySelector('.btn');
-        if(!btn) return;
+        if (!btn) return;
         chip.style.cursor = 'pointer';
         chip.addEventListener('click', (e) => {
-           if(e.target !== btn && !btn.contains(e.target)) btn.click();
+          if (e.target !== btn && !btn.contains(e.target)) btn.click();
         });
         chip.addEventListener('keydown', e => {
           if (e.key === 'Enter' || e.key === ' ') { 
