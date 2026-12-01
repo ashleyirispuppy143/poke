@@ -1211,20 +1211,31 @@ Offical Discord Server! :3
     };
   }
 
+  const format247 = getAdaptiveFormat('247');
+  const format248 = getAdaptiveFormat('248');
+  const is247_480p = Boolean(
+    format247 && String(format247.qualityLabel || '').includes('480p')
+  );
+  const is248_720p = Boolean(
+    format248 && String(format248.qualityLabel || '').includes('720p')
+  );
+  const use248For720 = is247_480p || is248_720p;
+
   adaptiveFormats.forEach(format => {
-    if (['136', '247', '302', '137', '248'].includes(String(format.itag))) {
+    const id = String(format.itag);
+    if (['136', '302', '137', '248'].includes(id) || (id === '247' && !is247_480p)) {
       itag = preferredAudioItag;
       hasHD = true;
     }
-    if (format.itag == '137' || format.itag == '248') {
+    if (!use248For720 && (id === '137' || id === '248')) {
       itag = preferredAudioItag;
       has1080 = true;
     }
-    if (format.itag == '400' || format.itag == '271') {
+    if (id === '400' || id === '271') {
       itag = preferredAudioItag;
       hasUHD = true;
     }
-    if (format.itag == '313' || format.itag == '401') {
+    if (id === '313' || id === '401') {
       itag = preferredAudioItag;
       has4K = true;
     }
@@ -1239,8 +1250,12 @@ Offical Discord Server! :3
       defaultHdItag = '302';
       defaultHdLabel = 'hd720';
       defaultHdMime = 'video/webm';
-    } else if (availableItags.has('247')) {
+    } else if (availableItags.has('247') && !is247_480p) {
       defaultHdItag = '247';
+      defaultHdLabel = 'hd720';
+      defaultHdMime = 'video/webm';
+    } else if (use248For720 && availableItags.has('248')) {
+      defaultHdItag = '248';
       defaultHdLabel = 'hd720';
       defaultHdMime = 'video/webm';
     } else if (availableItags.has('136')) {
@@ -1536,7 +1551,6 @@ for (const format of adaptiveFormats) {
                       
        </div>
        </div>
-       
 <div class="video-info" >           
      <% if (universe) { %>  
 
