@@ -1,33 +1,10 @@
-const {
-  fetcher,
-  core,
-  wiki,
-  musicInfo,
-  modules,
-  version,
-  initlog,
-  init,
-} = require("../libpoketube-initsys.js");
-const {
-  IsJsonString,
-  convert,
-  getFirstLine,
-  capitalizeFirstLetter,
-  turntomins,
-  getRandomInt,
-  getRandomArbitrary,
-} = require("../ptutils/libpt-coreutils.js");
-
-const sha384 = modules.hash;
-
 module.exports = function (app, config, renderTemplate) {
-
   app.get("/shorts/:id", (req, res) => {
     if (!req.params.id) {
       return res.redirect("/");
     }
 
-    return res.redirect(`/watch?v=${req.params.id}&from=short`);
+    return res.redirect(`/watch?v=${encodeURIComponent(req.params.id)}&from=short`);
   });
 
   app.get("/v/:id", (req, res) => {
@@ -35,7 +12,7 @@ module.exports = function (app, config, renderTemplate) {
       return res.redirect("/");
     }
 
-    return res.redirect(`/watch?v=${req.params.id}&from=v_url`);
+    return res.redirect(`/watch?v=${encodeURIComponent(req.params.id)}&from=v_url`);
   });
 
   app.get("/c/:id", (req, res) => {
@@ -43,7 +20,7 @@ module.exports = function (app, config, renderTemplate) {
       return res.redirect("/");
     }
 
-    return res.redirect(`/channel?id=${req.params.id}&from=c_channel_url`);
+    return res.redirect(`/channel?id=${encodeURIComponent(req.params.id)}&from=c_channel_url`);
   });
 
   app.get("/video/upload", (req, res) => {
@@ -66,14 +43,14 @@ module.exports = function (app, config, renderTemplate) {
     res.redirect("/customize");
   });
 
-app.get("/results", (req, res) => {
-  const query = req.query.search_query || req.query.q || req.query.query || req.query.s;
+  app.get("/results", (req, res) => {
+    const rawQuery = req.query.search_query || req.query.q || req.query.query || req.query.s;
+    const query = Array.isArray(rawQuery) ? rawQuery[0] : rawQuery;
 
-  if (!query) {
-    return res.redirect("/");
-  }
+    if (!query || typeof query !== "string") {
+      return res.redirect("/");
+    }
 
-  return res.redirect("/search?query=" + encodeURIComponent(query));
-});
-  
+    return res.redirect("/search?query=" + encodeURIComponent(query));
+  });
 };
