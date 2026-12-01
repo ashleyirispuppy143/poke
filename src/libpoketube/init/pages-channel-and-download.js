@@ -58,36 +58,121 @@ const ChannelTabs = {
 };
 
 module.exports = function (app, config, renderTemplate) {
-  app.get("/download", async (req, res) => {
-    try {
-      const v = req.query.v;
-      if (!v) return res.redirect("/");
+const toBase64 = (str) => Buffer.from(String(str)).toString("base64");
 
-      const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`;
-      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
+function formatBytes(bytes) {
+  const num = Number(bytes);
+  if (!num || Number.isNaN(num)) return null;
+  const units = ["B", "KB", "MB", "GB"];
+  let i = 0;
+  let val = num;
+  while (val >= 1024 && i < units.length - 1) {
+    val /= 1024;
+    i++;
+  }
+  return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+}
 
-      const [colors, oembed] = await Promise.all([
-        modules.getColors(thumbnailUrl),
-        fetch(oembedUrl)
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null),
-      ]);
+function normalizeFormat(fmt) {
+  const mime = fmt.type || "";
+  const isAudio = mime.startsWith("audio/");
+  const isVideo = mime.startsWith("video/");
 
-      const color = colors[0].hex();
+  let container = fmt.container;
+  if (!container) {
+    const match = mime.match(/\/([a-z0-9]+)/i);
+    container = match ? match[1].toLowerCase() : isAudio ? "m4a" : "mp4";
+  }
+  if (isAudio && container === "mp4") container = "m4a";
 
-      renderTemplate(res, req, "download.ejs", {
-        v,
-        color,
-        isMobile: req.useragent.isMobile,
-        oembed,
-        title: oembed?.title || "Unknown Title",
-        author: oembed?.author_name || "Unknown Author",
-        authorUrl: oembed?.author_url || null,
-      });
-    } catch {
-      res.redirect("/");
-    }
-  });
+  let encoding = fmt.encoding;
+  if (!encoding) {
+    const codecMatch = mime.match(/codecs="([^"]+)"/i);
+    encoding = codecMatch ? codecMatch[1].split(".")[0] : "";
+  }
+  if (encoding.startsWith("av01")) encoding = "av1";
+
+  const bitrateNum = Number(fmt.bitrate) || 0;
+  const bitrateKbps = bitrateNum ? `${Math.round(bitrateNum / 1000)} kbps` : null;
+  const height = parseInt(fmt.resolution || fmt.qualityLabel || "0", 10) || 0;
+
+  return {
+    ...fmt,
+    isAudio,
+    isVideo,
+    ext: container.toLowerCase(),
+    containerLabel: container.toUpperCase(),
+    encodingLabel: encoding ? encoding.toUpperCase() : null,
+    bitrateNum,
+    bitrateKbps,
+    sizeLabel: formatBytes(fmt.clen),
+    height,
+  };
+}
+
+app.get("/download", async (req, res) => {
+  try {
+    const v = req.query.v;
+    if (!v) return res.redirect("/");
+
+    const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`;
+    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
+
+    const now = Date.now();
+    const serverGeneration = now.toString(36);
+    const urlParams = `h=${toBase64(now)}&g=${serverGeneration}`;
+    const videoUrl = `${config.invapi}/videos/${encodeURIComponent(v)}?${urlParams}`;
+
+    const [colors, oembed, invData] = await Promise.all([
+      modules.getColors(thumbnailUrl),
+      fetch(oembedUrl)
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetch(videoUrl, {
+        headers: {
+          "User-Agent": config.useragent,
+        },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]);
+
+    const color = colors[0].hex();
+
+    const formatStreams = Array.isArray(invData?.formatStreams)
+      ? invData.formatStreams.map(normalizeFormat)
+      : [];
+
+    const adaptiveFormats = Array.isArray(invData?.adaptiveFormats)
+      ? invData.adaptiveFormats.map(normalizeFormat)
+      : [];
+
+    const audioFormats = adaptiveFormats
+      .filter((f) => f.isAudio)
+      .sort((a, b) => a.bitrateNum - b.bitrateNum);
+
+    const videoFormats = adaptiveFormats
+      .filter((f) => f.isVideo)
+      .sort((a, b) => a.height - b.height || a.bitrateNum - b.bitrateNum);
+
+    renderTemplate(res, req, "download.ejs", {
+      v,
+      color,
+      isMobile: req.useragent.isMobile,
+      oembed,
+      title: oembed?.title || invData?.title || "Unknown Title",
+      author: oembed?.author_name || invData?.author || "Unknown Author",
+      authorUrl: oembed?.author_url || null,
+      formatStreams,
+      adaptiveFormats,
+      audioFormats,
+      videoFormats,
+    });
+  } catch {
+    res.redirect("/");
+  }
+});
+  
 
   app.get("/old/watch", async function (req, res) {
     const v = req.query.v;
