@@ -1188,6 +1188,9 @@ Offical Discord Server! :3
     adaptiveFormats.map(format => String(format.itag))
   );
 
+  const preferredAudioItag = availableItags.has('251') ? '251' : '140';
+  const preferredAudioMime = preferredAudioItag === '251' ? 'audio/webm' : 'audio/mp4';
+
   function getAdaptiveFormat(targetItag) {
     return adaptiveFormats.find(f => String(f.itag) === String(targetItag));
   }
@@ -1210,19 +1213,19 @@ Offical Discord Server! :3
 
   adaptiveFormats.forEach(format => {
     if (['136', '247', '302', '137', '248'].includes(String(format.itag))) {
-      itag = '140';
+      itag = preferredAudioItag;
       hasHD = true;
     }
     if (format.itag == '137' || format.itag == '248') {
-      itag = '140';
+      itag = preferredAudioItag;
       has1080 = true;
     }
     if (format.itag == '400' || format.itag == '271') {
-      itag = '140';
+      itag = preferredAudioItag;
       hasUHD = true;
     }
     if (format.itag == '313' || format.itag == '401') {
-      itag = '140';
+      itag = preferredAudioItag;
       has4K = true;
     }
   });
@@ -1274,7 +1277,7 @@ Offical Discord Server! :3
   const forcedItag = forceItagMatch ? forceItagMatch[1] : null;
 
   if (forcedItag && forcedItag !== '18') {
-    itag = '140';
+    itag = preferredAudioItag;
   }
 
   const isFallbackTo18 = 
@@ -1309,7 +1312,7 @@ Offical Discord Server! :3
 
 <% if (itag && !isFallbackTo18 && itag !== '18') { %>
   <audio crossorigin="anonymous" id="aud" preload>
-    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=itag%>&local=true" type="video/mp4" />
+    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=itag%>&local=true" type="<%=preferredAudioMime%>" />
   </audio>
 <% } else { %>
   <audio id="aud"></audio>
@@ -1492,8 +1495,12 @@ for (const format of adaptiveFormats) {
   <% } %>
      <br> 
          <% if (!isFallbackTo18) { %>
-         Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<br>
-                                    <% } %>   
+           <% if (itag === '251') { %>
+             Audio Format: 251 (AUDIO_QUALITY_MEDIUM) webm | opus | 48000hz | STEREO(2channels)<br>
+           <% } else { %>
+             Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<br>
+           <% } %>
+         <% } %>   
      
         PokeEncryptID: <%=sha384(VideoData.videoId)%> <br>
                       <% if (isvidious) { %>
@@ -1529,7 +1536,6 @@ for (const format of adaptiveFormats) {
                       
        </div>
        </div>
-
        
 <div class="video-info" >           
      <% if (universe) { %>  
