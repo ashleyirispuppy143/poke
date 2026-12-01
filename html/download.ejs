@@ -488,7 +488,7 @@
         <div class="mux-rows">
           <div class="mux-item">
             <div class="mux-header">
-              <span><i class="fab fa-linux"></i> FFmpeg — MP4 Output</span>
+              <span><i class="fab fa-linux"></i> FFmpeg / MP4 Output</span>
             </div>
             <div class="terminal-window">
               <span class="helper" style="font-size:11px; margin:0">Use this when your video is <strong>MP4</strong> and audio is <strong>M4A</strong>.</span>
@@ -501,7 +501,7 @@
 
           <div class="mux-item">
             <div class="mux-header">
-              <span><i class="fab fa-linux"></i> FFmpeg — WEBM Output</span>
+              <span><i class="fab fa-linux"></i> FFmpeg / WEBM Output</span>
             </div>
             <div class="terminal-window">
               <span class="helper" style="font-size:11px; margin:0">Use this when both tracks are <strong>WEBM</strong>.</span>
@@ -514,7 +514,7 @@
 
           <div class="mux-item">
             <div class="mux-header">
-              <span><i class="fa-light fa-file-video"></i> FFmpeg — Mixed / MKV</span>
+              <span><i class="fa-light fa-file-video"></i> FFmpeg / Mixed / MKV</span>
             </div>
             <div class="terminal-window">
               <span class="helper" style="font-size:11px; margin:0">Containers differ? (e.g. <strong>WEBM</strong> Video + <strong>M4A</strong> Audio). Use MKV format!</span>
@@ -566,7 +566,7 @@ cd /sdcard/Download
             <% formatStreams.forEach((fmt) => { %>
               <article class="chip" tabindex="0">
                 <div class="meta">
-                  <span class="label"><%= fmt.containerLabel %> — <%= fmt.qualityLabel || fmt.resolution || fmt.quality || 'Standard' %></span>
+                  <span class="label"><%= fmt.containerLabel %> / <%= fmt.qualityLabel || fmt.resolution || fmt.quality || 'Standard' %></span>
                   <span class="hint">
                     Audio + Video<%= fmt.fps ? ` • ${fmt.fps}fps` : '' %><%= fmt.bitrateKbps ? ` • ${fmt.bitrateKbps}` : '' %><%= fmt.sizeLabel ? ` • ${fmt.sizeLabel}` : '' %>
                   </span>
@@ -577,7 +577,7 @@ cd /sdcard/Download
           <% } else { %>
             <article class="chip" tabindex="0">
               <div class="meta">
-                <span class="label">MP4 — 360p</span>
+                <span class="label">MP4 / 360p</span>
                 <span class="hint">Audio + Video • Ready to play</span>
               </div>
               <a class="btn" href="/api/video/download?v=<%= v %>&q=18"><i class="fa-light fa-download"></i> Get</a>
@@ -633,12 +633,6 @@ cd /sdcard/Download
     </div>
   </main>
 
-  <script>
-    window.__POKE_FORMATS__ = {
-      formatStreams: <%- JSON.stringify(formatStreams || []) %>,
-      adaptiveFormats: <%- JSON.stringify(adaptiveFormats || []) %>
-    };
-  </script>
   <script src="/css/custom-css.js?v=54"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
