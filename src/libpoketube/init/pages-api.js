@@ -1400,6 +1400,19 @@ module.exports = function (app, config, renderTemplate) {
     res.json(response);
   });
 
+  app.get("/api/node-version", async (req, res) => {
+    res.json({
+      node: process.version,
+      v8: process.versions.v8,
+      process: process.versions,
+    });
+  });
+
+  app.get("/api/dependencies", async (req, res) => {
+    res.json(pkg.dependencies);
+  });
+  
+
   app.get("/api/innertube.json", async (req, res) => {
     res.json(innertube);
   });
