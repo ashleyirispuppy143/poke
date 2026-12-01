@@ -1,45 +1,34 @@
 {
   "name": "poke",
-  "version": "20.25",
+  "version": "20.26",
   "description": "Libre youtube, weather and more! front-end",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.18.2",
-    "ejs": "^3.1.9",
-    "path": "^0.12.7",
-    "html-to-text": "^8.2.1",
-    "encoding": "^0.1.13",
-    "node-fetch": "^2.7.0",
-    "xml-js": "^1.6.11",
-    "request": "^2.88.2",
-    "xml2json": "^0.12.0",
-    "fast-xml-parser": "^4.3.1",
-    "moment": "^2.29.4",
-    "node-html-parser": "^6.1.10",
-    "get-image-colors": "^4.0.1",
-    "express-useragent": "^1.0.15",
-    "js-sha512": "0.8.0",
-    "music-info": "^1.2.1",
-    "wikipedia": "^2.0.0",
-    "clean-css": "^5.3.2",
-    "node-libcurl": "^3.0.0",
-    "uglify-js": "^3.17.4",
-    "ping": "^0.4.4",
-    "undici": "^6.14.0",
-    "express-rate-limit": "^7.0.2",
-    "toobusy-js": "^0.5.1",
-    "quick.db": "^7.1.3",
     "activitypub-express": "^4.4.1",
+    "clean-css": "^5.3.2",
+    "dayjs": "^1.11.13",
     "duck-duck-scrape": "^2.2.5",
+    "ejs": "^3.1.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "express-useragent": "^1.0.15",
+    "fast-xml-parser": "^5.12.1",
+    "get-image-colors": "^4.0.1",
     "google-it": "^1.6.4",
-    "youtubei.js": "^13.4.0",
-    "terser":"^5.43.1"
+    "html-to-text": "^10.0.1",
+    "music-info": "^1.2.1",
+    "node-html-parser": "^9.0.7",
+    "ping": "^0.4.4",
+    "terser": "^5.51.4",
+    "undici": "^8.14.0",
+    "wikipedia": "^2.0.0",
+    "youtubei.js": "^18.3.0"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=26"
   },
   "repository": {
     "url": "https://codeberg.org/ashleyirispuppy/poketube"
