@@ -1,11 +1,15 @@
 const express = require("express");
-const fetch = require("node-fetch");
-const { URL } = require("url");
-const zlib = require("zlib");
-const fs = require("fs");
-const path = require("path");
-const dns = require("dns");
-const { Readable } = require("stream");
+const { Agent, fetch: undiciFetch } = require("undici");
+const zlib = require("node:zlib");
+const fs = require("node:fs");
+const path = require("node:path");
+const { Readable } = require("node:stream");
+const { promisify } = require("node:util");
+
+const gunzipAsync = promisify(zlib.gunzip);
+const inflateAsync = promisify(zlib.inflate);
+const inflateRawAsync = promisify(zlib.inflateRaw);
+const brotliDecompressAsync = promisify(zlib.brotliDecompress);
 
 const SOURCE_URL =
   "https://codeberg.org/ashleyirispuppy/poke/raw/branch/main/p/server.js";
@@ -28,6 +32,14 @@ const smartIpState = {
   ipv6Agent: null,
 };
 
+const IPV6_ERROR_CODES = new Set([
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "EADDRNOTAVAIL",
+  "EAFNOSUPPORT",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
 /**
  * Checks whether an error (or any nested cause / AggregateError sub-error)
  * was caused by an unreachable or broken IPv6 network route.
@@ -36,13 +48,6 @@ const smartIpState = {
  */
 const isIpv6RoutingError = (err) => {
   if (!err) return false;
-  const ipv6ErrorCodes = new Set([
-    "EHOSTUNREACH",
-    "ENETUNREACH",
-    "EADDRNOTAVAIL",
-    "EAFNOSUPPORT",
-    "UND_ERR_CONNECT_TIMEOUT",
-  ]);
 
   let cur = err;
   let depth = 0;
@@ -50,7 +55,7 @@ const isIpv6RoutingError = (err) => {
     depth++;
     const isV6Addr = typeof cur.address === "string" && cur.address.includes(":");
     if (
-      ipv6ErrorCodes.has(cur.code) &&
+      IPV6_ERROR_CODES.has(cur.code) &&
       (isV6Addr || cur.code === "EAFNOSUPPORT" || cur.code === "ENETUNREACH")
     ) {
       return true;
@@ -75,10 +80,8 @@ const isIpv6RoutingError = (err) => {
  * Automatically uses IPv6 when available and falls back to IPv4 if needed.
  */
 const getUndiciFetch = async () => {
-  const undici = await import("undici");
-
   if (!smartIpState.dualStackAgent) {
-    smartIpState.dualStackAgent = new undici.Agent({
+    smartIpState.dualStackAgent = new Agent({
       connect: {
         autoSelectFamily: SmartIPadressProxy.autoSelectFamily,
         autoSelectFamilyAttemptTimeout: SmartIPadressProxy.autoSelectFamilyAttemptTimeout,
@@ -87,7 +90,7 @@ const getUndiciFetch = async () => {
       bodyTimeout: 0,
       headersTimeout: SmartIPadressProxy.connectTimeout,
     });
-    smartIpState.ipv4Agent = new undici.Agent({
+    smartIpState.ipv4Agent = new Agent({
       connect: {
         family: 4,
         timeout: SmartIPadressProxy.connectTimeout,
@@ -95,7 +98,7 @@ const getUndiciFetch = async () => {
       bodyTimeout: 0,
       headersTimeout: SmartIPadressProxy.connectTimeout,
     });
-    smartIpState.ipv6Agent = new undici.Agent({
+    smartIpState.ipv6Agent = new Agent({
       connect: {
         family: 6,
         timeout: SmartIPadressProxy.connectTimeout,
@@ -108,24 +111,24 @@ const getUndiciFetch = async () => {
   return async (url, opts = {}) => {
     // 1. If smart proxy is disabled, use standard undici fetch
     if (!SmartIPadressProxy.enabled) {
-      return undici.fetch(url, opts);
+      return undiciFetch(url, opts);
     }
 
     // 2. Respect explicit forceFamily override if set (4 or 6)
     if (SmartIPadressProxy.forceFamily === 4) {
-      return undici.fetch(url, { ...opts, dispatcher: smartIpState.ipv4Agent });
+      return undiciFetch(url, { ...opts, dispatcher: smartIpState.ipv4Agent });
     }
     if (SmartIPadressProxy.forceFamily === 6) {
-      return undici.fetch(url, { ...opts, dispatcher: smartIpState.ipv6Agent });
+      return undiciFetch(url, { ...opts, dispatcher: smartIpState.ipv6Agent });
     }
 
     const now = Date.now();
     if (SmartIPadressProxy.rememberBrokenIpv6 && now < smartIpState.ipv6BrokenUntil) {
-      return undici.fetch(url, { ...opts, dispatcher: smartIpState.ipv4Agent });
+      return undiciFetch(url, { ...opts, dispatcher: smartIpState.ipv4Agent });
     }
 
     try {
-      return await undici.fetch(url, { ...opts, dispatcher: smartIpState.dualStackAgent });
+      return await undiciFetch(url, { ...opts, dispatcher: smartIpState.dualStackAgent });
     } catch (err) {
       if (isIpv6RoutingError(err)) {
         console.warn(`[SmartIPadressProxy] IPv6 unreachable for ${url}, falling back to IPv4...`);
@@ -135,7 +138,7 @@ const getUndiciFetch = async () => {
             `[SmartIPadressProxy] Caching IPv4-preferred mode for ${Math.round(SmartIPadressProxy.cooldownMs / 1000)}s`
           );
         }
-        return await undici.fetch(url, { ...opts, dispatcher: smartIpState.ipv4Agent });
+        return await undiciFetch(url, { ...opts, dispatcher: smartIpState.ipv4Agent });
       }
       throw err;
     }
@@ -633,7 +636,7 @@ const loadCss = () => {
       let cssText;
       try {
         cssText = (await decompress(rawBody, encoding)).toString("utf8");
-      } catch (_) {
+      } catch {
         cssText = rawBody.toString("utf8");
       }
 
@@ -739,7 +742,7 @@ const isLikelyMediaRequest = (req, parsedUrl, contentType = "") => {
   if (req.headers.range) return true;
   if (/^(video|audio)\//i.test(contentType)) return true;
   if (/application\/(vnd\.apple\.mpegurl|x-mpegurl|dash\+xml)/i.test(contentType)) return true;
-  if (pathname.includes("/videoplayback") || req.searchParams?.has("mime")) return true;
+  if (pathname.includes("/videoplayback") || parsedUrl.searchParams.has("mime")) return true;
   return false;
 };
 
@@ -789,19 +792,18 @@ const getSpoofedHeaders = (host, incomingReq = null) => {
   return baseHeaders;
 };
 
-const decompress = (buf, encoding) => {
-  return new Promise((resolve, reject) => {
-    if (!encoding || encoding === "identity") return resolve(buf);
-    if (encoding === "gzip") return zlib.gunzip(buf, (e, r) => (e ? reject(e) : resolve(r)));
-    if (encoding === "deflate") {
-      return zlib.inflate(buf, (e, r) => {
-        if (e) zlib.inflateRaw(buf, (e2, r2) => (e2 ? reject(e2) : resolve(r2)));
-        else resolve(r);
-      });
+const decompress = async (buf, encoding) => {
+  if (!encoding || encoding === "identity") return buf;
+  if (encoding === "gzip") return gunzipAsync(buf);
+  if (encoding === "deflate") {
+    try {
+      return await inflateAsync(buf);
+    } catch {
+      return inflateRawAsync(buf);
     }
-    if (encoding === "br") return zlib.brotliDecompress(buf, (e, r) => (e ? reject(e) : resolve(r)));
-    resolve(buf);
-  });
+  }
+  if (encoding === "br") return brotliDecompressAsync(buf);
+  return buf;
 };
 
 const pipeUpstreamBody = (upstreamResponse, res, isMedia) => {
@@ -924,7 +926,7 @@ const fetchAndForward = async (targetUrl, displayUrl, req, res) => {
   let body;
   try {
     body = await decompress(rawBody, encoding);
-  } catch (e) {
+  } catch {
     body = rawBody;
   }
 
@@ -1181,6 +1183,6 @@ const proxy = async (req, res) => {
   }
 };
 
-app.all("/*", (req, res) => proxy(req, res));
+app.all("/{*splat}", (req, res) => proxy(req, res));
 
 app.listen(6014, () => console.log("Listening on 0.0.0.0:6014"));
