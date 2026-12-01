@@ -87,6 +87,17 @@
         return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
     }
 
+    function parseDurationText(str) {
+        if (!str) return 0;
+        const cleaned = String(str).trim();
+        if (!/^\d+(?::\d+)+$/.test(cleaned)) return 0;
+        const parts = cleaned.split(':').map(Number);
+        if (parts.some(isNaN)) return 0;
+        if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        if (parts.length === 2) return parts[0] * 60 + parts[1];
+        return 0;
+    }
+
     function getRecShortViews(rec) {
         if (!rec) return '';
         if (rec.shortViewCount) return rec.shortViewCount;
@@ -522,7 +533,7 @@
                 <button class="audio-play-btn play-pause-btn" type="button"><svg viewBox="0 0 24 24" fill="currentColor"><path class="play-path" d="${pauseIcon}"/></svg></button>
                 <button class="audio-extra-btn mute-btn" type="button" title="Mute/Unmute"><svg viewBox="0 0 24 24" fill="currentColor"><path class="mute-path" d="${volIcon}"/></svg></button>
                 <div class="audio-time time-display">0:00 / 0:00</div>
-                <div class="progress-container" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" style="flex: 1; margin: 0 12px;">
+                <div class="progress-container" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" style="flex: 1; margin: 0 12px; touch-action: none;">
                     <div class="progress-fill"></div>
                     <div class="progress-thumb"></div>
                 </div>
@@ -553,6 +564,7 @@
             let retryCount = 0;
             let isScrubbing = false;
             let toastTimeout = null;
+            let lastAudioDur = Number(invMeta.lengthSeconds) || Number(invMeta.duration) || parseDurationText(invMeta.lengthText) || 0;
 
             function showToast(msg, duration = 3000) {
                 if (!toastEl) return;
@@ -574,9 +586,17 @@
                 return m + ':' + String(sec).padStart(2, '0');
             }
 
+            function getAudioDur() {
+                if (Number.isFinite(audio.duration) && audio.duration > 0) {
+                    lastAudioDur = audio.duration;
+                    return audio.duration;
+                }
+                return lastAudioDur;
+            }
+
             function updateTime() {
                 if (isScrubbing) return;
-                const dur = audio.duration || 0;
+                const dur = getAudioDur();
                 const cur = audio.currentTime || 0;
                 timeEl.innerText = formatTime(cur) + ' / ' + formatTime(dur);
                 const p = dur ? (cur / dur) * 100 : 0;
@@ -585,10 +605,12 @@
             }
 
             function seekFromEvent(evt) {
-                const dur = audio.duration;
+                const dur = getAudioDur();
                 if (!dur) return;
+                const clientX = Number.isFinite(evt.clientX) ? evt.clientX : (evt.touches && evt.touches[0] ? evt.touches[0].clientX : (evt.changedTouches && evt.changedTouches[0] ? evt.changedTouches[0].clientX : null));
+                if (clientX === null) return;
                 const r = progContainer.getBoundingClientRect();
-                const p = Math.max(0, Math.min(1, (evt.clientX - r.left) / r.width));
+                const p = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
                 audio.currentTime = p * dur;
                 progFill.style.width = (p * 100) + '%';
                 progThumb.style.left = (p * 100) + '%';
@@ -600,7 +622,7 @@
                 evt.stopPropagation();
                 isScrubbing = true;
                 progContainer.classList.add('is-scrubbing');
-                progContainer.setPointerCapture(evt.pointerId);
+                try { progContainer.setPointerCapture(evt.pointerId); } catch (err) {}
                 seekFromEvent(evt);
             });
             progContainer.addEventListener('pointermove', (evt) => {
@@ -631,6 +653,7 @@
                 }
             });
             audio.addEventListener('error', () => {
+                if (audio.error && audio.error.code === 1) return;
                 if (retryCount < 5) {
                     retryCount++;
                     loadAudio(true);
@@ -682,6 +705,7 @@
                 showToast(audio.loop ? 'Loop: On' : 'Loop: Off', 1500);
             });
 
+            updateTime();
             loadAudio();
         });
 
@@ -851,10 +875,18 @@
         let isPseudoFullscreen = false;
         let isControlsVisible = true;
 
+        let lastKnownDuration = Number(invMeta.lengthSeconds) ||
+            Number(invMeta.duration) ||
+            Number(config.lengthSeconds) ||
+            Number(config.duration) ||
+            parseDurationText(invMeta.lengthText) ||
+            0;
+
         let pendingSeekTime = 0;
         let videoSeekPending = false;
         let audioSeekPending = false;
         let isSeekingSync = false;
+        let hasAlignedAudioForSeek = false;
         let seekStartTime = 0;
         let lastKnownTime = 0;
         let scrubTargetTime = null;
@@ -862,6 +894,7 @@
         let lastCheckedVideoTime = -1;
         let videoStallTicks = 0;
         let lastRetryTimestamp = 0;
+        let loadingStallStartTime = 0;
         let activeLoadGen = 0;
 
         let lastPlayToggle = 0;
@@ -1519,11 +1552,11 @@
         function updateMediaSessionPosition(force = false) {
             if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
             const now = Date.now();
-            if (!force && now - lastMediaSessionUpdate < 900) return;
+            if (!force && now - lastMediaSessionUpdate < 700) return;
             const dur = getDuration();
             if (!Number.isFinite(dur) || dur <= 0) return;
             const pos = Math.max(0, Math.min(dur, getCurrentTime()));
-            const rate = Math.max(0.25, Math.min(4, currentPlaybackRate || 1));
+            const rate = Math.max(0.25, Math.min(4, getTargetPlaybackRate() || 1));
             lastMediaSessionUpdate = now;
             try {
                 navigator.mediaSession.setPositionState({
@@ -1660,6 +1693,12 @@
         const bufferingWrapper = controls.querySelector('.buffering-wrapper');
         const moreVideosDrawer = controls.querySelector('.more-videos-drawer');
         const toastEl = controls.querySelector('.toast-indicator');
+
+        if (progressContainer) {
+            progressContainer.style.touchAction = 'none';
+            progressContainer.style.userSelect = 'none';
+            progressContainer.style.webkitUserSelect = 'none';
+        }
 
         const settingsBtn = controls.querySelector('.settings-btn');
         const settingsPanel = controls.querySelector('.settings-panel');
@@ -2093,16 +2132,16 @@
             return isHolding2x ? 2 : currentPlaybackRate;
         }
 
-        function hasBufferedAhead(el, minAhead = 0.2) {
+        function hasBufferedAhead(el, minAhead = 0.15) {
             if (!el) return false;
             if (el.readyState >= 3) return true;
             if (el.readyState < 2) return false;
             const cur = el.currentTime || 0;
-            const dur = el.duration || 0;
+            const dur = el.duration || lastKnownDuration || 0;
             if (dur > 0 && cur >= dur - 0.5) return true;
             try {
                 for (let i = 0; i < el.buffered.length; i++) {
-                    if (el.buffered.start(i) <= cur + 0.1 && el.buffered.end(i) >= cur + minAhead) {
+                    if (el.buffered.start(i) <= cur + 0.15 && el.buffered.end(i) >= cur + minAhead) {
                         return true;
                     }
                 }
@@ -2111,10 +2150,14 @@
         }
 
         function getDuration() {
-            const pm = getPrimaryMedia();
-            return Number.isFinite(pm.duration) && pm.duration > 0
-                ? pm.duration
-                : (Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0);
+            const aDur = isDualPlaying && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+            const vDur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
+            const liveDur = aDur || vDur;
+            if (liveDur > 0) {
+                lastKnownDuration = liveDur;
+                return liveDur;
+            }
+            return lastKnownDuration > 0 ? lastKnownDuration : 0;
         }
 
         function getCurrentTime() {
@@ -2125,28 +2168,71 @@
                 return pendingSeekTime;
             }
             const pm = getPrimaryMedia();
-            const t = pm.currentTime || 0;
+            const t = Number.isFinite(pm.currentTime) ? pm.currentTime : 0;
             if (t > 0) {
                 lastKnownTime = t;
                 return t;
             }
-            return lastKnownTime;
+            if (isDualPlaying && Number.isFinite(video.currentTime) && video.currentTime > 0 && (audio.seeking || audio.readyState < 2)) {
+                lastKnownTime = video.currentTime;
+                return video.currentTime;
+            }
+            if (lastKnownTime > 0.5 && (pm.seeking || pm.readyState < 2 || Date.now() - seekStartTime < 800)) {
+                return lastKnownTime;
+            }
+            return t;
         }
 
-        function setCurrentTime(t) {
+        function setCurrentTime(t, fromMediaSession = false) {
             const dur = getDuration();
             const clamped = dur > 0 ? Math.max(0, Math.min(dur, t)) : Math.max(0, t);
             lastKnownTime = clamped;
             pendingSeekTime = clamped;
             lastHardSyncTime = Date.now();
             seekStartTime = Date.now();
-            isSeekingSync = true;
+            loadingStallStartTime = Date.now();
             videoStallTicks = 0;
             lastCheckedVideoTime = -1;
+            hasAlignedAudioForSeek = false;
 
-            internalPauseElement(video);
+            if (isDualPlaying && (fromMediaSession || document.hidden)) {
+                isSeekingSync = false;
+                if (audio.getAttribute('src')) {
+                    if (audio.readyState >= 1) {
+                        audioSeekPending = false;
+                        try { audio.currentTime = clamped; } catch (e) {}
+                    } else {
+                        audioSeekPending = true;
+                    }
+                    if (isIntendedToPlay && audio.paused) {
+                        safePlay(audio);
+                    }
+                }
+                if (!document.hidden) {
+                    foregroundSyncUntil = Date.now() + 2500;
+                    if (video.readyState >= 1) {
+                        videoSeekPending = false;
+                        try { video.currentTime = clamped; } catch (e) {}
+                    } else {
+                        videoSeekPending = true;
+                    }
+                    if (isIntendedToPlay && video.paused) {
+                        safePlay(video);
+                    }
+                } else {
+                    videoSeekPending = false;
+                }
+                updateTime();
+                updateMediaSessionPosition(true);
+                return;
+            }
+
+            isSeekingSync = true;
             if (isDualPlaying) {
                 internalPauseElement(audio);
+            }
+            if (isScrubbing || !isIntendedToPlay) {
+                internalPauseElement(video);
             }
             if (!isScrubbing) {
                 setBuffering(true);
@@ -2155,6 +2241,9 @@
             if (video.readyState >= 1) {
                 videoSeekPending = false;
                 try { video.currentTime = clamped; } catch (e) {}
+                if (isDualPlaying && isIntendedToPlay && !isScrubbing && !document.hidden && video.paused) {
+                    safePlay(video);
+                }
             } else {
                 videoSeekPending = true;
             }
@@ -2169,6 +2258,7 @@
             } else {
                 audioSeekPending = false;
             }
+            updateTime();
             updateMediaSessionPosition(true);
         }
 
@@ -2264,6 +2354,7 @@
         });
 
         function handleAutoplayBlocked() {
+            if (document.hidden && isDualPlaying) return;
             isIntendedToPlay = false;
             internalPauseElement(video);
             if (isDualPlaying) internalPauseElement(audio);
@@ -2321,6 +2412,7 @@
             }
             isIntendedToPlay = true;
             hasTriggeredEnd = false;
+            loadingStallStartTime = Date.now();
             updatePlayPauseUI();
             stepPlaybackSync();
         }
@@ -2359,33 +2451,36 @@
             const setHandler = (action, fn) => {
                 try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {}
             };
-            setHandler('play', playMedia);
+            setHandler('play', () => {
+                playMedia();
+                if (isDualPlaying && audio.paused) safePlay(audio);
+            });
             setHandler('pause', pauseMedia);
             setHandler('stop', () => {
                 pauseMedia();
-                setCurrentTime(0);
+                setCurrentTime(0, true);
                 updateTime();
             });
             setHandler('seekbackward', (details) => {
-                setCurrentTime(Math.max(getCurrentTime() - (details.seekOffset || 10), 0));
+                setCurrentTime(Math.max(getCurrentTime() - (details.seekOffset || 10), 0), true);
                 updateTime();
                 stepPlaybackSync();
             });
             setHandler('seekforward', (details) => {
                 const dur = getDuration();
-                setCurrentTime(Math.min(getCurrentTime() + (details.seekOffset || 10), dur || 0));
+                setCurrentTime(Math.min(getCurrentTime() + (details.seekOffset || 10), dur || 0), true);
                 updateTime();
                 stepPlaybackSync();
             });
             setHandler('seekto', (details) => {
                 if (details && Number.isFinite(details.seekTime)) {
-                    setCurrentTime(details.seekTime);
+                    setCurrentTime(details.seekTime, true);
                     updateTime();
                     stepPlaybackSync();
                 }
             });
             setHandler('previoustrack', () => {
-                setCurrentTime(0);
+                setCurrentTime(0, true);
                 updateTime();
                 if (!isIntendedToPlay) playMedia();
                 else stepPlaybackSync();
@@ -2448,6 +2543,7 @@
 
         function setBuffering(isBuffering) {
             if (isBuffering) {
+                if (!loadingStallStartTime) loadingStallStartTime = Date.now();
                 bufferingWrapper.classList.add('is-buffering');
                 if (mobileCenterControls) {
                     mobileCenterControls.style.display = 'none';
@@ -2455,6 +2551,7 @@
                     playPauseBtn.style.display = 'none';
                 }
             } else {
+                loadingStallStartTime = 0;
                 bufferingWrapper.classList.remove('is-buffering');
                 if (mobileCenterControls) {
                     mobileCenterControls.style.display = (isMoreVideosOpen || isMobileDescOpen) ? 'none' : 'flex';
@@ -2488,7 +2585,9 @@
             pendingSeekTime = Math.max(0, timeToSeek || 0);
             lastKnownTime = pendingSeekTime;
             seekStartTime = Date.now();
+            loadingStallStartTime = Date.now();
             isSeekingSync = true;
+            hasAlignedAudioForSeek = false;
             videoStallTicks = 0;
             lastCheckedVideoTime = -1;
             videoSeekPending = pendingSeekTime > 0;
@@ -2536,6 +2635,7 @@
             }
             setMediaVolume(lastVolume);
             updatePlayPauseUI();
+            updateTime();
             stepPlaybackSync();
         }
 
@@ -2743,7 +2843,32 @@
             });
         }
 
-        function showRuntimeError() {
+        function getMediaErrorDetails(errCode) {
+            if (errCode === 2) {
+                return {
+                    codeName: 'MEDIA_ERR_NETWORK',
+                    message: 'A network error caused the media download to fail part-way.'
+                };
+            }
+            if (errCode === 3) {
+                return {
+                    codeName: 'MEDIA_ERR_DECODE',
+                    message: 'The media playback was aborted due to a corruption problem or unsupported codec features.'
+                };
+            }
+            if (errCode === 4) {
+                return {
+                    codeName: 'MEDIA_ERR_SRC_NOT_SUPPORTED',
+                    message: 'The media could not be loaded, either because the server or network failed or because the format is not supported.'
+                };
+            }
+            return {
+                codeName: 'MEDIA_ERR_UNKNOWN',
+                message: 'The media playback encountered an unexpected error.'
+            };
+        }
+
+        function showRuntimeError(errCode = 0) {
             clearTimeout(retryTimer);
             isRetrying = false;
             closeAllPanels();
@@ -2756,8 +2881,9 @@
             controls.style.display = 'none';
             playerLink.style.display = 'none';
             if (logoLink && !isMobileMode) logoLink.style.display = '';
-            wrapper.style.backgroundColor = '#212121';
+            wrapper.style.backgroundColor = '#1a1a1a';
 
+            const errInfo = getMediaErrorDetails(errCode);
             let errContainer = wrapper.querySelector('.video-runtime-error');
             if (!errContainer) {
                 errContainer = document.createElement('div');
@@ -2768,26 +2894,34 @@
                 errContainer.style.width = '100%';
                 errContainer.style.height = '100%';
                 errContainer.style.zIndex = '100';
-                errContainer.style.backgroundColor = '#212121';
-                errContainer.innerHTML = `
-                    <svg class="error-icon" viewBox="0 0 24 24" style="color: #aaaaaa;">
-                        <path fill="currentColor" d="M12,2C6.48,2,2,6.48,2,12c0,5.52,4.48,10,10,10s10-4.48,10-10C22,6.48,17.52,2,12,2z M13,17h-2v-2h2V17z M13,13h-2V7h2V13z"/>
-                    </svg>
-                    <div class="error-text">
-                        <div class="error-title" style="margin-bottom: 12px;">Video playback failed</div>
-                        <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
-                            <button class="embed-btn retry-btn" type="button" style="cursor: pointer;">Retry</button>
-                            ${!isMobileMode ? `
-                            <a href="/watch?v=${encodedVideoId}" target="_blank" rel="noopener noreferrer" style="color: #ffabcc; text-decoration: none; font-size: 16px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; font-family: 'PokeTube Flex', Arial, sans-serif;">
-                                Watch on Poke
-                                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
-                            </a>` : ''}
-                        </div>
-                    </div>
-                `;
+                errContainer.style.backgroundColor = '#1a1a1a';
+                errContainer.style.padding = '20px';
+                errContainer.style.boxSizing = 'border-box';
                 wrapper.appendChild(errContainer);
+            }
 
-                const retryButton = errContainer.querySelector('.retry-btn');
+            errContainer.innerHTML = `
+                <svg class="error-icon" viewBox="0 0 24 24" style="color: #ff6b6b; flex-shrink: 0;">
+                    <path fill="currentColor" d="M12,2C6.48,2,2,6.48,2,12c0,5.52,4.48,10,10,10s10-4.48,10-10C22,6.48,17.52,2,12,2z M13,17h-2v-2h2V17z M13,13h-2V7h2V13z"/>
+                </svg>
+                <div class="error-text" style="max-width: 440px;">
+                    <div class="error-title" style="margin-bottom: 6px; font-weight: 600;">Video playback failed</div>
+                    <div class="error-desc" style="font-size: 13px; color: #cccccc; margin-bottom: 6px; line-height: 1.4;">${escapeHtml(errInfo.message)}</div>
+                    <div class="error-code" style="font-size: 11px; color: #888888; font-family: monospace; margin-bottom: 14px;">${escapeHtml(errInfo.codeName)}${errCode ? ' (Code ' + errCode + ')' : ''}</div>
+                    <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                        <button class="embed-btn retry-btn" type="button" style="cursor: pointer;">Retry</button>
+                        ${!isMobileMode ? `
+                        <a href="/watch?v=${encodedVideoId}" target="_blank" rel="noopener noreferrer" style="color: #ffabcc; text-decoration: none; font-size: 15px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; font-family: 'PokeTube Flex', Arial, sans-serif;">
+                            Watch on Poke
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>
+                        </a>` : ''}
+                    </div>
+                </div>
+            `;
+            errContainer.style.display = 'flex';
+
+            const retryButton = errContainer.querySelector('.retry-btn');
+            if (retryButton) {
                 retryButton.addEventListener('click', (event) => {
                     event.stopPropagation();
                     retryCount = 0;
@@ -2806,19 +2940,28 @@
                     updatePlayPauseUI();
                     loadQuality(activeQualityObj, getCurrentTime(), Date.now(), true, true);
                 });
-            } else {
-                errContainer.style.display = 'flex';
             }
         }
 
-        function queueRetry(source) {
+        function findNextLowerQuality(currentQ) {
+            const idx = qualities.indexOf(currentQ);
+            if (idx !== -1 && idx + 1 < qualities.length) {
+                return qualities[idx + 1];
+            }
+            return fallback360;
+        }
+
+        function queueRetry(source, errCode = 0) {
+            if (errCode === 1) return;
             if (isRetrying) return;
             setBuffering(true);
             lastRetryTimestamp = Date.now();
+            const resumeTime = getCurrentTime();
             internalPauseElement(video);
             if (isDualPlaying) internalPauseElement(audio);
 
             const cand = getActiveCandidate();
+            const isCodecOrFormatErr = errCode === 3 || errCode === 4;
 
             if (!cand.muxed) {
                 if (source === 'video' && activeQualityObj.candidateIdx + 1 < activeQualityObj.candidates.length) {
@@ -2827,64 +2970,57 @@
                     clearTimeout(retryTimer);
                     retryTimer = setTimeout(() => {
                         isRetrying = false;
-                        loadQuality(activeQualityObj, getCurrentTime(), Date.now() + '-c' + activeQualityObj.candidateIdx, true, false);
-                    }, 500);
+                        loadQuality(activeQualityObj, resumeTime, Date.now() + '-c' + activeQualityObj.candidateIdx, true, false);
+                    }, isCodecOrFormatErr ? 150 : 450);
                     return;
                 }
 
-                if (retryCount < maxAdaptiveRetries) {
+                if (!isCodecOrFormatErr && retryCount < maxAdaptiveRetries) {
                     isRetrying = true;
                     retryCount++;
+                    const backoffMs = Math.min(2500, 450 * Math.pow(1.6, retryCount - 1));
                     clearTimeout(retryTimer);
                     retryTimer = setTimeout(() => {
                         isRetrying = false;
-                        loadQuality(activeQualityObj, getCurrentTime(), Date.now() + '-' + retryCount, true, source === 'audio');
-                    }, 900);
+                        loadQuality(activeQualityObj, resumeTime, Date.now() + '-' + retryCount, true, source === 'audio');
+                    }, backoffMs);
                     return;
                 }
 
                 const failedLabel = activeQualityObj.label;
+                const nextQuality = source === 'audio' ? fallback360 : findNextLowerQuality(activeQualityObj);
+                nextQuality.candidateIdx = 0;
                 retryCount = 0;
                 isRetrying = false;
                 isSwitchingQuality = false;
                 clearTimeout(retryTimer);
-                loadQuality(fallback360, getCurrentTime(), Date.now() + '-fb', true, true);
-                showToast(`${failedLabel} failed, switched to ${fallback360.label}`, 3000);
+                loadQuality(nextQuality, resumeTime, Date.now() + '-fb', true, true);
+                showToast(`${failedLabel} unavailable, switched to ${nextQuality.label}`, 2800);
                 return;
             }
 
             if (retryCount >= maxMuxedRetries) {
-                showRuntimeError();
+                showRuntimeError(errCode);
                 return;
             }
 
             isRetrying = true;
             retryCount++;
+            const backoffMs = Math.min(3000, 500 * Math.pow(1.5, retryCount - 1));
             clearTimeout(retryTimer);
             retryTimer = setTimeout(() => {
                 isRetrying = false;
-                loadQuality(activeQualityObj, getCurrentTime(), Date.now() + '-' + retryCount, true, true);
-            }, 900);
+                loadQuality(activeQualityObj, resumeTime, Date.now() + '-' + retryCount, true, true);
+            }, backoffMs);
         }
 
         function updateTime() {
             if (isRafPending) return;
             isRafPending = true;
             requestAnimationFrame(() => {
-                const pm = getPrimaryMedia();
                 const duration = getDuration();
-                let current;
-                if (isScrubbing && scrubTargetTime !== null) {
-                    current = scrubTargetTime;
-                } else if (isSeekingSync || videoSeekPending || audioSeekPending) {
-                    current = pendingSeekTime;
-                } else {
-                    current = Number.isFinite(pm.currentTime) && pm.currentTime > 0 ? pm.currentTime : lastKnownTime;
-                    if (Number.isFinite(pm.currentTime) && pm.currentTime > 0) {
-                        lastKnownTime = pm.currentTime;
-                    }
-                }
-                const p = duration ? Math.max(0, Math.min(100, (current / duration) * 100)) : 0;
+                const current = getCurrentTime();
+                const p = duration > 0 ? Math.max(0, Math.min(100, (current / duration) * 100)) : 0;
                 const newWidth = p + '%';
 
                 if (lastWidth !== newWidth) {
@@ -2898,7 +3034,7 @@
                     mobilePrevBtn.classList.toggle('is-disabled', current < 3);
                 }
 
-                const leftPart = showRemainingTime ? `-${formatTime(duration - current)}` : formatTime(current);
+                const leftPart = showRemainingTime && duration > 0 ? `-${formatTime(Math.max(0, duration - current))}` : formatTime(current);
                 const rightPart = formatTime(duration);
                 const newText = `${leftPart} / ${rightPart}`;
 
@@ -2915,21 +3051,38 @@
             });
         }
 
+        function getEventClientX(evt) {
+            if (!evt) return null;
+            if (Number.isFinite(evt.clientX) && (evt.type !== 'pointercancel' || evt.clientX > 0)) {
+                return evt.clientX;
+            }
+            if (evt.touches && evt.touches.length > 0 && Number.isFinite(evt.touches[0].clientX)) {
+                return evt.touches[0].clientX;
+            }
+            if (evt.changedTouches && evt.changedTouches.length > 0 && Number.isFinite(evt.changedTouches[0].clientX)) {
+                return evt.changedTouches[0].clientX;
+            }
+            return null;
+        }
+
         function updateScrubPreview(event, commitSeek = false) {
             const duration = getDuration();
             if (!duration) return;
+            const clientX = getEventClientX(event);
             const r = progressContainer.getBoundingClientRect();
-            const ratio = Math.max(0, Math.min(1, (event.clientX - r.left) / r.width));
-            const targetTime = ratio * duration;
-            scrubTargetTime = targetTime;
-            if (scrubPreviewPill) {
-                const clampedPct = Math.max(6, Math.min(94, ratio * 100));
-                scrubPreviewPill.style.left = clampedPct + '%';
-                scrubPreviewPill.innerText = formatTime(targetTime);
+            if (clientX !== null && r.width > 0) {
+                const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+                scrubTargetTime = ratio * duration;
+                if (scrubPreviewPill) {
+                    const clampedPct = Math.max(6, Math.min(94, ratio * 100));
+                    scrubPreviewPill.style.left = clampedPct + '%';
+                    scrubPreviewPill.innerText = formatTime(scrubTargetTime);
+                }
             }
-            if (commitSeek) {
+            if (commitSeek && scrubTargetTime !== null) {
+                const targetToCommit = scrubTargetTime;
                 scrubTargetTime = null;
-                setCurrentTime(targetTime);
+                setCurrentTime(targetToCommit, false);
             }
             updateTime();
         }
@@ -3060,6 +3213,7 @@
             const optimalRes = `${optW}x${optH}@${cand.fps || 30}`;
             const vCodec = extractCodecName(cand.type);
             const codecStr = cand.muxed ? `${vCodec} (${cand.itag})` : `${vCodec} (${cand.itag}) / mp4a.40.2 (140)`;
+            const syncDriftMs = isDualPlaying ? Math.round((audio.currentTime - video.currentTime) * 1000) : 0;
 
             statsContent.innerHTML = `
                 <div class="stats-line"><span class="stats-label">Video ID / sCPN</span><span class="stats-value">${escapeHtml(videoId)} / ${sCPN}</span></div>
@@ -3071,7 +3225,7 @@
                 <div class="stats-line"><span class="stats-label">Client</span><span class="stats-value">${isMobileMode ? 'MOBILE_WEB_PLAYER' : 'WEB_EMBEDDED_PLAYER'}</span></div>
                 <div class="stats-line"><span class="stats-label">Buffer Health</span><span class="stats-value">${bufferHealth.toFixed(2)} s</span></div>
                 <div class="stats-line"><span class="stats-label">Network Activity</span><span class="stats-value">${pm.networkState === 2 ? 'Downloading' : 'Idle'}</span></div>
-                <div class="stats-line"><span class="stats-label">Mystery Text</span><span class="stats-value">vd:y, q:${escapeHtml(activeQualityObj.label)}, itag:${cand.itag}, r:${retryCount}</span></div>
+                <div class="stats-line"><span class="stats-label">Mystery Text</span><span class="stats-value">vd:y, q:${escapeHtml(activeQualityObj.label)}, itag:${cand.itag}, sync:${syncDriftMs}ms, r:${retryCount}</span></div>
             `;
         }
 
@@ -3130,6 +3284,15 @@
             const pm = getPrimaryMedia();
             if (!pm.getAttribute('src')) return;
 
+            const now = Date.now();
+            if (isIntendedToPlay && !document.hidden && loadingStallStartTime > 0 && (now - loadingStallStartTime > 12000)) {
+                if (video.readyState < 2 || (isDualPlaying && audio.readyState < 2)) {
+                    loadingStallStartTime = now;
+                    queueRetry(isDualPlaying && audio.readyState < 2 && video.readyState >= 2 ? 'audio' : 'video', 2);
+                    return;
+                }
+            }
+
             const dur = getDuration();
             if (isIntendedToPlay && !isSeekingSync && !videoSeekPending && !audioSeekPending && dur > 0 && getCurrentTime() >= dur - 0.25) {
                 if (isLooping) {
@@ -3150,7 +3313,6 @@
 
             if (videoSeekPending || audioSeekPending) {
                 setBuffering(true);
-                if (!video.paused) internalPauseElement(video);
                 if (isDualPlaying && !audio.paused) internalPauseElement(audio);
                 return;
             }
@@ -3159,9 +3321,9 @@
 
             if (!isDualPlaying) {
                 if (video.ended && !isLooping) return;
-                if (video.seeking || !hasBufferedAhead(video, 0.25)) {
+                if (video.seeking || !hasBufferedAhead(video, 0.2)) {
                     setBuffering(true);
-                    if (!video.seeking && video.readyState >= 1 && video.paused && (Date.now() - seekStartTime > 150)) {
+                    if (!video.seeking && video.readyState >= 1 && video.paused) {
                         safePlay(video);
                     }
                     return;
@@ -3173,7 +3335,7 @@
                     showToast(`Switched to ${activeQualityObj.label}`, 2000);
                     video.style.opacity = '1';
                 }
-                if (video.playbackRate !== targetRate) {
+                if (Math.abs(video.playbackRate - targetRate) > 0.001) {
                     video.playbackRate = targetRate;
                 }
                 const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
@@ -3185,7 +3347,7 @@
 
             const vSeeking = video.seeking;
             const aSeeking = audio.seeking;
-            const aReady = !aSeeking && hasBufferedAhead(audio, 0.25);
+            const aReady = !aSeeking && hasBufferedAhead(audio, 0.15);
 
             if (document.hidden) {
                 if (!video.paused) internalPauseElement(video);
@@ -3194,7 +3356,7 @@
                 } else {
                     isSeekingSync = false;
                     setBuffering(false);
-                    if (audio.playbackRate !== targetRate) audio.playbackRate = targetRate;
+                    if (Math.abs(audio.playbackRate - targetRate) > 0.001) audio.playbackRate = targetRate;
                     const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
                     if (audio.paused && !atAudioEnd) safePlay(audio);
                 }
@@ -3204,33 +3366,40 @@
             if (isSeekingSync) {
                 if (!audio.paused) internalPauseElement(audio);
 
+                if (video.readyState >= 1 && video.paused && !vSeeking) {
+                    safePlay(video);
+                }
+
                 if (vSeeking || aSeeking || video.readyState < 2 || audio.readyState < 2) {
                     setBuffering(true);
-                    if (!video.paused) internalPauseElement(video);
                     return;
                 }
 
                 const vTime = video.currentTime || 0;
                 const aTime = audio.currentTime || 0;
-                if (Math.abs(aTime - vTime) > 0.15) {
+                const seekDiff = Math.abs(aTime - vTime);
+
+                if (seekDiff > 0.015 && (!hasAlignedAudioForSeek || seekDiff > 0.12)) {
+                    hasAlignedAudioForSeek = true;
                     setBuffering(true);
                     if (!video.paused) internalPauseElement(video);
                     try { audio.currentTime = vTime; } catch (e) {}
                     return;
                 }
 
-                const vHasFuture = hasBufferedAhead(video, 0.3);
-                const aHasFuture = hasBufferedAhead(audio, 0.25);
+                const vHasFuture = hasBufferedAhead(video, 0.2);
+                const aHasFuture = hasBufferedAhead(audio, 0.15);
 
                 if (!vHasFuture || !aHasFuture) {
                     setBuffering(true);
-                    if (!vHasFuture && video.paused && (Date.now() - seekStartTime > 180)) {
+                    if (!vHasFuture && video.paused) {
                         safePlay(video);
                     }
                     return;
                 }
 
                 isSeekingSync = false;
+                hasAlignedAudioForSeek = false;
                 lastKnownTime = video.currentTime || pendingSeekTime;
                 lastCheckedVideoTime = video.currentTime;
                 videoStallTicks = 0;
@@ -3250,7 +3419,7 @@
             }
 
             if (!video.paused) {
-                if (lastCheckedVideoTime >= 0 && Math.abs(video.currentTime - lastCheckedVideoTime) < 0.001) {
+                if (lastCheckedVideoTime >= 0 && Math.abs(video.currentTime - lastCheckedVideoTime) < 0.0005) {
                     videoStallTicks++;
                 } else {
                     videoStallTicks = 0;
@@ -3261,8 +3430,8 @@
                 lastCheckedVideoTime = video.currentTime;
             }
 
-            const vReady = !vSeeking && hasBufferedAhead(video, 0.2) && videoStallTicks < 3;
-            const inForegroundGrace = Date.now() < foregroundSyncUntil;
+            const vReady = !vSeeking && hasBufferedAhead(video, 0.15) && videoStallTicks < 5;
+            const inForegroundGrace = now < foregroundSyncUntil;
             const isBuf = inForegroundGrace ? !aReady : (!vReady || !aReady);
 
             if (isBuf) {
@@ -3273,7 +3442,7 @@
                 if (!aReady && !video.paused) {
                     internalPauseElement(video);
                 }
-                if (!vSeeking && video.readyState >= 2 && video.paused && aReady) {
+                if (!vSeeking && video.readyState >= 1 && video.paused && aReady) {
                     safePlay(video);
                 }
                 return;
@@ -3286,7 +3455,7 @@
                 video.style.opacity = '1';
             }
 
-            if (audio.playbackRate !== targetRate) {
+            if (Math.abs(audio.playbackRate - targetRate) > 0.001) {
                 audio.playbackRate = targetRate;
             }
 
@@ -3295,59 +3464,61 @@
 
             if (!vSeeking && !aSeeking) {
                 const diff = audio.currentTime - video.currentTime;
+                const absDiff = Math.abs(diff);
 
-                if (diff > 3.0) {
-                    const now = Date.now();
-                    if (now - lastHardSyncTime > 2000) {
+                if (diff > 2.2) {
+                    if (now - lastHardSyncTime > 1500) {
                         lastHardSyncTime = now;
                         try { video.currentTime = audio.currentTime; } catch (e) {}
                     }
-                    if (video.playbackRate !== targetRate) video.playbackRate = targetRate;
+                    if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
                     if (audio.paused && !atAudioEnd) safePlay(audio);
                     if (video.paused && !atVideoEnd) safePlay(video);
                     return;
                 }
 
-                if (diff < -3.0) {
-                    const now = Date.now();
-                    if (now - lastHardSyncTime > 2000) {
+                if (diff < -2.2) {
+                    if (now - lastHardSyncTime > 1500) {
                         lastHardSyncTime = now;
                         try { audio.currentTime = video.currentTime; } catch (e) {}
                     }
-                    if (video.playbackRate !== targetRate) video.playbackRate = targetRate;
+                    if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
                     if (audio.paused && !atAudioEnd) safePlay(audio);
                     if (video.paused && !atVideoEnd) safePlay(video);
                     return;
                 }
 
-                if (diff > 0.45) {
+                if (diff > 0.65 && !inForegroundGrace) {
                     if (!audio.paused) internalPauseElement(audio);
-                    const catchupRate = Math.min(4, Math.round(targetRate * 1.15 * 100) / 100);
-                    if (video.playbackRate !== catchupRate) video.playbackRate = catchupRate;
+                    const catchupRate = Math.min(4, Math.round(targetRate * 1.2 * 200) / 200);
+                    if (Math.abs(video.playbackRate - catchupRate) >= 0.004) video.playbackRate = catchupRate;
                     if (video.paused && !atVideoEnd) safePlay(video);
                     return;
                 }
 
-                if (diff < -0.45) {
+                if (diff < -0.65 && !inForegroundGrace) {
                     if (!video.paused) internalPauseElement(video);
-                    if (video.playbackRate !== targetRate) video.playbackRate = targetRate;
+                    if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
                     if (audio.paused && !atAudioEnd) safePlay(audio);
                     return;
                 }
 
-                if (diff > 0.08) {
-                    const factor = diff > 0.22 ? 1.1 : 1.05;
-                    const nudgeRate = Math.min(4, Math.round(targetRate * factor * 100) / 100);
-                    if (video.playbackRate !== nudgeRate) video.playbackRate = nudgeRate;
-                } else if (diff < -0.08) {
-                    const factor = diff < -0.22 ? 0.9 : 0.95;
-                    const nudgeRate = Math.max(0.25, Math.round(targetRate * factor * 100) / 100);
-                    if (video.playbackRate !== nudgeRate) video.playbackRate = nudgeRate;
+                if (absDiff > 0.010) {
+                    const maxOffset = absDiff > 0.25 ? 0.18 : (absDiff > 0.08 ? 0.10 : 0.045);
+                    const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * 1.4));
+                    const nudgeRate = Math.max(0.25, Math.min(4, Math.round(targetRate * (1 + rawOffset) * 200) / 200));
+                    if (Math.abs(video.playbackRate - nudgeRate) >= 0.004) {
+                        video.playbackRate = nudgeRate;
+                    }
                 } else {
-                    if (video.playbackRate !== targetRate) video.playbackRate = targetRate;
+                    if (Math.abs(video.playbackRate - targetRate) > 0.001) {
+                        video.playbackRate = targetRate;
+                    }
                 }
             } else {
-                if (video.playbackRate !== targetRate) video.playbackRate = targetRate;
+                if (Math.abs(video.playbackRate - targetRate) > 0.001) {
+                    video.playbackRate = targetRate;
+                }
             }
 
             if (audio.paused && !atAudioEnd) safePlay(audio);
@@ -3360,6 +3531,9 @@
         };
 
         video.addEventListener('loadedmetadata', () => {
+            if (Number.isFinite(video.duration) && video.duration > 0) {
+                lastKnownDuration = video.duration;
+            }
             video.playbackRate = getTargetPlaybackRate();
             if (isDualPlaying) {
                 video.muted = true;
@@ -3384,6 +3558,9 @@
             if (!isDualPlaying) {
                 internalPauseElement(audio);
                 return;
+            }
+            if (Number.isFinite(audio.duration) && audio.duration > 0) {
+                lastKnownDuration = audio.duration;
             }
             audio.playbackRate = getTargetPlaybackRate();
             if (audioSeekPending) {
@@ -3476,6 +3653,7 @@
             updateMediaSessionPosition(false);
         });
         bindMediaEvent('durationchange', () => {
+            getDuration();
             updateTime();
             updateMediaSessionPosition(true);
         });
@@ -3492,27 +3670,35 @@
             if (!isDualPlaying) return;
             audioSeekPending = false;
             checkReadyWhilePaused();
+            updateMediaSessionPosition(true);
             stepPlaybackSync();
         });
 
         video.addEventListener('error', () => {
-            if (video.getAttribute('src')) queueRetry('video');
+            if (video.getAttribute('src')) {
+                const code = video.error ? video.error.code : 0;
+                queueRetry('video', code);
+            }
         });
         audio.addEventListener('error', () => {
-            if (isDualPlaying && audio.getAttribute('src')) queueRetry('audio');
+            if (isDualPlaying && audio.getAttribute('src')) {
+                const code = audio.error ? audio.error.code : 0;
+                queueRetry('audio', code);
+            }
         });
 
         video.addEventListener('ended', onEndedHandler);
         audio.addEventListener('ended', onEndedHandler);
 
-        setInterval(stepPlaybackSync, 120);
+        setInterval(stepPlaybackSync, 80);
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 releaseWakeLock();
                 if (isDualPlaying && isIntendedToPlay && !isRetrying) {
+                    isSeekingSync = false;
                     internalPauseElement(video);
-                    if (audio.paused && !audio.ended && !isSeekingSync) {
+                    if (audio.paused && !audio.ended) {
                         safePlay(audio);
                     }
                 }
@@ -3521,7 +3707,7 @@
                 if (isDualPlaying && isIntendedToPlay && !isRetrying) {
                     foregroundSyncUntil = Date.now() + 2500;
                     const diff = Math.abs(video.currentTime - audio.currentTime);
-                    if (diff > 0.35 && !audio.seeking) {
+                    if (diff > 0.25 && !audio.seeking) {
                         lastHardSyncTime = Date.now();
                         try { video.currentTime = audio.currentTime; } catch (e) {}
                     }
@@ -3721,6 +3907,9 @@
             showControls();
         });
 
+        progressContainer.addEventListener('click', (event) => {
+            event.stopPropagation();
+        });
         progressContainer.addEventListener('pointerdown', (event) => {
             event.preventDefault();
             event.stopPropagation();
@@ -3738,15 +3927,18 @@
         progressContainer.addEventListener('pointermove', (event) => {
             if (!isScrubbing) return;
             event.preventDefault();
+            event.stopPropagation();
             updateScrubPreview(event, false);
         });
         const endScrub = (event) => {
             if (!isScrubbing) return;
             event.preventDefault();
+            event.stopPropagation();
             isScrubbing = false;
             progressContainer.classList.remove('is-scrubbing');
             try { progressContainer.releasePointerCapture(event.pointerId); } catch (err) {}
             updateScrubPreview(event, true);
+            lastDragEndTime = Date.now();
             stepPlaybackSync();
             showControls();
         };
@@ -4306,6 +4498,7 @@
             wrapper.addEventListener('pointerdown', (evt) => {
                 if (evt.button !== 0 && evt.pointerType === 'mouse') return;
                 if (endOverlay.classList.contains('is-visible')) return;
+                if (evt.target && evt.target.closest('.progress-container')) return;
 
                 const isBottomPullTarget = isInFullscreen() && hasRecommendations && Boolean(
                     evt.target.closest('.bottom-area') &&
@@ -4505,6 +4698,7 @@
             }
         });
 
+        updateTime();
         setBuffering(true);
         loadQuality(activeQualityObj, 0, null, true, true);
         showControls();
