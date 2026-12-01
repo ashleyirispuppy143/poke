@@ -1,4 +1,4 @@
-const { initlog, modules } = require("../libpoketube-initsys.js");
+const { initlog } = require("../libpoketube-initsys.js");
 const { api: currentApiVersion } = require("../init/pages-api.js");
 
 const UNSUPPORTED_BROWSER_HTML = `<!DOCTYPE html><html><head><title>Browser is not supported :p</title><style>body{margin-left:auto;margin-right:auto;display:flex;max-width:43em;font-family:sans-serif;}</style></head><body><h1>Heyo :3</h1><br><p style="margin-top:4em;margin-left:-7.4em;">hoi - poke does and <b>will not work</b> on Internet Explorer :p<br>if u wanna use poke try using Firefox (firefox.com) or Chromium :3<br>love u :3</p></body></html>`;
@@ -27,22 +27,25 @@ const MODULES_TO_LOAD = [
   { id: "main", name: "main pages", path: "../init/pages-404-and-main.js", desc: "the glue holding this whole mess together" },
 ];
 
+const MANDATORY_MODULES = new Set(["main", "video", "channel", "static"]);
+const SUGGESTED_MODULES = new Set(["redir", "api"]);
+
 function blockIEMiddleware(req, res, next) {
   const userAgent = req.useragent?.source || "";
-  if (userAgent.includes('MSIE') || userAgent.includes('Trident')) {
+  if (userAgent.includes("MSIE") || userAgent.includes("Trident")) {
     return res.status(400).send(UNSUPPORTED_BROWSER_HTML);
   }
   next();
 }
 
 function startUpdateDaemon() {
-  const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000; 
+  const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
   setInterval(async () => {
     try {
-      const url = `https://poketube.fun/api/version.json?v=3`;
-      const res = await modules.fetch(url);
-      const data = await res.json(); 
+      const url = "https://poketube.fun/api/version.json?v=3";
+      const res = await fetch(url);
+      const data = await res.json();
 
       if (data.vernum === currentApiVersion) {
         console.log("[UPDATE DAEMON] PokeTube is up to date!");
@@ -52,7 +55,7 @@ function startUpdateDaemon() {
     } catch (err) {
       console.error("[UPDATE DAEMON] Failed to check for updates:", err.message);
     }
-  }, UPDATE_INTERVAL_MS);
+  }, UPDATE_INTERVAL_MS).unref();
 }
 
 function init(app, config, rendertemplate) {
@@ -78,22 +81,20 @@ function init(app, config, rendertemplate) {
     }
 
     try {
-      for (const moduleInfo of MODULES_TO_LOAD) {
-        const setting = MODULE_SETTINGS.find(s => s.moduleId === moduleInfo.id);
-        const isEnabled = setting ? setting.enabled : true;
+      const settingsById = new Map(MODULE_SETTINGS.map((s) => [s.moduleId, s.enabled]));
 
-        const mandatory = ["main", "video", "channel", "static"];
-        const suggested = ["redir", "api"];
+      for (const moduleInfo of MODULES_TO_LOAD) {
+        const isEnabled = settingsById.get(moduleInfo.id) ?? true;
 
         //  Refuse to boot if mandatory modules are disabled
-        if (!isEnabled && mandatory.includes(moduleInfo.id)) {
+        if (!isEnabled && MANDATORY_MODULES.has(moduleInfo.id)) {
           initlog(`[FATAL ERROR] You tried to disable ${moduleInfo.id} but Poke literally cannot exist without it.`);
           initlog(`[FATAL ERROR] Refusing to boot. Please enable ${moduleInfo.id} in your config and try again.`);
           process.exit(1); // Stop everything
         }
 
         // Log warning if recommended modules are disabled
-        if (!isEnabled && suggested.includes(moduleInfo.id)) {
+        if (!isEnabled && SUGGESTED_MODULES.has(moduleInfo.id)) {
           initlog(`[WARNING] You disabled ${moduleInfo.id}. Users are going to have a very bad time and it is definitely not suggested.`);
         }
 

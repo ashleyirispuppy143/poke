@@ -14,9 +14,8 @@
 const getdislikes = require("../libpoketube/libpoketube-dislikes.js");
 const getColors = require("get-image-colors");
 const config = require("../../config.json");
-const fs = require("fs");
-
-const fetchPromise = import("undici").then(m => m.fetch).catch(() => globalThis.fetch);
+const fs = require("node:fs");
+const { setTimeout: sleep } = require("node:timers/promises");
 
 const UNRECOVERABLE_REASONS = new Set([
   "COPYRIGHT_BLOCKED",
@@ -44,18 +43,18 @@ class InnerTubePokeVidious {
     this.region = "region=US";
     this.sqp =
       "-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw";
-    
+
     this.blockedFile = "blockedfilterlist.txt";
-    
+
     // Map<videoId, { reason: string, lastChecked: number, strikes: number }>
     this.blockedVideos = new Map();
- 
+
     this.UNAVAILABLE_BURST_COOLDOWN_MS = 30 * 1000;
     this.UNAVAILABLE_MAX_STRIKES = 10;
-    
+
     this.serverGeneration = Date.now().toString(36);
     this.currentEpoch = Date.now();
-    
+
     this.loadBlockedVideos();
   }
 
@@ -93,7 +92,7 @@ class InnerTubePokeVidious {
     if (!textOrMsg) return false;
     return String(textOrMsg).toLowerCase().includes("this live event will begin in");
   }
-  
+
   loadBlockedVideos() {
     try {
       if (fs.existsSync(this.blockedFile)) {
@@ -203,7 +202,6 @@ class InnerTubePokeVidious {
   }
 
   toBase64(str) {
-    if (typeof btoa !== "undefined") return btoa(str);
     return Buffer.from(String(str)).toString("base64");
   }
 
@@ -227,8 +225,8 @@ class InnerTubePokeVidious {
 
     if (this.shouldBlockRequest(v)) {
       const entry = this.blockedVideos.get(v);
-      return { 
-        error: true, 
+      return {
+        error: true,
         message: knownErrors[entry.reason] || "This video is blocked, removed, or unavailable.",
         reason: entry.reason
       };
@@ -269,7 +267,6 @@ class InnerTubePokeVidious {
   }
 
   async _processYouTubePlayerInfo(f, v, contentlang, contentregion, knownErrors, requestEpoch, isProbingUnavailable = false) {
-    const fetch = await fetchPromise;
     const headers = {
       "User-Agent": this.useragent,
     };
@@ -280,11 +277,10 @@ class InnerTubePokeVidious {
       const RETRYABLE = new Set([429, 500, 502, 503, 504]);
       const MIN_DELAY_MS = 150;
       const BASE_DELAY_MS = 250;
-      const MAX_DELAY_MS = 1500;  
+      const MAX_DELAY_MS = 1500;
       const JITTER_FACTOR = 3;
       const PER_TRY_TIMEOUT_MS = 2000;
-      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-      
+
       const parseRetryAfter = (hdr) => {
         if (!hdr) return null;
         const s = String(hdr).trim();
@@ -319,7 +315,7 @@ class InnerTubePokeVidious {
               liveErr.customMessage = customMsg;
               throw liveErr;
             }
-            
+
             if (resp.status === 500 && text.includes("who has blocked it on copyright grounds")) {
               this.addBlockedVideo(v, "COPYRIGHT_BLOCKED");
               throw new Error("COPYRIGHT_BLOCKED");
@@ -362,43 +358,26 @@ class InnerTubePokeVidious {
       let res;
       try {
         if (this.currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-        res = await fetch(url, { ...options, headers: { ...options?.headers, ...headers }});
+        res = await fetch(url, { ...options, headers: { ...options?.headers, ...headers } });
       } catch (err) {
         this?.initError?.(`Fetch error for ${url}`, err);
         throw err;
       }
       if (res.ok) return res;
-      
+
       await checkUnrecoverableErrors(res);
       if (isProbingUnavailable || !isTrigger(res.status)) return res;
-      
+
       const retryStart = Date.now();
       let delayMs = BASE_DELAY_MS;
       let attempt = 1;
       const callerSignal = options?.signal || null;
-      
+
       const attemptWithTimeout = async (timeoutMs) => {
-        const controller = new AbortController();
-        const timer = setTimeout(
-          () => controller.abort(new Error("Fetch attempt timed out")),
-          timeoutMs > 0 ? timeoutMs : 1
-        );
-        const onCallerAbort = () => controller.abort(callerSignal?.reason || new Error("Aborted by caller"));
-        
-        if (callerSignal) {
-          if (callerSignal.aborted) {
-            controller.abort(callerSignal.reason || new Error("Aborted by caller"));
-          } else {
-            callerSignal.addEventListener("abort", onCallerAbort, { once: true });
-          }
-        }
-        try {
-          if (this.currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-          return await fetch(url, { ...options, headers: { ...options?.headers, ...headers }, signal: controller.signal });
-        } finally {
-          clearTimeout(timer);
-          if (callerSignal) callerSignal.removeEventListener("abort", onCallerAbort);
-        }
+        if (this.currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+        const timeoutSignal = AbortSignal.timeout(timeoutMs > 0 ? timeoutMs : 1);
+        const signal = callerSignal ? AbortSignal.any([callerSignal, timeoutSignal]) : timeoutSignal;
+        return fetch(url, { ...options, headers: { ...options?.headers, ...headers }, signal });
       };
 
       while (true) {
@@ -406,14 +385,14 @@ class InnerTubePokeVidious {
         const elapsed = Date.now() - retryStart;
         const remaining = maxRetryTime - elapsed;
         if (remaining <= 0) throw new Error(`Fetch failed for ${url} after ${maxRetryTime}ms`);
-        
+
         const perTryTimeout = Math.min(PER_TRY_TIMEOUT_MS, Math.max(100, remaining - 50));
         try {
           const r = await attemptWithTimeout(perTryTimeout);
           if (r.ok) return r;
           await checkUnrecoverableErrors(r);
           if (!RETRYABLE.has(r.status)) return r;
-          
+
           const retryAfterMs = parseRetryAfter(r.headers.get("Retry-After"));
           let waitMs;
           if (retryAfterMs != null) {
@@ -424,7 +403,7 @@ class InnerTubePokeVidious {
             waitMs = Math.min(delayMs, Math.max(0, remaining - 10));
           }
           if (waitMs <= 0) throw new Error(`Fetch failed for ${url} after ${maxRetryTime}ms (window depleted)`);
-          
+
           this?.initError?.(`Retrying fetch for ${url}`, r.status);
           attempt++;
           await sleep(waitMs);
@@ -433,15 +412,15 @@ class InnerTubePokeVidious {
           if (err.message === "REQUEST_DROPPED") throw err;
           if (callerSignal && callerSignal.aborted) throw err;
           if (UNRECOVERABLE_REASONS.has(err.message) || err.message === "LIVE_EVENT_UPCOMING") throw err;
-          
+
           lastError = err;
           const remaining2 = maxRetryTime - (Date.now() - retryStart);
           if (remaining2 <= 0) throw lastError;
-          
+
           const next = Math.min(MAX_DELAY_MS, Math.random() * delayMs * JITTER_FACTOR);
           delayMs = next < MIN_DELAY_MS ? MIN_DELAY_MS : next;
           const waitMs = Math.min(delayMs, Math.max(0, remaining2 - 10));
-          
+
           if (waitMs <= 0) throw lastError;
           this?.initError?.(`Fetch error for ${url}`, err);
           attempt++;
@@ -577,9 +556,9 @@ class InnerTubePokeVidious {
           fetchWithRetry(
             `${config.invapi}/comments/${v}?${urlParams}`
           ).then((res) => res?.text()),
-          
+
           fetchVideoInfo(),
-          
+
           (async () => {
             try {
               if (this.currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
@@ -590,7 +569,7 @@ class InnerTubePokeVidious {
               return { engagement: null };
             }
           })(),
-          
+
           (async () => {
             try {
               if (this.currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
@@ -617,7 +596,7 @@ class InnerTubePokeVidious {
       if (!vid || vid.error || vid.isInternalError) {
         const errorMsg = vid?.error || vid?.reason || "This video is probably about to premiere.";
         this.initError("Video info fetch error", `${v} - ${errorMsg}`);
-        
+
         return {
           vid: { error: errorMsg },
           comments,
@@ -661,10 +640,10 @@ class InnerTubePokeVidious {
         if (error.message === "LIVE_EVENT_UPCOMING" && this.blockedVideos.has(v)) {
           this.unblockVideo(v);
         }
-        return { 
-          error: true, 
-          message: error.customMessage || knownErrors[error.message], 
-          reason: error.message 
+        return {
+          error: true,
+          message: error.customMessage || knownErrors[error.message],
+          reason: error.message
         };
       }
       this.initError(`Error getting video ${v}`, error);

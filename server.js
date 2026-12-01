@@ -20,6 +20,7 @@
 const cluster = require("node:cluster");
 const os = require("node:os");
 const fsRoot = require("node:fs");
+const path = require("node:path");
 
 function parsePositiveInteger(value, fallbackValue) {
   const parsedValue = Number.parseInt(String(value || "").trim(), 10);
@@ -46,14 +47,8 @@ function readTextFileQuietly(filePath) {
 }
 
 function getAvailableParallelism() {
-  if (typeof os.availableParallelism === "function") {
-    try {
-      return Math.max(1, os.availableParallelism());
-    } catch {}
-  }
-
   try {
-    return Math.max(1, os.cpus().length || 1);
+    return Math.max(1, os.availableParallelism());
   } catch {
     return 1;
   }
@@ -207,7 +202,7 @@ if (enableCluster && cluster.isPrimary) {
   let lastPressureLogAt = 0;
   let lastPrimaryCpuSnapshot = getGlobalCpuSnapshot();
   let primaryHostCpuPercent = 0;
-  
+
   let lastScaleAt = Date.now();
   const scaleCooldownMs = 15000; // wait 15 seconds between scaling events to prevent thrashing
 
@@ -300,20 +295,21 @@ if (enableCluster && cluster.isPrimary) {
 
   function handleWorkerPressure(worker, data) {
     const now = Date.now();
-    const processCpuEwma = Number(data && data.processCpuPercentEwma) || 0;
-    const eventLoopLagMs = Number(data && (data.eventLoopLagMs || data.eventLoopP99Ms)) || 0;
-    const eventLoopUtilization = Number(data && data.eventLoopUtilization) || 0;
+    const processCpuEwma = Number(data?.processCpuPercentEwma) || 0;
+    const eventLoopLagMs = Number(data?.eventLoopLagMs || data?.eventLoopP99Ms) || 0;
+    const eventLoopUtilization = Number(data?.eventLoopUtilization) || 0;
 
     if (drainingWorkerIds.has(worker.id)) return;
 
-    clusterStats.workers[worker.id] = Object.assign({}, clusterStats.workers[worker.id] || {}, {
+    clusterStats.workers[worker.id] = {
+      ...(clusterStats.workers[worker.id] || {}),
       cpuPressure: {
         processCpuEwma: roundNumber(processCpuEwma, 2),
         eventLoopLagMs: roundNumber(eventLoopLagMs, 2),
         eventLoopUtilization: roundNumber(eventLoopUtilization, 4),
         reportedAt: now
       }
-    });
+    };
 
     if (now - lastPressureLogAt < workerPressureLogCooldownMs) return;
     lastPressureLogAt = now;
@@ -360,7 +356,7 @@ if (enableCluster && cluster.isPrimary) {
       primaryHostCpuPercent >= hostCpuTargetPercent ? "warm" :
       "healthy";
 
-     const now = Date.now();
+    const now = Date.now();
     let totalActiveRequests = 0;
     let stressedWorkers = 0;
 
@@ -380,8 +376,7 @@ if (enableCluster && cluster.isPrimary) {
         desiredWorkerCount++;
         keepDesiredWorkerCount();
         lastScaleAt = now;
-      }
-       else if (avgActive < 10 && stressedWorkers === 0 && clusterStats.primary.cpuState === "healthy" && desiredWorkerCount > minDesiredWorkers) {
+      } else if (avgActive < 10 && stressedWorkers === 0 && clusterStats.primary.cpuState === "healthy" && desiredWorkerCount > minDesiredWorkers) {
         console.log(`[Primary] Load is quiet (avg active reqs: ${avgActive.toFixed(1)}). Scaling DOWN workers from ${desiredWorkerCount} to ${desiredWorkerCount - 1}.`);
         desiredWorkerCount--;
         const nonDraining = getNonDrainingWorkers();
@@ -401,7 +396,7 @@ if (enableCluster && cluster.isPrimary) {
     delete clusterStats.workers[worker.id];
 
     const state = workerStateById.get(worker.id);
-    if (state && state.intentionalExit) return;
+    if (state?.intentionalExit) return;
 
     console.warn(`Worker ${worker.process.pid} disconnected unexpectedly.`);
   });
@@ -410,13 +405,13 @@ if (enableCluster && cluster.isPrimary) {
     delete clusterStats.workers[worker.id];
 
     const state = workerStateById.get(worker.id);
-    const wasIntentional = !!(state && state.intentionalExit);
+    const wasIntentional = Boolean(state?.intentionalExit);
 
     workerStateById.delete(worker.id);
     drainingWorkerIds.delete(worker.id);
 
     if (wasIntentional || worker.exitedAfterDisconnect) {
-      console.warn(`Worker ${worker.process.pid} exited intentionally (${state && state.retireReason ? state.retireReason : "graceful"}).`);
+      console.warn(`Worker ${worker.process.pid} exited intentionally (${state?.retireReason || "graceful"}).`);
       keepDesiredWorkerCount();
       return;
     }
@@ -443,6 +438,7 @@ if (enableCluster && cluster.isPrimary) {
     const fs = require("node:fs");
     const net = require("node:net");
     const crypto = require("node:crypto");
+    const { performance, monitorEventLoopDelay } = require("node:perf_hooks");
     const config = require("./config.json");
     const mediaProxyInstance = await mediaProxy();
 
@@ -450,17 +446,17 @@ if (enableCluster && cluster.isPrimary) {
     let isWorkerDraining = false;
 
     process.on("message", (message) => {
-      if (message && message.type === "cluster_stats") {
+      if (message?.type === "cluster_stats") {
         globalClusterStats = message.data;
         return;
       }
 
-      if (message && message.type === "graceful_shutdown") {
+      if (message?.type === "graceful_shutdown") {
         isWorkerDraining = true;
         console.error(`[CPU SENTINEL] Worker ${process.pid} is gracefully draining. Reason: ${message.reason || "not specified"}`);
 
         try {
-          if (cluster.worker && cluster.worker.isConnected()) {
+          if (cluster.worker?.isConnected()) {
             cluster.worker.disconnect();
           }
         } catch {}
@@ -473,7 +469,7 @@ if (enableCluster && cluster.isPrimary) {
     (function globalServerOptimizer() {
       process.on("uncaughtException", (error) => {
         if (error && (error.code === "ECONNRESET" || error.code === "EPIPE" || error.code === "ETIMEDOUT")) return;
-        console.error("[GLOBAL OPTIMIZER] Uncaught Exception safely caught:", error && error.message ? error.message : error);
+        console.error("[GLOBAL OPTIMIZER] Uncaught Exception safely caught:", error?.message || error);
       });
 
       process.on("unhandledRejection", (reason) => {
@@ -488,28 +484,14 @@ if (enableCluster && cluster.isPrimary) {
         }
       }, 45000).unref();
 
-      const { performance } = require("node:perf_hooks");
+      const eventLoopHistogram = monitorEventLoopDelay({ resolution: 20 });
+      eventLoopHistogram.enable();
 
       let eventLoopLagMs = 0;
       let eventLoopLagEwmaMs = 0;
-      let previousLoopCheckAt = performance.now();
-
-      const eventLoopLagTimer = setInterval(() => {
-        const now = performance.now();
-        const expectedDelayMs = 1000;
-        const driftMs = Math.max(0, now - previousLoopCheckAt - expectedDelayMs);
-        previousLoopCheckAt = now;
-        eventLoopLagMs = driftMs;
-        eventLoopLagEwmaMs = smoothValue(eventLoopLagEwmaMs, driftMs, 0.2);
-      }, 1000);
-
-      eventLoopLagTimer.unref();
-
       let previousCpuUsage = process.cpuUsage();
       let previousSampleTime = process.hrtime.bigint();
-      let previousEventLoopUtilization = typeof performance.eventLoopUtilization === "function"
-        ? performance.eventLoopUtilization()
-        : null;
+      let previousEventLoopUtilization = performance.eventLoopUtilization();
       let previousHostCpuSnapshot = getGlobalCpuSnapshot();
 
       let processCpuPercent = 0;
@@ -545,13 +527,21 @@ if (enableCluster && cluster.isPrimary) {
         hostCpuPercent = calculateGlobalCpuPercent(previousHostCpuSnapshot, currentHostCpuSnapshot);
         previousHostCpuSnapshot = currentHostCpuSnapshot;
 
-        eventLoopP99Ms = eventLoopLagEwmaMs;
+        const rawP99Ms = Number.isFinite(eventLoopHistogram.percentile(99))
+          ? Math.max(0, eventLoopHistogram.percentile(99) / 1e6)
+          : 0;
+        const rawMeanMs = Number.isFinite(eventLoopHistogram.mean)
+          ? Math.max(0, eventLoopHistogram.mean / 1e6)
+          : 0;
+        eventLoopHistogram.reset();
 
-        if (typeof performance.eventLoopUtilization === "function" && previousEventLoopUtilization) {
-          const nextEventLoopUtilization = performance.eventLoopUtilization(previousEventLoopUtilization);
-          previousEventLoopUtilization = performance.eventLoopUtilization();
-          eventLoopUtilization = Number(nextEventLoopUtilization.utilization) || 0;
-        }
+        eventLoopLagMs = rawMeanMs;
+        eventLoopLagEwmaMs = smoothValue(eventLoopLagEwmaMs, rawP99Ms, 0.25);
+        eventLoopP99Ms = rawP99Ms;
+
+        const nextEventLoopUtilization = performance.eventLoopUtilization(previousEventLoopUtilization);
+        previousEventLoopUtilization = performance.eventLoopUtilization();
+        eventLoopUtilization = Number(nextEventLoopUtilization.utilization) || 0;
 
         const now = Date.now();
         const hasHighCpu = processCpuPercentEwma >= workerCpuSoftLimitPercent;
@@ -647,7 +637,7 @@ if (enableCluster && cluster.isPrimary) {
     const { ieBlockMiddleware } = require("./src/libpoketube/ptutils/ie-blocker.js");
     initlog("Loaded libpt-coreutils and ieBlockMiddleware");
 
-    const templateDir = modules.path.resolve(`${process.cwd()}${modules.path.sep}html`);
+    const templateDir = path.resolve(process.cwd(), "html");
     const sha384 = modules.hash;
     const app = modules.express();
 
@@ -681,21 +671,21 @@ if (enableCluster && cluster.isPrimary) {
       "131.0.72.0/22"
     ];
 
-    function ipToLong(ip) {
-      return ip.split(".").reduce((accumulator, octet) => (accumulator << 8) + Number.parseInt(octet, 10), 0) >>> 0;
-    }
-
-    function cidrContains(cidr, ip) {
-      if (!net.isIPv4(ip)) return false;
-
+    const cloudflareBlockList = new net.BlockList();
+    for (const cidr of cloudflareV4) {
       const [subnet, bits] = cidr.split("/");
-      const parsedBits = Number.parseInt(bits, 10);
-
-      if (!Number.isFinite(parsedBits) || parsedBits < 0 || parsedBits > 32) return false;
-
-      const mask = parsedBits === 0 ? 0 : ~(2 ** (32 - parsedBits) - 1) >>> 0;
-      return (ipToLong(ip) & mask) === (ipToLong(subnet) & mask);
+      cloudflareBlockList.addSubnet(subnet, Number.parseInt(bits, 10), "ipv4");
     }
+
+    const privateBlockList = new net.BlockList();
+    privateBlockList.addSubnet("10.0.0.0", 8, "ipv4");
+    privateBlockList.addSubnet("172.16.0.0", 12, "ipv4");
+    privateBlockList.addSubnet("192.168.0.0", 16, "ipv4");
+    privateBlockList.addSubnet("127.0.0.0", 8, "ipv4");
+    privateBlockList.addSubnet("169.254.0.0", 16, "ipv4");
+    privateBlockList.addAddress("::1", "ipv6");
+    privateBlockList.addSubnet("fe80::", 10, "ipv6");
+    privateBlockList.addSubnet("fc00::", 7, "ipv6");
 
     function cleanIp(ip) {
       const ipString = String(ip || "");
@@ -705,64 +695,27 @@ if (enableCluster && cluster.isPrimary) {
     function isCloudflareIp(ip) {
       const clean = cleanIp(ip);
       if (!net.isIPv4(clean)) return false;
-      return cloudflareV4.some((cidr) => cidrContains(cidr, clean));
+      return cloudflareBlockList.check(clean, "ipv4");
     }
 
     function isPrivateIp(ip) {
       const clean = cleanIp(ip);
-
-      if (net.isIPv6(clean)) {
-        return /^(::1|fe80:|fc00:|fd00:)/i.test(clean);
-      }
-
-      if (!net.isIPv4(clean)) return false;
-
-      return (
-        cidrContains("10.0.0.0/8", clean) ||
-        cidrContains("172.16.0.0/12", clean) ||
-        cidrContains("192.168.0.0/16", clean) ||
-        cidrContains("127.0.0.0/8", clean) ||
-        cidrContains("169.254.0.0/16", clean)
-      );
+      if (net.isIPv6(clean)) return privateBlockList.check(clean, "ipv6");
+      if (net.isIPv4(clean)) return privateBlockList.check(clean, "ipv4");
+      return false;
     }
 
     (function configureTrustProxy() {
-      const path = require("node:path");
       const dotenvPath = path.resolve(process.cwd(), ".env");
 
       try {
         fs.accessSync(dotenvPath, fs.constants.F_OK);
 
         try {
-          require("dotenv").config({ path: dotenvPath });
+          process.loadEnvFile(dotenvPath);
           initlog("[POKE-trust-proxy] found .env, loaded it");
-        } catch {
-          initlog("[POKE-trust-proxy] .env exists but no dotenv package, parsing manually");
-
-          try {
-            const rawEnv = fs.readFileSync(dotenvPath, "utf8");
-
-            for (const line of rawEnv.split("\n")) {
-              const trimmedLine = line.trim();
-              if (!trimmedLine || trimmedLine.startsWith("#")) continue;
-
-              const equalsIndex = trimmedLine.indexOf("=");
-              if (equalsIndex === -1) continue;
-
-              const key = trimmedLine.slice(0, equalsIndex).trim();
-              let value = trimmedLine.slice(equalsIndex + 1).trim();
-
-              if ((value.startsWith("\"") && value.endsWith("\"")) || (value.startsWith("'") && value.endsWith("'"))) {
-                value = value.slice(1, -1);
-              }
-
-              if (!process.env[key]) process.env[key] = value;
-            }
-
-            initlog("[POKE-trust-proxy] .env parsed ok");
-          } catch (readError) {
-            initlog("[POKE-trust-proxy] couldnt read .env: " + readError.message);
-          }
+        } catch (readError) {
+          initlog("[POKE-trust-proxy] couldnt read .env: " + readError.message);
         }
       } catch {
         initlog("[POKE-trust-proxy] no .env file, thats fine");
@@ -937,14 +890,14 @@ if (enableCluster && cluster.isPrimary) {
         if (probeComplete) return next();
         probeComplete = true;
 
-        const hasForwardedFor = !!req.headers["x-forwarded-for"];
-        const hasForwardedProto = !!req.headers["x-forwarded-proto"];
-        const hasForwardedHost = !!req.headers["x-forwarded-host"];
-        const hasVia = !!req.headers.via;
-        const hasCfRay = !!req.headers["cf-ray"];
-        const hasFlyRequestId = !!req.headers["fly-request-id"];
-        const hasRealIp = !!req.headers["x-real-ip"];
-        const hasAmazonTraceId = !!req.headers["x-amzn-trace-id"];
+        const hasForwardedFor = Boolean(req.headers["x-forwarded-for"]);
+        const hasForwardedProto = Boolean(req.headers["x-forwarded-proto"]);
+        const hasForwardedHost = Boolean(req.headers["x-forwarded-host"]);
+        const hasVia = Boolean(req.headers.via);
+        const hasCfRay = Boolean(req.headers["cf-ray"]);
+        const hasFlyRequestId = Boolean(req.headers["fly-request-id"]);
+        const hasRealIp = Boolean(req.headers["x-real-ip"]);
+        const hasAmazonTraceId = Boolean(req.headers["x-amzn-trace-id"]);
 
         const headerScore =
           (hasForwardedFor ? 3 : 0) +
@@ -981,8 +934,6 @@ if (enableCluster && cluster.isPrimary) {
     })();
 
     (function pokeResourceGuard() {
-      const { performance } = require("node:perf_hooks");
-
       const guardSalt = crypto.randomBytes(16).toString("hex");
 
       function anonymizeIp(ip) {
@@ -1148,11 +1099,7 @@ if (enableCluster && cluster.isPrimary) {
         }
 
         if (!enableCluster || cluster.worker.id === 1) {
-          const routesObject = {};
-
-          for (const [key, value] of allTimeRouteCounts.entries()) {
-            routesObject[key] = value;
-          }
+          const routesObject = Object.fromEntries(allTimeRouteCounts);
 
           const outputData = {
             trackingStartTime,
@@ -1160,8 +1107,8 @@ if (enableCluster && cluster.isPrimary) {
             routes: routesObject
           };
 
-          fs.writeFile(statsFilePath, JSON.stringify(outputData, null, 2), (error) => {
-            if (error) console.error("[POKE-resource] Failed to save popularpaths.json:", error.message);
+          fs.promises.writeFile(statsFilePath, JSON.stringify(outputData, null, 2)).catch((error) => {
+            console.error("[POKE-resource] Failed to save popularpaths.json:", error.message);
           });
         }
       }, 60000).unref();
@@ -1210,19 +1157,15 @@ if (enableCluster && cluster.isPrimary) {
       }
 
       function getEffectiveMemoryLimit() {
-        if (typeof process.constrainedMemory === "function") {
-          try {
-            const constrained = process.constrainedMemory();
-            if (Number.isFinite(constrained) && constrained > 0) return constrained;
-          } catch {}
-        }
+        try {
+          const constrained = process.constrainedMemory();
+          if (Number.isFinite(constrained) && constrained > 0) return constrained;
+        } catch {}
 
         return os.totalmem();
       }
 
       function getConstrainedMemoryMb() {
-        if (typeof process.constrainedMemory !== "function") return 0;
-
         try {
           const constrained = process.constrainedMemory();
           if (Number.isFinite(constrained) && constrained > 0) return bytesToMb(constrained);
@@ -1295,7 +1238,7 @@ if (enableCluster && cluster.isPrimary) {
         return Array.from(map.entries())
           .sort((left, right) => right[1] - left[1])
           .slice(0, limit)
-          .map((entry) => ({ key: entry[0], count: entry[1] }));
+          .map(([key, count]) => ({ key, count }));
       }
 
       function getActiveRequestSummary(limit) {
@@ -1599,7 +1542,7 @@ if (enableCluster && cluster.isPrimary) {
 
         const cooldownMs = Math.min(
           resourceConfig.client.cooldownMaxMs,
-          resourceConfig.client.cooldownBaseMs * Math.pow(2, Math.max(0, client.cooldownLevel - 1))
+          resourceConfig.client.cooldownBaseMs * (2 ** Math.max(0, client.cooldownLevel - 1))
         );
 
         client.cooldownUntil = now + cooldownMs;
@@ -1657,11 +1600,7 @@ if (enableCluster && cluster.isPrimary) {
         const rssRatio = effectiveTotal > 0 ? memory.rss / effectiveTotal : 0;
         const heapRatio = effectiveTotal > 0 ? memory.heapUsed / effectiveTotal : 0;
 
-        const kinds = {};
-
-        for (const [kind, count] of currentSecondKindCounts) {
-          kinds[kind] = count;
-        }
+        const kinds = Object.fromEntries(currentSecondKindCounts);
 
         const snapshot = {
           state: resourceState.state,
@@ -1798,11 +1737,11 @@ if (enableCluster && cluster.isPrimary) {
         let message = `[POKE-resource] not healthy (${resourceState.state})`;
         const details = [];
 
-        if (resourceState.pressureReasons && resourceState.pressureReasons.length > 0) {
+        if (resourceState.pressureReasons?.length > 0) {
           details.push("System Limits Reached: " + resourceState.pressureReasons.join(", "));
         }
 
-        if (resourceState.topRoutes && resourceState.topRoutes.length > 0) {
+        if (resourceState.topRoutes?.length > 0) {
           const topRoute = resourceState.topRoutes[0];
 
           if (topRoute.count > 15) {
@@ -2289,7 +2228,7 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
             let workerColor = "#4caf50";
             if (worker.state === "warm" || worker.state === "stressed") workerColor = "#ff9800";
             if (worker.state === "critical") workerColor = "#f44336";
-            clusterHtml += "<div class=\\"stat-box\\" style=\\"border-left: 4px solid " + workerColor + ";\\"'>" +
+            clusterHtml += "<div class=\\"stat-box\\" style=\\"border-left: 4px solid " + workerColor + ";\\">" +
               "<span class=\\"stat-num\\" style=\\"color:" + workerColor + ";\\">" + Number(worker.cpu || 0).toFixed(1) + "%</span>" +
               "<span class=\\"stat-label\\">Worker " + id + " (PID " + worker.pid + ")</span>" +
               "<span class=\\"small\\" style=\\"color:#aaa;margin-top:4px;\\">Host: " + Number(worker.hostCpu || 0).toFixed(1) + "% | P99: " + Number(worker.eventLoopP99Ms || 0).toFixed(1) + "ms | Mem: " + worker.mem + "MB | Active: " + worker.active + " | State: " + worker.state + (worker.draining ? " | Draining" : "") + "</span>" +
@@ -2332,7 +2271,7 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
       app.get("/_pokeoverload/stats", sendResourceStats);
       app.get("/health", sendAntiddosPage);
       app.get("/traffic", sendTrafficPage);
-      app.get("/_antiddos*", (req, res) => res.redirect("/health"));
+      app.get(/^\/_antiddos/, (req, res) => res.redirect("/health"));
 
       setTimeout(() => {
         isGuardActive = true;
@@ -2371,9 +2310,9 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
     app.use(modules.express.json());
 
     const renderTemplate = async (res, req, template, data = {}) => {
-      const templatePath = modules.path.resolve(`${templateDir}${modules.path.sep}${template}`);
+      const templatePath = path.resolve(templateDir, template);
 
-      res.render(templatePath, Object.assign(data), function renderCallback(error, html) {
+      res.render(templatePath, { ...data }, function renderCallback(error, html) {
         if (error) {
           console.error("[POKE-render] error on", template, ":", error.message);
 
@@ -2477,7 +2416,7 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
 
     try {
       app.get("/robots.txt", (req, res) => {
-        res.sendFile(__dirname + "/robots.txt");
+        res.sendFile(path.join(__dirname, "robots.txt"));
       });
 
       initlog("[OK] Load robots.txt");

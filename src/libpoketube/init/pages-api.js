@@ -10,13 +10,15 @@ function getJson(str) {
 }
 
 const pkg = require("../../../package.json");
-const os = require('os');
+const os = require("node:os");
 const cnf = require("../../../config.json");
 const ip2c = require("../../modules/ipapi");
 const innertube = require("../libpoketube-youtubei-objects.json");
 
-const { execSync } = require('child_process'); // DO NOT ABBRV THIS :SOB:
-const fs = require('fs');
+const { execSync } = require("node:child_process"); // DO NOT ABBRV THIS :SOB:
+const fs = require("node:fs");
+const { Readable } = require("node:stream");
+const { setTimeout: sleep } = require("node:timers/promises");
 
 const verfull = "v26.UPDATE2";
 const versmol = "v26.UPDATE2";
@@ -25,20 +27,27 @@ const codename = "nudge";
 const versionnumber = "261045";
 const updatequote = "i created this world.....to feel some control...";
 
+function pipeWebBody(response, res) {
+  if (!response.body) {
+    return res.end();
+  }
+  Readable.fromWeb(response.body).pipe(res);
+}
+
 module.exports = function (app, config, renderTemplate) {
 
   const headers = {
-    'User-Agent': config.useragent,  
+    "User-Agent": config.useragent,
   };
 
-   class MediaCache {
+  class MediaCache {
     constructor(ttl, maxItems) {
       this.cache = new Map();
       this.activeFetches = new Map();
       this.ttl = ttl;
       this.maxItems = maxItems;
 
-       setInterval(() => this.cleanup(), 15 * 60 * 1000);
+      setInterval(() => this.cleanup(), 15 * 60 * 1000).unref();
     }
 
     cleanup() {
@@ -48,7 +57,7 @@ module.exports = function (app, config, renderTemplate) {
           this.cache.delete(key);
         }
       }
-      
+
       if (this.cache.size > this.maxItems) {
         const entriesToDelete = this.cache.size - this.maxItems;
         let deleted = 0;
@@ -68,7 +77,7 @@ module.exports = function (app, config, renderTemplate) {
       if (this.activeFetches.has(key)) {
         try {
           return await this.activeFetches.get(key);
-        } catch (e) {
+        } catch {
           // If the pending fetch fails, it will fall through and retry
         }
       }
@@ -105,10 +114,10 @@ module.exports = function (app, config, renderTemplate) {
     try {
       const result = await thumbnailCache.getOrFetch(cacheKey, async () => {
         const url = `https://image-proxy.poketube.fun/proxy?url=https://i.ytimg.com/vi/${v}/${t}`;
-        
-        const response = await modules.fetch(url, {
+
+        const response = await fetch(url, {
           method: req.method,
-          headers: headers,
+          headers,
         });
 
         if (!response.ok) {
@@ -128,7 +137,7 @@ module.exports = function (app, config, renderTemplate) {
       console.error(`Error loading thumbnail ${v}/${t}:`, error.message);
       return res.status(404).send("Image not found");
     }
-  }); 
+  });
 
   app.get("/avatars/:v", async function (req, res) {
     const v = req.params.v;
@@ -138,10 +147,10 @@ module.exports = function (app, config, renderTemplate) {
     try {
       const result = await avatarManagerCache.getOrFetch(v, async () => {
         const url = `https://image-proxy.poketube.fun/proxy?url=https://yt3.ggpht.com/${v}`;
-        
-        const response = await modules.fetch(url, {
+
+        const response = await fetch(url, {
           method: req.method,
-          headers: headers,
+          headers,
         });
 
         if (!response.ok) {
@@ -157,13 +166,11 @@ module.exports = function (app, config, renderTemplate) {
 
       res.setHeader("Content-Type", result.contentType);
       return res.send(result.buffer);
-    } catch (error) {
+    } catch {
       return res.status(404).send("Image not found");
     }
   });
 
-  
- 
   app.get("/api/geo", async (req, res) => {
     try {
       let ip =
@@ -194,29 +201,26 @@ module.exports = function (app, config, renderTemplate) {
     }
   });
 
-
-
-  
   app.get("/ggpht/:v", async function (req, res) {
-    var url = `https://image-proxy.poketube.fun/proxy?url=https://yt3.ggpht.com/${req.params.v}`;
+    const url = `https://image-proxy.poketube.fun/proxy?url=https://yt3.ggpht.com/${req.params.v}`;
 
-    let f = await modules.fetch(url + `?cachefixer=${btoa(Date.now())}`, {
+    const f = await fetch(url + `?cachefixer=${btoa(Date.now())}`, {
       method: req.method,
-      headers: headers,
+      headers,
     });
 
-    f.body.pipe(res);
+    pipeWebBody(f, res);
   });
 
   app.get("/s/player/:playerid/player_ias.vflset/en_US/base.js", async function (req, res) {
-    var url = `https://www.youtube.com/s/player/${req.params.playerid}/player_ias.vflset/en_US/base.js`;
+    const url = `https://www.youtube.com/s/player/${req.params.playerid}/player_ias.vflset/en_US/base.js`;
 
-    let f = await modules.fetch(url + `?cachefixer=${btoa(Date.now())}`, {
+    const f = await fetch(url + `?cachefixer=${btoa(Date.now())}`, {
       method: req.method,
-      headers: headers,
+      headers,
     });
 
-    f.body.pipe(res);
+    pipeWebBody(f, res);
   });
 
   app.get("/api/nominatim/search", async (req, res) => {
@@ -228,11 +232,11 @@ module.exports = function (app, config, renderTemplate) {
       if (!url.searchParams.has("format")) url.searchParams.set("format", "json");
 
       const r = await fetch(url.toString(), {
-        headers: { "Accept-Language": req.headers["accept-language"] || "en" }
+        headers: { "Accept-Language": req.headers["accept-language"] || "en" },
       });
       const data = await r.json();
       res.json(data);
-    } catch (err) {
+    } catch {
       res.status(500).json({ error: "Failed to fetch from nominatim" });
     }
   });
@@ -246,123 +250,118 @@ module.exports = function (app, config, renderTemplate) {
       if (!url.searchParams.has("format")) url.searchParams.set("format", "json");
 
       const r = await fetch(url.toString(), {
-        headers: { "Accept-Language": req.headers["accept-language"] || "en" }
+        headers: { "Accept-Language": req.headers["accept-language"] || "en" },
       });
       const data = await r.json();
       res.json(data);
-    } catch (err) {
+    } catch {
       res.status(500).json({ error: "Failed to fetch from nominatim" });
     }
   });
 
   app.get("/avatars/ytc/:v", async function (req, res) {
-    var url = `https://yt3.googleusercontent.com/ytc/${req.params.v.replace("ytc", "")}`;
+    const url = `https://yt3.googleusercontent.com/ytc/${req.params.v.replace("ytc", "")}`;
 
-    let f = await modules.fetch(url + `?cachefixer=${btoa(Date.now())}`, {
+    const f = await fetch(url + `?cachefixer=${btoa(Date.now())}`, {
       method: req.method,
-      headers: headers, 
+      headers,
     });
 
-    f.body.pipe(res);
+    pipeWebBody(f, res);
   });
 
   app.get("/api/video/download", async function (req, res) {
-    var v = req.query.v;
-
-    var q = "18";
-    if (req.query.q) q = req.query.q;
+    const v = req.query.v;
+    const q = req.query.q || "18";
 
     const url = `${config.videourl}/companion/latest_version?id=${v}&itag=${q}&local=true`;
 
     res.redirect(url);
   });
 
-  
-let cachedPlayerId = null;
-let playerIdExpiresAt = 0;
-const PLAYER_ID_TTL = 30 * 60 * 1000;  
+  let cachedPlayerId = null;
+  let playerIdExpiresAt = 0;
+  const PLAYER_ID_TTL = 30 * 60 * 1000;
 
-async function getYouTubePlayerId(fetch) {
-  const now = Date.now();
-  if (cachedPlayerId && now < playerIdExpiresAt) {
-    return cachedPlayerId;
-  }
-
-  try {
-    const res = await fetch("https://www.youtube.com/iframe_api");
-    if (!res.ok) return cachedPlayerId;
-
-    const text = await res.text();
-    const match = text.match(/\\?\/s\\?\/player\\?\/([a-zA-Z0-9_-]+)\\?\//);
-
-    if (match?.[1]) {
-      cachedPlayerId = match[1];
-      playerIdExpiresAt = now + PLAYER_ID_TTL;
-    }
-    return cachedPlayerId;
-  } catch {
-    return cachedPlayerId;
-  }
-}
-
-app.get(["/api/innertube/v1/player", "/oembed"], async (req, res) => {
-  const id = req.query.v || req.query.videoId;
-  if (!id) {
-    return res.status(400).json({ error: "Missing video ID! :<" });
-  }
-
-  try {
-    const { fetch } = await import("undici");
-
-    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`;
-    const rydUrl = `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(id)}&hash=d0550b6e28c8f93533a569c314d5b4e2`;
-
-    const [oembed, ryd, playerId] = await Promise.all([
-      fetch(oembedUrl)
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-      fetch(rydUrl, {
-        headers: typeof headers !== "undefined" ? headers : {},
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-      getYouTubePlayerId(fetch),
-    ]);
-
-    if (!oembed && !ryd) {
-      return res.status(404).json({ error: "Video not found or unavailable" });
+  async function getYouTubePlayerId() {
+    const now = Date.now();
+    if (cachedPlayerId && now < playerIdExpiresAt) {
+      return cachedPlayerId;
     }
 
-    return res.json({
-      video_id: id,
-      player_id: playerId || null,
-      type: oembed?.type || null,
-      title: oembed?.title || null,
-      author_name: oembed?.author_name || null,
-      author_url: oembed?.author_url || null,
-      thumbnail_url: oembed?.thumbnail_url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-      engagement: {
-        views: parseInt(ryd?.viewCount, 10) || 0,
-        likes: parseInt(ryd?.likes, 10) || 0,
-        dislikes: parseInt(ryd?.dislikes, 10) || 0,
-      },
-    });
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ error: "Internal Server Error" });
-  }
-});
+    try {
+      const res = await fetch("https://www.youtube.com/iframe_api");
+      if (!res.ok) return cachedPlayerId;
 
-app.get("/api/getYoutubeUrl", async function (req, res) {
-  var v = req.query.v;
+      const text = await res.text();
+      const match = text.match(/\\?\/s\\?\/player\\?\/([a-zA-Z0-9_-]+)\\?\//);
 
-  if (!v) {
-    return res.status(400).send("No video ID??? how...");
+      if (match?.[1]) {
+        cachedPlayerId = match[1];
+        playerIdExpiresAt = now + PLAYER_ID_TTL;
+      }
+      return cachedPlayerId;
+    } catch {
+      return cachedPlayerId;
+    }
   }
 
-  const url = `https://youtube.com/watch?v=${v}`;
+  app.get(["/api/innertube/v1/player", "/oembed"], async (req, res) => {
+    const id = req.query.v || req.query.videoId;
+    if (!id) {
+      return res.status(400).json({ error: "Missing video ID! :<" });
+    }
 
-  const page = `
+    try {
+      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`;
+      const rydUrl = `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(id)}&hash=d0550b6e28c8f93533a569c314d5b4e2`;
+
+      const [oembed, ryd, playerId] = await Promise.all([
+        fetch(oembedUrl)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(rydUrl, {
+          headers: typeof headers !== "undefined" ? headers : {},
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        getYouTubePlayerId(),
+      ]);
+
+      if (!oembed && !ryd) {
+        return res.status(404).json({ error: "Video not found or unavailable" });
+      }
+
+      return res.json({
+        video_id: id,
+        player_id: playerId || null,
+        type: oembed?.type || null,
+        title: oembed?.title || null,
+        author_name: oembed?.author_name || null,
+        author_url: oembed?.author_url || null,
+        thumbnail_url: oembed?.thumbnail_url || `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        engagement: {
+          views: Number.parseInt(ryd?.viewCount, 10) || 0,
+          likes: Number.parseInt(ryd?.likes, 10) || 0,
+          dislikes: Number.parseInt(ryd?.dislikes, 10) || 0,
+        },
+      });
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({ error: "Internal Server Error" });
+    }
+  });
+
+  app.get("/api/getYoutubeUrl", async function (req, res) {
+    const v = req.query.v;
+
+    if (!v) {
+      return res.status(400).send("No video ID??? how...");
+    }
+
+    const url = `https://youtube.com/watch?v=${v}`;
+
+    const page = `
     <!DOCTYPE html>
     <html lang="en">
     <head>
@@ -455,179 +454,176 @@ app.get("/api/getYoutubeUrl", async function (req, res) {
     </html>
   `;
 
-  res.send(page);
-});  
-  
+    res.send(page);
+  });
 
-const subtitleCache = new Map();
-const oneHourMs = 3600 * 1000;
+  const subtitleCache = new Map();
+  const oneHourMs = 3600 * 1000;
 
-function getCached(key) {
-  const item = subtitleCache.get(key);
-  if (!item) return null;
-  if (Date.now() < item.expiresAt) return item;
-  subtitleCache.delete(key);
-  return null;
-}
-
-async function translateVtt(vttText, targetLang, sourceLang = "auto") {
-  const blocks = vttText.replace(/\r\n/g, "\n").split(/\n\n+/);
-  const cueMeta = [];
-  const cueTexts = [];
-
-  for (let i = 0; i < blocks.length; i++) {
-    const lines = blocks[i].split("\n");
-    const timeLineIdx = lines.findIndex((line) => line.includes("-->"));
-
-    if (timeLineIdx !== -1) {
-      const dialogue = lines
-        .slice(timeLineIdx + 1)
-        .join(" ")
-        .replace(/<[^>]+>/g, "")
-        .trim();
-
-      if (dialogue) {
-        cueMeta.push({ blockIdx: i, headerLines: lines.slice(0, timeLineIdx + 1) });
-        cueTexts.push(dialogue);
-      }
-    } else if (i === 0) {
-      blocks[i] = blocks[i].replace(/^Language:\s*.+$/m, `Language: ${targetLang}`);
-    }
+  function getCached(key) {
+    const item = subtitleCache.get(key);
+    if (!item) return null;
+    if (Date.now() < item.expiresAt) return item;
+    subtitleCache.delete(key);
+    return null;
   }
 
-  const maxChunkChars = 4000;
-  const translatedTexts = [];
-  let batch = [];
-  let batchLen = 0;
+  async function translateVtt(vttText, targetLang, sourceLang = "auto") {
+    const blocks = vttText.replace(/\r\n/g, "\n").split(/\n\n+/);
+    const cueMeta = [];
+    const cueTexts = [];
 
-  async function flushBatch() {
-    if (batch.length === 0) return;
-    const res = await translate(batch.join("\n"), sourceLang, targetLang);
-    const split = (res.translatedText || "").split("\n");
+    for (let i = 0; i < blocks.length; i++) {
+      const lines = blocks[i].split("\n");
+      const timeLineIdx = lines.findIndex((line) => line.includes("-->"));
 
-    if (split.length === batch.length) {
-      translatedTexts.push(...split);
-    } else {
-       for (const line of batch) {
-        const single = await translate(line, sourceLang, targetLang);
-        translatedTexts.push(single.translatedText || line);
+      if (timeLineIdx !== -1) {
+        const dialogue = lines
+          .slice(timeLineIdx + 1)
+          .join(" ")
+          .replace(/<[^>]+>/g, "")
+          .trim();
+
+        if (dialogue) {
+          cueMeta.push({ blockIdx: i, headerLines: lines.slice(0, timeLineIdx + 1) });
+          cueTexts.push(dialogue);
+        }
+      } else if (i === 0) {
+        blocks[i] = blocks[i].replace(/^Language:\s*.+$/m, `Language: ${targetLang}`);
       }
     }
 
-    batch = [];
-    batchLen = 0;
-  }
+    const maxChunkChars = 4000;
+    const translatedTexts = [];
+    let batch = [];
+    let batchLen = 0;
 
-  for (const text of cueTexts) {
-    if (batchLen + text.length + 1 > maxChunkChars && batch.length > 0) {
-      await flushBatch();
+    async function flushBatch() {
+      if (batch.length === 0) return;
+      const res = await translate(batch.join("\n"), sourceLang, targetLang);
+      const split = (res.translatedText || "").split("\n");
+
+      if (split.length === batch.length) {
+        translatedTexts.push(...split);
+      } else {
+        for (const line of batch) {
+          const single = await translate(line, sourceLang, targetLang);
+          translatedTexts.push(single.translatedText || line);
+        }
+      }
+
+      batch = [];
+      batchLen = 0;
     }
-    batch.push(text);
-    batchLen += text.length + 1;
-  }
-  await flushBatch();
 
-  for (let i = 0; i < cueMeta.length; i++) {
-    const { blockIdx, headerLines } = cueMeta[i];
-    blocks[blockIdx] = [...headerLines, translatedTexts[i]].join("\n");
-  }
+    for (const text of cueTexts) {
+      if (batchLen + text.length + 1 > maxChunkChars && batch.length > 0) {
+        await flushBatch();
+      }
+      batch.push(text);
+      batchLen += text.length + 1;
+    }
+    await flushBatch();
 
-  return blocks.join("\n\n");
-}
+    for (let i = 0; i < cueMeta.length; i++) {
+      const { blockIdx, headerLines } = cueMeta[i];
+      blocks[blockIdx] = [...headerLines, translatedTexts[i]].join("\n");
+    }
 
-app.get("/api/subtitles", async (req, res) => {
-  const { fetch } = await import("undici");
-
-  const id = req.query.v;
-  const l = req.query.h;
-  const toLang = req.query.translate || req.query.to_language;
-  const fromLang = req.query.from_language || "auto";
-
-  if (!id || !l) {
-    return res.status(400).send("Missing video id and/or label param :<");
+    return blocks.join("\n\n");
   }
 
-  const rawCacheKey = `${id}-${l}`;
-  const finalCacheKey = toLang ? `${id}-${l}-${toLang}` : rawCacheKey;
+  app.get("/api/subtitles", async (req, res) => {
+    const id = req.query.v;
+    const l = req.query.h;
+    const toLang = req.query.translate || req.query.to_language;
+    const fromLang = req.query.from_language || "auto";
 
-  const cachedFinal = getCached(finalCacheKey);
-  if (cachedFinal) {
-    res.setHeader("Content-Type", cachedFinal.contentType);
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    return res.send(cachedFinal.body);
-  }
+    if (!id || !l) {
+      return res.status(400).send("Missing video id and/or label param :<");
+    }
 
-  try {
-    let rawVtt;
-    let contentType = "text/vtt; charset=utf-8";
+    const rawCacheKey = `${id}-${l}`;
+    const finalCacheKey = toLang ? `${id}-${l}-${toLang}` : rawCacheKey;
 
-    const cachedRaw = getCached(rawCacheKey);
-    if (cachedRaw) {
-      rawVtt = cachedRaw.body;
-      contentType = cachedRaw.contentType;
-    } else {
-      const baseUrl = config.videourl.replace(/\/+$/, "");
-      const url = `${baseUrl}/companion/api/v1/captions/${encodeURIComponent(id)}?label=${encodeURIComponent(l)}`;
+    const cachedFinal = getCached(finalCacheKey);
+    if (cachedFinal) {
+      res.setHeader("Content-Type", cachedFinal.contentType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.send(cachedFinal.body);
+    }
 
-      const maxAttempts = 3;
-      const retryDelayMs = 300;
+    try {
+      let rawVtt;
+      let contentType = "text/vtt; charset=utf-8";
 
-      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-        const f = await fetch(url, {
-          headers: {
-            "User-Agent": config.useragent,
-          },
+      const cachedRaw = getCached(rawCacheKey);
+      if (cachedRaw) {
+        rawVtt = cachedRaw.body;
+        contentType = cachedRaw.contentType;
+      } else {
+        const baseUrl = config.videourl.replace(/\/+$/, "");
+        const url = `${baseUrl}/companion/api/v1/captions/${encodeURIComponent(id)}?label=${encodeURIComponent(l)}`;
+
+        const maxAttempts = 3;
+        const retryDelayMs = 300;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const f = await fetch(url, {
+            headers: {
+              "User-Agent": config.useragent,
+            },
+          });
+
+          if (!f.ok) {
+            const errorText = await f.text();
+            return res.status(f.status).send(`${errorText}`);
+          }
+
+          const text = await f.text();
+          contentType = f.headers.get("content-type") || contentType;
+
+          if (text.trim().length > 0) {
+            rawVtt = text;
+            break;
+          }
+
+          if (attempt < maxAttempts) {
+            await sleep(retryDelayMs);
+          }
+        }
+
+        if (!rawVtt) {
+          return res.status(502).send("Cannot fetch Captions :<");
+        }
+
+        subtitleCache.set(rawCacheKey, {
+          body: rawVtt,
+          contentType,
+          expiresAt: Date.now() + oneHourMs,
         });
-
-        if (!f.ok) {
-          const errorText = await f.text();
-          return res.status(f.status).send(`${errorText}`);
-        }
-
-        const text = await f.text();
-        contentType = f.headers.get("content-type") || contentType;
-
-        if (text.trim().length > 0) {
-          rawVtt = text;
-          break;
-        }
-
-        if (attempt < maxAttempts) {
-          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
-        }
       }
 
-      if (!rawVtt) {
-        return res.status(502).send("Cannot fetch Captions :<");
+      let finalBody = rawVtt;
+
+      if (toLang) {
+        finalBody = await translateVtt(rawVtt, toLang, fromLang);
+        subtitleCache.set(finalCacheKey, {
+          body: finalBody,
+          contentType,
+          expiresAt: Date.now() + oneHourMs,
+        });
       }
 
-      subtitleCache.set(rawCacheKey, {
-        body: rawVtt,
-        contentType,
-        expiresAt: Date.now() + oneHourMs,
-      });
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.send(finalBody);
+    } catch (err) {
+      console.error("Subtitle error:", err);
+      res.status(500).send(`Server error: ${err.message}`);
     }
+  });
 
-    let finalBody = rawVtt;
-
-    if (toLang) {
-      finalBody = await translateVtt(rawVtt, toLang, fromLang);
-      subtitleCache.set(finalCacheKey, {
-        body: finalBody,
-        contentType,
-        expiresAt: Date.now() + oneHourMs,
-      });
-    }
-
-    res.setHeader("Content-Type", contentType);
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.send(finalBody);
-  } catch (err) {
-    console.error("Subtitle error:", err);
-    res.status(500).send(`Server error: ${err.message}`);
-  }
-});
-  
   app.get("/api/weather", async (req, res) => {
     try {
       const url = new URL("https://api.open-meteo.com/v1/forecast");
@@ -649,121 +645,120 @@ app.get("/api/subtitles", async (req, res) => {
   });
 
   app.get("/api/getEngagementData", async (req, res) => {
-  const { fetch } = await import("undici");
-  const id = req.query.v;
-  const view = req.query.view;
+    const id = req.query.v;
+    const view = req.query.view;
 
-  if (!id) {
-    return res.status(400).json("pls gib ID :3");
-  }
-
-  const escapeHtml = (str) =>
-    String(str)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-
-  try {
-    const apiUrl = `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(id)}&hash=d0550b6e28c8f93533a569c314d5b4e2`;
-    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`;
-
-    const rydPromise = fetch(apiUrl, {
-      headers: typeof headers !== "undefined" ? headers : {},
-    });
-
-    const oembedPromise =
-      view === "gui"
-        ? fetch(oembedUrl)
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null)
-        : Promise.resolve(null);
-
-    const [response, oembedData] = await Promise.all([rydPromise, oembedPromise]);
-
-    if (response.status === 400) {
-      const error = await response.json();
-      return res.status(400).send(error);
+    if (!id) {
+      return res.status(400).json("pls gib ID :3");
     }
 
-    const videoTitle = oembedData?.title || "Unknown Title";
-    const engagement = await response.json();
+    const escapeHtml = (str) =>
+      String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 
-    const likes = parseInt(engagement.likes) || 0;
-    const dislikes = parseInt(engagement.dislikes) || 0;
-    const views = parseInt(engagement.viewCount) || 0;
-    const total = likes + dislikes;
-    const likePercentage = total > 0 ? ((likes / total) * 100).toFixed(2) : 0;
-    const dislikePercentage = total > 0 ? ((dislikes / total) * 100).toFixed(2) : 0;
-    const ratingNum = parseFloat(engagement.rating) || 0;
-    const starPercentage = (ratingNum / 5) * 100;
+    try {
+      const apiUrl = `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(id)}&hash=d0550b6e28c8f93533a569c314d5b4e2`;
+      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}&format=json`;
 
-    const getLikePercentageColor = (percentage) => {
-      if (percentage >= 80) return "green";
-      else if (percentage >= 50) return "orange";
-      else return "red";
-    };
+      const rydPromise = fetch(apiUrl, {
+        headers: typeof headers !== "undefined" ? headers : {},
+      });
 
-    const getDislikePercentageColor = (percentage) => {
-      if (percentage >= 50) return "red";
-      else if (percentage >= 20) return "orange";
-      else return "green";
-    };
+      const oembedPromise =
+        view === "gui"
+          ? fetch(oembedUrl)
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+          : Promise.resolve(null);
 
-    const likeColor = getLikePercentageColor(likePercentage);
-    const dislikeColor = getDislikePercentageColor(dislikePercentage);
+      const [response, oembedData] = await Promise.all([rydPromise, oembedPromise]);
 
-    const userScore = (
-      parseFloat(likePercentage) -
-      parseFloat(dislikePercentage) / 2
-    ).toFixed(2);
+      if (response.status === 400) {
+        const error = await response.json();
+        return res.status(400).send(error);
+      }
 
-    const getUserScoreLabel = (score) => {
-      if (score >= 98) return "Masterpiece";
-      else if (score >= 80) return "Overwhelmingly Positive";
-      else if (score >= 60) return "Positive";
-      else if (score >= 40) return "Mixed";
-      else if (score >= 20) return "Negative";
-      else return "Overwhelmingly Negative";
-    };
+      const videoTitle = oembedData?.title || "Unknown Title";
+      const engagement = await response.json();
 
-    const userScoreLabel = getUserScoreLabel(userScore);
+      const likes = Number.parseInt(engagement.likes, 10) || 0;
+      const dislikes = Number.parseInt(engagement.dislikes, 10) || 0;
+      const views = Number.parseInt(engagement.viewCount, 10) || 0;
+      const total = likes + dislikes;
+      const likePercentage = total > 0 ? ((likes / total) * 100).toFixed(2) : 0;
+      const dislikePercentage = total > 0 ? ((dislikes / total) * 100).toFixed(2) : 0;
+      const ratingNum = Number.parseFloat(engagement.rating) || 0;
+      const starPercentage = (ratingNum / 5) * 100;
 
-    const userScoreColor =
-      userScore >= 98 ? "rainbow" :
-      userScore >= 80 ? "green" :
-      userScore >= 50 ? "orange" :
-      "red";
+      const getLikePercentageColor = (percentage) => {
+        if (percentage >= 80) return "green";
+        else if (percentage >= 50) return "orange";
+        else return "red";
+      };
 
-    const respon = {
-      view_count: views,
-      like_count: likes,
-      dislike_count: dislikes,
-      YouTube_rating: engagement.rating,
-      user_ReceptionScore: {
-        label: userScoreLabel,
-        score: userScore,
-        color: userScoreColor,
-      },
-      display: {
-        likeColor: likeColor,
-        dislikeColor: dislikeColor,
-        percentage: {
-          likePercentage: `${likePercentage}%`,
-          dislikePercentage: `${dislikePercentage}%`,
+      const getDislikePercentageColor = (percentage) => {
+        if (percentage >= 50) return "red";
+        else if (percentage >= 20) return "orange";
+        else return "green";
+      };
+
+      const likeColor = getLikePercentageColor(likePercentage);
+      const dislikeColor = getDislikePercentageColor(dislikePercentage);
+
+      const userScore = (
+        Number.parseFloat(likePercentage) -
+        Number.parseFloat(dislikePercentage) / 2
+      ).toFixed(2);
+
+      const getUserScoreLabel = (score) => {
+        if (score >= 98) return "Masterpiece";
+        else if (score >= 80) return "Overwhelmingly Positive";
+        else if (score >= 60) return "Positive";
+        else if (score >= 40) return "Mixed";
+        else if (score >= 20) return "Negative";
+        else return "Overwhelmingly Negative";
+      };
+
+      const userScoreLabel = getUserScoreLabel(userScore);
+
+      const userScoreColor =
+        userScore >= 98 ? "rainbow" :
+        userScore >= 80 ? "green" :
+        userScore >= 50 ? "orange" :
+        "red";
+
+      const respon = {
+        view_count: views,
+        like_count: likes,
+        dislike_count: dislikes,
+        YouTube_rating: engagement.rating,
+        user_ReceptionScore: {
+          label: userScoreLabel,
+          score: userScore,
+          color: userScoreColor,
         },
-      },
-      raw_stats: engagement,
-    };
+        display: {
+          likeColor,
+          dislikeColor,
+          percentage: {
+            likePercentage: `${likePercentage}%`,
+            dislikePercentage: `${dislikePercentage}%`,
+          },
+        },
+        raw_stats: engagement,
+      };
 
-    if (view === "gui") {
-      const safeId = escapeHtml(id);
-      const safeTitle = escapeHtml(videoTitle);
-      const svgStar = `<svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`;
-      const starsHTML = svgStar.repeat(5);
+      if (view === "gui") {
+        const safeId = escapeHtml(id);
+        const safeTitle = escapeHtml(videoTitle);
+        const svgStar = `<svg viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`;
+        const starsHTML = svgStar.repeat(5);
 
-      const html = `
+        const html = `
         <!DOCTYPE html>
         <html lang="en">
         <head>
@@ -1188,90 +1183,87 @@ app.get("/api/subtitles", async (req, res) => {
         </body>
         </html>
       `;
-      return res.send(html);
-    }
+        return res.send(html);
+      }
 
-    res.send(respon);
-  } catch (error) {
-    res.status(500).json("whoops (error 500) >~<");
-  }
-});
-  
-  
+      res.send(respon);
+    } catch {
+      res.status(500).json("whoops (error 500) >~<");
+    }
+  });
+
   app.get("/feeds/videos.xml", async (req, res) => {
-  const channelId = req.query.channel_id;
-  const playlistId = req.query.playlist_id;
+    const channelId = req.query.channel_id;
+    const playlistId = req.query.playlist_id;
 
-   const sendError = (status) => {
-     const safeUrl = req.originalUrl.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    
-    const errorHtml = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="initial-scale=1, minimum-scale=1, width=device-width"><title>Error ${status}</title><style>*{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#121212;color:#e0e0e0;padding:15px}body{margin:7% auto 0;max-width:390px;min-height:180px;padding:30px 0 15px}*>body{background:url(//www.google.com/images/errors/robot.png) 100% 5px no-repeat;padding-right:205px}p{margin:11px 0 22px;overflow:hidden}ins{color:#aaa;text-decoration:none}a img{border:0;height:54px}@media screen and (max-width:772px){body{background:none;margin-top:0;max-width:none;padding-right:0}}</style><a href="/"><img src="https://poketube.fun/static/logo-poke.svg" alt="Poke Logo"></a><p><b>${status}.</b> <ins>That’s an error.</ins><p>The requested URL <code>${safeUrl}</code> resulted in an error. <ins>That’s all we know.</ins></html>`;
-    
-    res.status(status).type('html').send(errorHtml);
-  };
+    const sendError = (status) => {
+      const safeUrl = req.originalUrl.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-  if (!channelId && !playlistId) {
-    return sendError(400); 
-  }
+      const errorHtml = `<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="initial-scale=1, minimum-scale=1, width=device-width"><title>Error ${status}</title><style>*{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#121212;color:#e0e0e0;padding:15px}body{margin:7% auto 0;max-width:390px;min-height:180px;padding:30px 0 15px}*>body{background:url(//www.google.com/images/errors/robot.png) 100% 5px no-repeat;padding-right:205px}p{margin:11px 0 22px;overflow:hidden}ins{color:#aaa;text-decoration:none}a img{border:0;height:54px}@media screen and (max-width:772px){body{background:none;margin-top:0;max-width:none;padding-right:0}}</style><a href="/"><img src="https://poketube.fun/static/logo-poke.svg" alt="Poke Logo"></a><p><b>${status}.</b> <ins>That’s an error.</ins><p>The requested URL <code>${safeUrl}</code> resulted in an error. <ins>That’s all we know.</ins></html>`;
 
-  const url = channelId
-    ? `https://youtube.com/feeds/videos.xml?channel_id=${channelId}`
-    : `https://youtube.com/feeds/videos.xml?playlist_id=${playlistId}`;
+      res.status(status).type("html").send(errorHtml);
+    };
 
-  try {
-    let f = await modules.fetch(url, {
-      method: req.method,
-      headers: headers, 
-    });
-
-     if (!f.ok) {
-      return sendError(f.status);
+    if (!channelId && !playlistId) {
+      return sendError(400);
     }
 
-    res.set('Content-Type', 'application/xml');
-    f.body.pipe(res);
-    
-  } catch (error) {
-    console.error("Error fetching YouTube feed:", error);
-    sendError(500);  
-  }
-});
+    const url = channelId
+      ? `https://youtube.com/feeds/videos.xml?channel_id=${channelId}`
+      : `https://youtube.com/feeds/videos.xml?playlist_id=${playlistId}`;
+
+    try {
+      const f = await fetch(url, {
+        method: req.method,
+        headers,
+      });
+
+      if (!f.ok) {
+        return sendError(f.status);
+      }
+
+      res.set("Content-Type", "application/xml");
+      pipeWebBody(f, res);
+    } catch (error) {
+      console.error("Error fetching YouTube feed:", error);
+      sendError(500);
+    }
+  });
 
   app.get("/api/manifest/dash/id/:id", async (req, res) => {
     const id = req.params.id;
+    const url = `https://invid-api.poketube.fun/bHj665PpYhUdPWuKPfZuQGoX/api/manifest/dash/id/${id}`;
 
-    let url = `https://invid-api.poketube.fun/bHj665PpYhUdPWuKPfZuQGoX/api/manifest/dash/id/${id}`;
-
-    let f = await modules.fetch(url, {
+    const f = await fetch(url, {
       method: req.method,
-      headers: headers, 
+      headers,
     });
 
-    f.body.pipe(res);
+    pipeWebBody(f, res);
   });
 
-app.get("/api/redirect", async (req, res) => {
-  const u = req.query.u;
+  app.get("/api/redirect", async (req, res) => {
+    const u = req.query.u;
 
-  if (!u || typeof u !== "string") {
-    return res.redirect("/");
-  }
+    if (!u || typeof u !== "string") {
+      return res.redirect("/");
+    }
 
-  let red_url;
+    let red_url;
 
-  try {
-     red_url = Buffer.from(u, "base64").toString("utf-8");
-  } catch (error) {
-    // Catch any malformed Base64 strings so they don't crash the server
-    return res.redirect("/");
-  }
+    try {
+      red_url = Buffer.from(u, "base64").toString("utf-8");
+    } catch {
+      // Catch any malformed Base64 strings so they don't crash the server
+      return res.redirect("/");
+    }
 
-  if (!red_url) {
-    return res.redirect("/");
-  }
+    if (!red_url) {
+      return res.redirect("/");
+    }
 
-  res.redirect(red_url + "?f=" + u);
-});
+    res.redirect(red_url + "?f=" + u);
+  });
 
   app.get("/api", async (req, res) => {
     res.redirect("/api/version.json");
@@ -1303,7 +1295,7 @@ app.get("/api/redirect", async (req, res) => {
           const m = line.match(/^([A-Z0-9_]+)=(.*)$/);
           if (!m) continue;
           let v = m[2];
-          if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+          if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
             v = v.slice(1, -1);
           }
           map[m[1]] = v;
@@ -1333,7 +1325,7 @@ app.get("/api/redirect", async (req, res) => {
     const uptimeSeconds = Math.floor(os.uptime());
 
     let platform = os.platform();
-    if (platform === 'linux') platform = 'gnu/linux';
+    if (platform === "linux") platform = "gnu/linux";
 
     const kernelRelease = os.release();
     const arch = os.arch();
@@ -1345,9 +1337,7 @@ app.get("/api/redirect", async (req, res) => {
 
     let invidious = null;
     try {
-      const invTxt = await modules
-        .fetch(cnf.invapi + "/stats", { headers })
-        .then(r => r.text());
+      const invTxt = await fetch(cnf.invapi + "/stats", { headers }).then((r) => r.text());
       invidious = getJson(invTxt);
     } catch {
       invidious = null;
@@ -1365,7 +1355,7 @@ app.get("/api/redirect", async (req, res) => {
       updatequote,
       vernum: versionnumber,
       codename,
-       system: {
+      system: {
         os_name: osr?.pretty_name || osr?.name || (platform === "linux" ? "GNU/Linux" : os.type()),
         distro: osr ? {
           pretty_name: osr.pretty_name,
@@ -1374,7 +1364,7 @@ app.get("/api/redirect", async (req, res) => {
           id_like: osr.id_like,
           version_id: osr.version_id,
         } : null,
-        platform,           
+        platform,
         kernel_release: kernelRelease,
         arch,
         hostname,
@@ -1396,7 +1386,7 @@ app.get("/api/redirect", async (req, res) => {
       },
       invidious,
       innertube,
-      flac: { 
+      flac: {
         poketube_normalize_volume: "26.034.34",
       },
       process: process.versions,
@@ -1410,42 +1400,36 @@ app.get("/api/redirect", async (req, res) => {
     res.json(response);
   });
 
-    app.get("/api/innertube.json", async (req, res) => {
-      res.json(innertube)
-});
+  app.get("/api/innertube.json", async (req, res) => {
+    res.json(innertube);
+  });
 
-app.get('/api/latestplayer', async (req, res) => {
-  try {
-    const response = await fetch('https://www.youtube.com/iframe_api');
-
-    if (!response.ok) {
-      return res.status(502).json({ error: `YouTube returned status ${response.status}` });
-    }
-
-    const scriptText = await response.text();
-    const match = scriptText.match(/\\?\/s\\?\/player\\?\/([a-zA-Z0-9_-]+)\\?\//);
-
-    if (!match) {
-      return res.status(404).json({ error: 'Player ID not found in script' });
-    }
-
-    return res.json({ playerID: match[1] });
-  } catch (err) {
-    return res.status(500).json({ error: 'Failed to fetch YouTube iframe API', details: err.message });
-  }
-}); 
-  
-  app.get("/api/instances.json", async (req, res) => {
-    const { fetch } = await import("undici");
-
+  app.get("/api/latestplayer", async (req, res) => {
     try {
-      const url = `https://raw.githubusercontent.com/ashley0143/poke/main/instances.json`;
+      const response = await fetch("https://www.youtube.com/iframe_api");
 
-      let f = await fetch(url, {
-        headers: headers, 
-      })
-        .then((res) => res.text())
-        .then((json) => JSON.parse(json));
+      if (!response.ok) {
+        return res.status(502).json({ error: `YouTube returned status ${response.status}` });
+      }
+
+      const scriptText = await response.text();
+      const match = scriptText.match(/\\?\/s\\?\/player\\?\/([a-zA-Z0-9_-]+)\\?\//);
+
+      if (!match) {
+        return res.status(404).json({ error: "Player ID not found in script" });
+      }
+
+      return res.json({ playerID: match[1] });
+    } catch (err) {
+      return res.status(500).json({ error: "Failed to fetch YouTube iframe API", details: err.message });
+    }
+  });
+
+  app.get("/api/instances.json", async (req, res) => {
+    try {
+      const url = "https://raw.githubusercontent.com/ashley0143/poke/main/instances.json";
+
+      const f = await fetch(url, { headers }).then((r) => r.json());
 
       res.json(f);
     } catch {

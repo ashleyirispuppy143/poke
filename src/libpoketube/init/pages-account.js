@@ -1,7 +1,113 @@
 const { modules } = require("../libpoketube-initsys.js");
-const crypto = require("crypto");
+const crypto = require("node:crypto");
+const { DatabaseSync } = require("node:sqlite");
 const sha384 = modules.hash;
 const configJson = require("../../../config.json");
+
+function createSqliteDb(filePath = "json.sqlite") {
+  const sqlite = new DatabaseSync(filePath);
+  sqlite.exec("CREATE TABLE IF NOT EXISTS json (ID TEXT, json TEXT)");
+
+  const selectStmt = sqlite.prepare("SELECT json FROM json WHERE ID = ?");
+  const insertStmt = sqlite.prepare("INSERT INTO json (ID, json) VALUES (?, ?)");
+  const updateStmt = sqlite.prepare("UPDATE json SET json = ? WHERE ID = ?");
+  const deleteStmt = sqlite.prepare("DELETE FROM json WHERE ID = ?");
+
+  function splitKey(key) {
+    const parts = String(key).split(".");
+    return [parts[0], parts.slice(1)];
+  }
+
+  function readRoot(rootKey) {
+    const row = selectStmt.get(rootKey);
+    if (!row) return { exists: false, value: undefined };
+    try {
+      return { exists: true, value: JSON.parse(row.json) };
+    } catch {
+      return { exists: true, value: undefined };
+    }
+  }
+
+  function writeRoot(rootKey, value, exists) {
+    const serialized = JSON.stringify(value);
+    if (exists) {
+      updateStmt.run(serialized, rootKey);
+    } else {
+      insertStmt.run(rootKey, serialized);
+    }
+  }
+
+  return {
+    get(key) {
+      const [rootKey, path] = splitKey(key);
+      const { exists, value } = readRoot(rootKey);
+      if (!exists) return null;
+
+      let current = value;
+      for (const segment of path) {
+        if (current == null || typeof current !== "object" || !(segment in current)) {
+          return null;
+        }
+        current = current[segment];
+      }
+      return current ?? null;
+    },
+
+    set(key, val) {
+      const [rootKey, path] = splitKey(key);
+      const { exists, value } = readRoot(rootKey);
+
+      if (path.length === 0) {
+        writeRoot(rootKey, val, exists);
+        return val;
+      }
+
+      const rootObj = value && typeof value === "object" ? value : {};
+      let current = rootObj;
+
+      for (let i = 0; i < path.length - 1; i++) {
+        const segment = path[i];
+        if (!current[segment] || typeof current[segment] !== "object") {
+          current[segment] = {};
+        }
+        current = current[segment];
+      }
+
+      current[path[path.length - 1]] = val;
+      writeRoot(rootKey, rootObj, exists);
+      return rootObj;
+    },
+
+    delete(key) {
+      const [rootKey, path] = splitKey(key);
+      const { exists, value } = readRoot(rootKey);
+      if (!exists) return false;
+
+      if (path.length === 0) {
+        deleteStmt.run(rootKey);
+        return true;
+      }
+
+      if (!value || typeof value !== "object") return false;
+
+      let current = value;
+      for (let i = 0; i < path.length - 1; i++) {
+        const segment = path[i];
+        if (!current[segment] || typeof current[segment] !== "object") {
+          return false;
+        }
+        current = current[segment];
+      }
+
+      const last = path[path.length - 1];
+      if (!(last in current)) return false;
+
+      delete current[last];
+      writeRoot(rootKey, value, true);
+      return true;
+    },
+  };
+}
 
 // Config
 
@@ -27,7 +133,7 @@ function throwInvalidSubSecret(reason) {
   throw new Error(
     `[poketube-subs] Invalid 'subSecret' in config.json: ${reason}. ` +
       `Set a unique subSecret before starting the server. ` +
-      `Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+      `Generate one with: node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
   );
 }
 
@@ -68,7 +174,7 @@ const SERVER_SECRET = getValidatedServerSecret(configJson.subSecret);
 // Encryption helpers
 
 function deriveKey(userId) {
-  return Buffer.from(sha384(userId + SERVER_SECRET), "hex").slice(0, 32);
+  return Buffer.from(sha384(userId + SERVER_SECRET), "hex").subarray(0, 32);
 }
 
 function encrypt(userId, obj) {
@@ -249,7 +355,7 @@ function validateId(id, res) {
 // Module export
 
 module.exports = function (app, config, renderTemplate) {
-  const db = require("quick.db");
+  const db = createSqliteDb("json.sqlite");
 
   setImmediate(() => runMigrationIfNeeded(db).catch(console.error));
 

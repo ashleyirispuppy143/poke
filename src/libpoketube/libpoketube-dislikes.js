@@ -9,7 +9,7 @@
 /**
  * A class representing a PokeTube API instance for a specific video.
  */
-class PokeTubeDislikesAPIManager  {
+class PokeTubeDislikesAPIManager {
   /**
    * Creates a new PokeTube API instance for the given video ID.
    * @param {string} videoId - The ID of the YouTube video.
@@ -35,47 +35,41 @@ class PokeTubeDislikesAPIManager  {
     }
   }
 
-/**
- * Fetch engagement data for the current video.
- *
- * Attempts to retrieve vote data from the RYD proxy API.  
- * If the request does not complete within 800ms, it aborts and retries once.
- *
- * @async
- * @function _getEngagementData
- * @returns {Promise<Object>} A promise that resolves to the engagement JSON object from the API,
- *                            or `{ timeout: true }` if both attempts fail.
- * @throws {Error} If a non-timeout error occurs during fetch.
- */
- async _getEngagementData() {
-  const apiUrl = `https://ryd-proxy.kavin.rocks/votes/${this.videoId}&hash=d0550b6e28c8f93533a569c314d5b4e2`;
-  const { fetch } = await import("undici");
+  /**
+   * Fetch engagement data for the current video.
+   *
+   * Attempts to retrieve vote data from the RYD proxy API.
+   * If the request does not complete within 800ms, it aborts and retries once.
+   *
+   * @async
+   * @function _getEngagementData
+   * @returns {Promise<Object>} A promise that resolves to the engagement JSON object from the API,
+   *                            or `{ timeout: true }` if both attempts fail.
+   * @throws {Error} If a non-timeout error occurs during fetch.
+   */
+  async _getEngagementData() {
+    const apiUrl = `https://ryd-proxy.kavin.rocks/votes/${this.videoId}&hash=d0550b6e28c8f93533a569c314d5b4e2`;
 
-  const attemptFetch = async () => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 800);
-
-    try {
-      const res = await fetch(apiUrl, { signal: controller.signal });
-      clearTimeout(timeout);
-      return await res.json();
-    } catch (err) {
-      clearTimeout(timeout);
-      if (err.name === "AbortError") {
-        return { timeout: true };
+    const attemptFetch = async () => {
+      try {
+        const res = await fetch(apiUrl, { signal: AbortSignal.timeout(800) });
+        return await res.json();
+      } catch (err) {
+        if (err.name === "TimeoutError" || err.name === "AbortError") {
+          return { timeout: true };
+        }
+        throw err;
       }
-      throw err;
+    };
+
+    let result = await attemptFetch();
+
+    if (result?.timeout) {
+      result = await attemptFetch();
     }
-  };
 
-  let result = await attemptFetch();
-
-  if (result && result.timeout) {
-    result = await attemptFetch();
+    return result;
   }
-
-  return result;
-}
 
   /**
    * Retrieves data about the YouTube video and its engagement.
@@ -86,7 +80,7 @@ class PokeTubeDislikesAPIManager  {
 
     return {
       engagement: this.engagement,
-     };
+    };
   }
 
   /**
