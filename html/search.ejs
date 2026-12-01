@@ -1831,16 +1831,16 @@ font-weight: 1000;">dont.</h1></a>
 }
 
 .thumbnail .hover-text {
-    display: none;
+  display: none;
   position: absolute;
   top: 50%;
-    backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   left: 50%;
   transform: translate(-50%, -50%);
   color: white;
   font-size: 24px;
   font-weight: bold;
-  background-color: rgba(0, 0, 0, 0.5);  
+  background-color: rgba(0, 0, 0, 0.5);
   padding: 5px 10px;
   border-radius: 5px;
   z-index: 2;
@@ -1860,19 +1860,458 @@ font-weight: 1000;">dont.</h1></a>
 .thumbnail:hover .video-length {
   display: none;
 }
-</style>
-    <style>
-  .badge {
-    display: inline-block;
-    padding: 2px 6px;
-    margin: 2px 4px 2px 0;
-    font-size: 0.8rem;
-    font-weight: 500;
-    border-radius: 4px;
-    background-color: #e0e0e0; /* light gray */
-    color: #000;
-    white-space: nowrap;
+
+.badge {
+  display: inline-block;
+  padding: 2px 6px;
+  margin: 2px 4px 2px 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  border-radius: 4px;
+  background-color: #e0e0e0;
+  color: #000;
+  white-space: nowrap;
+}
+
+.results-list {
+  width: 100%;
+  max-width: 1096px;
+  margin: 0 auto;
+  padding: 4px 24px 28px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-sizing: border-box;
+  font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+}
+
+.results-video.video,
+.results-channel.video,
+.results-playlist.video {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  box-shadow: none;
+  gap: 16px;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.results-video.video,
+.results-playlist.video {
+  align-items: flex-start;
+}
+
+.results-channel.video {
+  align-items: center;
+  padding: 10px 0;
+  min-height: 152px;
+}
+
+.results-video.video:hover,
+.results-channel.video:hover,
+.results-playlist.video:hover {
+  border: none;
+}
+
+.results-video-thumbnail.thumbnail,
+.results-playlist-thumbnail.thumbnail {
+  position: relative;
+  display: block;
+  width: 340px;
+  min-width: 340px;
+  max-width: 340px;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 12px;
+  background-color: #181818;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.results-playlist-thumb-wrap {
+  position: relative;
+  width: 340px;
+  min-width: 340px;
+  max-width: 340px;
+  padding-top: 6px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.results-playlist-thumb-wrap::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 20px);
+  height: 16px;
+  border-radius: 10px 10px 0 0;
+  background: rgba(255, 255, 255, 0.22);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.results-playlist-thumb-wrap .results-playlist-thumbnail.thumbnail {
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  z-index: 1;
+  box-shadow: 0 -1.5px 0 0 #0f0f0f;
+}
+
+.results-video-thumbnail .video-length,
+.results-playlist-thumbnail .video-length {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.82);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 3px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  backdrop-filter: blur(4px);
+}
+
+.results-playlist-count span,
+.results-playlist-count i {
+  color: #ffffff;
+}
+
+.results-video-thumbnail .hover-text,
+.results-playlist-thumbnail .hover-text {
+  font-size: 15px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background-color: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+}
+
+.results-channel-avatar-wrap {
+  width: 340px;
+  min-width: 340px;
+  max-width: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.results-channel-avatar.thumbnail {
+  position: relative;
+  display: block;
+  width: 132px !important;
+  min-width: 132px !important;
+  max-width: 132px !important;
+  height: 132px !important;
+  min-height: 132px !important;
+  padding: 0 !important;
+  margin: 0;
+  border-radius: 50%;
+  background-color: #181818;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.results-info.info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 2px 0 0 0;
+  margin: 0;
+  color: #f1f1f1;
+  font-weight: 400;
+  font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+}
+
+.results-info.info > div {
+  font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+}
+
+.results-playlist-info.info {
+  padding-top: 6px;
+}
+
+.results-channel-info.info {
+  justify-content: center;
+  padding: 0;
+}
+
+.results-title.title {
+  font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
+  font-size: 17.5px;
+  line-height: 1.32;
+  font-weight: 500;
+  font-stretch: 100%;
+  color: #f1f1f1;
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0 0 3px 0;
+  word-break: break-word;
+}
+
+.results-title.title:hover {
+  color: #ffffff;
+}
+
+.results-channel-title.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 19px;
+  font-weight: 500;
+  margin-bottom: 6px;
+}
+
+.results-channel-title.title span {
+  color: #f1f1f1;
+}
+
+.results-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #aaaaaa;
+  text-decoration: none;
+  font-weight: 400;
+  margin: 0;
+}
+
+.results-meta span,
+.results-meta a {
+  color: #aaaaaa;
+}
+
+.results-dot {
+  color: #aaaaaa;
+  font-size: 11px;
+}
+
+.results-author-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.results-author-avatar-link {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.results-author-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  background: #272727;
+}
+
+.results-author-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #aaaaaa;
+  text-decoration: none;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.results-author-name span {
+  color: inherit;
+}
+
+.results-author-name:hover,
+.results-author-name:hover span {
+  color: #f1f1f1;
+}
+
+.results-verified {
+  color: #aaaaaa !important;
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+}
+
+.results-music-badge {
+  color: #aaaaaa !important;
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.results-description {
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: #aaaaaa;
+  margin: 0 0 6px 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  word-break: break-word;
+}
+
+.results-channel .results-description {
+  -webkit-line-clamp: 2;
+  margin-top: 6px;
+  margin-bottom: 0;
+}
+
+.results-badges.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px 0;
+}
+
+.results-badges .results-badge.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #aaaaaa;
+  letter-spacing: 0.2px;
+}
+
+.results-playlist-meta {
+  margin-bottom: 10px;
+}
+
+.results-playlist-view-link {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #aaaaaa;
+  text-decoration: none;
+  margin: 0 0 10px 0;
+}
+
+.results-playlist-view-link:hover {
+  color: #f1f1f1;
+}
+
+.results-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.results-actions .new-button {
+  height: 1.85em;
+  font-size: 12px;
+  padding: 0 0.6rem;
+}
+
+@media (max-width: 900px) {
+  .results-video-thumbnail.thumbnail,
+  .results-playlist-thumbnail.thumbnail,
+  .results-playlist-thumb-wrap,
+  .results-channel-avatar-wrap {
+    width: 272px;
+    min-width: 272px;
+    max-width: 272px;
   }
+
+  .results-channel-avatar.thumbnail {
+    width: 108px !important;
+    min-width: 108px !important;
+    max-width: 108px !important;
+    height: 108px !important;
+    min-height: 108px !important;
+  }
+}
+
+@media (max-width: 680px) {
+  .results-list {
+    padding: 8px 12px 24px 12px;
+    gap: 18px;
+  }
+
+  .results-video.video,
+  .results-playlist.video {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .results-video-thumbnail.thumbnail,
+  .results-playlist-thumbnail.thumbnail,
+  .results-playlist-thumb-wrap {
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
+  }
+
+  .results-channel.video {
+    min-height: 0;
+    padding: 8px 0;
+  }
+
+  .results-channel-avatar-wrap {
+    width: 84px;
+    min-width: 84px;
+    max-width: 84px;
+  }
+
+  .results-channel-avatar.thumbnail {
+    width: 76px !important;
+    min-width: 76px !important;
+    max-width: 76px !important;
+    height: 76px !important;
+    min-height: 76px !important;
+  }
+}
 </style>
 
    <%  if (invresults?.results?.length < 1) { %>
@@ -1924,39 +2363,41 @@ function _applyRenderMetrics(arr) {
 }
 %>
 <% if (invresults?.results) { %>
+  <div class="results-list">
   <% _applyRenderMetrics(invresults.results).forEach(x => { %>
     <% if (x?.type === 'channel') { %>
       <% 
         let thumbUrl = '';
         if (x.authorThumbnails && x.authorThumbnails.length > 0) {
-          // Select the last element for the highest quality avatar available
           thumbUrl = x.authorThumbnails[x.authorThumbnails.length - 1].url;
           if (thumbUrl && thumbUrl.startsWith('//')) {
             thumbUrl = 'https:' + thumbUrl;
           }
         }
       %>
-      <div class="video-list">
-        <div class="video" style="display: flex; align-items: center; gap: 20px; padding: 16px; border-radius: 12px; margin-bottom: 8px;">
+      <div class="results-channel video">
+        <div class="results-channel-avatar-wrap">
           <a href="/channel?id=<%= x.authorId %>"
-            class="thumbnail"
-            style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= thumbUrl %>'); border-radius: 50%; width: 120px; min-width: 120px; height: 120px; min-height: 120px; padding-bottom: 0; background-size: cover; background-position: center;">
+            class="thumbnail results-channel-avatar"
+            style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= thumbUrl %>');">
           </a>
-          <div class="info" style="color:#fff; text-align: left; flex: 1;">
-            <a style="font-family: 'PokeTube Flex'; font-size: 1.25em; text-align: left; font-stretch: extra-expanded; font-weight: 800; display: block; margin-bottom: 6px; text-decoration: none;" href="/channel?id=<%= x.authorId %>" class="title max-lines-2">
-              <%= x.author %><% if (x?.autoGenerated) { %> <i class="icon ion ion-md-musical-note" title="auto-generated" style="opacity: 0.7; font-size: 0.8em; margin-left: 4px;"></i><% } %>
-            </a>
-            <div style="display: flex; flex-direction: column; gap: 6px;">
-              <a href="/channel?id=<%= x.authorId %>" style="color: #aaa; text-decoration: none; font-size: 0.95em; font-weight: 500;">
-                <% if (x.subCount) { %><span><%= x.subCount.toLocaleString() %> subscribers</span><% } %>
-                <% if (x.subCount && x.videoCount) { %><span> • </span><% } %>
-                <% if (x.videoCount) { %><span><%= x.videoCount.toLocaleString() %> videos</span><% } %>
-              </a>
-              <% if (x.description) { %>
-                <div style="font-size: 0.85em; opacity: 0.7; font-weight: normal; margin-top: 2px;" class="max-lines-2"><%= x.description %></div>
-              <% } %>
-            </div>
-          </div>
+        </div>
+        <div class="info results-info results-channel-info">
+          <a href="/channel?id=<%= x.authorId %>" class="title max-lines-2 results-title results-channel-title">
+            <span><%= x.author %></span>
+            <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
+            <% if (x?.autoGenerated) { %><i class="icon ion ion-md-musical-note results-music-badge" title="auto-generated"></i><% } %>
+          </a>
+          <a href="/channel?id=<%= x.authorId %>" class="results-meta results-channel-meta">
+            <% if (x.authorHandle) { %><span><%= x.authorHandle %></span><% } %>
+            <% if (x.authorHandle && (x.subCount || x.videoCount)) { %><span class="results-dot">•</span><% } %>
+            <% if (x.subCount) { %><span><%= x.subCount.toLocaleString() %> subscribers</span><% } %>
+            <% if (x.subCount && x.videoCount) { %><span class="results-dot">•</span><% } %>
+            <% if (x.videoCount) { %><span><%= x.videoCount.toLocaleString() %> videos</span><% } %>
+          </a>
+          <% if (x.description) { %>
+            <div class="results-description max-lines-2"><%= x.description %></div>
+          <% } %>
         </div>
       </div>
     <% } else if (x?.type === 'playlist') { %>
@@ -1970,51 +2411,44 @@ function _applyRenderMetrics(arr) {
             if (pThumb && pThumb.startsWith('//')) pThumb = 'https:' + pThumb;
           }
         %>
-        <div class="video-list">
-          <div class="video">
+        <div class="results-playlist video">
+          <div class="results-playlist-thumb-wrap">
             <a href="/playlist?list=<%= x.playlistId %>"
-              class="thumbnail"
-              style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= pThumb %>');border-radius: 9.5px;">
+              class="thumbnail results-playlist-thumbnail"
+              style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= pThumb %>');">
               <span class="hover-text">View Playlist</span>
-              <span class="video-length"><i class="fa-solid fa-list" style="margin-right: 4px;"></i><%= x.videoCount %></span>
+              <span class="video-length results-playlist-count"><i class="fa-solid fa-list"></i><span><%= x.videoCount %> <%= x.videoCount === 1 ? 'video' : 'videos' %></span></span>
             </a>
-            <div class="info" style="color:#fff;text-align: left;font-weight: 1000;">
-              <a style="font-family: 'PokeTube Flex';font-size: large;text-align: left;font-stretch: extra-expanded;font-weight: 1000;" href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2"><%= x.title %></a>
-              <div style="display: flex; flex-direction: column; row-gap: 8px;font-weight:bold">
-                <a href="/playlist?list=<%= x.playlistId %>"><span><%= x.videoCount %> videos</span></a>
-                <div style="display: flex;margin-bottom: 0px;">
-                  <a href="/channel?id=<%= x.authorId %>"><%= x.author %><% if (x?.authorVerified) { %> 
-                    <i class="icon ion ion-md-checkmark-circle" title="verified channel"></i><% } %></a>
-                </div>
-                <div style="display: inline-flex;flex-direction: row;min-width: 6em;gap: 4px;">
-                  <a href="https://youtube.com/playlist?list=<%= x.playlistId %>" class="new-button">
-                    <span class="icon"><i class="fa-brands fa-youtube"></i></span>
-                    <span class="label">Open on YouTube :/</span>
-                  </a>
-                </div>
-              </div>
+          </div>
+          <div class="info results-info results-playlist-info">
+            <a href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+            <div class="results-meta results-playlist-meta">
+              <a href="/channel?id=<%= x.authorId %>" class="results-author-name">
+                <span><%= x.author %></span>
+                <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
+              </a>
+              <span class="results-dot">•</span>
+              <span>Playlist</span>
+            </div>
+            <a href="/playlist?list=<%= x.playlistId %>" class="results-playlist-view-link">View full playlist</a>
+            <div class="results-actions">
+              <a href="https://youtube.com/playlist?list=<%= x.playlistId %>" class="new-button">
+                <span class="icon"><i class="fa-brands fa-youtube"></i></span>
+                <span class="label">Open on YouTube :/</span>
+              </a>
             </div>
           </div>
         </div>
       <% } %>
     <% } else { %>
-      <div class="video-list">
-        <div class="video">
-          <a href="/watch?v=<%= x.videoId %>"
-            class="thumbnail"
-            style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&amp;rs=AOn4CLBmAOZV7CM3NdDKlEFxGX7PpI5UWQ');border-radius: 9.5px;">
-            <span class="hover-text">Watch :3</span>
-            <span class="video-length"><%= turntomins(x.lengthSeconds) %></span>
-          </a>
-          <div class="info" style="color:#fff;text-align: left;font-weight: 1000;">
-            <a style="font-family: 'PokeTube Flex';font-size: large;text-align: left;font-stretch: extra-expanded;font-weight: 1000;" href="/watch?v=<%= x.videoId %>" class="title max-lines-2"><%= x.title %></a>
-            <div style="display: flex; flex-direction: column; row-gap: 8px;font-weight:bold">
-              <a href="/watch?v=<%= x.videoId %>"><span><%= x.viewCountText?.replace("Views", "") %></span> <span></span> <span><%= x.publishedText %></span></a>
-                 <img src="<%- media_proxy_url %>/proxy?url=<%= x.authorThumbnails && x.authorThumbnails.length > 1 && x.authorThumbnails[1].url.startsWith('//') ? 'https:' + x.authorThumbnails[1].url : (x.authorThumbnails && x.authorThumbnails.length > 1 ? x.authorThumbnails[1].url : '') %>" style="width: fit-content;height: 23px;border-radius: 1em;">
-          <a href="/channel?id=<%= x.authorId %>"><%= x.author %><% if (x?.authorVerified) { %> 
-                 <i class="icon ion ion-md-checkmark-circle" title="verified channel"></i><% } %></a>
-    <div class="badges">
-      <% 
+      <%
+        let vAuthorThumb = '';
+        if (x.authorThumbnails && x.authorThumbnails.length > 0) {
+          const rawAuthorThumb = x.authorThumbnails.length > 1 ? x.authorThumbnails[1].url : x.authorThumbnails[0].url;
+          if (rawAuthorThumb) {
+            vAuthorThumb = rawAuthorThumb.startsWith('//') ? 'https:' + rawAuthorThumb : rawAuthorThumb;
+          }
+        }
         const badgeConfig = [
           { show: x?.hasCaptions, label: "Subtitles" },
           { show: x?.isNew,       label: "New" },
@@ -2023,62 +2457,94 @@ function _applyRenderMetrics(arr) {
           { show: x?.isVr360,     label: "VR 360°" },
           { show: x?.isVr180,     label: "VR 180°" },
         ];
-        
-        badgeConfig.forEach(b => {
-          if (b.show) { %>
-            <span class="badge"><%= b.label %></span>
-      <% } }) %>
-    </div>
-              <div style="display: inline-flex;flex-direction: row;min-width: 6em;gap: 4px;">
-            <a href="/download?v=<%= x.videoId %>" class="new-button">
-        <span class="icon"><i class="fa-light fa-download"></i></span>
-        <span class="label">Download</span>
-      </a>
-      <a href="/api/getYoutubeUrl?v=<%= x.videoId %>" class="new-button">
-        <span class="icon"><i class="fa-brands fa-youtube"></i></span>
-        <span class="label">Open on YouTube :/</span>
-      </a>
-              </div>
+        const activeBadges = badgeConfig.filter(b => b.show);
+      %>
+      <div class="results-video video">
+        <a href="/watch?v=<%= x.videoId %>"
+          class="thumbnail results-video-thumbnail"
+          style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&amp;rs=AOn4CLBmAOZV7CM3NdDKlEFxGX7PpI5UWQ');">
+          <span class="hover-text">Watch :3</span>
+          <span class="video-length"><%= turntomins(x.lengthSeconds) %></span>
+        </a>
+        <div class="info results-info">
+          <a href="/watch?v=<%= x.videoId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+          <a href="/watch?v=<%= x.videoId %>" class="results-meta">
+            <% if (x.viewCountText) { %><span><%= x.viewCountText?.replace(/views/i, "").trim() %></span><% } %>
+            <% if (x.viewCountText && x.publishedText) { %><span class="results-dot">•</span><% } %>
+            <% if (x.publishedText) { %><span><%= x.publishedText %></span><% } %>
+          </a>
+          <div class="results-author-row">
+            <% if (vAuthorThumb) { %>
+              <a href="/channel?id=<%= x.authorId %>" class="results-author-avatar-link">
+                <img class="results-author-avatar" src="<%- media_proxy_url %>/proxy?url=<%= vAuthorThumb %>" alt="">
+              </a>
+            <% } %>
+            <a href="/channel?id=<%= x.authorId %>" class="results-author-name">
+              <span><%= x.author %></span>
+              <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
+            </a>
+          </div>
+          <% if (x.description) { %>
+            <div class="results-description max-lines-2"><%= x.description %></div>
+          <% } %>
+          <% if (activeBadges.length > 0) { %>
+            <div class="badges results-badges">
+              <% activeBadges.forEach(b => { %>
+                <span class="badge results-badge"><%= b.label %></span>
+              <% }) %>
             </div>
+          <% } %>
+          <div class="results-actions">
+            <a href="/download?v=<%= x.videoId %>" class="new-button">
+              <span class="icon"><i class="fa-light fa-download"></i></span>
+              <span class="label">Download</span>
+            </a>
+            <a href="/api/getYoutubeUrl?v=<%= x.videoId %>" class="new-button">
+              <span class="icon"><i class="fa-brands fa-youtube"></i></span>
+              <span class="label">Open on YouTube :/</span>
+            </a>
           </div>
         </div>
       </div>
     <% } %>
   <% }) %>
+  </div>
 <% } else if (invresults) { %>
+  <div class="results-list">
   <% _applyRenderMetrics(invresults).forEach(x => { %>
     <% if (x?.type === 'channel') { %>
       <% 
         let thumbUrl = '';
         if (x.authorThumbnails && x.authorThumbnails.length > 0) {
-          // Select the last element for the highest quality avatar available
           thumbUrl = x.authorThumbnails[x.authorThumbnails.length - 1].url;
           if (thumbUrl && thumbUrl.startsWith('//')) {
             thumbUrl = 'https:' + thumbUrl;
           }
         }
       %>
-      <div class="video-list">
-        <div class="video" style="display: flex; align-items: center; gap: 20px; padding: 16px; border-radius: 12px; margin-bottom: 8px;">
+      <div class="results-channel video">
+        <div class="results-channel-avatar-wrap">
           <a href="/channel?id=<%= x.authorId %>"
-            class="thumbnail"
-            style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= thumbUrl %>'); border-radius: 50%; width: 120px; min-width: 120px; height: 120px; min-height: 120px; padding-bottom: 0; background-size: cover; background-position: center;">
+            class="thumbnail results-channel-avatar"
+            style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= thumbUrl %>');">
           </a>
-          <div class="info" style="color:#fff; text-align: left; flex: 1;">
-            <a style="font-family: 'PokeTube Flex'; font-size: 1.25em; text-align: left; font-stretch: extra-expanded; font-weight: 800; display: block; margin-bottom: 6px; text-decoration: none;" href="/channel?id=<%= x.authorId %>" class="title max-lines-2">
-              <%= x.author %><% if (x?.autoGenerated) { %> <i class="icon ion ion-md-musical-note" title="auto-generated" style="opacity: 0.7; font-size: 0.8em; margin-left: 4px;"></i><% } %>
-            </a>
-            <div style="display: flex; flex-direction: column; gap: 6px;">
-              <a href="/channel?id=<%= x.authorId %>" style="color: #aaa; text-decoration: none; font-size: 0.95em; font-weight: 500;">
-                <% if (x.subCount) { %><span><%= x.subCount.toLocaleString() %> subscribers</span><% } %>
-                <% if (x.subCount && x.videoCount) { %><span> • </span><% } %>
-                <% if (x.videoCount) { %><span><%= x.videoCount.toLocaleString() %> videos</span><% } %>
-              </a>
-              <% if (x.description) { %>
-                <div style="font-size: 0.85em; opacity: 0.7; font-weight: normal; margin-top: 2px;" class="max-lines-2"><%= x.description %></div>
-              <% } %>
-            </div>
-          </div>
+        </div>
+        <div class="info results-info results-channel-info">
+          <a href="/channel?id=<%= x.authorId %>" class="title max-lines-2 results-title results-channel-title">
+            <span><%= x.author %></span>
+            <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
+            <% if (x?.autoGenerated) { %><i class="icon ion ion-md-musical-note results-music-badge" title="auto-generated"></i><% } %>
+          </a>
+          <a href="/channel?id=<%= x.authorId %>" class="results-meta results-channel-meta">
+            <% if (x.authorHandle) { %><span><%= x.authorHandle %></span><% } %>
+            <% if (x.authorHandle && (x.subCount || x.videoCount)) { %><span class="results-dot">•</span><% } %>
+            <% if (x.subCount) { %><span><%= x.subCount.toLocaleString() %> subscribers</span><% } %>
+            <% if (x.subCount && x.videoCount) { %><span class="results-dot">•</span><% } %>
+            <% if (x.videoCount) { %><span><%= x.videoCount.toLocaleString() %> videos</span><% } %>
+          </a>
+          <% if (x.description) { %>
+            <div class="results-description max-lines-2"><%= x.description %></div>
+          <% } %>
         </div>
       </div>
     <% } else if (x?.type === 'playlist') { %>
@@ -2092,53 +2558,44 @@ function _applyRenderMetrics(arr) {
             if (pThumb && pThumb.startsWith('//')) pThumb = 'https:' + pThumb;
           }
         %>
-        <div class="video-list">
-          <div class="video">
+        <div class="results-playlist video">
+          <div class="results-playlist-thumb-wrap">
             <a href="/playlist?list=<%= x.playlistId %>"
-              class="thumbnail"
-              style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= pThumb %>');border-radius: 9.5px;">
+              class="thumbnail results-playlist-thumbnail"
+              style="background-image: url('<%- media_proxy_url %>/proxy?url=<%= pThumb %>');">
               <span class="hover-text">View Playlist</span>
-              <span class="video-length"><i class="fa-solid fa-list" style="margin-right: 4px;"></i><%= x.videoCount %></span>
+              <span class="video-length results-playlist-count"><i class="fa-solid fa-list"></i><span><%= x.videoCount %> <%= x.videoCount === 1 ? 'video' : 'videos' %></span></span>
             </a>
-            <div class="info" style="color:#fff;text-align: left;font-weight: 1000;">
-              <a style="font-family: 'PokeTube Flex';font-size: large;text-align: left;font-stretch: extra-expanded;font-weight: 1000;" href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2"><%= x.title %></a>
-              <div style="display: flex; flex-direction: column; row-gap: 8px;font-weight:bold">
-                <a href="/playlist?list=<%= x.playlistId %>"><span><%= x.videoCount %> videos</span></a>
-                <div style="display: flex;margin-bottom: 0px;">
-                  <a href="/channel?id=<%= x.authorId %>"><%= x.author %><% if (x?.authorVerified) { %> 
-                    <i class="icon ion ion-md-checkmark-circle" title="verified channel"></i><% } %></a>
-                </div>
-                <div style="display: inline-flex;flex-direction: row;min-width: 6em;gap: 4px;">
-                  <a href="https://youtube.com/playlist?list=<%= x.playlistId %>" class="new-button">
-                    <span class="icon"><i class="fa-brands fa-youtube"></i></span>
-                    <span class="label">Open on YouTube :/</span>
-                  </a>
-                </div>
-              </div>
+          </div>
+          <div class="info results-info results-playlist-info">
+            <a href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+            <div class="results-meta results-playlist-meta">
+              <a href="/channel?id=<%= x.authorId %>" class="results-author-name">
+                <span><%= x.author %></span>
+                <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
+              </a>
+              <span class="results-dot">•</span>
+              <span>Playlist</span>
+            </div>
+            <a href="/playlist?list=<%= x.playlistId %>" class="results-playlist-view-link">View full playlist</a>
+            <div class="results-actions">
+              <a href="https://youtube.com/playlist?list=<%= x.playlistId %>" class="new-button">
+                <span class="icon"><i class="fa-brands fa-youtube"></i></span>
+                <span class="label">Open on YouTube :/</span>
+              </a>
             </div>
           </div>
         </div>
       <% } %>
     <% } else { %>
-      <div class="video-list">
-        <div class="video">
-          <a href="/watch?v=<%= x.videoId %>"
-            class="thumbnail"
-            style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&amp;rs=AOn4CLBmAOZV7CM3NdDKlEFxGX7PpI5UWQ');border-radius: 9.5px;">
-            <span class="hover-text">Watch :3</span>
-            <span class="video-length"><%= turntomins(x.lengthSeconds) %></span>
-          </a>
-          <div class="info" style="color:#fff;text-align: left;font-weight: 1000;">
-            <a style="font-family: 'PokeTube Flex';font-size: large;text-align: left;font-stretch: extra-expanded;font-weight: 1000;" href="/watch?v=<%= x.videoId %>" class="title max-lines-2"><%= x.title %></a>
-            <div style="display: flex; flex-direction: column; row-gap: 8px;font-weight:bold">
-              <a href="/watch?v=<%= x.videoId %>"><span><%= x.viewCountText?.replace("views", "") %></span> <span>•</span> <span><%= x.publishedText %></span></a>
-              <div style="display: flex;margin-bottom: 0px;">
-                 <img src="<%- media_proxy_url %>/proxy?url=<%= x.authorThumbnails && x.authorThumbnails.length > 1 && x.authorThumbnails[1].url.startsWith('//') ? 'https:' + x.authorThumbnails[1].url : (x.authorThumbnails && x.authorThumbnails.length > 1 ? x.authorThumbnails[1].url : '') %>" style="width: fit-content;height: 23px;border-radius: 1em;">
-          <a href="/channel?id=<%= x.authorId %>" style="margin:4px"><%= x.author %><% if (x?.authorVerified) { %> 
-                 <i class="icon ion ion-md-checkmark-circle" title="verified channel"></i><% } %></a>
-                </div>
-    <div class="badges">
-      <% 
+      <%
+        let vAuthorThumb = '';
+        if (x.authorThumbnails && x.authorThumbnails.length > 0) {
+          const rawAuthorThumb = x.authorThumbnails.length > 1 ? x.authorThumbnails[1].url : x.authorThumbnails[0].url;
+          if (rawAuthorThumb) {
+            vAuthorThumb = rawAuthorThumb.startsWith('//') ? 'https:' + rawAuthorThumb : rawAuthorThumb;
+          }
+        }
         const badgeConfig = [
           { show: x?.hasCaptions, label: "Subtitles" },
           { show: x?.isNew,       label: "New" },
@@ -2147,29 +2604,58 @@ function _applyRenderMetrics(arr) {
           { show: x?.isVr360,     label: "VR 360°" },
           { show: x?.isVr180,     label: "VR 180°" },
         ];
-        
-        badgeConfig.forEach(b => {
-          if (b.show) { %>
-            <span class="badge"><%= b.label %></span>
-      <% } }) %>
-    </div>
-    <div style="display: inline-flex;flex-direction: row;min-width: 6em;gap: 4px;">
-    <a href="/api/getEngagementData?v=<%= x.videoId %>&view=gui" class="new-button">
-      <span class="icon"><i class="fa-light fa-chart-line"></i></span>
-      <span class="label">View Engagement Data</span>
-    </a>
-     
-      <a href="https://youtube.com/watch?v=<%= x.videoId %>" class="new-button">
-        <span class="icon"><i class="fa-brands fa-youtube"></i></span>
-        <span class="label">Open on YouTube :/</span>
-      </a>
-              </div>
+        const activeBadges = badgeConfig.filter(b => b.show);
+      %>
+      <div class="results-video video">
+        <a href="/watch?v=<%= x.videoId %>"
+          class="thumbnail results-video-thumbnail"
+          style="background-image: url('<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEXCNAFEJQDSFryq4qpAwkIARUAAIhCGAE=&amp;rs=AOn4CLBmAOZV7CM3NdDKlEFxGX7PpI5UWQ');">
+          <span class="hover-text">Watch :3</span>
+          <span class="video-length"><%= turntomins(x.lengthSeconds) %></span>
+        </a>
+        <div class="info results-info">
+          <a href="/watch?v=<%= x.videoId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+          <a href="/watch?v=<%= x.videoId %>" class="results-meta">
+            <% if (x.viewCountText) { %><span><%= x.viewCountText?.replace(/views/i, "").trim() %></span><% } %>
+            <% if (x.viewCountText && x.publishedText) { %><span class="results-dot">•</span><% } %>
+            <% if (x.publishedText) { %><span><%= x.publishedText %></span><% } %>
+          </a>
+          <div class="results-author-row">
+            <% if (vAuthorThumb) { %>
+              <a href="/channel?id=<%= x.authorId %>" class="results-author-avatar-link">
+                <img class="results-author-avatar" src="<%- media_proxy_url %>/proxy?url=<%= vAuthorThumb %>" alt="">
+              </a>
+            <% } %>
+            <a href="/channel?id=<%= x.authorId %>" class="results-author-name">
+              <span><%= x.author %></span>
+              <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
+            </a>
+          </div>
+          <% if (x.description) { %>
+            <div class="results-description max-lines-2"><%= x.description %></div>
+          <% } %>
+          <% if (activeBadges.length > 0) { %>
+            <div class="badges results-badges">
+              <% activeBadges.forEach(b => { %>
+                <span class="badge results-badge"><%= b.label %></span>
+              <% }) %>
             </div>
+          <% } %>
+          <div class="results-actions">
+            <a href="/api/getEngagementData?v=<%= x.videoId %>&view=gui" class="new-button">
+              <span class="icon"><i class="fa-light fa-chart-line"></i></span>
+              <span class="label">View Engagement Data</span>
+            </a>
+            <a href="https://youtube.com/watch?v=<%= x.videoId %>" class="new-button">
+              <span class="icon"><i class="fa-brands fa-youtube"></i></span>
+              <span class="label">Open on YouTube :/</span>
+            </a>
           </div>
         </div>
       </div>
     <% } %>
   <% }) %>
+  </div>
 <% } %>
                    <%  if (invresults?.length >= 1) { %>
 
@@ -2274,5 +2760,3 @@ function _applyRenderMetrics(arr) {
 </script>
 
                                     </body>
-                              
- 
