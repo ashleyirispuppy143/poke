@@ -1564,9 +1564,15 @@ for (const format of adaptiveFormats) {
              </div>
           <div style="float: left; font-size: small; font-family: ubuntu; margin-bottom: 1em; display: flex; align-items: center; flex-wrap: wrap;">
     
-    <% if (VideoData.genre === "Music") { %> 
-        <div><i title="hq audio" class="fa-light fa-waveform-lines"></i>&nbsp;128 kbps Audio</div>
-    <% } %> 
+<% if (VideoData.genre === "Music") { 
+  const audioFormatsTocheck = VideoData.adaptiveFormats || [];
+  const hqAudio = audioFormatsTocheck.find(f => String(f.itag) === "251") || audioFormatsTocheck.find(f => String(f.itag) === "140");
+  const audioKbps = hqAudio && hqAudio.bitrate ? Math.round(Number(hqAudio.bitrate) / 1000) : null;
+%>
+  <% if (audioKbps) { %>
+    <div><i title="hq audio" class="fa-light fa-waveform-lines"></i>&nbsp;<%= audioKbps %> kbps Audio</div>
+  <% } %>
+<% } %>
     
     <% 
     let nonhditag = '247'; // Default itag
