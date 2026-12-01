@@ -12,6 +12,16 @@
     
   */
 
+const compactFormatter = new Intl.NumberFormat("en-GB", {
+  notation: "compact",
+  compactDisplay: "short", 
+  maximumFractionDigits: 1, 
+});
+
+const compactLegacyFormatter = new Intl.NumberFormat("en-GB", {
+  notation: "compact",
+});
+
 /**
  * Escapes special characters in the given string of text and replaces newline characters with <br>.
  *
@@ -23,7 +33,7 @@ function escapeHtml(string) {
    * Regular expression to match HTML special characters: ["'&<>]
    * @type {RegExp}
    */
-  var matchHtmlRegExp = /["'&<>]/
+  const matchHtmlRegExp = /["'&<>]/;
 
   /**
    * Escapes special characters in the given string.
@@ -31,58 +41,57 @@ function escapeHtml(string) {
    * @returns {string} The escaped string.
    */
   function escapeString(str) {
-    var escape
-    var html = ''
-    var index = 0
-    var lastIndex = 0
+    let escape;
+    let html = "";
+    let index = 0;
+    let lastIndex = 0;
 
     for (index = matchHtmlRegExp.exec(str).index; index < str.length; index++) {
       switch (str.charCodeAt(index)) {
         case 34: // "
-          escape = '&quot;'
-          break
+          escape = "&quot;";
+          break;
         case 38: // &
-          escape = '&amp;'
-          break
+          escape = "&amp;";
+          break;
         case 39: // '
-          escape = '&#39;'
-          break
+          escape = "&#39;";
+          break;
         case 60: // <
-          escape = '&lt;'
-          break
+          escape = "&lt;";
+          break;
         case 62: // >
-          escape = '&gt;'
-          break
+          escape = "&gt;";
+          break;
         case 10: // Newline
-          escape = '<br>'
-          break
+          escape = "<br>";
+          break;
         default:
-          continue
+          continue;
       }
 
       if (lastIndex !== index) {
-        html += str.substring(lastIndex, index)
+        html += str.substring(lastIndex, index);
       }
 
-      lastIndex = index + 1
-      html += escape
+      lastIndex = index + 1;
+      html += escape;
     }
 
     return lastIndex !== index
       ? html + str.substring(lastIndex, index)
-      : html
+      : html;
   }
 
-  var str = '' + string
-  var match = matchHtmlRegExp.exec(str)
+  const str = String(string);
+  const match = matchHtmlRegExp.exec(str);
 
   if (!match) {
-    return str
+    return str;
   }
 
-  return escapeString(str)
+  return escapeString(str);
 }
-
 
 /**
  * Checks if a string is a valid JSON.
@@ -92,7 +101,7 @@ function escapeHtml(string) {
 function IsJsonString(str) {
   try {
     JSON.parse(str);
-  } catch (e) {
+  } catch {
     return false;
   }
   return true;
@@ -104,17 +113,11 @@ function IsJsonString(str) {
  * @returns {string} - The compact string representation (e.g., 14.3M).
  */
 function convert(value) {
-  return new Intl.NumberFormat("en-GB", {
-    notation: "compact",
-    compactDisplay: "short", // Standard short form (K, M, B)
-    maximumFractionDigits: 1, // Ensures 14.3M instead of 14M
-  }).format(value);
+  return compactFormatter.format(value);
 }
 
 function convertLegacy(value) {
-  return new Intl.NumberFormat("en-GB", {
-    notation: "compact",
-  }).format(value);
+  return compactLegacyFormatter.format(value);
 }
 
 /**
@@ -123,7 +126,7 @@ function convertLegacy(value) {
  * @returns {string} - The first line of text before "<br>", or the entire text if no "<br>" is found.
  */
 function getFirstLine(text) {
-  var index = text?.indexOf("<br> ");
+  let index = text?.indexOf("<br> ");
   if (index === -1) index = undefined;
   return text?.substring(0, index);
 }
@@ -144,32 +147,22 @@ function capitalizeFirstLetter(string) {
  * @returns {string} - The formatted time string.
  */
 function turntomins(time) {
-  var hours = Math.floor(time / 3600);
-  var remainingSeconds = time - hours * 3600;
-  var minutes = Math.floor(remainingSeconds / 60);
-  var seconds = remainingSeconds - minutes * 60;
+  const hours = Math.floor(time / 3600);
+  const remainingSeconds = time - hours * 3600;
+  const minutes = Math.floor(remainingSeconds / 60);
+  const seconds = remainingSeconds - minutes * 60;
 
-  function str_pad_left(string, pad, length) {
-    return (new Array(length + 1).join(pad) + string).slice(-length);
-  }
+  const pad = (value) => String(value).padStart(2, "0");
 
   if (hours > 0) {
-    var finalTime =
-      str_pad_left(hours, "0", 2) +
-      ":" +
-      str_pad_left(minutes, "0", 2) +
-      ":" +
-      str_pad_left(seconds, "0", 2);
-  } else {
-    if (minutes === 0 && seconds === 0) {
-      return "LIVE";
-    } else {
-      var finalTime =
-        str_pad_left(minutes, "0", 2) + ":" + str_pad_left(seconds, "0", 2);
-    }
+    return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
   }
 
-  return finalTime;
+  if (minutes === 0 && seconds === 0) {
+    return "LIVE";
+  }
+
+  return `${pad(minutes)}:${pad(seconds)}`;
 }
 
 /**
@@ -179,7 +172,7 @@ function turntomins(time) {
  * @returns {number} - A random floating point number within the specified range.
  */
 function getRandomArbitrary(min, max) {
-    return Math.random() * (max - min) + min;
+  return Math.random() * (max - min) + min;
 }
 
 /**
@@ -189,9 +182,9 @@ function getRandomArbitrary(min, max) {
  * @returns {number} - A random integer within the specified range.
  */
 function getRandomInt(min, max) {
-    min = Math.ceil(min);
-    max = Math.floor(max);
-    return Math.floor(Math.random() * (max - min + 1)) + min;
+  min = Math.ceil(min);
+  max = Math.floor(max);
+  return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
 /**
@@ -200,23 +193,25 @@ function getRandomInt(min, max) {
  * @param {number} percent - The percentage by which to adjust the brightness (positive for increase, negative for decrease).
  * @returns {string} - The modified hexadecimal color code.
  */
-function increase_brightness(hex, percent){
-    // strip the leading # if it's there
-    hex = hex.replace(/^\s*#|\s*$/g, '');
+function increase_brightness(hex, percent) {
+  // strip the leading # if it's there
+  hex = hex.replace(/^\s*#|\s*$/g, "");
 
-    // convert 3 char codes --> 6, e.g. `E0F` --> `EE00FF`
-    if(hex.length == 3){
-        hex = hex.replace(/(.)/g, '$1$1');
-    }
+  // convert 3 char codes --> 6, e.g. `E0F` --> `EE00FF`
+  if (hex.length === 3) {
+    hex = hex.replace(/(.)/g, "$1$1");
+  }
 
-    var r = parseInt(hex.substr(0, 2), 16),
-        g = parseInt(hex.substr(2, 2), 16),
-        b = parseInt(hex.substr(4, 2), 16);
+  const r = Number.parseInt(hex.slice(0, 2), 16);
+  const g = Number.parseInt(hex.slice(2, 4), 16);
+  const b = Number.parseInt(hex.slice(4, 6), 16);
 
-    return '#' +
-       ((0|(1<<8) + r + (256 - r) * percent / 100).toString(16)).substr(1) +
-       ((0|(1<<8) + g + (256 - g) * percent / 100).toString(16)).substr(1) +
-       ((0|(1<<8) + b + (256 - b) * percent / 100).toString(16)).substr(1);
+  return (
+    "#" +
+    ((0 | ((1 << 8) + r + ((256 - r) * percent) / 100)).toString(16)).slice(1) +
+    ((0 | ((1 << 8) + g + ((256 - g) * percent) / 100)).toString(16)).slice(1) +
+    ((0 | ((1 << 8) + b + ((256 - b) * percent) / 100)).toString(16)).slice(1)
+  );
 }
 
 /**
@@ -225,8 +220,8 @@ function increase_brightness(hex, percent){
  * @returns {Object} - The resulting object with numeric keys.
  */
 function toObject(arr) {
-  var rv = {};
-  for (var i = 0; i < arr.length; ++i) if (arr[i] !== undefined) rv[i] = arr[i];
+  const rv = {};
+  for (let i = 0; i < arr.length; ++i) if (arr[i] !== undefined) rv[i] = arr[i];
   return rv;
 }
 
@@ -237,7 +232,7 @@ function toObject(arr) {
  */
 function lightOrDark(color) {
   // Variables for red, green, blue values
-  var r, g, b, hsp;
+  let r, g, b, hsp;
 
   // Check the format of the color, HEX or RGB?
   if (color.match(/^rgb/)) {
@@ -276,10 +271,7 @@ function lightOrDark(color) {
  * @returns {boolean} - Returns true if the ID exists in the array, otherwise false.
  */
 function IsInArray(array, id) {
-  for (var i = 0; i < array.length; i++) {
-    if (array[i].id === id) return true;
-  }
-  return false;
+  return array.some((item) => item.id === id);
 }
 
 /**
