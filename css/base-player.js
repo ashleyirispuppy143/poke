@@ -582,13 +582,13 @@ window.SyncLevel = SyncLevel;
       }
       return isFinite(total) ? total : NaN;
     },
-    onSeekSettled: function(media, callback, timeoutMs, getTimeFn, targetTime, initialTimeOverride) {
+    onSeekSettled: function(media, callback, timeoutMs, getTimeFn, targetTime) {
       var finished = false;
       var timer = 0;
       var settleTick = 0;
       var seekedEventSeen = false;
       var readTime = typeof getTimeFn === 'function' ? getTimeFn : function() { return media.currentTime; };
-      var initialCur = (initialTimeOverride !== undefined && isFinite(initialTimeOverride)) ? initialTimeOverride : readTime();
+      var initialCur = readTime();
       var needsSeekMove = Boolean(targetTime !== undefined && isFinite(targetTime) && Math.abs(initialCur - targetTime) > 0.04);
       var isSettledNow = function() {
         if (media.seeking) return false;
@@ -616,6 +616,7 @@ window.SyncLevel = SyncLevel;
         media.removeEventListener('canplay', check, false);
         media.removeEventListener('canplaythrough', check, false);
         media.removeEventListener('loadeddata', check, false);
+        media.removeEventListener('progress', check, false);
       };
       var done = function() {
         if (finished) return;
@@ -631,6 +632,7 @@ window.SyncLevel = SyncLevel;
         media.addEventListener('canplay', check, false);
         media.addEventListener('canplaythrough', check, false);
         media.addEventListener('loadeddata', check, false);
+        media.addEventListener('progress', check, false);
       }
       return function() {
         if (finished) return;
@@ -10982,7 +10984,7 @@ window.SyncLevel = SyncLevel;
       var lead = this.ahead(media, t);
       if (rState < 2) return false;
 
-      if (rState >= 4 && (lead >= 0.05 || this.isNearEnd(media, t))) return true;
+      if (rState >= 4 && (lead >= 0.05 || (media.buffered && media.buffered.length > 0))) return true;
 
       var dynamicLead = requiredLead;
       if (timeBufferingMs > 4000) {
@@ -11765,6 +11767,8 @@ window.SyncLevel = SyncLevel;
                 muxState.retryCount = 0;
                 muxState.needsReloadOnPlay = false;
               }
+            } else if (document.hidden && muxState.healthyAdvanceTicks === 0 && curLive < 0.02) {
+              muxState.silentStallSince = 0;
             } else {
               if (!muxState.silentStallSince) {
                 muxState.silentStallSince = now;
@@ -12221,7 +12225,7 @@ window.SyncLevel = SyncLevel;
       if (player.options_) {
         player.options_.autoplay = false;
       }
-      videoEl.preload = (document.hidden && !wantsAutoplay && document.pictureInPictureElement !== videoEl && videoEl.webkitPresentationMode !== 'picture-in-picture') ? 'metadata' : 'auto';
+      videoEl.preload = (!wantsAutoplay && document.hidden && document.pictureInPictureElement !== videoEl && videoEl.webkitPresentationMode !== 'picture-in-picture') ? 'metadata' : 'auto';
       audioEl.preload = 'auto';
       videoEl.playsInline = true;
       videoEl.setAttribute('playsinline', '');
@@ -12607,20 +12611,42 @@ window.SyncLevel = SyncLevel;
         }
 
         var navConn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-        var lowBandwidth = Boolean(navConn && (navConn.saveData || navConn.effectiveType === 'slow-2g' || navConn.effectiveType === '2g'));
+        if (navConn) {
+          if (navConn.saveData) return null;
+          if (navConn.effectiveType === 'slow-2g' || navConn.effectiveType === '2g') return null;
+        }
 
         var vw = videoEl.videoWidth || 0;
         var vh = videoEl.videoHeight || 0;
         var qLower = qua.toLowerCase();
         var is4K = Boolean(vw >= 3840 || vh >= 2160 || qLower.indexOf('2160') !== -1 || qLower.indexOf('4k') !== -1);
         var is1440 = Boolean(!is4K && (vw >= 2560 || vh >= 1440 || qLower.indexOf('1440') !== -1 || qLower.indexOf('2k') !== -1));
-        var isHighRes = is4K || is1440;
+        var is1080 = Boolean(!is4K && !is1440 && (vw >= 1920 || vh >= 1080 || qLower.indexOf('1080') !== -1));
+
+        var devMem = (typeof navigator.deviceMemory === 'number' && isFinite(navigator.deviceMemory) && navigator.deviceMemory > 0)
+          ? navigator.deviceMemory
+          : 0;
+        var hwCores = (typeof navigator.hardwareConcurrency === 'number' && isFinite(navigator.hardwareConcurrency) && navigator.hardwareConcurrency > 0)
+          ? navigator.hardwareConcurrency
+          : 0;
+
+        var perfMem = window.performance && window.performance.memory;
+        if (perfMem && perfMem.jsHeapSizeLimit > 0 && perfMem.usedJSHeapSize > 0) {
+          var heapRatio = perfMem.usedJSHeapSize / perfMem.jsHeapSizeLimit;
+          var freeHeapMb = (perfMem.jsHeapSizeLimit - perfMem.usedJSHeapSize) / 1048576;
+          if (heapRatio >= 0.85 || freeHeapMb < 96) {
+            return null;
+          }
+        }
+
+        if (devMem > 0 && devMem < 2) return null;
+        if (hwCores > 0 && hwCores < 2) return null;
 
         var rate = Math.max(0.5, Math.min(2, Number(getTargetPlaybackRate()) || 1));
-        var triggerLead = (lowBandwidth ? 1.6 : (isHighRes ? 2.2 : 2.5)) * rate;
-        var stopLead = (lowBandwidth ? 3.2 : (isHighRes ? 4.5 : 5.5)) * rate;
-        var cooldownMs = lowBandwidth ? 2400 : (isHighRes ? 1800 : 1500);
-        var maxWarmMs = isHighRes ? 3200 : 2800;
+        var triggerLead = (is4K || is1440 ? 2.2 : 2.6) * rate;
+        var stopLead = (is4K || is1440 ? 4.2 : (is1080 ? 5.0 : 5.8)) * rate;
+        var cooldownMs = is4K || is1440 ? 2800 : (is1080 ? 2400 : 2000);
+        var maxWarmMs = is4K || is1440 ? 4500 : 5000;
 
         return {
           triggerLead: triggerLead,
@@ -12646,15 +12672,12 @@ window.SyncLevel = SyncLevel;
 
         if (
           !state.wantPlaying ||
-          nativeGetAPaused() ||
           state.userSeeking ||
           audioEl.seeking ||
-          state.pendingBackgroundAutoplay ||
           state.endedCompleted ||
           audioEl.ended ||
           isPlaybackCompleted() ||
-          state.launchingPlay ||
-          state.audioStarting
+          state.launchingPlay
         ) {
           stopBackgroundVideoWarming(true);
           return;
@@ -12666,22 +12689,23 @@ window.SyncLevel = SyncLevel;
           return;
         }
 
-        var liveAudio = nativeGetATime() || 0;
-        var dur = getAuthoritativeDuration() || 0;
-        if (isStreamNearItsEnd(audioEl, false)) {
-          stopBackgroundVideoWarming(true);
+        if (nativeGetAPaused() || state.pendingBackgroundAutoplay || state.audioStarting) {
+          var startAnchor = getMasterAnchorTime() || 0;
+          if (videoEl.readyState < 3 || bufferMonitor.aheadAt(videoEl, startAnchor) < Math.min(policy.stopLead, getMinResumeBuffer() + 0.5)) {
+            if (videoEl.preload !== 'auto') videoEl.preload = 'auto';
+            if (videoEl.readyState === 0 && (videoEl.networkState === 0 || videoEl.networkState === 3)) {
+              try { videoEl.load(); } catch (_) {}
+            }
+          } else {
+            stopBackgroundVideoWarming(true);
+          }
           return;
         }
 
-        if (videoEl.readyState === 0) {
-          state.bgWarmingVideo = false;
-          state.bgShadowSeeking = false;
-          if (videoEl.preload !== 'auto') {
-            videoEl.preload = 'auto';
-          }
-          if ((now - state.reprimingVideoAt >= 3000) && (videoEl.networkState === 0 || videoEl.networkState === 3 || (videoEl.networkState === 1 && !videoEl.seeking))) {
-            reprimeEvictedVideo(liveAudio, false);
-          }
+        var liveAudio = nativeGetATime() || 0;
+        var dur = getAuthoritativeDuration() || 0;
+        if (isStreamNearItsEnd(audioEl, false) || (dur > 0 && isFinite(dur) && dur - liveAudio <= 2.5)) {
+          stopBackgroundVideoWarming(true);
           return;
         }
 
@@ -12689,27 +12713,43 @@ window.SyncLevel = SyncLevel;
 
         if (state.bgWarmingVideo) {
           var warmElapsed = now - state.bgWarmStartAt;
+          var vWarmCur = nativeGetVTime() || 0;
           if ((!videoEl.seeking && videoEl.readyState >= 2 && vAheadAtAudio >= policy.stopLead) ||
-              (!videoEl.seeking && videoEl.readyState >= 2 && vAheadAtAudio >= policy.triggerLead && warmElapsed >= 1400) ||
-              (warmElapsed >= policy.maxWarmMs && (!videoEl.seeking || warmElapsed >= 6000))) {
+              (vAheadAtAudio >= policy.triggerLead && warmElapsed >= 1600)) {
             stopBackgroundVideoWarming(true);
-            state.lastBgNudgeAt = now;
+            return;
+          }
+          if (warmElapsed >= policy.maxWarmMs) {
+            if (vAheadAtAudio >= policy.triggerLead) {
+              stopBackgroundVideoWarming(true);
+              return;
+            }
+            state.bgWarmStartAt = now;
+            if (videoEl.preload !== 'auto') videoEl.preload = 'auto';
+            if (videoEl.readyState === 0 && (videoEl.networkState === 0 || videoEl.networkState === 3)) {
+              try { videoEl.load(); } catch (_) {}
+            }
+            if (Math.abs(liveAudio - vWarmCur) > 1.0) {
+              var reDest = liveAudio + Math.min(0.6, 0.25 * policy.rate);
+              if (dur > 0 && isFinite(dur) && reDest >= dur - 0.5) {
+                reDest = Math.max(0, dur - 0.5);
+              }
+              state.lastBgNudgeAt = now;
+              state.bgShadowSeeking = true;
+              setVideoTimeInternally(reDest);
+            }
           }
           return;
         }
 
-        if (videoEl.preload !== 'metadata') {
-          videoEl.preload = 'metadata';
-        }
-
-        if (videoEl.seeking) {
-          return;
-        }
+        var vCur = nativeGetVTime() || 0;
 
         if (vAheadAtAudio >= policy.triggerLead) {
-          var vCur = nativeGetVTime() || 0;
-          if (liveAudio - vCur >= 15 && vAheadAtAudio >= policy.triggerLead + 0.8 && (now - state.lastBgNudgeAt) >= 6000) {
-            var pinDest = liveAudio;
+          if (videoEl.preload !== 'metadata') {
+            videoEl.preload = 'metadata';
+          }
+          if ((liveAudio - vCur >= 3.5 || vCur - liveAudio > 1.5) && vAheadAtAudio >= policy.triggerLead + 0.6 && (now - state.lastBgNudgeAt) >= 2500) {
+            var pinDest = liveAudio + Math.min(0.35, 0.15 * policy.rate);
             if (dur > 0 && isFinite(dur) && pinDest >= dur - 0.5) {
               pinDest = Math.max(0, dur - 0.5);
             }
@@ -12720,8 +12760,16 @@ window.SyncLevel = SyncLevel;
           return;
         }
 
-        if ((now - state.lastBgNudgeAt) < policy.cooldownMs) {
+        if (videoEl.seeking && (now - state.lastBgNudgeAt) < policy.cooldownMs) {
           return;
+        }
+
+        if ((now - state.lastBgNudgeAt) < policy.cooldownMs && vAheadAtAudio >= 0.8) {
+          return;
+        }
+
+        if (videoEl.readyState === 0 && (videoEl.networkState === 0 || videoEl.networkState === 3)) {
+          try { videoEl.load(); } catch (_) {}
         }
 
         var dest = liveAudio + Math.min(0.6, 0.25 * policy.rate);
@@ -13107,6 +13155,8 @@ window.SyncLevel = SyncLevel;
               state.audioRetryCount = 0;
               state.audioNeedsReloadOnPlay = false;
             }
+          } else if (state.audioStarting || (isEffectivelyHidden() && !state.hasStartedPlayback && aCurLive < 0.02)) {
+            state.audioSilentStallSince = 0;
           } else if (state.wantPlaying && !state.userSeeking && !state.buffering && !state.launchingPlay) {
             if (!state.audioSilentStallSince) {
               state.audioSilentStallSince = now;
@@ -13125,7 +13175,7 @@ window.SyncLevel = SyncLevel;
           !audioEl.seeking &&
           (
             (metrics.readyState >= 3 && metrics.ahead >= 0.12) ||
-            (metrics.readyState >= 4 && (metrics.ahead >= 0.05 || isStreamNearItsEnd(audioEl, false))) ||
+            metrics.readyState >= 4 ||
             (metrics.readyState >= 2 && metrics.ahead >= 0.25)
           )
         );
@@ -13262,7 +13312,7 @@ window.SyncLevel = SyncLevel;
           !videoEl.seeking &&
           (
             (metrics.readyState >= 3 && metrics.ahead >= 0.12) ||
-            (metrics.readyState >= 4 && (metrics.ahead >= 0.05 || isStreamNearItsEnd(videoEl, true))) ||
+            metrics.readyState >= 4 ||
             (metrics.readyState >= 2 && metrics.ahead >= 0.25)
           )
         );
@@ -13323,9 +13373,7 @@ window.SyncLevel = SyncLevel;
           if (state.videoRetryCount > 0 && metrics.readyState === 0 && metrics.total === 0) {
             thresholdMs = 5000 + (isHeavyStream() ? 1500 : 0);
           } else if (audioFlowingCleanly && metrics.readyState === 0 && metrics.total === 0) {
-            thresholdMs = 5500 + (isHeavyStream() ? 1500 : 0);
-          } else if (!(videoEl.seeking && metrics.ahead >= 0.25) && metrics.ahead < 0.12 && (audioFlowingCleanly || state.lastHiddenDurationMs > 15000)) {
-            thresholdMs = 5500 + (isHeavyStream() ? 2000 : 0);
+            thresholdMs = 6000 + (isHeavyStream() ? 2000 : 0);
           } else {
             thresholdMs = 9500 + heavyBonus;
           }
@@ -13806,69 +13854,27 @@ window.SyncLevel = SyncLevel;
         clearWakeFrameCheck();
         if (isEffectivelyHidden() || !state.wantPlaying || isVideoBypassed() || state.userSeeking || state.videoRetrying || state.buffering || state.holdingVideoForSync || state.wakeSyncing) return;
         var checkSeq = state.sequence;
-        var startV = nativeGetVTime();
-        var framePainted = false;
-        if (typeof videoEl.requestVideoFrameCallback === 'function') {
-          try {
-            state.wakeFrameRvfId = videoEl.requestVideoFrameCallback(function() {
-              state.wakeFrameRvfId = 0;
-              framePainted = true;
-            });
-          } catch (_) {}
-        }
-        var waitMs = (isHighResVideo() || state.lastHiddenDurationMs > 15000) ? 650 : 400;
+        var vStart = nativeGetVTime();
         state.wakeFrameTimer = setTimeout(function() {
           state.wakeFrameTimer = 0;
-          if (state.wakeFrameRvfId && typeof videoEl.cancelVideoFrameCallback === 'function') {
-            try { videoEl.cancelVideoFrameCallback(state.wakeFrameRvfId); } catch (_) {}
-            state.wakeFrameRvfId = 0;
-          }
           if (checkSeq !== state.sequence || isEffectivelyHidden() || !state.wantPlaying || isVideoBypassed() || state.userSeeking || state.videoRetrying || state.buffering || state.holdingVideoForSync || state.launchingPlay || state.wakeSyncing || nativeGetAPaused() || videoEl.seeking || isStreamNearItsEnd(videoEl, true)) {
             return;
           }
           if (videoEl.readyState === 0) {
-            state.vStallSince = 0;
-            state.aStallSince = 0;
-            setBufferSpinner(true);
-            freezeBothStreams();
-            reprimeEvictedVideo(getMasterAnchorTime(), true);
-            armNetworkWatchdog();
+            reprimeEvictedVideo(nativeGetATime(), true);
           } else if (nativeGetVPaused() && !nativeGetVEnded() && videoEl.readyState >= 2) {
-            runInternal(function() {
-              var pResume = nativeVideoPlay();
-              if (pResume && typeof pResume.then === 'function') {
-                pResume.then(function() {
-                  if (checkSeq !== state.sequence) return;
-                  verifyPostWakeFramePaint();
-                }).catch(function(err) {
-                  if (checkSeq !== state.sequence) return;
-                  if (err && err.name === 'NotAllowedError') {
-                    applyBlockedAutoplayPauseState();
-                  } else if (err && (err.name === 'NotSupportedError' || videoEl.error)) {
-                    triggerSilentVideoRetry();
-                  }
-                });
-              }
-            });
-          } else if (!nativeGetVPaused() && !nativeGetVEnded() && !framePainted && Math.abs(nativeGetVTime() - startV) < 0.005) {
-            if (videoEl.readyState < 3 || bufferMonitor.ahead(videoEl, nativeGetVTime()) < 0.15) {
-              setBufferSpinner(true);
-              freezeBothStreams();
-              armNetworkWatchdog();
-            } else if (Math.abs(nativeGetVTime() - nativeGetATime()) > 0.15 && bufferMonitor.isTimeBuffered(videoEl, nativeGetATime(), 0.25)) {
-              resyncVideoToLiveAudioOnWake(0);
-            }
+            runInternal(function() { compat.safePlay(nativeVideoPlay); });
+          } else if (!nativeGetVPaused() && !nativeGetVEnded() && Math.abs(nativeGetVTime() - vStart) < 0.001 && Math.abs(nativeGetATime() - nativeGetVTime()) > 0.12 * getTargetPlaybackRate()) {
+            resyncVideoToLiveAudioOnWake(0);
           }
-        }, waitMs);
+        }, 260);
       }
 
       function scheduleWakeHoldResume(deltaSec, baseRate) {
-        var holdMs = Math.max(8, Math.min(860, Math.round(((deltaSec / baseRate) * 1000) - 10)));
+        var holdMs = Math.max(8, Math.min(350, Math.round(((deltaSec / baseRate) * 1000) - 10)));
         cancelVideoHold();
         state.holdingVideoForSync = true;
         state.tabWakeUntil = compat.now() + holdMs + 250;
-        state.vStallSince = 0;
-        state.aStallSince = 0;
         player.removeClass('vjs-waiting');
         player.removeClass('vjs-seeking');
         var holdSeq = state.sequence;
@@ -13878,7 +13884,6 @@ window.SyncLevel = SyncLevel;
           state.holdingVideoForSync = false;
           state.tabWakeUntil = 0;
           state.liveSnapUntil = 0;
-          state.lastHiddenDurationMs = 0;
           if (!state.wantPlaying || isEffectivelyHidden() || isVideoBypassed() || state.userSeeking || state.videoRetrying || state.buffering) {
             return;
           }
@@ -13889,40 +13894,22 @@ window.SyncLevel = SyncLevel;
           var resumeNow = compat.now();
           var vRes = nativeGetVTime();
           var aRes = nativeGetATime();
-          state.vStallSince = 0;
-          state.aStallSince = 0;
-          state.playGraceUntil = resumeNow + (isHeavyStream() ? 950 : 700);
+          state.playGraceUntil = resumeNow + 500;
           state.steadyPlaybackSince = resumeNow + 180;
           state.lastCorrectionAt = resumeNow;
           state.lastRawVSample = vRes;
           state.lastRawVSampleAt = resumeNow;
-          state.prevVideoTime = vRes;
-          state.prevAudioTime = aRes;
           state.avPipelineBias = vRes - aRes;
           if (nativeGetVPaused() && !nativeGetVEnded()) {
-            runInternal(function() {
-              var pHoldPlay = nativeVideoPlay();
-              if (pHoldPlay && typeof pHoldPlay.catch === 'function') {
-                pHoldPlay.catch(function(err) {
-                  if (holdSeq !== state.sequence || !state.wantPlaying || isEffectivelyHidden() || isVideoBypassed()) return;
-                  if (err && err.name === 'NotAllowedError') {
-                    applyBlockedAutoplayPauseState();
-                  } else if (err && (err.name === 'NotSupportedError' || videoEl.error)) {
-                    triggerSilentVideoRetry();
-                  }
-                });
-              }
-            });
+            runInternal(function() { compat.safePlay(nativeVideoPlay); });
           }
           verifyPostWakeFramePaint();
         }, holdMs);
       }
 
-      function resyncVideoToLiveAudioOnWake(attempt) {
+      function resyncVideoToLiveAudioOnWake(attempt, prevSeekSec) {
         cancelWakeSync();
         clearWakeFrameCheck();
-        state.vStallSince = 0;
-        state.aStallSince = 0;
         if (!state.wantPlaying || isEffectivelyHidden() || isVideoBypassed() || state.userSeeking || state.videoRetrying || isPlaybackCompleted()) {
           return;
         }
@@ -13930,17 +13917,13 @@ window.SyncLevel = SyncLevel;
           onStreamEnded();
           return;
         }
-        if (nativeGetAPaused() || audioEl.seeking || audioEl.readyState < 2) {
+        if (nativeGetAPaused() || state.audioStarting || audioEl.seeking || audioEl.readyState < 2) {
           syncPlaybackState();
           return;
         }
         if (videoEl.readyState === 0) {
-          state.tabWakeUntil = 0;
-          state.liveSnapUntil = 0;
-          freezeBothStreams();
-          setBufferSpinner(true);
-          reprimeEvictedVideo(getMasterAnchorTime(), true);
-          armNetworkWatchdog();
+          state.tabWakeUntil = compat.now() + 2400;
+          reprimeEvictedVideo(nativeGetATime(), true);
           return;
         }
 
@@ -13949,66 +13932,50 @@ window.SyncLevel = SyncLevel;
         var vNow = nativeGetVTime();
         var baseRate = getTargetPlaybackRate();
         var dur = getAuthoritativeDuration() || 0;
-        var nearEndNow = isStreamNearItsEnd(videoEl, true);
-        var isColdWake = Boolean(!state.hasStartedPlayback || state.lastHiddenDurationMs > 15000 || (videoEl.played && videoEl.played.length === 0));
+        var minWakeBuf = isStreamNearItsEnd(videoEl, true) ? 0 : Math.min(0.25, getMinPlayBuffer());
 
-        if (Math.abs(vNow - aNow) <= 0.028 * baseRate && videoEl.readyState >= 2 && !videoEl.seeking && (nearEndNow || bufferMonitor.ahead(videoEl, vNow) >= 0.12)) {
+        if (Math.abs(vNow - aNow) <= 0.028 * baseRate && videoEl.readyState >= 2 && !videoEl.seeking && bufferMonitor.ahead(videoEl, vNow) >= minWakeBuf) {
           state.lastHiddenDurationMs = 0;
           state.tabWakeUntil = 0;
           state.liveSnapUntil = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
-          state.playGraceUntil = compat.now() + (isHeavyStream() || isColdWake ? 1100 : 750);
+          state.playGraceUntil = compat.now() + 450;
           state.steadyPlaybackSince = compat.now() + 180;
           state.lastCorrectionAt = compat.now();
           state.lastRawVSample = vNow;
           state.lastRawVSampleAt = compat.now();
-          state.prevVideoTime = vNow;
-          state.prevAudioTime = aNow;
           state.avPipelineBias = vNow - aNow;
           player.removeClass('vjs-waiting');
           player.removeClass('vjs-seeking');
           if (nativeGetVPaused() && !nativeGetVEnded()) {
-            var syncedSeq = state.sequence;
-            runInternal(function() {
-              var pSynced = nativeVideoPlay();
-              if (pSynced && typeof pSynced.catch === 'function') {
-                pSynced.catch(function(err) {
-                  if (syncedSeq !== state.sequence || !state.wantPlaying || isEffectivelyHidden() || isVideoBypassed()) return;
-                  if (err && err.name === 'NotAllowedError') {
-                    applyBlockedAutoplayPauseState();
-                  } else if (err && (err.name === 'NotSupportedError' || videoEl.error)) {
-                    triggerSilentVideoRetry();
-                  }
-                });
-              }
-            });
+            runInternal(function() { compat.safePlay(nativeVideoPlay); });
           }
           verifyPostWakeFramePaint();
           return;
         }
 
-        if (vNow > aNow + 0.028 * baseRate && vNow - aNow <= 0.35 * baseRate && videoEl.readyState >= 2 && !videoEl.seeking && (bufferMonitor.ahead(videoEl, vNow) >= 0.10 || nearEndNow)) {
+        if (vNow > aNow + 0.028 * baseRate && vNow - aNow <= 0.35 * baseRate && videoEl.readyState >= 2 && !videoEl.seeking && bufferMonitor.ahead(videoEl, vNow) >= minWakeBuf) {
           state.lastHiddenDurationMs = 0;
           pauseVideoOnly();
           scheduleWakeHoldResume(vNow - aNow, baseRate);
           return;
         }
 
-        var minEst = isHighResVideo() ? 0.08 : 0.04;
-        var maxWakeLead = isColdWake ? 0.65 : 0.38;
-        var estSeekSec = isColdWake ? Math.max(state.avgVideoSeekSec, isHighResVideo() ? 0.24 : 0.16) : state.avgVideoSeekSec;
-        var leadSec = Math.min(maxWakeLead, Math.max(minEst, estSeekSec + 0.03)) * baseRate;
-        var minPlayLead = Math.min(getMinPlayBuffer(), 0.35);
-        var vAheadAtA = bufferMonitor.aheadAt(videoEl, aNow);
-        var hasVideoBufferAtAudio = nearEndNow || vAheadAtA >= (leadSec + minPlayLead);
-        if (!hasVideoBufferAtAudio && vAheadAtA >= 0.25 && vAheadAtA >= minEst * baseRate + 0.12) {
-          leadSec = Math.max(minEst * baseRate, vAheadAtA - 0.15);
-          hasVideoBufferAtAudio = true;
+        var isColdWake = Boolean(state.lastHiddenDurationMs > 10000 || state.lastRawVSample < 0);
+        state.lastHiddenDurationMs = 0;
+
+        var minEst = isHighResVideo() ? (isColdWake ? 0.14 : 0.08) : (isColdWake ? 0.10 : 0.04);
+        var baseLead = (typeof prevSeekSec === 'number' && prevSeekSec > 0)
+          ? Math.min(0.65, Math.max(minEst, prevSeekSec + 0.05))
+          : Math.min(0.38, Math.max(minEst, state.avgVideoSeekSec + (isColdWake ? 0.045 : 0.025)));
+        var leadSec = baseLead * baseRate;
+        var dest = aNow + leadSec;
+        if (dur > 0 && isFinite(dur) && dest >= dur - 0.06) {
+          dest = Math.max(0, dur - 0.06);
         }
 
-        if (!hasVideoBufferAtAudio && !nearEndNow) {
-          state.lastHiddenDurationMs = 0;
+        var hasVideoBufferAtDest = bufferMonitor.isTimeBuffered(videoEl, dest, 0.12);
+        var hasVideoBufferAtAudio = hasVideoBufferAtDest || bufferMonitor.isTimeBuffered(videoEl, aNow, 0.15);
+        if (!hasVideoBufferAtAudio && !isStreamNearItsEnd(videoEl, true)) {
           state.tabWakeUntil = 0;
           state.liveSnapUntil = 0;
           freezeBothStreams();
@@ -14018,27 +13985,17 @@ window.SyncLevel = SyncLevel;
           });
           return;
         }
-
-        var dest = aNow + leadSec;
-        if (dur > 0 && isFinite(dur) && dest >= dur - 0.06) {
-          dest = Math.max(0, dur - 0.06);
+        if (!hasVideoBufferAtDest && !isStreamNearItsEnd(videoEl, true)) {
+          dest = aNow;
         }
 
         state.wakeSyncing = true;
         var wakeSeq = state.sequence;
         var seekStartedAt = compat.now();
-        var seekWin = getSeekTimeout();
+        var seekWin = Math.min(1800, getSeekTimeout());
         state.tabWakeUntil = seekStartedAt + seekWin + 400;
-        var alreadyNearSeeking = Boolean(videoEl.seeking && Math.abs(vNow - dest) <= 0.15);
-        var preSeekVTime = vNow;
         pauseVideoOnly();
-        if (!alreadyNearSeeking) {
-          setVideoTimeInternally(dest);
-        } else {
-          dest = vNow;
-          state.internalVideoSeeking = true;
-          state.internalVSeekUntil = compat.now() + 1400;
-        }
+        setVideoTimeInternally(dest);
         player.removeClass('vjs-waiting');
         player.removeClass('vjs-seeking');
 
@@ -14064,8 +14021,8 @@ window.SyncLevel = SyncLevel;
           }
 
           var actualSeekSec = (compat.now() - seekStartedAt) / 1000;
-          if (actualSeekSec > 0.005 && actualSeekSec < 1.2) {
-            state.avgVideoSeekSec = Math.max(0.025, Math.min(0.65, state.avgVideoSeekSec * 0.4 + actualSeekSec * 0.6));
+          if (actualSeekSec > 0.005 && actualSeekSec < 0.8) {
+            state.avgVideoSeekSec = Math.max(0.025, Math.min(0.45, state.avgVideoSeekSec * 0.4 + actualSeekSec * 0.6));
           }
 
           var aAfter = nativeGetATime();
@@ -14073,8 +14030,7 @@ window.SyncLevel = SyncLevel;
           var delta = vAfter - aAfter;
           var hasFutureFrames = videoEl.readyState >= 2 && (bufferMonitor.ahead(videoEl, vAfter) >= 0.08 || isStreamNearItsEnd(videoEl, true));
 
-          if (videoEl.seeking || !hasFutureFrames) {
-            state.lastHiddenDurationMs = 0;
+          if (!hasFutureFrames) {
             state.tabWakeUntil = 0;
             state.liveSnapUntil = 0;
             setBufferSpinner(true);
@@ -14086,74 +14042,36 @@ window.SyncLevel = SyncLevel;
           }
 
           if (delta < -0.052 * baseRate) {
-            if (tryNum < 1 && bufferMonitor.isTimeBuffered(videoEl, aAfter, 0.25)) {
-              resyncVideoToLiveAudioOnWake(tryNum + 1);
+            var nextLead = Math.min(0.65, Math.max(minEst, actualSeekSec + 0.05)) * baseRate;
+            if (tryNum < 1 && actualSeekSec < 0.35 && bufferMonitor.isTimeBuffered(videoEl, aAfter + nextLead, 0.12)) {
+              resyncVideoToLiveAudioOnWake(tryNum + 1, actualSeekSec);
               return;
             }
-            if (delta < -0.08 * baseRate) {
-              state.lastHiddenDurationMs = 0;
-              state.tabWakeUntil = 0;
-              state.liveSnapUntil = 0;
-              setBufferSpinner(true);
-              freezeBothStreams();
-              seekVideoAndWait(aAfter, function() {
-                syncPlaybackState();
-              });
-              return;
+            if (bufferMonitor.isTimeBuffered(audioEl, vAfter, 0.10)) {
+              setAudioTimeInternally(vAfter);
+              aAfter = vAfter;
+              delta = 0;
             }
           }
 
-          if (delta > 0.024 * baseRate && delta <= 0.85 * baseRate && !nativeGetAPaused() && !audioEl.ended) {
+          if (delta > 0.024 * baseRate && delta <= 0.42 * baseRate && !nativeGetAPaused() && !audioEl.ended) {
             scheduleWakeHoldResume(delta, baseRate);
             return;
           }
 
-          if (delta > 0.85 * baseRate) {
-            if (tryNum < 1 && bufferMonitor.isTimeBuffered(videoEl, aAfter, 0.25)) {
-              resyncVideoToLiveAudioOnWake(tryNum + 1);
-              return;
-            }
-            state.lastHiddenDurationMs = 0;
-            state.tabWakeUntil = 0;
-            state.liveSnapUntil = 0;
-            setBufferSpinner(true);
-            freezeBothStreams();
-            seekVideoAndWait(aAfter, function() {
-              syncPlaybackState();
-            });
-            return;
-          }
-
-          state.lastHiddenDurationMs = 0;
           state.tabWakeUntil = 0;
           state.liveSnapUntil = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
-          state.playGraceUntil = compat.now() + (isHeavyStream() || isColdWake ? 1100 : 750);
+          state.playGraceUntil = compat.now() + 500;
           state.steadyPlaybackSince = compat.now() + 180;
           state.lastCorrectionAt = compat.now();
           state.lastRawVSample = vAfter;
           state.lastRawVSampleAt = compat.now();
-          state.prevVideoTime = vAfter;
-          state.prevAudioTime = aAfter;
           state.avPipelineBias = vAfter - aAfter;
           if (nativeGetVPaused() && !nativeGetVEnded()) {
-            runInternal(function() {
-              var pWakePlay = nativeVideoPlay();
-              if (pWakePlay && typeof pWakePlay.catch === 'function') {
-                pWakePlay.catch(function(err) {
-                  if (wakeSeq !== state.sequence || !state.wantPlaying || isEffectivelyHidden() || isVideoBypassed()) return;
-                  if (err && err.name === 'NotAllowedError') {
-                    applyBlockedAutoplayPauseState();
-                  } else if (err && (err.name === 'NotSupportedError' || videoEl.error)) {
-                    triggerSilentVideoRetry();
-                  }
-                });
-              }
-            });
+            runInternal(function() { compat.safePlay(nativeVideoPlay); });
           }
           verifyPostWakeFramePaint();
-        }, seekWin, nativeGetVTime, dest, alreadyNearSeeking ? undefined : preSeekVTime);
+        }, seekWin, nativeGetVTime, dest);
       }
 
       function reprimeEvictedVideo(targetTime, force) {
@@ -14166,15 +14084,22 @@ window.SyncLevel = SyncLevel;
         runInternal(function() {
           if (state.reprimeMetaHandler) {
             videoEl.removeEventListener('loadedmetadata', state.reprimeMetaHandler, false);
+            videoEl.removeEventListener('loadeddata', state.reprimeMetaHandler, false);
+            videoEl.removeEventListener('canplay', state.reprimeMetaHandler, false);
             state.reprimeMetaHandler = null;
           }
+          if (!isEffectivelyHidden() && !isVideoBypassed()) {
+            videoEl.preload = 'auto';
+          }
           try {
-            if (videoEl.networkState === 0 || videoEl.networkState === 3 || (videoEl.readyState === 0 && videoEl.networkState !== 2 && !videoEl.seeking)) {
+            if (videoEl.networkState === 0 || videoEl.networkState === 3 || (videoEl.readyState === 0 && (force || (videoEl.networkState !== 2 && !videoEl.seeking)))) {
               videoEl.load();
             }
           } catch (_) {}
           var onMeta = function() {
             videoEl.removeEventListener('loadedmetadata', onMeta, false);
+            videoEl.removeEventListener('loadeddata', onMeta, false);
+            videoEl.removeEventListener('canplay', onMeta, false);
             if (state.reprimeMetaHandler === onMeta) {
               state.reprimeMetaHandler = null;
             }
@@ -14194,7 +14119,7 @@ window.SyncLevel = SyncLevel;
             if (isEffectivelyHidden() || isVideoBypassed()) {
               return;
             }
-            if (!nativeGetAPaused()) {
+            if (!nativeGetAPaused() && !state.audioStarting) {
               resyncVideoToLiveAudioOnWake(0);
             } else if (latestTarget > 0.05 && Math.abs(nativeGetVTime() - latestTarget) > 0.05) {
               seekVideoAndWait(latestTarget, function() {
@@ -14209,6 +14134,8 @@ window.SyncLevel = SyncLevel;
           } else {
             state.reprimeMetaHandler = onMeta;
             videoEl.addEventListener('loadedmetadata', onMeta, false);
+            videoEl.addEventListener('loadeddata', onMeta, false);
+            videoEl.addEventListener('canplay', onMeta, false);
           }
         });
       }
@@ -14287,16 +14214,11 @@ window.SyncLevel = SyncLevel;
         clearWatchdog();
         clearPendingWait();
         if (state.videoRetrying) return;
-        var dur = getAuthoritativeDuration() || 0;
         var dest = Math.max(0, Number(targetSeconds) || 0);
-        if (dur > 0 && isFinite(dur) && dest > dur) {
-          dest = Math.max(0, dur - 0.05);
-        }
         if (videoEl.readyState === 0 && !isEffectivelyHidden() && !isVideoBypassed()) {
           reprimeEvictedVideo(dest, true);
           return;
         }
-        var preSeekTime = nativeGetVTime();
         setVideoTimeInternally(dest);
         state.cancelSeekWait = compat.onSeekSettled(videoEl, function() {
           state.cancelSeekWait = null;
@@ -14305,24 +14227,19 @@ window.SyncLevel = SyncLevel;
             state.alignedForAnchor = dest;
           }
           callback();
-        }, getSeekTimeout(), nativeGetVTime, dest, preSeekTime);
+        }, getSeekTimeout(), nativeGetVTime, dest);
       }
 
       function seekAudioAndWait(targetSeconds, callback) {
         clearWatchdog();
         clearPendingWait();
-        var dur = getAuthoritativeDuration() || 0;
         var dest = Math.max(0, Number(targetSeconds) || 0);
-        if (dur > 0 && isFinite(dur) && dest > dur) {
-          dest = Math.max(0, dur - 0.05);
-        }
-        var preSeekTime = nativeGetATime();
         setAudioTimeInternally(dest);
         state.cancelSeekWait = compat.onSeekSettled(audioEl, function() {
           state.cancelSeekWait = null;
           state.internalAudioSeeking = false;
           callback();
-        }, getSeekTimeout(), nativeGetATime, dest, preSeekTime);
+        }, getSeekTimeout(), nativeGetATime, dest);
       }
 
       function waitVideoSettled(callback) {
@@ -15223,16 +15140,7 @@ window.SyncLevel = SyncLevel;
           state.alignAttemptCount = 0;
         }
 
-        if (Math.abs(vDiffFromAudio) > config.maxStartDesyncSec && state.alignAttemptCount < 1) {
-          state.alignAttemptCount++;
-          freezeBothStreams();
-          seekVideoAndWait(aCurNow, function() {
-            syncPlaybackState();
-          });
-          return;
-        }
-
-        if (Math.abs(vDiffFromAudio) > 0.005 && Math.abs(vDiffFromAudio) <= 0.18 && videoEl.readyState >= 2 && vCurNow >= 0 && state.alignedForAnchor !== vCurNow && bufferMonitor.isTimeBuffered(audioEl, vCurNow, 0.12)) {
+        if (Math.abs(vDiffFromAudio) > 0.005 && Math.abs(vDiffFromAudio) <= 0.18 && videoEl.readyState >= 2 && vCurNow >= 0 && bufferMonitor.isTimeBuffered(audioEl, vCurNow, 0.12)) {
           state.alignedForAnchor = vCurNow;
           state.savedMasterTime = vCurNow;
           runInternal(function() {
@@ -15248,6 +15156,17 @@ window.SyncLevel = SyncLevel;
             });
             return;
           }
+          aCurNow = nativeGetATime();
+          vDiffFromAudio = vCurNow - aCurNow;
+        }
+
+        if (Math.abs(vDiffFromAudio) > config.maxStartDesyncSec && state.alignAttemptCount < 1) {
+          state.alignAttemptCount++;
+          freezeBothStreams();
+          seekVideoAndWait(aCurNow, function() {
+            syncPlaybackState();
+          });
+          return;
         }
 
         var timeBuf = state.buffering ? (compat.now() - state.bufferStartTime) : 0;
@@ -16405,8 +16324,19 @@ window.SyncLevel = SyncLevel;
 
         if (state.pendingBackgroundAutoplay && !window.Alabaster._awaitingManualStart) {
           state.pendingBackgroundAutoplay = false;
+          state.audioStarting = false;
+          state.launchingPlay = false;
+          state.sequence++;
           state.wantPlaying = true;
           state.startupShieldUntil = compat.now() + config.startupProtectionMs;
+          syncPlaybackState();
+          return;
+        }
+
+        if (state.wantPlaying && (state.audioStarting || (!state.hasStartedPlayback && (nativeGetATime() || 0) < 0.05))) {
+          state.audioStarting = false;
+          state.launchingPlay = false;
+          state.sequence++;
           syncPlaybackState();
           return;
         }
@@ -16582,14 +16512,10 @@ window.SyncLevel = SyncLevel;
         }
 
         if (state.audioRetrying) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           return;
         }
 
         if (state.videoRetrying && !hiddenEffective && !isVideoBypassed()) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           return;
         }
 
@@ -16608,8 +16534,6 @@ window.SyncLevel = SyncLevel;
           state.severeDriftSince = 0;
           state.starveTicks = 0;
           state.endStallSince = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (!aPaused || !vPaused) freezeBothStreams();
           if ((!isVideoBypassed() && !hiddenEffective && videoEl.seeking) || audioEl.seeking) {
             return;
@@ -16625,8 +16549,6 @@ window.SyncLevel = SyncLevel;
           state.severeDriftSince = 0;
           state.starveTicks = 0;
           state.endStallSince = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (state.buffering) setBufferSpinner(false);
           if (!vPaused) pauseVideoOnly();
           if (!aPaused && !state.audioFadingOut) pauseAudioOnly(false);
@@ -16723,14 +16645,10 @@ window.SyncLevel = SyncLevel;
         }
 
         if (state.holdingVideoForSync) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           return;
         }
 
         if (state.wakeSyncing) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           var aNearWake = isStreamNearItsEnd(audioEl, false);
           if (!aNearWake && !aPaused && (audioEl.readyState < 2 || bufferMonitor.ahead(audioEl, liveAudio) < 0.04)) {
             cancelWakeSync();
@@ -16742,8 +16660,6 @@ window.SyncLevel = SyncLevel;
         }
 
         if (isLiveSnapping()) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (videoEl.seeking || audioEl.seeking || videoEl.readyState < 2) {
             return;
           }
@@ -16766,8 +16682,6 @@ window.SyncLevel = SyncLevel;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
           state.starveTicks = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (!aPaused) {
             if (videoEl.readyState === 0) {
               reprimeEvictedVideo(liveAudio, false);
@@ -16779,8 +16693,9 @@ window.SyncLevel = SyncLevel;
         }
 
         if (state.launchingPlay || state.audioStarting || state.cancelSeekWait) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
+          if (hiddenEffective && !isVideoBypassed()) {
+            maintainHiddenVideoBuffer(now, false);
+          }
           return;
         }
 
@@ -16793,8 +16708,6 @@ window.SyncLevel = SyncLevel;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
           state.starveTicks = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (aPaused && !aEndedNative && !state.audioStarting && !audioEl.seeking && audioEl.readyState >= 2) {
             setBufferSpinner(false);
             prepareAudioSilentForPlay();
@@ -16816,19 +16729,10 @@ window.SyncLevel = SyncLevel;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
           state.starveTicks = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (!vPaused) pauseVideoOnly();
-          if (state.pendingBackgroundAutoplay && !isVideoBypassed()) {
-            if (videoEl.readyState >= 3 && bufferMonitor.ahead(videoEl, 0) >= 2.5) {
-              if (videoEl.preload !== 'metadata') videoEl.preload = 'metadata';
-            } else if (videoEl.preload !== 'auto') {
-              videoEl.preload = 'auto';
-            }
-          }
           if (aPaused && !aEndedNative && !state.audioStarting && !audioEl.seeking && !state.pendingBackgroundAutoplay) {
             startLockstepPlayback();
-          } else if (!aPaused && !aEndedNative) {
+          } else if (!aEndedNative) {
             maintainHiddenVideoBuffer(now, false);
           }
           return;
@@ -16840,20 +16744,13 @@ window.SyncLevel = SyncLevel;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
           state.starveTicks = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (!aPaused || !vPaused) freezeBothStreams();
           syncPlaybackState();
           return;
         }
 
         if (videoEl.readyState === 0 && !vNearEndNow) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
-          setBufferSpinner(true);
-          freezeBothStreams();
-          reprimeEvictedVideo(getMasterAnchorTime(), false);
-          armNetworkWatchdog();
+          reprimeEvictedVideo(liveAudio || getMasterAnchorTime(), false);
           return;
         }
 
@@ -16876,8 +16773,6 @@ window.SyncLevel = SyncLevel;
             state.aheadDriftSince = 0;
             state.behindDriftSince = 0;
             state.severeDriftSince = 0;
-            state.vStallSince = 0;
-            state.aStallSince = 0;
             setBufferSpinner(true);
             if (!aPaused || !vPaused) freezeBothStreams();
             armNetworkWatchdog();
@@ -16891,31 +16786,13 @@ window.SyncLevel = SyncLevel;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
-          state.vStallSince = 0;
-          state.aStallSince = 0;
           if (vPaused && aPaused) {
             syncPlaybackState();
             return;
           }
           if (vPaused && !aPaused && !vNearEndNow && !videoEl.seeking && videoEl.readyState >= 2) {
-            if (Math.abs(vNow - aNow) <= 0.03 * Math.max(1, getTargetPlaybackRate()) && (bufferMonitor.ahead(videoEl, vNow) >= 0.12 || vNearEndNow)) {
-              state.prevVideoTime = vNow;
-              state.playGraceUntil = Math.max(state.playGraceUntil, now + 700);
-              var tickPlaySeq = state.sequence;
-              runInternal(function() {
-                var pVTick = nativeVideoPlay();
-                if (pVTick && typeof pVTick.catch === 'function') {
-                  pVTick.catch(function(err) {
-                    if (tickPlaySeq !== state.sequence) return;
-                    if (err && err.name === 'NotAllowedError') applyBlockedAutoplayPauseState();
-                    else if (err && (err.name === 'NotSupportedError' || videoEl.error)) triggerSilentVideoRetry();
-                  });
-                }
-              });
-              return;
-            }
-            if (bufferMonitor.isTimeBuffered(videoEl, aNow, 0.25) && !state.wakeSyncing) {
-              resyncVideoToLiveAudioOnWake(0);
+            if (Math.abs(vNow - aNow) <= 0.12 && (vAhead >= Math.min(0.25, getMinPlayBuffer()) || vNearEndNow)) {
+              runInternal(function() { compat.safePlay(nativeVideoPlay); });
               return;
             }
           }
@@ -16931,8 +16808,8 @@ window.SyncLevel = SyncLevel;
         }
 
         var inGrace = isInPlayGrace();
-        var vNotMoving = !inGrace && !videoEl.seeking && !vEndedNative && !vNearEndNow && vSameFrame;
-        var aNotMoving = !inGrace && !audioEl.seeking && !aEndedNative && !aNearEndNow && aSameFrame;
+        var vNotMoving = !vEndedNative && !vNearEndNow && vSameFrame;
+        var aNotMoving = !aEndedNative && !aNearEndNow && aSameFrame;
 
         if (vNotMoving) {
           if (!state.vStallSince) state.vStallSince = now;
@@ -16950,7 +16827,7 @@ window.SyncLevel = SyncLevel;
         var aStalledDur = state.aStallSince ? (now - state.aStallSince) : 0;
         var rateScale = Math.max(1, 1 / Math.max(0.25, getTargetPlaybackRate()));
 
-        if (!inGrace && !audioEl.seeking && !aPaused && !aEndedNative && !aNearEndNow && aStalledDur >= Math.round(900 * rateScale) && !vNotMoving) {
+        if (!aPaused && !aEndedNative && !aNearEndNow && aStalledDur >= Math.round(900 * rateScale) && !vNotMoving) {
           state.vStallSince = 0;
           state.aStallSince = 0;
           state.avgDrift = 0;
@@ -16966,7 +16843,7 @@ window.SyncLevel = SyncLevel;
           return;
         }
 
-        if (!inGrace && !videoEl.seeking && !vPaused && !vEndedNative && !vNearEndNow && vStalledDur >= Math.round(750 * rateScale) && !aNotMoving) {
+        if (!vPaused && !vEndedNative && !vNearEndNow && vStalledDur >= Math.round(750 * rateScale) && !aNotMoving) {
           state.vStallSince = 0;
           state.aStallSince = 0;
           state.avgDrift = 0;
