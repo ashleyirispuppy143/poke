@@ -1471,7 +1471,6 @@ function extractQueryFromUpsellMessage(message) {
     <span id="answer-text" class="answer-card-value"><%= String(answer || '') %></span>
     <div class="answer-card-actions">
       <button id="copy-btn" class="answer-card-copy-btn" type="button">Copy</button>
-      <button id="ask-btn" type="button">Ask ChatGPT</button>
     </div>
   </div>
 </div>
@@ -1633,7 +1632,6 @@ function extractQueryFromUpsellMessage(message) {
 <script>
 ;(function() {
   const copyBtn = document.getElementById('copy-btn');
-  const askBtn  = document.getElementById('ask-btn');
   const textEl  = document.getElementById('answer-text');
 
   copyBtn.addEventListener('click', () => {
@@ -1642,13 +1640,6 @@ function extractQueryFromUpsellMessage(message) {
       copyBtn.textContent = 'Copied!';
       setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
     });
-  });
-
-  askBtn.addEventListener('click', () => {
-    const userQuery = prompt('What would you like to ask ChatGPT?');
-    if (userQuery) {
-      window.location.href = `/sex`;
-    }
   });
 })();
 </script>
@@ -2681,7 +2672,7 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
 .pagination-group {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 18px;
   flex-wrap: wrap;
 }
 
@@ -2694,26 +2685,28 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 18px;
-  border-radius: 999px;
-  background: rgba(255, 182, 213, 0.14);
-  border: 1px solid rgba(255, 182, 213, 0.42);
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
   color: #ffc1dc !important;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  transition: color 0.15s ease, opacity 0.15s ease;
 }
 
 .pagination-btn:hover {
-  background: #ffb6d5;
-  border-color: #ffb6d5;
-  color: #1a1015 !important;
-  transform: translateY(-1px);
+  background: transparent;
+  border: none;
+  color: #ffd8e8 !important;
+  text-decoration: underline;
+  transform: none;
 }
 
 .pagination-btn:active {
-  transform: translateY(0);
+  opacity: 0.85;
+  transform: none;
 }
 
 @media (max-width: 900px) {
@@ -3138,13 +3131,11 @@ function _applyRenderMetrics(arr) {
     <div class="pagination-group pagination-left">
       <% if (_currentPage >= 2) { %>
         <a class="pagination-btn" href="/search?query=<%= _encodedQ %><%= _filterParams %>">First Page</a>
-      <% } %>
-      <% if (_currentPage > 2) { %>
-        <a class="pagination-btn" href="/search?query=<%= _encodedQ %>&continuation=<%= _currentPage - 1 %><%= _filterParams %>">&larr; Previous Page</a>
+        <a class="pagination-btn" href="/search?query=<%= _encodedQ %><%= _currentPage > 2 ? '&continuation=' + (_currentPage - 1) : '' %><%= _filterParams %>">Previous Page</a>
       <% } %>
     </div>
     <div class="pagination-group pagination-right">
-      <a class="pagination-btn" href="/search?query=<%= _encodedQ %>&continuation=<%= _currentPage >= 2 ? _currentPage + 1 : 2 %><%= _filterParams %>">Next Page &rarr;</a>
+      <a class="pagination-btn" href="/search?query=<%= _encodedQ %>&continuation=<%= _currentPage >= 2 ? _currentPage + 1 : 2 %><%= _filterParams %>">Next Page</a>
     </div>
   </div>
 <% } %>
