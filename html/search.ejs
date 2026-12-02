@@ -1774,81 +1774,55 @@ const isFlagged = analyzeContent(typeof q !== 'undefined' ? q : "");
 %>
 
 <% if (isFlagged) { %>
-    <div class="safety-container" style="
-        background-color: #1a1a1a; 
-        border: 2px solid #ff6b8b; 
-        border-radius: 15px; 
-        padding: 25px; 
-        margin: 20px auto; 
-        max-width: 800px; /* Maximum width constraint */
-        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-        font-family: sans-serif;
-        color: #e0e0e0;
-    ">
-        
-        <div style="display: flex; align-items: flex-start; gap: 20px;">
-            <div style="flex-shrink: 0;">
-                <span style="font-size: 5em; line-height: 1;">❤️</span>
-            </div>
-            
-            <div style="flex: 1;">
-                <h2 style="
-                    font-family: 'PokeTube Flex', sans-serif; 
-                    font-size: 2em; 
-                    margin-top: 0; 
-                    margin-bottom: 10px; 
-                    color: #fff;
-                    font-weight: 1000;
-                    font-stretch: ultra-expanded;
-                ">
-                    You are not alone
-                </h2>
-                
-                <p style="font-size: 1.1em; line-height: 1.5; margin-bottom: 15px; color: #ccc;">
-                    If you're going through a difficult time, there are people who want to support you. You don't have to carry this heavy weight by yourself.
-                </p>
-
-                <p style="font-size: 1.1em; line-height: 1.5; margin-bottom: 25px; color: #fff; border-left: 3px solid #ff6b8b; padding-left: 15px;">
-                    <strong>Why you matter:</strong> Even when it feels dark, your presence brings something unique to this world that no one else can replace. There is hope, there is help, and your story isn't over yet. <span style="color:#ff6b8b;">&lt;3</span>
-                </p>
-
-                <div style="
-                    display: grid; 
-                    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); 
-                    gap: 15px;
-                    margin-bottom: 20px;
-                ">
-                    <div style="background: #2d2d2d; padding: 15px; border-radius: 10px; border: 1px solid #444;">
-                        <strong style="display:block; margin-bottom:5px; color:#ff8fa3;">📞 Call for Help</strong>
-                        US: <strong>988</strong> (Suicide & Crisis Lifeline)<br>
-                        <a href="https://www.psychologytoday.com/us/basics/suicide/suicide-prevention-hotlines-resources-worldwide" target="_blank" style="color: #64b5f6; text-decoration: none;">Find numbers worldwide &rarr;</a>
-                    </div>
-
-                    <div style="background: #2d2d2d; padding: 15px; border-radius: 10px; border: 1px solid #444;">
-                        <strong style="display:block; margin-bottom:5px; color:#ff8fa3;">💬 Text Support</strong>
-                        Text <strong>HOME</strong> to <strong>741741</strong><br>
-                        (Free, 24/7 Crisis Text Line)
-                    </div>
-
-                    <div style="background: #2d2d2d; padding: 15px; border-radius: 10px; border: 1px solid #444;">
-                        <strong style="display:block; margin-bottom:5px; color:#ff8fa3;">🏳️‍🌈 LGBTQ+ Support</strong>
-                        <a href="https://www.thetrevorproject.org/" style="color: #64b5f6;">The Trevor Project</a><br>
-                        Call: <strong>1-866-488-7386</strong><br>
-                        Text: <strong>START</strong> to <strong>678-678</strong>
-                    </div>
-                </div>
-
-                <p style="font-size: 0.9em; color: #aaa; margin-top: 20px;">
-                    Remember, u matter, and you are really important btw! <span style="font-family: 'PokeTube Flex'; color: #ff6b8b;">❤️</span>
-                </p>
-                
-                <p style="font-size: 0.8em; color: #666; margin-top: 10px;">
-                    Flagged by mistake? <a href="https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fsearch-filter.yml" style="color: #888;">Report :3</a>
-                </p>
-            </div>
-        </div>
+<div class="safety-card-wrap">
+  <div class="safety-container">
+    <div class="safety-header">
+      <div class="safety-icon-badge" aria-hidden="true">❤️</div>
+      <div class="safety-heading-group">
+        <h2 class="safety-title">You are not alone</h2>
+        <p class="safety-subtitle">Free, confidential support is available 24/7.</p>
+      </div>
     </div>
 
+    <p class="safety-lead">
+      If you're going through a difficult time, there are people who want to support you. You don't have to carry this heavy weight by yourself.
+    </p>
+
+    <div class="safety-matter">
+      <strong>Why you matter:</strong> Even when it feels dark, your presence brings something unique to this world that no one else can replace. There is hope, there is help, and your story isn't over yet. <span class="safety-heart-accent">&lt;3</span>
+    </div>
+
+    <div class="safety-grid">
+      <div class="safety-resource">
+        <strong class="safety-resource-title">📞 Call for Help</strong>
+        <div>US: <strong>988</strong> (Suicide &amp; Crisis Lifeline)</div>
+        <a href="https://www.psychologytoday.com/us/basics/suicide/suicide-prevention-hotlines-resources-worldwide" target="_blank">Find numbers worldwide &rarr;</a>
+      </div>
+
+      <div class="safety-resource">
+        <strong class="safety-resource-title">💬 Text Support</strong>
+        <div>Text <strong>HOME</strong> to <strong>741741</strong></div>
+        <div>(Free, 24/7 Crisis Text Line)</div>
+      </div>
+
+      <div class="safety-resource">
+        <strong class="safety-resource-title">🏳️‍🌈 LGBTQ+ Support</strong>
+        <div><a href="https://www.thetrevorproject.org/">The Trevor Project</a></div>
+        <div>Call: <strong>1-866-488-7386</strong></div>
+        <div>Text: <strong>START</strong> to <strong>678-678</strong></div>
+      </div>
+    </div>
+
+    <div class="safety-footer">
+      <p class="safety-footer-note">
+        Remember, u matter, and you are really important btw! <span class="safety-heart-accent">❤️</span>
+      </p>
+      <p class="safety-report">
+        Flagged by mistake? <a href="https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fsearch-filter.yml">Report :3</a>
+      </p>
+    </div>
+  </div>
+</div>
 <% } else { %>
 <% } %>
 <%
@@ -2033,94 +2007,60 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
 %>
 
 <% if (isDebug) { %>
-    <div class="debug-container" style="background:#222; color:#0f0; padding:20px; font-family:monospace; border:1px solid #0f0;">
-        <h3>[DEBUG] Source Database (<%= Object.keys(sourceData).length %> entries)</h3>
-        <ul>
-        <% Object.keys(sourceData).forEach(key => { %>
-            <li><strong><%= key %></strong>: <%= sourceData[key].type %></li>
-        <% }); %>
-        </ul>
-    </div>
+<div class="context-card-wrap">
+  <div class="debug-container" style="background:#181818; color:#0f0; padding:20px 24px; font-family:monospace; border:1px solid rgba(0,255,0,0.45); border-radius:16px; text-align:left;">
+    <h3 style="margin-top:0; color:#0f0;">[DEBUG] Source Database (<%= Object.keys(sourceData).length %> entries)</h3>
+    <ul style="margin:0; padding-left:20px;">
+      <% Object.keys(sourceData).forEach(key => { %>
+        <li style="color:#0f0;"><strong style="color:#0f0;"><%= key %></strong>: <%= sourceData[key].type %></li>
+      <% }); %>
+    </ul>
+  </div>
+</div>
 <% } else if (match) { %>
-    
-    <div class="context-container" style="
-        background-color: #1a1a1a; 
-        border: 2px solid #ffd700; 
-        border-radius: 15px; 
-        padding: 25px; 
-        margin: 20px auto; 
-        max-width: 800px;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-        font-family: sans-serif;
-        color: #e0e0e0;
-        text-align: left;
-    ">
-        
-        <div style="display: flex; align-items: flex-start; gap: 20px;">
-            <div style="flex-shrink: 0;">
-                <span style="font-size: 4em; line-height: 1;">⚠️</span>
-            </div>
-            
-            <div style="flex: 1;">
-                <h2 style="
-                    font-family: 'PokeTube Flex', sans-serif; 
-                    font-size: 1.8em; 
-                    margin-top: 0; 
-                    margin-bottom: 10px; 
-                    color: #ffd700;
-                    font-weight: 1000;
-                    font-stretch: ultra-expanded;
-                    text-transform: uppercase;
-                ">
-                    Editorial Context Warning
-                </h2>
-                
-                <p style="font-size: 1.1em; line-height: 1.5; margin-bottom: 15px; color: #fff;">
-                    You are searching for content from <strong><%= match.name %></strong>.
-                </p>
-
-                <div style="
-                    background: #2d2d2d; 
-                    border-left: 4px solid #ffd700; 
-                    padding: 15px; 
-                    margin-bottom: 20px;
-                    border-radius: 4px;
-                ">
-                    <strong style="display:block; color: #ffd700; margin-bottom: 5px;">
-                        Category: <%= match.type %>
-                    </strong>
-                    <span style="color: #ccc;">
-                        <%= match.reason %>
-                    </span>
-                </div>
-                
-                <p style="font-size: 1em; color: #ffeb3b; margin-bottom: 20px; font-weight: bold;">
-                    Please think critically before accepting this content as fact. Independent analysis has shown this source often contains conspiracy theories, propaganda, or significant bias.
-                </p>
-
-                <div style="margin-bottom: 20px;">
-                    <strong style="color: #fff;">See the proof (Bias Report):</strong><br>
-                    <a href="<%= match.citation_url %>" target="_blank" style="color: #64b5f6; text-decoration: none; border-bottom: 1px dashed #64b5f6;">
-                        View Media Bias/Fact Check Data &rarr;
-                    </a>
-                </div>
-
-                <div style="background: rgba(255, 215, 0, 0.1); padding: 15px; border-radius: 10px;">
-                    <strong style="color: #ffd700;">How to find reliable alternatives:</strong>
-                    <ul style="margin: 5px 0 0 20px; padding: 0; color: #ccc; font-size: 0.95em; line-height: 1.6;">
-                        <li><strong>Cross-Check:</strong> Search the same headline on Reuters, AP News, or BBC. If they aren't covering it, be skeptical.</li>
-                        <li><strong>Check the Date:</strong> Old footage is often recycled to look like new "breaking news."</li>
-                        <li><strong>Reverse Image Search:</strong> Take a screenshot of shocking images to see where they really came from.</li>
-                    </ul>
-                </div>
-                
-                <p style="font-size: 0.8em; color: #666; margin-top: 15px;">
-                    Flagged by mistake? <a href="https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fsearch-filter.yml" style="color: #888;">Report :3</a>
-                </p>
-            </div>
+<div class="context-card-wrap">
+  <div class="context-container">
+    <div class="context-header">
+      <div class="context-header-main">
+        <div class="context-icon-badge" aria-hidden="true">⚠️</div>
+        <div class="context-heading-group">
+          <h2 class="context-title">Editorial Context Warning</h2>
+          <p class="context-subtitle">You are searching for content from <strong><%= match.name %></strong>.</p>
         </div>
+      </div>
+      <span class="context-category-pill"><%= match.type %></span>
     </div>
 
+    <div class="context-grid">
+      <div class="context-detail-box">
+        <span class="context-box-label">Category: <%= match.type %></span>
+        <p class="context-reason"><%= match.reason %></p>
+        <p class="context-advisory">
+          Please think critically before accepting this content as fact. Independent analysis has shown this source often contains conspiracy theories, propaganda, or significant bias.
+        </p>
+        <div class="context-proof-wrap">
+          <span class="context-proof-label">See the proof (Bias Report)</span>
+          <a href="<%= match.citation_url %>" target="_blank" class="context-proof-link">
+            View Media Bias/Fact Check Data &rarr;
+          </a>
+        </div>
+      </div>
+
+      <div class="context-tips-box">
+        <span class="context-box-label">How to find reliable alternatives</span>
+        <ul class="context-tips-list">
+          <li><strong>Cross-Check:</strong> Search the same headline on Reuters, AP News, or BBC. If they aren't covering it, be skeptical.</li>
+          <li><strong>Check the Date:</strong> Old footage is often recycled to look like new "breaking news."</li>
+          <li><strong>Reverse Image Search:</strong> Take a screenshot of shocking images to see where they really came from.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="context-footer">
+      <span>Flagged by mistake? <a href="https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fsearch-filter.yml">Report :3</a></span>
+    </div>
+  </div>
+</div>
 <% } else { %>
 <% } %>
 <style>
@@ -2174,6 +2114,402 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
         border: 1px solid #ddd;
         border-radius: 5px;
         padding: 15px;
+    }
+
+    .safety-card-wrap,
+    .context-card-wrap {
+        width: 100%;
+        max-width: 1096px; /* Maximum width constraint */
+        margin: 4px auto 18px auto;
+        padding: 0 24px;
+        box-sizing: border-box;
+    }
+
+    .safety-container {
+        background: #181818;
+        border: 1px solid rgba(255, 138, 174, 0.35);
+        border-radius: 16px;
+        padding: 22px 24px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+        font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+        color: #e0e0e0;
+        text-align: left;
+        box-sizing: border-box;
+    }
+
+    .safety-header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding-bottom: 14px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .safety-icon-badge {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: rgba(255, 138, 174, 0.14);
+        border: 1px solid rgba(255, 138, 174, 0.28);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 22px;
+        line-height: 1;
+        flex-shrink: 0;
+    }
+
+    .safety-heading-group {
+        min-width: 0;
+    }
+
+    .safety-title {
+        margin: 0 0 3px 0;
+        font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
+        font-size: 20px;
+        font-weight: 800;
+        font-stretch: ultra-expanded;
+        color: #f1f1f1;
+        line-height: 1.25;
+    }
+
+    .safety-subtitle {
+        margin: 0;
+        font-size: 13px;
+        color: #aaaaaa;
+    }
+
+    .safety-lead {
+        margin: 0 0 14px 0;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #cccccc;
+    }
+
+    .safety-matter {
+        background: rgba(255, 182, 213, 0.08);
+        border-left: 3px solid #ffb6d5;
+        border-radius: 0 12px 12px 0;
+        padding: 12px 16px;
+        margin: 0 0 18px 0;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: #f1f1f1;
+    }
+
+    .safety-matter strong {
+        color: #ffc1dc;
+    }
+
+    .safety-heart-accent {
+        color: #ff8fa3 !important;
+    }
+
+    .safety-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .safety-resource {
+        background: #212121;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 14px 16px;
+        font-size: 13px;
+        line-height: 1.55;
+        color: #cccccc;
+    }
+
+    .safety-resource div {
+        color: #cccccc;
+    }
+
+    .safety-resource strong {
+        color: #f1f1f1;
+    }
+
+    .safety-resource .safety-resource-title {
+        display: block;
+        margin-bottom: 6px;
+        font-size: 13px;
+        font-weight: 700;
+        color: #ffc1dc;
+    }
+
+    .safety-resource a {
+        color: #7cc4ff;
+        text-decoration: none;
+    }
+
+    .safety-resource a:hover {
+        text-decoration: underline;
+    }
+
+    .safety-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .safety-footer-note {
+        margin: 0;
+        font-size: 13px;
+        color: #aaaaaa;
+    }
+
+    .safety-report {
+        margin: 0;
+        font-size: 12px;
+        color: #777777;
+    }
+
+    .safety-report a {
+        color: #aaaaaa;
+        text-decoration: none;
+    }
+
+    .safety-report a:hover {
+        color: #f1f1f1;
+        text-decoration: underline;
+    }
+
+    .context-container {
+        background: #181818;
+        border: 1px solid rgba(255, 213, 79, 0.35);
+        border-radius: 16px;
+        padding: 22px 24px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+        font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+        color: #e0e0e0;
+        text-align: left;
+        box-sizing: border-box;
+    }
+
+    .context-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-bottom: 14px;
+        margin-bottom: 16px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .context-header-main {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .context-icon-badge {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: rgba(255, 213, 79, 0.14);
+        border: 1px solid rgba(255, 213, 79, 0.3);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 21px;
+        line-height: 1;
+        flex-shrink: 0;
+    }
+
+    .context-heading-group {
+        min-width: 0;
+    }
+
+    .context-title {
+        margin: 0 0 3px 0;
+        font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
+        font-size: 16px;
+        font-weight: 800;
+        font-stretch: ultra-expanded;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        color: #ffd54f;
+        line-height: 1.25;
+    }
+
+    .context-subtitle {
+        margin: 0;
+        font-size: 13.5px;
+        color: #cccccc;
+    }
+
+    .context-subtitle strong {
+        color: #f1f1f1;
+    }
+
+    .context-category-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: rgba(255, 213, 79, 0.12);
+        border: 1px solid rgba(255, 213, 79, 0.3);
+        color: #ffd54f;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .context-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .context-detail-box {
+        background: #212121;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-left: 3px solid #ffd54f;
+        border-radius: 12px;
+        padding: 15px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .context-tips-box {
+        background: #212121;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 15px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .context-box-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #ffd54f;
+    }
+
+    .context-reason {
+        margin: 0;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: #dddddd;
+    }
+
+    .context-advisory {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #ffe082;
+        font-weight: 500;
+    }
+
+    .context-proof-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: auto;
+        padding-top: 4px;
+    }
+
+    .context-proof-label {
+        font-size: 12px;
+        color: #aaaaaa;
+        font-weight: 600;
+    }
+
+    .context-proof-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        color: #f1f1f1;
+        font-size: 12.5px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background-color 0.15s ease;
+    }
+
+    .context-proof-link:hover {
+        background: rgba(255, 255, 255, 0.16);
+    }
+
+    .context-tips-list {
+        margin: 0;
+        padding: 0 0 0 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .context-tips-list li {
+        font-size: 13px;
+        line-height: 1.5;
+        color: #cccccc;
+    }
+
+    .context-tips-list li strong {
+        color: #f1f1f1;
+    }
+
+    .context-footer {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        display: flex;
+        justify-content: flex-end;
+        font-size: 12px;
+        color: #777777;
+    }
+
+    .context-footer span {
+        color: #777777;
+    }
+
+    .context-footer a {
+        color: #aaaaaa;
+        text-decoration: none;
+    }
+
+    .context-footer a:hover {
+        color: #f1f1f1;
+        text-decoration: underline;
+    }
+
+    @media (max-width: 820px) {
+        .safety-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .context-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 680px) {
+        .safety-card-wrap,
+        .context-card-wrap {
+            padding: 0 12px;
+        }
+
+        .safety-container,
+        .context-container {
+            padding: 18px 16px;
+        }
     }
 </style>
 
@@ -2654,6 +2990,65 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
   text-decoration: underline;
 }
 
+.no-results-wrap {
+  width: 100%;
+  max-width: 1096px;
+  margin: 24px auto 36px auto;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+.no-results-card {
+  background: #181818;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 36px 24px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.no-results-img {
+  height: 120px;
+  width: auto;
+  display: block;
+  margin: 0 auto 4px auto;
+}
+
+.no-results-title {
+  margin: 0;
+  font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  font-stretch: ultra-expanded;
+  color: #f1f1f1;
+  line-height: 1.25;
+}
+
+.no-results-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #aaaaaa;
+}
+
+.no-results-text a {
+  color: #ffc1dc;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.no-results-text a:hover {
+  color: #ffd8e8;
+  text-decoration: underline;
+}
+
 .results-pagination {
   width: 100%;
   max-width: 1096px;
@@ -2734,6 +3129,14 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     gap: 18px;
   }
 
+  .no-results-wrap {
+    padding: 0 12px;
+  }
+
+  .no-results-card {
+    padding: 28px 16px;
+  }
+
   .results-pagination {
     padding: 16px 12px 0 12px;
   }
@@ -2788,9 +3191,12 @@ const _hasNoResults = !_hasInvObjResults && !_hasInvArrResults;
       display: none;
     }
   </style>
-  <div style="margin-left:auto;margin-right:auto;padding: 1em;width: fit-content;background: #1a1a1a;border-radius: 1em;border: 1px solid #ccc;">
-    <img style="height: 10em; color: pink;margin-bottom: -17px;text-align:center;align-self: center;margin-left: 7em;" src="/static/Pepe_party_4_transparent.gif" alt="">
-    <p>no results found :&lt; u can try <a href="https://youtube.com/results?search_query=<%=q%>">YouTube</a> to find the video ur wanting!!! ^_^</p>
+  <div class="no-results-wrap">
+    <div class="no-results-card">
+      <img class="no-results-img" src="/static/Pepe_party_4_transparent.gif" alt="">
+      <h2 class="no-results-title">no results found :&lt;</h2>
+      <p class="no-results-text">u can try <a href="https://youtube.com/results?search_query=<%= encodeURIComponent(q || '') %>">YouTube</a> to find the video ur wanting!!! ^_^</p>
+    </div>
   </div>
 <% } %>
 <% 
