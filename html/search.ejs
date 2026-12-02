@@ -1777,45 +1777,86 @@ const isFlagged = analyzeContent(typeof q !== 'undefined' ? q : "");
 <div class="safety-card-wrap">
   <div class="safety-container">
     <div class="safety-header">
-      <div class="safety-icon-badge" aria-hidden="true">❤️</div>
-      <div class="safety-heading-group">
-        <h2 class="safety-title">You are not alone</h2>
-        <p class="safety-subtitle">Free, confidential support is available 24/7.</p>
+      <div class="safety-header-main">
+        <span class="safety-icon-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+          </svg>
+        </span>
+        <div class="safety-heading-group">
+          <h2 class="safety-title">You are not alone</h2>
+        </div>
       </div>
+      <p class="safety-subtitle">Free, confidential support is available 24/7</p>
     </div>
 
-    <p class="safety-lead">
-      If you're going through a difficult time, there are people who want to support you. You don't have to carry this heavy weight by yourself.
-    </p>
+    <div class="safety-body">
+      <p class="safety-lead">
+        If you're going through a difficult time, there are people who want to support you. You don't have to carry this heavy weight by yourself.
+      </p>
 
-    <div class="safety-matter">
-      <strong>Why you matter:</strong> Even when it feels dark, your presence brings something unique to this world that no one else can replace. There is hope, there is help, and your story isn't over yet. <span class="safety-heart-accent">&lt;3</span>
-    </div>
-
-    <div class="safety-grid">
-      <div class="safety-resource">
-        <strong class="safety-resource-title">📞 Call for Help</strong>
-        <div>US: <strong>988</strong> (Suicide &amp; Crisis Lifeline)</div>
-        <a href="https://www.psychologytoday.com/us/basics/suicide/suicide-prevention-hotlines-resources-worldwide" target="_blank">Find numbers worldwide &rarr;</a>
+      <div class="safety-matter">
+        <strong>Why you matter:</strong> Even when it feels dark, your presence brings something unique to this world that no one else can replace. There is hope, there is help, and your story isn't over yet. <span class="safety-heart-accent">&lt;3</span>
       </div>
 
-      <div class="safety-resource">
-        <strong class="safety-resource-title">💬 Text Support</strong>
-        <div>Text <strong>HOME</strong> to <strong>741741</strong></div>
-        <div>(Free, 24/7 Crisis Text Line)</div>
-      </div>
+      <div class="safety-grid">
+        <div class="safety-resource">
+          <strong class="safety-resource-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+            </svg>
+            <span>Call for Help</span>
+          </strong>
+          <div>US: <strong>988</strong> (Suicide &amp; Crisis Lifeline)</div>
+          <a href="https://www.psychologytoday.com/us/basics/suicide/suicide-prevention-hotlines-resources-worldwide" target="_blank">
+            <span>Find numbers worldwide</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <line x1="10" y1="14" x2="21" y2="3"></line>
+            </svg>
+          </a>
+        </div>
 
-      <div class="safety-resource">
-        <strong class="safety-resource-title">🏳️‍🌈 LGBTQ+ Support</strong>
-        <div><a href="https://www.thetrevorproject.org/">The Trevor Project</a></div>
-        <div>Call: <strong>1-866-488-7386</strong></div>
-        <div>Text: <strong>START</strong> to <strong>678-678</strong></div>
+        <div class="safety-resource">
+          <strong class="safety-resource-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>Text Support</span>
+          </strong>
+          <div>Text <strong>HOME</strong> to <strong>741741</strong></div>
+          <div>Free, 24/7 Crisis Text Line</div>
+        </div>
+
+        <div class="safety-resource">
+          <strong class="safety-resource-title">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>LGBTQ+ Support</span>
+          </strong>
+          <div>
+            <a href="https://www.thetrevorproject.org/" target="_blank">
+              <span>The Trevor Project</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+            </a>
+          </div>
+          <div>Call <strong>1-866-488-7386</strong> &bull; Text <strong>START</strong> to <strong>678-678</strong></div>
+        </div>
       </div>
     </div>
 
     <div class="safety-footer">
       <p class="safety-footer-note">
-        Remember, u matter, and you are really important btw! <span class="safety-heart-accent">❤️</span>
+        Remember, u matter, and you are really important btw!
       </p>
       <p class="safety-report">
         Flagged by mistake? <a href="https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fsearch-filter.yml">Report :3</a>
@@ -2008,7 +2049,7 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
 
 <% if (isDebug) { %>
 <div class="context-card-wrap">
-  <div class="debug-container" style="background:#181818; color:#0f0; padding:20px 24px; font-family:monospace; border:1px solid rgba(0,255,0,0.45); border-radius:16px; text-align:left;">
+  <div class="debug-container" style="background:#1f1f1f; color:#0f0; padding:16px 20px; font-family:monospace; border:1px solid rgba(255,255,255,0.12); border-radius:12px; text-align:left;">
     <h3 style="margin-top:0; color:#0f0;">[DEBUG] Source Database (<%= Object.keys(sourceData).length %> entries)</h3>
     <ul style="margin:0; padding-left:20px;">
       <% Object.keys(sourceData).forEach(key => { %>
@@ -2022,10 +2063,15 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
   <div class="context-container">
     <div class="context-header">
       <div class="context-header-main">
-        <div class="context-icon-badge" aria-hidden="true">⚠️</div>
+        <span class="context-icon-badge" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+        </span>
         <div class="context-heading-group">
           <h2 class="context-title">Editorial Context Warning</h2>
-          <p class="context-subtitle">You are searching for content from <strong><%= match.name %></strong>.</p>
         </div>
       </div>
       <span class="context-category-pill"><%= match.type %></span>
@@ -2033,17 +2079,11 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
 
     <div class="context-grid">
       <div class="context-detail-box">
-        <span class="context-box-label">Category: <%= match.type %></span>
+        <p class="context-subtitle">You are searching for content from <strong><%= match.name %></strong>.</p>
         <p class="context-reason"><%= match.reason %></p>
         <p class="context-advisory">
           Please think critically before accepting this content as fact. Independent analysis has shown this source often contains conspiracy theories, propaganda, or significant bias.
         </p>
-        <div class="context-proof-wrap">
-          <span class="context-proof-label">See the proof (Bias Report)</span>
-          <a href="<%= match.citation_url %>" target="_blank" class="context-proof-link">
-            View Media Bias/Fact Check Data &rarr;
-          </a>
-        </div>
       </div>
 
       <div class="context-tips-box">
@@ -2057,6 +2097,16 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     </div>
 
     <div class="context-footer">
+      <div class="context-proof-wrap">
+        <a href="<%= match.citation_url %>" target="_blank" class="context-proof-link">
+          <span>View Media Bias/Fact Check Data</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <line x1="10" y1="14" x2="21" y2="3"></line>
+          </svg>
+        </a>
+      </div>
       <span>Flagged by mistake? <a href="https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fsearch-filter.yml">Report :3</a></span>
     </div>
   </div>
@@ -2126,38 +2176,56 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     }
 
     .safety-container {
-        background: #181818;
-        border: 1px solid rgba(255, 138, 174, 0.35);
-        border-radius: 16px;
-        padding: 22px 24px;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
-        font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
-        color: #e0e0e0;
+        background: #1f1f1f;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        padding: 0;
+        box-shadow: none;
+        overflow: hidden;
+        font-family: Roboto, "PokeTube Flex", Inter, Arial, sans-serif;
+        color: #f1f1f1;
         text-align: left;
         box-sizing: border-box;
     }
 
     .safety-header {
+        background: rgba(255, 255, 255, 0.04);
         display: flex;
         align-items: center;
-        gap: 14px;
-        padding-bottom: 14px;
-        margin-bottom: 16px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 14px 20px;
+        margin-bottom: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .safety-header-main {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
     }
 
     .safety-icon-badge {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        background: rgba(255, 138, 174, 0.14);
-        border: 1px solid rgba(255, 138, 174, 0.28);
+        width: auto;
+        height: auto;
+        border-radius: 0;
+        background: transparent;
+        border: none;
+        padding: 0;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 22px;
+        color: #f1f1f1;
         line-height: 1;
         flex-shrink: 0;
+    }
+
+    .safety-icon-badge svg {
+        display: block;
+        color: #f1f1f1;
+        stroke: currentColor;
     }
 
     .safety-heading-group {
@@ -2165,85 +2233,135 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     }
 
     .safety-title {
-        margin: 0 0 3px 0;
+        margin: 0;
         font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
-        font-size: 20px;
-        font-weight: 800;
+        font-size: 16px;
+        font-weight: 700;
         font-stretch: ultra-expanded;
         color: #f1f1f1;
-        line-height: 1.25;
+        line-height: 1.3;
     }
 
     .safety-subtitle {
         margin: 0;
-        font-size: 13px;
+        font-size: 12.5px;
         color: #aaaaaa;
+        font-weight: 400;
+    }
+
+    .safety-body {
+        padding: 16px 20px;
     }
 
     .safety-lead {
-        margin: 0 0 14px 0;
+        margin: 0 0 8px 0;
         font-size: 14px;
-        line-height: 1.55;
-        color: #cccccc;
-    }
-
-    .safety-matter {
-        background: rgba(255, 182, 213, 0.08);
-        border-left: 3px solid #ffb6d5;
-        border-radius: 0 12px 12px 0;
-        padding: 12px 16px;
-        margin: 0 0 18px 0;
-        font-size: 13.5px;
-        line-height: 1.55;
+        line-height: 1.5;
         color: #f1f1f1;
     }
 
+    .safety-matter {
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 0;
+        margin: 0 0 16px 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: #aaaaaa;
+    }
+
     .safety-matter strong {
-        color: #ffc1dc;
+        color: #f1f1f1;
+        font-weight: 600;
     }
 
     .safety-heart-accent {
-        color: #ff8fa3 !important;
+        color: #aaaaaa !important;
     }
 
     .safety-grid {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 12px;
+        gap: 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        padding-top: 14px;
     }
 
     .safety-resource {
-        background: #212121;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 14px 16px;
+        background: transparent;
+        border: none;
+        border-right: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 0;
+        padding: 0 16px;
         font-size: 13px;
         line-height: 1.55;
-        color: #cccccc;
+        color: #aaaaaa;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .safety-resource:first-child {
+        padding-left: 0;
+    }
+
+    .safety-resource:last-child {
+        border-right: none;
+        padding-right: 0;
     }
 
     .safety-resource div {
-        color: #cccccc;
+        color: #aaaaaa;
     }
 
     .safety-resource strong {
         color: #f1f1f1;
+        font-weight: 600;
     }
 
     .safety-resource .safety-resource-title {
-        display: block;
-        margin-bottom: 6px;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-bottom: 2px;
         font-size: 13px;
-        font-weight: 700;
-        color: #ffc1dc;
+        font-weight: 600;
+        color: #f1f1f1;
+    }
+
+    .safety-resource .safety-resource-title span {
+        color: #f1f1f1;
+    }
+
+    .safety-resource .safety-resource-title svg {
+        color: #aaaaaa;
+        stroke: currentColor;
+        flex-shrink: 0;
     }
 
     .safety-resource a {
-        color: #7cc4ff;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        width: fit-content;
+        color: #3ea6ff;
+        font-weight: 500;
         text-decoration: none;
     }
 
-    .safety-resource a:hover {
+    .safety-resource a span {
+        color: #3ea6ff;
+    }
+
+    .safety-resource a svg {
+        color: #3ea6ff;
+        stroke: currentColor;
+        flex-shrink: 0;
+    }
+
+    .safety-resource a:hover,
+    .safety-resource a:hover span {
         text-decoration: underline;
     }
 
@@ -2253,21 +2371,21 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 8px;
-        margin-top: 16px;
-        padding-top: 12px;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        margin-top: 0;
+        padding: 12px 20px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
     }
 
     .safety-footer-note {
         margin: 0;
-        font-size: 13px;
+        font-size: 12.5px;
         color: #aaaaaa;
     }
 
     .safety-report {
         margin: 0;
         font-size: 12px;
-        color: #777777;
+        color: #aaaaaa;
     }
 
     .safety-report a {
@@ -2281,47 +2399,56 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     }
 
     .context-container {
-        background: #181818;
-        border: 1px solid rgba(255, 213, 79, 0.35);
-        border-radius: 16px;
-        padding: 22px 24px;
-        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
-        font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
-        color: #e0e0e0;
+        background: #1f1f1f;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        padding: 0;
+        box-shadow: none;
+        overflow: hidden;
+        font-family: Roboto, "PokeTube Flex", Inter, Arial, sans-serif;
+        color: #f1f1f1;
         text-align: left;
         box-sizing: border-box;
     }
 
     .context-header {
+        background: rgba(255, 255, 255, 0.04);
         display: flex;
         align-items: center;
         justify-content: space-between;
         flex-wrap: wrap;
-        gap: 12px;
-        padding-bottom: 14px;
-        margin-bottom: 16px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        gap: 10px;
+        padding: 14px 20px;
+        margin-bottom: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     }
 
     .context-header-main {
         display: flex;
         align-items: center;
-        gap: 14px;
+        gap: 10px;
         min-width: 0;
     }
 
     .context-icon-badge {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        background: rgba(255, 213, 79, 0.14);
-        border: 1px solid rgba(255, 213, 79, 0.3);
+        width: auto;
+        height: auto;
+        border-radius: 0;
+        background: transparent;
+        border: none;
+        padding: 0;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 21px;
+        color: #f1f1f1;
         line-height: 1;
         flex-shrink: 0;
+    }
+
+    .context-icon-badge svg {
+        display: block;
+        color: #f1f1f1;
+        stroke: currentColor;
     }
 
     .context-heading-group {
@@ -2329,103 +2456,105 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     }
 
     .context-title {
-        margin: 0 0 3px 0;
+        margin: 0;
         font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
         font-size: 16px;
-        font-weight: 800;
+        font-weight: 700;
         font-stretch: ultra-expanded;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-        color: #ffd54f;
-        line-height: 1.25;
+        text-transform: none;
+        letter-spacing: 0;
+        color: #f1f1f1;
+        line-height: 1.3;
     }
 
     .context-subtitle {
         margin: 0;
-        font-size: 13.5px;
-        color: #cccccc;
-    }
-
-    .context-subtitle strong {
+        font-size: 14px;
+        line-height: 1.45;
         color: #f1f1f1;
     }
 
-    .context-category-pill {
-        display: inline-flex;
-        align-items: center;
-        padding: 5px 12px;
-        border-radius: 999px;
-        background: rgba(255, 213, 79, 0.12);
-        border: 1px solid rgba(255, 213, 79, 0.3);
-        color: #ffd54f;
-        font-size: 12px;
+    .context-subtitle strong {
+        color: #ffffff;
         font-weight: 600;
+    }
+
+    .context-category-pill {
+        display: inline-block;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+        border: none;
+        color: #aaaaaa;
+        font-size: 12.5px;
+        font-weight: 500;
         white-space: nowrap;
     }
 
     .context-grid {
         display: grid;
         grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-        gap: 14px;
+        gap: 0;
+        padding: 16px 20px;
     }
 
     .context-detail-box {
-        background: #212121;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-left: 3px solid #ffd54f;
-        border-radius: 12px;
-        padding: 15px 16px;
+        background: transparent;
+        border: none;
+        border-radius: 0;
+        padding: 0 20px 0 0;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
     }
 
     .context-tips-box {
-        background: #212121;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 15px 16px;
+        background: transparent;
+        border: none;
+        border-left: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 0;
+        padding: 0 0 0 20px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
     }
 
     .context-box-label {
         display: block;
-        font-size: 12px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-        color: #ffd54f;
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: none;
+        letter-spacing: 0;
+        color: #f1f1f1;
     }
 
     .context-reason {
         margin: 0;
         font-size: 13.5px;
         line-height: 1.5;
-        color: #dddddd;
+        color: #cccccc;
     }
 
     .context-advisory {
         margin: 0;
         font-size: 13px;
         line-height: 1.5;
-        color: #ffe082;
-        font-weight: 500;
+        color: #aaaaaa;
+        font-weight: 400;
     }
 
     .context-proof-wrap {
-        display: flex;
-        flex-direction: column;
+        display: inline-flex;
+        align-items: center;
         gap: 6px;
-        margin-top: auto;
-        padding-top: 4px;
+        margin-top: 0;
+        padding-top: 0;
     }
 
     .context-proof-label {
         font-size: 12px;
         color: #aaaaaa;
-        font-weight: 600;
+        font-weight: 500;
     }
 
     .context-proof-link {
@@ -2433,59 +2562,74 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
         align-items: center;
         gap: 6px;
         width: fit-content;
-        padding: 7px 14px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        color: #f1f1f1;
-        font-size: 12.5px;
-        font-weight: 600;
+        padding: 0;
+        border-radius: 0;
+        background: transparent;
+        border: none;
+        color: #3ea6ff;
+        font-size: 13.5px;
+        font-weight: 500;
         text-decoration: none;
-        transition: background-color 0.15s ease;
     }
 
-    .context-proof-link:hover {
-        background: rgba(255, 255, 255, 0.16);
+    .context-proof-link span {
+        color: #3ea6ff;
+    }
+
+    .context-proof-link svg {
+        color: #3ea6ff;
+        stroke: currentColor;
+        flex-shrink: 0;
+    }
+
+    .context-proof-link:hover,
+    .context-proof-link:hover span {
+        background: transparent;
+        text-decoration: underline;
     }
 
     .context-tips-list {
         margin: 0;
-        padding: 0 0 0 18px;
+        padding: 0 0 0 16px;
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 6px;
     }
 
     .context-tips-list li {
         font-size: 13px;
         line-height: 1.5;
-        color: #cccccc;
+        color: #aaaaaa;
     }
 
     .context-tips-list li strong {
         color: #f1f1f1;
+        font-weight: 600;
     }
 
     .context-footer {
-        margin-top: 14px;
-        padding-top: 12px;
-        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        margin-top: 0;
+        padding: 12px 20px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
         display: flex;
-        justify-content: flex-end;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
         font-size: 12px;
-        color: #777777;
+        color: #aaaaaa;
     }
 
-    .context-footer span {
-        color: #777777;
+    .context-footer > span {
+        color: #aaaaaa;
     }
 
-    .context-footer a {
+    .context-footer > span a {
         color: #aaaaaa;
         text-decoration: none;
     }
 
-    .context-footer a:hover {
+    .context-footer > span a:hover {
         color: #f1f1f1;
         text-decoration: underline;
     }
@@ -2493,10 +2637,32 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     @media (max-width: 820px) {
         .safety-grid {
             grid-template-columns: 1fr;
+            padding-top: 6px;
+        }
+
+        .safety-resource {
+            border-right: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 12px 0;
+        }
+
+        .safety-resource:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
         }
 
         .context-grid {
             grid-template-columns: 1fr;
+        }
+
+        .context-detail-box {
+            padding: 0 0 14px 0;
+        }
+
+        .context-tips-box {
+            border-left: none;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 14px 0 0 0;
         }
     }
 
@@ -2506,9 +2672,14 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
             padding: 0 12px;
         }
 
-        .safety-container,
-        .context-container {
-            padding: 18px 16px;
+        .safety-header,
+        .safety-body,
+        .safety-footer,
+        .context-header,
+        .context-grid,
+        .context-footer {
+            padding-left: 16px;
+            padding-right: 16px;
         }
     }
 </style>
@@ -2993,24 +3164,24 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
 .no-results-wrap {
   width: 100%;
   max-width: 1096px;
-  margin: 24px auto 36px auto;
+  margin: 24px auto 40px auto;
   padding: 0 24px;
   box-sizing: border-box;
 }
 
 .no-results-card {
-  background: #181818;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 36px 24px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 44px 24px;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 12px;
-  font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+  gap: 10px;
+  font-family: Roboto, "PokeTube Flex", Inter, Arial, sans-serif;
   box-sizing: border-box;
 }
 
@@ -3018,7 +3189,7 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
   height: 120px;
   width: auto;
   display: block;
-  margin: 0 auto 4px auto;
+  margin: 0 auto 6px auto;
 }
 
 .no-results-title {
@@ -3039,13 +3210,13 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
 }
 
 .no-results-text a {
-  color: #ffc1dc;
-  font-weight: 600;
+  color: #3ea6ff;
+  font-weight: 500;
   text-decoration: none;
 }
 
 .no-results-text a:hover {
-  color: #ffd8e8;
+  color: #65b8ff;
   text-decoration: underline;
 }
 
@@ -3134,7 +3305,7 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
   }
 
   .no-results-card {
-    padding: 28px 16px;
+    padding: 32px 16px;
   }
 
   .results-pagination {
