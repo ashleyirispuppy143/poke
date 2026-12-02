@@ -18,14 +18,15 @@
     along with this program. If not, see https://www.gnu.org/licenses/.
 -->
 <!DOCTYPE html>
+<html lang="en">
 <head>
 <title>Searching <%=q%> | Poke</title>
 <link rel="manifest" href="/manifest.json">
-<link href="/css/poke-icon-logo.svg?v=46" rel=icon>
-<link href="/css/app-cdn.min.css?v=2" rel=stylesheet>
-<link href="/css/app.main.css?v=44600" rel=stylesheet>
-<link href="/css/search.main.css?v=547" rel=stylesheet>
-<link href="/css/watch.main.css" rel=stylesheet>
+<link href="/css/poke-icon-logo.svg?v=46" rel="icon">
+<link href="/css/app-cdn.min.css?v=2" rel="stylesheet">
+<link href="/css/app.main.css?v=44600" rel="stylesheet">
+<link href="/css/search.main.css?v=547" rel="stylesheet">
+<link href="/css/watch.main.css" rel="stylesheet">
 <meta name="darkreader-lock"> <!-- tells dark reader that the site has a dark theme and to turn itself off -->
 
 <!-- Open Graph -->
@@ -35,7 +36,7 @@
 <% } else { %>
   <meta content="Ur Searching <%=q%> on Poke!" property="og:description">
 <% } %>
-  <meta property="og:image" content="/static/poke-embed.webp">
+<meta property="og:image" content="/static/poke-embed.webp">
 <meta property="og:type" content="website">
 
 <!-- Twitter -->
@@ -45,7 +46,7 @@
 <% } else { %>
   <meta content="Ur Searching <%=q%> on Poke!" name="twitter:description">
 <% } %>
-  <meta property="og:image" content="/static/poke-embed.webp">
+<meta property="og:image" content="/static/poke-embed.webp">
 <meta content="summary_large_image" name="twitter:card">
 
 <!-- Facebook -->
@@ -55,7 +56,7 @@
 <% } else { %>
   <meta property="facebook:description" content="Ur Searching <%=q%> on Poke!">
 <% } %>
-  <meta property="og:image" content="/static/poke-embed.webp">
+<meta property="og:image" content="/static/poke-embed.webp">
 <meta content="#1a1a1a" name="theme-color">
 
 <style>
@@ -75,9 +76,6 @@ summary:hover{
       nav {
         background:#111111
     }
-  
-  
- 
 </style>    
 
 <style>
@@ -148,8 +146,8 @@ summary:hover{
   }
 }
 </style>
-  <link href=https://p.poketube.fun/https://site-assets.fontawesome.com/releases/v6.1.1/css/all.css rel=stylesheet>
-  <link href="https://p.poketube.fun/https://cdn.jsdelivr.net/npm/ionicons@4.5.0-0/dist/css/ionicons.min.css" rel=stylesheet>
+  <link href="https://p.poketube.fun/https://site-assets.fontawesome.com/releases/v6.1.1/css/all.css" rel="stylesheet">
+  <link href="https://p.poketube.fun/https://cdn.jsdelivr.net/npm/ionicons@4.5.0-0/dist/css/ionicons.min.css" rel="stylesheet">
 
   <style>
     
@@ -681,243 +679,238 @@ border:solid;
                   font-family:"Inter " !important;
                 }
               </style>
-              
-                                                      		 	               <% } %>   
+              <% } %>   
 
 
   <body>
   
- 
-        <div class="app">
-   
-    <nav>
-             <div class=left>
-
-  <% if (q == "do the harlem shake") { %>  
-              <a class="shake" href="/143" style=font-family:Inter,sans-serif;color:#fff>  <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo.svg?v=8"></a>
-               <audio class="player" crossorigin="anonymous" autoplay loop controls src="https://woke-proxy.poketube.fun/companion/latest_version?id=8vJiSSAMNWw&itag=140&local=true?e=ca0ac04022e782540e1f2fe4d6c2994949f33184ccc07568b4b1d7c93dfebd28119cb7b9e8b5db12039ba553ed861736ca0ac04022e782540e1f2fe4d6c2994949f33184ccc07568b4b1d7c93dfebd28119cb7b9e8b5db12039ba553ed861736Piwikd74c7f459daf669799074a22bcf7d79bb66e03dbd9899a2089e0bee8ed383f0c3b928c4477a42208cbd69a77549e3451
-" style="display:none;"> 
-        <script>
+    <div class="app">
+      <nav>
+        <div class="left">
+          <% if (q == "do the harlem shake") { %>  
+            <a class="shake" href="/143" style="font-family:Inter,sans-serif;color:#fff">
+              <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo.svg?v=8" alt="Poke">
+            </a>
+            <audio class="player" crossorigin="anonymous" autoplay loop controls src="https://woke-proxy.poketube.fun/companion/latest_version?id=8vJiSSAMNWw&itag=140&local=true?e=ca0ac04022e782540e1f2fe4d6c2994949f33184ccc07568b4b1d7c93dfebd28119cb7b9e8b5db12039ba553ed861736ca0ac04022e782540e1f2fe4d6c2994949f33184ccc07568b4b1d7c93dfebd28119cb7b9e8b5db12039ba553ed861736Piwikd74c7f459daf669799074a22bcf7d79bb66e03dbd9899a2089e0bee8ed383f0c3b928c4477a42208cbd69a77549e3451" style="display:none;"></audio>
+            <script>
              // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0-or-later
                    setTimeout(function () {
                       const video = document.getElementsByClassName("video")
                       for(var counter = 0; counter < video.length; counter++){
-video[counter].classList.add("shake");
-}
+                        video[counter].classList.add("shake");
+                      }
                    }, 13700)
                // @license-end
-                                     </script>
-   <% } %> 
+            </script>
+          <% } %> 
 
-  <% if (q == "do a barrel roll") { %>  
-          <style>
-    @keyframes barrelRoll {
-      to {
-        transform: rotate(360deg);
-      }
-    }
+          <% if (q == "do a barrel roll") { %>  
+            <style>
+              @keyframes barrelRoll {
+                to {
+                  transform: rotate(360deg);
+                }
+              }
 
-    body {
-      animation: barrelRoll 2s alternate; 
-    }
-  </style>
-   
-   <% } %> 
-     
-     <% if (q != "do the harlem shake") { %>   <% if (q != "want you gone") { %>  <% if (q != "portal 2 ending") { %>   <% if (q != "credits") { %>  <% if (q != "glados") { %>  <% if (q != "something") { %>  
+              body {
+                animation: barrelRoll 2s alternate; 
+              }
+            </style>
+          <% } %> 
 
-              <a class="class" href="/143" style=font-family:Inter,sans-serif;color:#fff>  <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo.svg?v=8"></a>
-       
-       
-       
-     
-   <% } %> 
-        <% } %><% } %>     
-
-
-   <% } %> 
-   <% } %> 
-
-        <% if (q == "want you gone" || q == "portal 2 ending" ||  q == "credits" || q == "glados ") { %>  
-            
-              <a class="class" href="/credits" style=font-family:Inter,sans-serif;color:#fff>  <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo-orng.svg?v=5"></a>
-          
-   <% } %> 
-     
-     
-          <% if (q == "something") { %>  
-              <a class="class" href="/143?something=143" style=font-family:Inter,sans-serif;color:#fff>  <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo.svg?v=8"></a>
-
-                    <% } %> 
-
-        <% } %> 
-
-     
-     
-            </div>          
-
-  
-        <div class="middle">
-<div class="search">
-  
-        <form action=/search><input class=search-bar autocomplete="on"  value="<%=q%>" id=fname name=query  style="color:#fff;font-family:Inter,sans-serif;border-radius: 8px;background: linear-gradient(90deg, hsla(235, 21%, 21%, 1) 0%, hsla(194, 41%, 22%, 1) 50%, hsla(174, 48%, 20%, 1) 100%);" >
-          <button class="btn btn-success" type=submit><i class="fa-light fa-search"></i></button>
-             
-         </form>
-
-      </div>          </div>
-
-
-            <div class=right style="background: #333;
-  border-radius: 2em;
-  height: 49px;
-  margin-top: 5px;">
-              
-<button title="Play/Pause Ambient music" class="a" id="audioButton" onclick="toggleAudio()">
-  <i id="audioIcon" class="fas fa-pause"></i>
-</button>
-
-              <a href="/domains"><i  style="display: block;margin-left: auto;margin-right: auto;" class="fa-light fa-server"></i>  </a>
-              <a href="/privacy"><i class="fa-light fa-shield"></i></a>
-              <a href="/video/upload?from="><i class="fa-light fa-video"></i></a> 
-              <a href="https://codeberg.org/ashleyirispuppy/poketube/issues"><i class="fa-light fa-bug"></i></a>
-            </div>
-     
-      </nav>
-  
-  
-   </div>
-      
-
-    
-       </div>
-  <div class="channel-page"   style="background-color: var(--channel-contents-background);">   
- <div class="search-options">
-    <div id="filters">
-      <details id="filters-collapse">
-        <summary class="filters-toggle">
-          <span>Filters</span>
-          <svg class="filters-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="3" y1="8" x2="7.2" y2="8"></line>
-            <circle cx="10" cy="8" r="2.8"></circle>
-            <line x1="12.8" y1="8" x2="21" y2="8"></line>
-            <line x1="3" y1="16" x2="11.2" y2="16"></line>
-            <circle cx="14" cy="16" r="2.8"></circle>
-            <line x1="16.8" y1="16" x2="21" y2="16"></line>
-          </svg>
-        </summary>
-
-        <div id="filters-box">
-          <form action="/search" method="get" class="filters-form">
-            <input type="hidden" name="query" value="<%- q %>">
-            <input type="hidden" name="continuation" value="<%- continuation %>">
-
-            <div id="filters-flex">
-
-              <div class="filter-column">
-                <fieldset class="filter-fieldset">
-                  <legend class="filter-legend">
-                    <span class="filter-name">Upload date</span>
-                  </legend>
-                  <div class="filter-options">
-                    <% const selectedDate = (typeof date !== 'undefined' && date) ? date : "none"; %>
-                    <% ['none', 'hour', 'today', 'week', 'month', 'year'].forEach(option => { %>
-                      <div class="filter-option">
-                        <input type="radio" name="date" id="filter-date-<%= option %>" value="<%= option %>" <%= selectedDate === option ? 'checked' : '' %>>
-                        <label for="filter-date-<%= option %>">
-                          <%= option === 'none' ? 'Any date' : option === 'hour' ? 'Last hour' : option === 'today' ? 'Today' : option === 'week' ? 'This week' : option === 'month' ? 'This month' : 'This year' %>
-                        </label>
-                      </div>
-                    <% }) %>
-                  </div>
-                </fieldset>
-              </div>
-
-              <div class="filter-column">
-                <fieldset class="filter-fieldset">
-                  <legend class="filter-legend">
-                    <span class="filter-name">Duration</span>
-                  </legend>
-                  <div class="filter-options">
-                    <% const selectedDuration = (typeof duration !== 'undefined' && duration) ? duration : "none"; %>
-                    <% ['none', 'short', 'medium', 'long'].forEach(option => { %>
-                      <div class="filter-option">
-                        <input type="radio" name="duration" id="filter-duration-<%= option %>" value="<%= option %>" <%= selectedDuration === option ? 'checked' : '' %>>
-                        <label for="filter-duration-<%= option %>">
-                          <%= option === 'none' ? 'Any duration' : option === 'short' ? 'Under 4 minutes' : option === 'medium' ? '4 - 20 minutes' : 'Over 20 minutes' %>
-                        </label>
-                      </div>
-                    <% }) %>
-                  </div>
-                </fieldset>
-              </div>
-
-              <div class="filter-column">
-                <fieldset class="filter-fieldset">
-                  <legend class="filter-legend">
-                    <span class="filter-name">Type</span>
-                  </legend>
-                  <div class="filter-options">
-                    <% const selectedType = (typeof type !== 'undefined' && type) ? type : "all"; %>
-                    <% ['all', 'video', 'channel', 'playlist'].forEach(option => { %>
-                      <div class="filter-option">
-                        <input type="radio" name="type" id="filter-type-<%= option %>" value="<%= option %>" <%= selectedType === option ? 'checked' : '' %>>
-                        <label for="filter-type-<%= option %>">
-                          <%= option === 'all' ? 'All' : option === 'video' ? 'Video' : option === 'channel' ? 'Channel' : 'Playlist' %>
-                        </label>
-                      </div>
-                    <% }) %>
-                  </div>
-                </fieldset>
-              </div>
-
-              <div class="filter-column">
-                <fieldset class="filter-fieldset">
-                  <legend class="filter-legend">
-                    <span class="filter-name">Sort by</span>
-                  </legend>
-                  <div class="filter-options">
-                    <% const selectedSort = (typeof sort !== 'undefined' && sort) ? sort : "relevance"; %>
-                    <% ['relevance', 'rating', 'views'].forEach(option => { %>
-                      <div class="filter-option">
-                        <input type="radio" name="sort" id="filter-sort-<%= option %>" value="<%= option %>" <%= selectedSort === option ? 'checked' : '' %>>
-                        <label for="filter-sort-<%= option %>">
-                          <%= option === 'relevance' ? 'Relevance' : option === 'rating' ? 'Rating' : 'View count' %>
-                        </label>
-                      </div>
-                    <% }) %>
-                  </div>
-                </fieldset>
-              </div>
-
-            </div>
-
-            <div id="filters-apply">
-              <a href="/search?query=<%= encodeURIComponent(q || '') %>" class="filters-reset-btn">Reset</a>
-              <button type="submit" class="filters-submit-btn">Apply Filters</button>
-            </div>
-
-          </form>
+          <% if (q != "do the harlem shake") { %>
+            <% if (q != "want you gone" && q != "portal 2 ending" && q != "credits" && q != "glados" && q != "glados " && q != "something") { %>
+              <a class="class" href="/143" style="font-family:Inter,sans-serif;color:#fff">
+                <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo.svg?v=8" alt="Poke">
+              </a>
+            <% } %>
+            <% if (q == "want you gone" || q == "portal 2 ending" || q == "credits" || q == "glados" || q == "glados ") { %>
+              <a class="class" href="/credits" style="font-family:Inter,sans-serif;color:#fff">
+                <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo-orng.svg?v=5" alt="Poke">
+              </a>
+            <% } %>
+            <% if (q == "something") { %>
+              <a class="class" href="/143?something=143" style="font-family:Inter,sans-serif;color:#fff">
+                <img style="transform: scale(1.3);width:8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo.svg?v=8" alt="Poke">
+              </a>
+            <% } %>
+          <% } %>
         </div>
-      </details>
+
+        <div class="middle">
+          <div class="search">
+            <form action="/search">
+              <input class="search-bar" autocomplete="on" value="<%=q%>" id="fname" name="query" style="color:#fff;font-family:Inter,sans-serif;border-radius: 8px;background: linear-gradient(90deg, hsla(235, 21%, 21%, 1) 0%, hsla(194, 41%, 22%, 1) 50%, hsla(174, 48%, 20%, 1) 100%);">
+              <button class="btn btn-success" type="submit"><i class="fa-light fa-search"></i></button>
+            </form>
+          </div>
+        </div>
+
+        <div class="right" style="background: #333;border-radius: 2em;height: 49px;margin-top: 5px;">
+          <button title="Play/Pause Ambient music" class="a" id="audioButton" onclick="toggleAudio()">
+            <i id="audioIcon" class="fas fa-pause"></i>
+          </button>
+          <a href="/domains"><i style="display: block;margin-left: auto;margin-right: auto;" class="fa-light fa-server"></i></a>
+          <a href="/privacy"><i class="fa-light fa-shield"></i></a>
+          <a href="/video/upload?from="><i class="fa-light fa-video"></i></a>
+          <a href="https://codeberg.org/ashleyirispuppy/poketube/issues"><i class="fa-light fa-bug"></i></a>
+        </div>
+      </nav>
     </div>
-  </div>
+
+  <div class="channel-page" style="background-color: var(--channel-contents-background);">
+    <div class="search-options">
+      <div id="filters">
+        <details id="filters-collapse">
+          <summary class="filters-toggle">
+            <span>Filters</span>
+            <svg class="filters-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="3" y1="8" x2="7.2" y2="8"></line>
+              <circle cx="10" cy="8" r="2.8"></circle>
+              <line x1="12.8" y1="8" x2="21" y2="8"></line>
+              <line x1="3" y1="16" x2="11.2" y2="16"></line>
+              <circle cx="14" cy="16" r="2.8"></circle>
+              <line x1="16.8" y1="16" x2="21" y2="16"></line>
+            </svg>
+          </summary>
+
+          <div id="filters-box">
+            <form action="/search" method="get" class="filters-form">
+              <input type="hidden" name="query" value="<%- q %>">
+              <input type="hidden" name="continuation" value="<%- continuation %>">
+
+              <div id="filters-flex">
+                <div class="filter-column">
+                  <fieldset class="filter-fieldset">
+                    <legend class="filter-legend">
+                      <span class="filter-name">Upload date</span>
+                    </legend>
+                    <div class="filter-options">
+                      <% const selectedDate = (typeof date !== 'undefined' && date) ? date : "none"; %>
+                      <% ['none', 'hour', 'today', 'week', 'month', 'year'].forEach(option => { %>
+                        <div class="filter-option">
+                          <input type="radio" name="date" id="filter-date-<%= option %>" value="<%= option %>" <%= selectedDate === option ? 'checked' : '' %>>
+                          <label for="filter-date-<%= option %>">
+                            <%= option === 'none' ? 'Any date' : option === 'hour' ? 'Last hour' : option === 'today' ? 'Today' : option === 'week' ? 'This week' : option === 'month' ? 'This month' : 'This year' %>
+                          </label>
+                        </div>
+                      <% }) %>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <div class="filter-column">
+                  <fieldset class="filter-fieldset">
+                    <legend class="filter-legend">
+                      <span class="filter-name">Duration</span>
+                    </legend>
+                    <div class="filter-options">
+                      <% const selectedDuration = (typeof duration !== 'undefined' && duration) ? duration : "none"; %>
+                      <% ['none', 'short', 'medium', 'long'].forEach(option => { %>
+                        <div class="filter-option">
+                          <input type="radio" name="duration" id="filter-duration-<%= option %>" value="<%= option %>" <%= selectedDuration === option ? 'checked' : '' %>>
+                          <label for="filter-duration-<%= option %>">
+                            <%= option === 'none' ? 'Any duration' : option === 'short' ? 'Under 4 minutes' : option === 'medium' ? '4 - 20 minutes' : 'Over 20 minutes' %>
+                          </label>
+                        </div>
+                      <% }) %>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <div class="filter-column">
+                  <fieldset class="filter-fieldset">
+                    <legend class="filter-legend">
+                      <span class="filter-name">Type</span>
+                    </legend>
+                    <div class="filter-options">
+                      <% const selectedType = (typeof type !== 'undefined' && type) ? type : "all"; %>
+                      <% ['all', 'video', 'channel', 'playlist'].forEach(option => { %>
+                        <div class="filter-option">
+                          <input type="radio" name="type" id="filter-type-<%= option %>" value="<%= option %>" <%= selectedType === option ? 'checked' : '' %>>
+                          <label for="filter-type-<%= option %>">
+                            <%= option === 'all' ? 'All' : option === 'video' ? 'Video' : option === 'channel' ? 'Channel' : 'Playlist' %>
+                          </label>
+                        </div>
+                      <% }) %>
+                    </div>
+                  </fieldset>
+                </div>
+
+                <div class="filter-column">
+                  <fieldset class="filter-fieldset">
+                    <legend class="filter-legend">
+                      <span class="filter-name">Sort by</span>
+                    </legend>
+                    <div class="filter-options">
+                      <% const selectedSort = (typeof sort !== 'undefined' && sort) ? sort : "relevance"; %>
+                      <% ['relevance', 'rating', 'views'].forEach(option => { %>
+                        <div class="filter-option">
+                          <input type="radio" name="sort" id="filter-sort-<%= option %>" value="<%= option %>" <%= selectedSort === option ? 'checked' : '' %>>
+                          <label for="filter-sort-<%= option %>">
+                            <%= option === 'relevance' ? 'Relevance' : option === 'rating' ? 'Rating' : 'View count' %>
+                          </label>
+                        </div>
+                      <% }) %>
+                    </div>
+                  </fieldset>
+                </div>
+              </div>
+
+              <div id="filters-apply">
+                <a href="/search?query=<%= encodeURIComponent(q || '') %>" class="filters-reset-btn">Reset</a>
+                <button type="submit" class="filters-submit-btn">Apply Filters</button>
+              </div>
+            </form>
+          </div>
+        </details>
+      </div>
+    </div>
 <%
-const query = (q || '').toLowerCase().trim();
+const rawQuery = (typeof q !== 'undefined' && q ? String(q) : '').trim();
+const query = rawQuery.toLowerCase();
 let answer = '';
 
-function isMathExpression(s) {
-  return /^[0-9\s+\-*/.x]+$/.test(s);
+function extractMathExpression(s) {
+  const stripped = s
+    .replace(/^(?:what(?:'s| is)\s+|calculate\s+|calc\s+|solve\s+)/i, '')
+    .replace(/\?+$/, '')
+    .trim();
+  if (!stripped) return null;
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(stripped)) return null;
+  if (/^\d{1,2}-\d{1,2}-\d{2,4}$/.test(stripped)) return null;
+  if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(stripped)) return null;
+  if (!/^[0-9\s+\-*/().x×÷%]+$/i.test(stripped)) return null;
+  if (/x/i.test(stripped) && !/[\d)]\s*x\s*[\d(]/i.test(stripped)) return null;
+  const normalized = stripped
+    .replace(/×/g, '*')
+    .replace(/÷/g, '/')
+    .replace(/([\d)])\s*x(?=\s*[\d(])/gi, '$1*')
+    .replace(/\s+/g, '');
+  if (!/[+\-*/%]/.test(normalized)) return null;
+  if (!/^[0-9+\-*/().%]+$/.test(normalized)) return null;
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(normalized)) return null;
+  let depth = 0;
+  for (let i = 0; i < normalized.length; i++) {
+    if (normalized[i] === '(') depth++;
+    else if (normalized[i] === ')') depth--;
+    if (depth < 0) return null;
+  }
+  if (depth !== 0) return null;
+  if (/\(\)/.test(normalized)) return null;
+  if (/[*/%]{2,}|\+\+|--/.test(normalized)) return null;
+  return normalized;
 }
 
-function evaluateMathExpression(src) {
-  const expr = src.replace(/\s+/g, '').replace(/x/g, '*');
+function evaluateMathExpression(expr) {
+  if (!expr) return '';
   if (expr === '9+10') return '21';
   try {
     const val = Function('"use strict";return (' + expr + ')')();
-    return String(val);
+    if (typeof val !== 'number' || !Number.isFinite(val)) return '';
+    return String(Number(val.toPrecision(12)));
   } catch {
-    return 'Invalid Expression';
+    return '';
   }
 }
 
@@ -1092,12 +1085,17 @@ function getTimeInTimezone(location) {
     "netanya":"Asia/Jerusalem","ashdod":"Asia/Jerusalem","beer sheva":"Asia/Jerusalem","beersheba":"Asia/Jerusalem","nazareth":"Asia/Jerusalem","ramallah":"Asia/Hebron"
   };
 
-  const timezone = tzMap[location.toLowerCase()];
-  if (!timezone) return null;
+  const cleanLoc = location.toLowerCase().replace(/[?!.,]+$/g, '').trim();
+  const timezone = tzMap[cleanLoc];
+  if (!timezone) return '';
 
-  const now = new Date();
-  const options = { timeZone: timezone, timeStyle: 'medium', hour12: false };
-  return now.toLocaleTimeString('en-US', options);
+  try {
+    const now = new Date();
+    const options = { timeZone: timezone, timeStyle: 'medium', hour12: false };
+    return now.toLocaleTimeString('en-US', options);
+  } catch {
+    return '';
+  }
 }
 
 function randomCompliment() {
@@ -1123,39 +1121,68 @@ function randomEncouragement() {
 }
 
 function base64Encode(str) {
-  return btoa(str);
+  if (!str) return '';
+  try {
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(str, 'utf8').toString('base64');
+    }
+    return btoa(str);
+  } catch {
+    return '';
+  }
 }
 
 function base64Decode(str) {
+  const cleaned = str.trim();
+  if (!cleaned || cleaned.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(cleaned)) {
+    return '';
+  }
   try {
-    return atob(str);
+    if (typeof Buffer !== 'undefined') {
+      return Buffer.from(cleaned, 'base64').toString('utf8');
+    }
+    return atob(cleaned);
   } catch {
-    return 'Invalid Base64';
+    return '';
   }
 }
 
 function hexToDec(str) {
-  return parseInt(str.replace(/^0x/, ''), 16).toString();
+  const parsed = parseInt(str.replace(/^0x/i, ''), 16);
+  return Number.isFinite(parsed) ? String(parsed) : '';
 }
 
 function decToHex(num) {
-  return Number(num).toString(16);
+  const n = Number(num);
+  return Number.isSafeInteger(n) && n >= 0 ? n.toString(16) : '';
 }
 
 function textToCharCodes(text) {
+  if (!text) return '';
   return text.split('').map(c => c.charCodeAt(0)).join(' ');
 }
 
 function charCodesToText(codes) {
-  return String.fromCharCode(...codes.split(/\s+/).map(n => +n));
+  const parts = codes.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0 || !parts.every(p => /^\d+$/.test(p))) return '';
+  const nums = parts.map(Number);
+  if (!nums.every(n => Number.isInteger(n) && n >= 0 && n <= 0x10FFFF)) return '';
+  try {
+    return String.fromCodePoint(...nums);
+  } catch {
+    return '';
+  }
 }
 
 function countWords(text) {
-  return text.trim().split(/\s+/).filter(Boolean).length;
+  const count = text.trim().split(/\s+/).filter(Boolean).length;
+  return count > 0 ? String(count) : '';
 }
 
 function titleCase(text) {
-  return text.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  return trimmed.split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
 }
 
 function slugify(text) {
@@ -1164,6 +1191,7 @@ function slugify(text) {
 
 function isPrime(n) {
   n = Number(n);
+  if (!Number.isSafeInteger(n) || n < 0 || n > 1e12) return null;
   if (n < 2) return false;
   for (let i = 2; i <= Math.sqrt(n); i++) {
     if (n % i === 0) return false;
@@ -1174,25 +1202,34 @@ function isPrime(n) {
 function gcd(a, b) {
   a = Math.abs(Number(a));
   b = Math.abs(Number(b));
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) return null;
   while (b) [a, b] = [b, a % b];
   return a;
 }
 
 function lcm(a, b) {
-  a = Number(a);
-  b = Number(b);
-  return Math.abs(a * b) / gcd(a, b);
+  a = Math.abs(Number(a));
+  b = Math.abs(Number(b));
+  if (!Number.isSafeInteger(a) || !Number.isSafeInteger(b)) return null;
+  if (a === 0 || b === 0) return 0;
+  const g = gcd(a, b);
+  if (!g) return null;
+  const res = (a / g) * b;
+  return Number.isFinite(res) ? res : null;
 }
 
 function fibonacci(n) {
   n = Number(n);
-  if (n < 2) return n;
-  let a = 0, b = 1;
+  if (!Number.isInteger(n) || n < 0 || n > 1000) return '';
+  if (n < 2) return String(n);
+  let a = 0n, b = 1n;
   for (let i = 2; i <= n; i++) [a, b] = [b, a + b];
-  return b;
+  return b.toString();
 }
 
-function generatePassword(length = 8) {
+function generatePassword(length = 12) {
+  length = Number(length);
+  if (!Number.isInteger(length) || length < 1 || length > 128) return '';
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()';
   let pw = '';
   for (let i = 0; i < length; i++) {
@@ -1202,19 +1239,31 @@ function generatePassword(length = 8) {
 }
 
 function daysUntil(dateStr) {
+  const cleaned = dateStr.replace(/\?+$/, '').trim();
+  if (!cleaned) return '';
   const now = new Date();
-  const then = new Date(dateStr);
+  const then = new Date(cleaned);
+  if (Number.isNaN(then.getTime())) return '';
   const diff = then - now;
   return diff > 0 ? Math.ceil(diff / (1000 * 60 * 60 * 24)) + ' days' : 'Date passed';
 }
 
 function generateUUID() {
-  return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
-    (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
-  );
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
+      (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16)
+    );
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0;
+    const v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
 }
 
 function generateRandomString(length = 8) {
+  length = Number(length);
+  if (!Number.isInteger(length) || length < 1 || length > 128) return '';
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let s = '';
   for (let i = 0; i < length; i++) {
@@ -1225,7 +1274,7 @@ function generateRandomString(length = 8) {
 
 function rollDice(sides = 6) {
   sides = Number(sides);
-  if (!Number.isFinite(sides) || sides < 2) return 'Invalid dice';
+  if (!Number.isInteger(sides) || sides < 2 || sides > 1000000) return '';
   return String(Math.floor(Math.random() * sides) + 1);
 }
 
@@ -1234,21 +1283,20 @@ function coinFlip() {
 }
 
 function epochToHere(value) {
-  let n = String(value).trim();
-  if (!/^-?\d+$/.test(n)) return 'Invalid epoch';
-
+  const n = String(value).trim();
+  if (!/^-?\d{10,13}$/.test(n)) return '';
   let num = Number(n);
-  if (n.length === 10) num *= 1000;
-
+  if (n.replace('-', '').length === 10) num *= 1000;
   const d = new Date(num);
-  if (Number.isNaN(d.getTime())) return 'Invalid epoch';
-
+  if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleString();
 }
 
 function toEpoch(dateStr) {
-  const parsed = new Date(dateStr);
-  if (Number.isNaN(parsed.getTime())) return 'Invalid date';
+  const cleaned = dateStr.trim();
+  if (!cleaned) return '';
+  const parsed = new Date(cleaned);
+  if (Number.isNaN(parsed.getTime())) return '';
   return String(Math.floor(parsed.getTime() / 1000));
 }
 
@@ -1274,81 +1322,78 @@ const emojiMap = {
 };
 
 let m;
+const mathExpr = extractMathExpression(query);
 
-if (isMathExpression(query)) {
-  answer = evaluateMathExpression(query);
-} else if (query.includes('date') || query.includes('what date is it')) {
+if (mathExpr) {
+  answer = evaluateMathExpression(mathExpr);
+} else if (/^(?:what(?:'s| is)\s+(?:the\s+|today'?s\s+)?(?:current\s+)?date(?:\s+(?:is\s+it|today))?|what\s+date\s+is\s+(?:it|today)|today'?s\s+date|current\s+date)\??$/i.test(query)) {
   answer = getCurrentDate();
-} else if (query.includes('year') || query.includes('what year is it')) {
+} else if (/^(?:what(?:'s| is)\s+(?:the\s+)?(?:current\s+)?year(?:\s+is\s+it)?|what\s+year\s+is\s+it|current\s+year)\??$/i.test(query)) {
   answer = getCurrentYear();
-} else if (query.includes('what time is it in')) {
-  const location = query.split('what time is it in')[1].trim();
-  answer = getTimeInTimezone(location) || 'Unknown location';
-} else if (query.includes('what time is it')) {
+} else if ((m = query.match(/^(?:what(?:'s| is)\s+(?:the\s+)?)?time(?:\s+is\s+it)?\s+in\s+(.+?)\??$/i))) {
+  answer = getTimeInTimezone(m[1]);
+} else if (/^(?:what(?:'s| is)\s+(?:the\s+)?(?:current\s+)?time(?:\s+is\s+it)?(?:\s+now)?|what\s+time\s+is\s+it(?:\s+now)?|current\s+time)\??$/i.test(query)) {
   answer = new Date().toLocaleTimeString();
-} else if (query.includes('day') || query.includes('what day is it')) {
+} else if (/^(?:what\s+day(?:\s+of\s+the\s+week)?\s+is\s+(?:it|today)|what(?:'s| is)\s+today'?s\s+day)\??$/i.test(query)) {
   const now = new Date();
   const options = { weekday: 'long' };
   answer = now.toLocaleDateString(undefined, options);
-} else if (query.includes('u are cute') || query.includes('you are cute')) {
+} else if (/^(?:u|you)\s+are\s+cute[!?.]*$/i.test(query)) {
   answer = "jifshfgdhjf >~< no u";
-} else if (query.includes('ur cute') || query.includes('your cute')) {
+} else if (/^(?:ur|your|you're)\s+cute[!?.]*$/i.test(query)) {
   answer = "efkohgefgef >///< no u";
-} else if (query.includes('am i cute') || query.includes('am i a cutie?')) {
+} else if (/^am\s+i\s+(?:cute|a\s+cutie)\??$/i.test(query)) {
   answer = "yesh :3 u are ";
-} else if (query.includes('am i a good girl') || query.includes('am i a good boy?')) {
+} else if (/^am\s+i\s+a\s+good\s+(girl|boy)\??$/i.test(query)) {
   answer = query.includes('girl') ? "yesh :3 u are a good girl" : "yesh :3 u are a good boy";
-} else if (query.includes('ur hot') || query.includes('you are hot')) {
+} else if (/^(?:ur|you\s+are|you're)\s+hot[!?.]*$/i.test(query)) {
   answer = "jrifyehgyerfgu9wdswgfsafgydwgbfwdfge >~< ";
-} else if (/^(?:emoji\s+(.+)|(.+)\s+emoji)$/.test(query)) {
-  const match = query.match(/^(?:emoji\s+(.+)|(.+)\s+emoji)$/);
-  let name = (match[1] || match[2]).trim().toLowerCase();
+} else if ((m = query.match(/^(?:emoji\s+(.+)|(.+)\s+emoji)$/i))) {
+  const name = (m[1] || m[2]).trim().toLowerCase();
   const keySpace = name.replace(/_/g, ' ');
   const keyUnderscore = name.replace(/\s+/g, '_');
-  answer = emojiMap[keySpace] || emojiMap[keyUnderscore] || 'Unknown emoji';
-} else if (query.includes('compliment')) {
+  answer = emojiMap[keySpace] || emojiMap[keyUnderscore] || '';
+} else if (/^(?:give\s+me\s+a\s+|random\s+)?compliment(?:\s+me)?\??$/i.test(query)) {
   answer = randomCompliment();
-} else if (query.includes('encouragement') || query.includes('encourage me')) {
+} else if (/^(?:give\s+me\s+)?(?:some\s+)?(?:encouragement|encourage\s+me)\??$/i.test(query)) {
   answer = randomEncouragement();
-} else if (query.startsWith('base64 encode ')) {
-  answer = base64Encode(query.slice(14));
-} else if (query.startsWith('base64 decode ')) {
-  answer = base64Decode(query.slice(14));
-} else if ((m = /0x[0-9a-f]+/i.exec(query))) {
-  answer = hexToDec(m[0]);
-} else if (/\d+\s+to\s+hex/i.test(query)) {
-  answer = decToHex(query.match(/\d+/)[0]);
-} else if (query.startsWith('char codes for ')) {
-  answer = textToCharCodes(query.slice(15));
-} else if (query.startsWith('text from codes ')) {
-  answer = charCodesToText(query.slice(16));
-} else if (query.startsWith('word count of ')) {
-  answer = String(countWords(query.slice(14)));
-} else if (query.startsWith('titlecase ')) {
-  answer = titleCase(query.slice(10));
-} else if (query.startsWith('slugify ')) {
-  answer = slugify(query.slice(8));
-} else if (/\bprime\b/.test(query)) {
-  const n = query.match(/\d+/);
-  answer = n ? (isPrime(n[0]) ? 'Yes' : 'No') : 'No';
-} else if (query.includes('gcd of ')) {
-  const nums = query.match(/\d+/g);
-  answer = nums ? String(gcd(nums[0], nums[1])) : 'Invalid';
-} else if (query.includes('lcm of ')) {
-  const nums = query.match(/\d+/g);
-  answer = nums ? String(lcm(nums[0], nums[1])) : 'Invalid';
-} else if (/fib(?:onacci)?\s*\d+/i.test(query)) {
-  answer = String(fibonacci(query.match(/\d+/)[0]));
-} else if (query.startsWith('generate password')) {
-  const n = query.match(/\d+/);
-  answer = generatePassword(n ? Number(n[0]) : undefined);
-} else if (query.includes('days until ')) {
-  answer = daysUntil(query.split('days until ')[1].trim());
-} else if (query.includes('uuid')) {
+} else if (/^base64\s+encode\s+.+$/i.test(rawQuery)) {
+  answer = base64Encode(rawQuery.replace(/^base64\s+encode\s+/i, ''));
+} else if (/^base64\s+decode\s+.+$/i.test(rawQuery)) {
+  answer = base64Decode(rawQuery.replace(/^base64\s+decode\s+/i, ''));
+} else if ((m = query.match(/^(?:convert\s+)?(0x[0-9a-f]+)(?:\s+to\s+dec(?:imal)?)?$/i))) {
+  answer = hexToDec(m[1]);
+} else if ((m = query.match(/^(?:convert\s+)?(\d+)\s+to\s+hex(?:adecimal)?$/i))) {
+  answer = decToHex(m[1]);
+} else if (/^char\s+codes\s+for\s+.+$/i.test(rawQuery)) {
+  answer = textToCharCodes(rawQuery.replace(/^char\s+codes\s+for\s+/i, ''));
+} else if (/^text\s+from\s+codes\s+.+$/i.test(query)) {
+  answer = charCodesToText(query.replace(/^text\s+from\s+codes\s+/i, ''));
+} else if (/^word\s+count\s+of\s+.+$/i.test(rawQuery)) {
+  answer = countWords(rawQuery.replace(/^word\s+count\s+of\s+/i, ''));
+} else if (/^titlecase\s+.+$/i.test(rawQuery)) {
+  answer = titleCase(rawQuery.replace(/^titlecase\s+/i, ''));
+} else if (/^slugify\s+.+$/i.test(rawQuery)) {
+  answer = slugify(rawQuery.replace(/^slugify\s+/i, ''));
+} else if ((m = query.match(/^(?:is\s+)?(\d+)\s+(?:a\s+)?prime(?:\s+number)?\??$/i))) {
+  const primeResult = isPrime(m[1]);
+  answer = primeResult === null ? '' : (primeResult ? 'Yes' : 'No');
+} else if ((m = query.match(/^(?:what(?:'s| is)\s+(?:the\s+)?)?gcd(?:\s+of)?\s+(\d+)(?:\s*,\s*|\s+and\s+|\s+)(\d+)\??$/i))) {
+  const gcdVal = gcd(m[1], m[2]);
+  answer = gcdVal === null ? '' : String(gcdVal);
+} else if ((m = query.match(/^(?:what(?:'s| is)\s+(?:the\s+)?)?lcm(?:\s+of)?\s+(\d+)(?:\s*,\s*|\s+and\s+|\s+)(\d+)\??$/i))) {
+  const lcmVal = lcm(m[1], m[2]);
+  answer = lcmVal === null ? '' : String(lcmVal);
+} else if ((m = query.match(/^(?:what(?:'s| is)\s+(?:the\s+)?)?fib(?:onacci)?(?:\s+of|\s+number)?\s+(\d+)\??$/i))) {
+  answer = fibonacci(m[1]);
+} else if ((m = query.match(/^generate(?:\s+a)?\s+password(?:\s+(\d+))?$/i))) {
+  answer = generatePassword(m[1] ? Number(m[1]) : 12);
+} else if ((m = query.match(/^(?:how\s+many\s+)?days\s+until\s+(.+?)\??$/i))) {
+  answer = daysUntil(m[1]);
+} else if (/^(?:generate(?:\s+a)?\s+|random\s+|new\s+)?uuid$/i.test(query)) {
   answer = generateUUID();
-} else if (query.startsWith('random string')) {
-  const n = query.match(/\d+/);
-  answer = generateRandomString(n ? Number(n[0]) : undefined);
+} else if ((m = query.match(/^(?:generate(?:\s+a)?\s+)?random\s+string(?:\s+(\d+))?$/i))) {
+  answer = generateRandomString(m[1] ? Number(m[1]) : 8);
 } else if (
   query === 'roll a dice' ||
   query === 'roll dice' ||
@@ -1361,10 +1406,29 @@ if (isMathExpression(query)) {
   answer = rollDice(m[1]);
 } else if (query === 'coinflip' || query === 'coin flip' || query === 'flip a coin') {
   answer = coinFlip();
-} else if ((m = query.match(/^(?:epoch|unix|convert epoch)\s+(-?\d{10,13})$/i))) {
+} else if ((m = query.match(/^(?:epoch|unix|convert\s+epoch)\s+(-?\d{10,13})$/i))) {
   answer = epochToHere(m[1]);
-} else if ((m = query.match(/^to epoch\s+(.+)$/i))) {
+} else if ((m = query.match(/^to\s+epoch\s+(.+)$/i))) {
   answer = toEpoch(m[1]);
+}
+
+if (
+  !answer ||
+  typeof answer !== 'string' ||
+  !answer.trim() ||
+  answer === 'Invalid Expression' ||
+  answer === 'Invalid' ||
+  answer === 'Invalid Base64' ||
+  answer === 'Invalid dice' ||
+  answer === 'Invalid epoch' ||
+  answer === 'Invalid date' ||
+  answer === 'Unknown location' ||
+  answer === 'Unknown emoji' ||
+  answer === 'NaN' ||
+  answer === 'Infinity' ||
+  answer === '-Infinity'
+) {
+  answer = '';
 }
 
 const upsellMessages = [
@@ -1395,42 +1459,20 @@ function extractQueryFromUpsellMessage(message) {
 }
 %>
 
-%>
-%>
 <% if (answer) { %>
-<div class="container" style="padding: 1em;">
-  <h2 style="font-family: 'PokeTube Flex'; font-size: large; text-align: left !important; font-stretch: ultra-expanded; font-weight: 1000; margin-bottom: -0.1em;">
-    Answer to ur question
-  </h2>
-  <h2 style="font-family: 'PokeTube Flex'; font-size: large; text-align: right !important; font-stretch: ultra-expanded; font-weight: 1000; margin-bottom: -0.1em; margin-top: -1em;">
-    <i title="PokeIntellagance!" class="fa-light fa-sparkles"></i>
-  </h2>
-  <span
-    id="answer-text"
-    style="
-      display: block;
-      font-size: 7em;
-      white-space: pre-wrap;
-      word-break: break-word;
-    "
-  ><%= String(answer || '') %></span>
-  <div style="display: flex; gap: 1em;">
-    <button
-      id="copy-btn"
-      style="
-        font-size: 1em;
-        padding: 0.5em 1em;
-        cursor: pointer;
-        background: #222;
-        color: #fff;
-        border: none;
-        border-radius: 0.25em;
-      "
-    >Copy</button>
-    <button
-      id="ask-btn"
-      style="font-size:1em; padding:0.5em 1em;"
-    >Ask ChatGPT</button>
+<div class="answer-card-wrap">
+  <div class="answer-card">
+    <div class="answer-card-header">
+      <h2 class="answer-card-title">Answer to ur question</h2>
+      <span class="answer-card-sparkle" title="PokeIntellagance!">
+        <i class="fa-light fa-sparkles"></i>
+      </span>
+    </div>
+    <span id="answer-text" class="answer-card-value"><%= String(answer || '') %></span>
+    <div class="answer-card-actions">
+      <button id="copy-btn" class="answer-card-copy-btn" type="button">Copy</button>
+      <button id="ask-btn" type="button">Ask ChatGPT</button>
+    </div>
   </div>
 </div>
 
@@ -1444,6 +1486,105 @@ function extractQueryFromUpsellMessage(message) {
 </noscript>
 
 <style>
+  .answer-card-wrap {
+    width: 100%;
+    max-width: 1096px;
+    margin: 4px auto 18px auto;
+    padding: 0 24px;
+    box-sizing: border-box;
+  }
+
+  .answer-card {
+    background: #181818;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 20px 24px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: left;
+    font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+    box-sizing: border-box;
+  }
+
+  .answer-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .answer-card-title {
+    margin: 0;
+    font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
+    font-size: 13.5px;
+    font-weight: 800;
+    font-stretch: ultra-expanded;
+    color: #aaaaaa;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+
+  .answer-card-sparkle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    color: #ffb6d5;
+  }
+
+  .answer-card-sparkle i {
+    color: #ffb6d5;
+  }
+
+  .answer-card-value {
+    display: block;
+    font-family: "PokeTube Flex", Roboto, Inter, sans-serif;
+    font-size: clamp(28px, 4.5vw, 52px);
+    font-weight: 800;
+    font-stretch: ultra-expanded;
+    line-height: 1.2;
+    color: #f1f1f1;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 2px 0;
+  }
+
+  .answer-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+  }
+
+  .answer-card-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 18px;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.1);
+    color: #f1f1f1;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    transition: background-color 0.15s ease, transform 0.1s ease;
+  }
+
+  .answer-card-copy-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .answer-card-copy-btn:active {
+    transform: scale(0.98);
+  }
+
   /* Rainbow border keyframes */
   @keyframes rainbow-border {
     0%   { border-color: red; }
@@ -1459,8 +1600,11 @@ function extractQueryFromUpsellMessage(message) {
     background: linear-gradient(45deg, #6a11cb, #2575fc);
     color: #fff;
     border: 2px solid transparent;            /* base border */
-    border-radius: 0.5em;
-    padding: 0.6em 1.2em;
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
     cursor: pointer;
     box-shadow: 0 4px 15px rgba(0,0,0,0.2);
     transition: transform 0.1s ease, box-shadow 0.2s ease;
@@ -1473,6 +1617,16 @@ function extractQueryFromUpsellMessage(message) {
   #ask-btn:active {
     transform: translateY(0);
     box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+  }
+
+  @media (max-width: 680px) {
+    .answer-card-wrap {
+      padding: 0 12px;
+    }
+
+    .answer-card {
+      padding: 16px 18px;
+    }
   }
 </style>
 
@@ -1705,7 +1859,7 @@ const isFlagged = analyzeContent(typeof q !== 'undefined' ? q : "");
     </div>
 
 <% } else { %>
-    <% } %>
+<% } %>
 <%
 // --- CONFIGURATION ---
 
@@ -1977,7 +2131,7 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     </div>
 
 <% } else { %>
-    <% } %>
+<% } %>
 <style>
     .container {
         max-width: 800px;
@@ -2032,25 +2186,25 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
     }
 </style>
 
+<% if (q?.includes("whats your eta")) { %>
+  <a href="/watch?v=mREOvIgImmo" style="text-align: center;margin-left: auto;margin-right: auto;font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;color: #fff;">
+    <h1 style="font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;">2 MINUTES!</h1>
+  </a>
+<% } %>
 
+<% if (q?.includes("fish")) { %>
+  <a style="text-align: center;margin-left: auto;margin-right: auto;font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;color: #fff;">
+    <h1 style="font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;">🐟</h1>
+  </a>
+<% } %>
 
+<% if (q?.includes("how to be racist?")) { %>
+  <a style="text-align: center;margin-left: auto;margin-right: auto;font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;color: #fff;">
+    <h1 style="font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;">dont.</h1>
+  </a>
+<% } %>
 
-  <% if (q?.includes("whats your eta")) { %> 
-<a href="/watch?v=mREOvIgImmo" style="text-align: center;margin-left: auto;margin-right: auto;font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;color: #fff;"><h1 style="font-family: 'PokeTube Flex';font-stretch: ultra-expanded;
-font-weight: 1000;">2 MINUTES!</h1></a>
-  <% } %>
-
-  <% if (q?.includes("fish")) { %> 
-<a   style="text-align: center;margin-left: auto;margin-right: auto;font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;color: #fff;"><h1 style="font-family: 'PokeTube Flex';font-stretch: ultra-expanded;
-font-weight: 1000;">🐟</h1></a>
-  <% } %>
-     
- <% if (q?.includes("how to be racist?")) { %> 
-<a   style="text-align: center;margin-left: auto;margin-right: auto;font-family: 'PokeTube Flex';font-stretch: ultra-expanded;font-weight: 1000;color: #fff;"><h1 style="font-family: 'PokeTube Flex';font-stretch: ultra-expanded;
-font-weight: 1000;">dont.</h1></a>
-  <% } %>
- 
-                  <%  if (!tab) { %> 
+<% if (!tab) { %>
   <style>
 .thumbnail {
   position: relative;
@@ -2509,6 +2663,59 @@ font-weight: 1000;">dont.</h1></a>
   text-decoration: underline;
 }
 
+.results-pagination {
+  width: 100%;
+  max-width: 1096px;
+  margin: 8px auto 28px auto;
+  padding: 18px 24px 0 24px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
+}
+
+.pagination-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pagination-right {
+  margin-left: auto;
+}
+
+.pagination-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(255, 182, 213, 0.14);
+  border: 1px solid rgba(255, 182, 213, 0.42);
+  color: #ffc1dc !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.pagination-btn:hover {
+  background: #ffb6d5;
+  border-color: #ffb6d5;
+  color: #1a1015 !important;
+  transform: translateY(-1px);
+}
+
+.pagination-btn:active {
+  transform: translateY(0);
+}
+
 @media (max-width: 900px) {
   .results-video-thumbnail.thumbnail,
   .results-playlist-thumbnail.thumbnail,
@@ -2532,6 +2739,10 @@ font-weight: 1000;">dont.</h1></a>
   .results-list {
     padding: 8px 12px 24px 12px;
     gap: 18px;
+  }
+
+  .results-pagination {
+    padding: 16px 12px 0 12px;
   }
 
   .results-video.video,
@@ -2575,21 +2786,20 @@ const _hasInvObjResults = Boolean(_rawInv && Array.isArray(_rawInv.results) && _
 const _hasInvArrResults = Boolean(_rawInv && !_rawInv.results && Array.isArray(_rawInv) && _rawInv.length > 0);
 const _hasNoResults = !_hasInvObjResults && !_hasInvArrResults;
 %>
-   <% if (_hasNoResults) { %>
-              <style>
-              #filters {
-                display:none
-              }
-              .tag {
-                display:none;
-              }
-              </style>
-              <div style="margin-left:auto;margin-right:auto;padding: 1em;width: fit-content;background: #1a1a1a;border-radius: 1em;border: 1px solid #ccc;">
-<img style="height: 10em; color: pink;margin-bottom: -17px;text-align:center;align-self: center;margin-left: 7em;" src="/static/Pepe_party_4_transparent.gif">                <p>
-no results found :&lt;	u can try <a href="https://youtube.com/results?search_query=<%=q%>">YouTube</a> to find the video ur wanting!!! ^_^
-</p>
-</div>
-                                   <% } %>   
+<% if (_hasNoResults) { %>
+  <style>
+    #filters {
+      display: none;
+    }
+    .tag {
+      display: none;
+    }
+  </style>
+  <div style="margin-left:auto;margin-right:auto;padding: 1em;width: fit-content;background: #1a1a1a;border-radius: 1em;border: 1px solid #ccc;">
+    <img style="height: 10em; color: pink;margin-bottom: -17px;text-align:center;align-self: center;margin-left: 7em;" src="/static/Pepe_party_4_transparent.gif" alt="">
+    <p>no results found :&lt; u can try <a href="https://youtube.com/results?search_query=<%=q%>">YouTube</a> to find the video ur wanting!!! ^_^</p>
+  </div>
+<% } %>
 <% 
 const _m = [
   "VUNvTWRrdFBiU1RpeEF5Tkd3Yi1VWWtR", "VUNYSUpncW5JSTJaT0lOU1dOT0dGVGhB", 
@@ -2635,6 +2845,11 @@ function _applyRenderMetrics(arr) {
             thumbUrl = 'https:' + thumbUrl;
           }
         }
+        const chMetaParts = [];
+        const chHandle = x.channelHandle || x.authorHandle;
+        if (chHandle) chMetaParts.push(chHandle);
+        if (x.subCount) chMetaParts.push(x.subCount.toLocaleString() + ' subscribers');
+        if (x.videoCount) chMetaParts.push(x.videoCount.toLocaleString() + ' videos');
       %>
       <div class="results-channel video">
         <div class="results-channel-avatar-wrap">
@@ -2649,13 +2864,14 @@ function _applyRenderMetrics(arr) {
             <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
             <% if (x?.autoGenerated) { %><i class="icon ion ion-md-musical-note results-music-badge" title="auto-generated"></i><% } %>
           </a>
-          <a href="/channel?id=<%= x.authorId %>" class="results-meta results-channel-meta">
-            <% if (x.authorHandle) { %><span><%= x.authorHandle %></span><% } %>
-            <% if (x.authorHandle && (x.subCount || x.videoCount)) { %><span class="results-dot">•</span><% } %>
-            <% if (x.subCount) { %><span><%= x.subCount.toLocaleString() %> subscribers</span><% } %>
-            <% if (x.subCount && x.videoCount) { %><span class="results-dot">•</span><% } %>
-            <% if (x.videoCount) { %><span><%= x.videoCount.toLocaleString() %> videos</span><% } %>
-          </a>
+          <% if (chMetaParts.length > 0) { %>
+            <a href="/channel?id=<%= x.authorId %>" class="results-meta results-channel-meta">
+              <% chMetaParts.forEach((part, idx) => { %>
+                <% if (idx > 0) { %><span class="results-dot">•</span><% } %>
+                <span><%= part %></span>
+              <% }) %>
+            </a>
+          <% } %>
           <% if (x.description) { %>
             <div class="results-description max-lines-2"><%= x.description %></div>
           <% } %>
@@ -2774,6 +2990,11 @@ function _applyRenderMetrics(arr) {
             thumbUrl = 'https:' + thumbUrl;
           }
         }
+        const chMetaParts = [];
+        const chHandle = x.channelHandle || x.authorHandle;
+        if (chHandle) chMetaParts.push(chHandle);
+        if (x.subCount) chMetaParts.push(x.subCount.toLocaleString() + ' subscribers');
+        if (x.videoCount) chMetaParts.push(x.videoCount.toLocaleString() + ' videos');
       %>
       <div class="results-channel video">
         <div class="results-channel-avatar-wrap">
@@ -2788,13 +3009,14 @@ function _applyRenderMetrics(arr) {
             <% if (x?.authorVerified) { %><i class="icon ion ion-md-checkmark-circle results-verified" title="verified channel"></i><% } %>
             <% if (x?.autoGenerated) { %><i class="icon ion ion-md-musical-note results-music-badge" title="auto-generated"></i><% } %>
           </a>
-          <a href="/channel?id=<%= x.authorId %>" class="results-meta results-channel-meta">
-            <% if (x.authorHandle) { %><span><%= x.authorHandle %></span><% } %>
-            <% if (x.authorHandle && (x.subCount || x.videoCount)) { %><span class="results-dot">•</span><% } %>
-            <% if (x.subCount) { %><span><%= x.subCount.toLocaleString() %> subscribers</span><% } %>
-            <% if (x.subCount && x.videoCount) { %><span class="results-dot">•</span><% } %>
-            <% if (x.videoCount) { %><span><%= x.videoCount.toLocaleString() %> videos</span><% } %>
-          </a>
+          <% if (chMetaParts.length > 0) { %>
+            <a href="/channel?id=<%= x.authorId %>" class="results-meta results-channel-meta">
+              <% chMetaParts.forEach((part, idx) => { %>
+                <% if (idx > 0) { %><span class="results-dot">•</span><% } %>
+                <span><%= part %></span>
+              <% }) %>
+            </a>
+          <% } %>
           <% if (x.description) { %>
             <div class="results-description max-lines-2"><%= x.description %></div>
           <% } %>
@@ -2902,106 +3124,49 @@ function _applyRenderMetrics(arr) {
   <% }) %>
   </div>
 <% } %>
-                   <%  if (Array.isArray(_rawInv) && _rawInv.length >= 1) { %>
+<% if (_hasInvArrResults) { %>
+<%
+  const _currentPage = Number(typeof continuation !== 'undefined' ? continuation : 0) || 1;
+  const _filterParams =
+    (typeof date !== 'undefined' && date ? '&date=' + encodeURIComponent(date) : '') +
+    (typeof duration !== 'undefined' && duration ? '&duration=' + encodeURIComponent(duration) : '') +
+    (typeof type !== 'undefined' && type ? '&type=' + encodeURIComponent(type) : '') +
+    (typeof sort !== 'undefined' && sort ? '&sort=' + encodeURIComponent(sort) : '');
+  const _encodedQ = encodeURIComponent(q || '');
+%>
+  <div class="results-pagination">
+    <div class="pagination-group pagination-left">
+      <% if (_currentPage >= 2) { %>
+        <a class="pagination-btn" href="/search?query=<%= _encodedQ %><%= _filterParams %>">First Page</a>
+      <% } %>
+      <% if (_currentPage > 2) { %>
+        <a class="pagination-btn" href="/search?query=<%= _encodedQ %>&continuation=<%= _currentPage - 1 %><%= _filterParams %>">&larr; Previous Page</a>
+      <% } %>
+    </div>
+    <div class="pagination-group pagination-right">
+      <a class="pagination-btn" href="/search?query=<%= _encodedQ %>&continuation=<%= _currentPage >= 2 ? _currentPage + 1 : 2 %><%= _filterParams %>">Next Page &rarr;</a>
+    </div>
+  </div>
+<% } %>
+<% } %>
 
-                                     <center>  
+    <div class="symbol-of-tolerance" role="img"></div>
 
- <hr style="clear: both;display: block;border: none;border-bottom: 0.5px solid #2f2f2f;margin: 0 16em;/*! width: 4.5em; */height: 0;margin-top: 1em;">
+    <% if (tab === "web") { %>
+      <div class="video-list">
+        <% results.forEach(x => { %>
+          <div class="video" style="height: 6em;">
+            <a style="min-width: 81em;" href="<%= x.link %>"><%= x.title %></a><br>
+            <p style="color:gray;display: flex;flex-direction: column;width: 48em;margin-top: -8em;">
+              <%= x.link %><br>
+              <span style="color:white;width: 48em;display: flex;"><%= x.snippet %></span>
+            </p>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </div>
 
-<div style="border-top: 1px solid var(--border-color);width: 100%;display: flex;gap: 43em;padding: 0;margin: 0;">
-          
-            <%  if (Number(continuation) >= "2") { %>
-              
-<p style="text-align: left;margin-left: 16em;color: var(--text-secondary);text-decoration: none;">
-    <a  href="/search?query=<%=q%>">First Page</a>              </p>
-<p style="text-align: left; color: var(--text-secondary); text-decoration: none;">
-  <a href="/search?query=<%= q %>&continuation=<%- Number(continuation) + 1 %><% if (date) { %>&date=<%= date %><% } %><% if (duration) { %>&duration=<%= duration %><% } %><% if (sort) { %>&sort=<%= sort %><% } %>  ">Next Page</a>
-</p>
-
-                                                <% } %>  
-                            <%  if (Number(continuation) <= "0" || !continuation) { %>
-               <p style="text-align: left;margin-left: 16em;;color: var(--text-secondary);text-decoration: none;">
-    <a  href="/search?query=<%=q%>&continuation=2<% if (date) { %>&date=<%= date %><% } %><% if (duration) { %>&duration=<%= duration %><% } %><% if (sort) { %>&sort=<%= sort %><% } %>
-              ">Next Page</a>      
-                               </p>
-
-                                                <% } %>  
-             
-                    </div>
-
-                  </center>
-                                         <% } %>   
-
-           
-                                                      </center>
-
-                                                <% } %>  
-        <div class="symbol-of-tolerance" role="img"></div> 
-                                                              <%  if (tab === "web") { %>
-                                                                         <div class="video-list" >
-
-     <% results.forEach(x => { %>
-                                                                       <div class="video" style="height: 6em;">
-
-        <a style="min-width: 81em;" href="<%= x.link %>"><%= x.title %></a><br>
-        <p style="color:gray;display: flex;flex-direction: column;width: 48em;margin-top: -8em;"><%= x.link %><br>
-         <span style="color:white;width: 48em;display: flex;"><%= x.snippet %></span>
-          </p>
-              </div>
-
-             <% }) %>
-                                                <% } %>  
-
-        </a>
-        </div>
-                                    
-                 <script src="/static/custom-css.js?v=45485"> </script>
-                              <script>    
-                    // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0-or-later            
-                 document.addEventListener("DOMContentLoaded", function() {
-                     if (localStorage.getItem('liar.')) {
-                         var thumbnails = document.querySelectorAll('.thumbnail');
-
-                         function changeFavicon(newFaviconUrl) {
-                             var oldFavicon = document.querySelector('link[rel="icon"]');
-                             if (oldFavicon) {
-                                 oldFavicon.remove();
-                             }
-                             var link = document.createElement('link');
-                             link.rel = 'icon';
-                             link.href = newFaviconUrl;
-                             document.head.appendChild(link);
-                         }
-                         changeFavicon("<%- media_proxy_url %>/proxy?url=https://static.wikia.nocookie.net/omori/images/d/d8/Something_Float_%282018_Demo%29.gif")
-                         var textList = [
-                             "sunny... i love you",
-                             "SUNNY... I'm... sorry...",
-                             "liar.",
-                             "143",
-                         ];
-
-                         var textElements = document.querySelectorAll('.title');
-
-                         textElements.forEach(function(element, index) {
-                             element.textContent = textList[index % textList.length];  
-                         });
-
-
-                         var backgroundClasses = ['something-background-a', 'something-background-b', 'something-background-c'];
-
-                          thumbnails.forEach(function(thumbnail) {
-                             var randomIndex = Math.floor(Math.random() * backgroundClasses.length);
-                             thumbnail.classList.add(backgroundClasses[randomIndex]);
-                         });
-
-                         document.title = "sunny..im..sorry"
-                         var audio = new Audio('https://p.poketube.fun/https://cdn.glitch.global/d68d17bb-f2c0-4bc3-993f-50902734f652/Lost_at_Sea.ogg?v=1706879048533');
-                         audio.loop = true;
-                         audio.autoplay = true;
-                     }
-                 });
-
-                 // @license-end
-</script>
-
-                                    </body>
+  <script src="/static/custom-css.js?v=45485"></script>
+</body>
+</html>
