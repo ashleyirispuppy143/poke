@@ -230,7 +230,7 @@ function initSettingsApp() {
           key: 'alabaster_subtitle_default_use_system_language',
           title: 'Default to device display language for subtitles',
           subtitle: 'Try to select your device\'s display language first instead of the first available subtitle track, falling back to the first track if unavailable',
-          icon: '<svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.91-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43-1.08 2.76-1.91 3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>'
+          icon: '<svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.91-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43 1.08 2.76 1.91-3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>'
         }
       ]
     }
@@ -257,6 +257,7 @@ function initSettingsApp() {
 
   const loader = document.getElementById('loader');
   const mainView = document.getElementById('main-view');
+  const searchView = document.getElementById('search-view');
   const keybindsView = document.getElementById('keybinds-view');
   const parityView = document.getElementById('parity-view');
   const experimentsView = document.getElementById('experiments-view');
@@ -266,6 +267,10 @@ function initSettingsApp() {
   const importBtn = document.getElementById('import-settings-btn');
   const importInput = document.getElementById('import-settings-input');
   const toastEl = document.getElementById('toast');
+  const searchBox = document.getElementById('settings-search-box');
+  const searchInput = document.getElementById('settings-search-input');
+  const searchClearBtn = document.getElementById('settings-search-clear');
+  const searchDropdown = document.getElementById('settings-search-dropdown');
 
   const sectionViews = new Map();
   mainSections.forEach(sec => {
@@ -277,6 +282,152 @@ function initSettingsApp() {
 
   let recordingAction = null;
   let toastTimer = null;
+  let activeSuggestionIndex = -1;
+  let currentSuggestions = [];
+  let isSearchDropdownOpen = false;
+
+  const searchIndex = [];
+
+  mainSections.forEach(section => {
+    section.items.forEach(item => {
+      searchIndex.push({
+        type: 'setting',
+        id: item.key,
+        title: item.title,
+        subtitle: item.subtitle,
+        category: section.title,
+        view: `tab-${section.id}`,
+        icon: item.icon,
+        item,
+        keywords: `${item.key} ${section.title} ${item.parity ? 'youtube parity' : ''}`
+      });
+    });
+  });
+
+  keybindItems.forEach(kb => {
+    searchIndex.push({
+      type: 'keybind',
+      id: kb.action,
+      title: kb.title,
+      subtitle: kb.subtitle,
+      category: 'Keybinds',
+      view: 'keybinds',
+      icon: kb.icon,
+      keybind: kb,
+      keywords: `keybind shortcut hotkey keyboard ${kb.action}`
+    });
+  });
+
+  const navSearchTargets = [
+    {
+      id: 'nav-appearance',
+      title: 'Appearance & Layout',
+      subtitle: 'Control how the player looks n feels!',
+      category: 'Section',
+      view: 'tab-sec-appearance',
+      icon: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>',
+      keywords: 'theme ui visual design'
+    },
+    {
+      id: 'nav-playback',
+      title: 'Playback & Queue',
+      subtitle: 'Configure playback of the player!',
+      category: 'Section',
+      view: 'tab-sec-playback',
+      icon: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+      keywords: 'autoplay play queue next video'
+    },
+    {
+      id: 'nav-recommendations',
+      title: 'Recommendations & Endscreen',
+      subtitle: 'Manage everything about recommendations!',
+      category: 'Section',
+      view: 'tab-sec-recommendations',
+      icon: '<svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5z"/></svg>',
+      keywords: 'discover endscreen suggestions overlay'
+    },
+    {
+      id: 'nav-controls',
+      title: 'Gestures & Input Behavior',
+      subtitle: 'Adjust All gesture behaviors!',
+      category: 'Section',
+      view: 'tab-sec-controls',
+      icon: '<svg viewBox="0 0 24 24"><path d="M20 5H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>',
+      keywords: 'gestures controls input mouse keyboard'
+    },
+    {
+      id: 'nav-captions',
+      title: 'Captions & Subtitles',
+      subtitle: 'Manage subtitle settings!',
+      category: 'Section',
+      view: 'tab-sec-captions',
+      icon: '<svg viewBox="0 0 24 24"><path d="M19 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z"/></svg>',
+      keywords: 'cc captions subtitles language'
+    },
+    {
+      id: 'nav-keybinds',
+      title: 'Keybinds',
+      subtitle: 'Customize keyboard shortcuts and rebind keys',
+      category: 'Section',
+      view: 'keybinds',
+      icon: '<svg viewBox="0 0 24 24"><path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2z"/></svg>',
+      keywords: 'shortcuts hotkeys rebind reset defaults'
+    },
+    {
+      id: 'nav-parity',
+      title: 'YouTube Parity',
+      subtitle: 'Adjust player features that differ from or match the standard YouTube experience',
+      category: 'Section',
+      view: 'parity',
+      icon: '<svg viewBox="0 0 24 24"><path d="M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h18v14zM9.5 16l6.5-4-6.5-4v8z"/></svg>',
+      keywords: 'youtube parity dislikes description verified'
+    },
+    {
+      id: 'nav-experiments',
+      title: 'Experiments',
+      subtitle: 'Experimental player features that may change or be removed in future updates',
+      category: 'Section',
+      view: 'experiments',
+      icon: '<svg viewBox="0 0 24 24"><path d="M7 2v2h1v6.29L3.3 17.6A2.5 2.5 0 0 0 5.42 21h13.16a2.5 2.5 0 0 0 2.12-3.4L16 10.29V4h1V2H7zm3 2h4v6.84l3.82 6.01A.5.5 0 0 1 17.4 18H6.6a.5.5 0 0 1-.42-.77L10 10.84V4z"/></svg>',
+      keywords: 'beta labs experimental flags'
+    },
+    {
+      id: 'nav-about',
+      title: 'About PokePlayer',
+      subtitle: 'Version info, Video.js version, player ID, OS, and config JSON',
+      category: 'Section',
+      view: 'about',
+      icon: '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>',
+      keywords: 'version about debug config json user agent license'
+    },
+    {
+      id: 'action-export',
+      type: 'action',
+      title: 'Export my settings',
+      subtitle: 'Download your player preferences and keybinds as a JSON file',
+      category: 'Action',
+      action: 'export',
+      icon: '<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>',
+      keywords: 'backup download json save export'
+    },
+    {
+      id: 'action-import',
+      type: 'action',
+      title: 'Import settings',
+      subtitle: 'Restore saved preferences and keybinds from a JSON file',
+      category: 'Action',
+      action: 'import',
+      icon: '<svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z"/></svg>',
+      keywords: 'restore upload json load import'
+    }
+  ];
+
+  navSearchTargets.forEach(entry => {
+    searchIndex.push({
+      type: entry.type || 'section',
+      ...entry
+    });
+  });
 
   function getSettingBool(item) {
     const val = localStorage.getItem(item.key);
@@ -548,40 +699,56 @@ function initSettingsApp() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!recordingAction) return;
-    if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    if (recordingAction) {
+      if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
 
-    e.preventDefault();
-    e.stopPropagation();
+      e.preventDefault();
+      e.stopPropagation();
 
-    if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
+        recordingAction = null;
+        syncKeybindsUI();
+        return;
+      }
+
+      const raw = e.key;
+      const normalized = raw.length === 1
+        ? (e.shiftKey ? raw : raw.toLowerCase())
+        : raw.toLowerCase();
+
+      const binds = getSavedKeybinds();
+      const conflictAction = Object.keys(binds).find(
+        action => action !== recordingAction && binds[action] === normalized
+      );
+
+      if (conflictAction) {
+        const conflictItem = keybindItems.find(item => item.action === conflictAction);
+        const conflictName = conflictItem ? conflictItem.title : conflictAction;
+        showToast(`"${formatKeyLabel(normalized)}" is already bound to ${conflictName}.`);
+        recordingAction = null;
+        syncKeybindsUI();
+        return;
+      }
+
+      binds[recordingAction] = normalized;
       recordingAction = null;
-      syncKeybindsUI();
+      saveKeybinds(binds);
       return;
     }
 
-    const raw = e.key;
-    const normalized = raw.length === 1
-      ? (e.shiftKey ? raw : raw.toLowerCase())
-      : raw.toLowerCase();
-
-    const binds = getSavedKeybinds();
-    const conflictAction = Object.keys(binds).find(
-      action => action !== recordingAction && binds[action] === normalized
-    );
-
-    if (conflictAction) {
-      const conflictItem = keybindItems.find(item => item.action === conflictAction);
-      const conflictName = conflictItem ? conflictItem.title : conflictAction;
-      showToast(`"${formatKeyLabel(normalized)}" is already bound to ${conflictName}.`);
-      recordingAction = null;
-      syncKeybindsUI();
-      return;
+    if (
+      e.key === '/' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      searchInput &&
+      document.activeElement !== searchInput &&
+      !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')
+    ) {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
     }
-
-    binds[recordingAction] = normalized;
-    recordingAction = null;
-    saveKeybinds(binds);
   }, true);
 
   function setActiveTab(view) {
@@ -594,6 +761,9 @@ function initSettingsApp() {
     }
 
     mainView.classList.toggle('view-hidden', view !== 'main');
+    if (searchView) {
+      searchView.classList.toggle('view-hidden', view !== 'search');
+    }
     keybindsView.classList.toggle('view-hidden', view !== 'keybinds');
     parityView.classList.toggle('view-hidden', view !== 'parity');
     if (experimentsView) {
@@ -605,7 +775,12 @@ function initSettingsApp() {
     });
     comingSoon.classList.toggle(
       'view-hidden',
-      view === 'main' || view === 'keybinds' || view === 'about' || view === 'experiments' || view.startsWith('tab-')
+      view === 'main' ||
+      view === 'search' ||
+      view === 'keybinds' ||
+      view === 'about' ||
+      view === 'experiments' ||
+      view.startsWith('tab-')
     );
 
     if (view === 'about') {
@@ -724,6 +899,48 @@ function initSettingsApp() {
     return card;
   }
 
+  function createKeybindCard({ action, title, subtitle, icon }) {
+    const card = document.createElement('div');
+    card.className = 'setting-card';
+
+    const cardLeft = document.createElement('div');
+    cardLeft.className = 'card-left';
+
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'card-icon';
+    iconWrap.innerHTML = icon;
+
+    const info = document.createElement('div');
+    info.className = 'setting-info';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'setting-title';
+    titleSpan.textContent = title;
+
+    const subSpan = document.createElement('span');
+    subSpan.className = 'setting-subtitle';
+    subSpan.textContent = subtitle;
+
+    info.appendChild(titleSpan);
+    info.appendChild(subSpan);
+
+    cardLeft.appendChild(iconWrap);
+    cardLeft.appendChild(info);
+
+    const keyBtn = document.createElement('button');
+    keyBtn.type = 'button';
+    keyBtn.className = 'keybind-btn';
+    keyBtn.dataset.action = action;
+    keyBtn.addEventListener('click', () => {
+      recordingAction = recordingAction === action ? null : action;
+      syncKeybindsUI();
+    });
+
+    card.appendChild(cardLeft);
+    card.appendChild(keyBtn);
+    return card;
+  }
+
   function buildSection(section) {
     const secEl = document.createElement('section');
     secEl.className = 'section';
@@ -818,46 +1035,8 @@ function initSettingsApp() {
     const keybindsGroup = document.createElement('div');
     keybindsGroup.className = 'card-group';
 
-    keybindItems.forEach(({ action, title, subtitle, icon }) => {
-      const card = document.createElement('div');
-      card.className = 'setting-card';
-
-      const cardLeft = document.createElement('div');
-      cardLeft.className = 'card-left';
-
-      const iconWrap = document.createElement('div');
-      iconWrap.className = 'card-icon';
-      iconWrap.innerHTML = icon;
-
-      const info = document.createElement('div');
-      info.className = 'setting-info';
-
-      const titleSpan = document.createElement('span');
-      titleSpan.className = 'setting-title';
-      titleSpan.textContent = title;
-
-      const subSpan = document.createElement('span');
-      subSpan.className = 'setting-subtitle';
-      subSpan.textContent = subtitle;
-
-      info.appendChild(titleSpan);
-      info.appendChild(subSpan);
-
-      cardLeft.appendChild(iconWrap);
-      cardLeft.appendChild(info);
-
-      const keyBtn = document.createElement('button');
-      keyBtn.type = 'button';
-      keyBtn.className = 'keybind-btn';
-      keyBtn.dataset.action = action;
-      keyBtn.addEventListener('click', () => {
-        recordingAction = recordingAction === action ? null : action;
-        syncKeybindsUI();
-      });
-
-      card.appendChild(cardLeft);
-      card.appendChild(keyBtn);
-      keybindsGroup.appendChild(card);
+    keybindItems.forEach(kb => {
+      keybindsGroup.appendChild(createKeybindCard(kb));
     });
 
     secEl.appendChild(header);
@@ -1000,6 +1179,469 @@ function initSettingsApp() {
     return secEl;
   }
 
+  function getSearchMatches(rawQuery) {
+    const query = rawQuery.trim().toLowerCase();
+    if (!query) {
+      const recEntries = getRecommendedSettings()
+        .map(({ item }) => searchIndex.find(entry => entry.type === 'setting' && entry.id === item.key))
+        .filter(Boolean);
+      const fallbackExtras = [
+        searchIndex.find(entry => entry.id === 'nav-keybinds'),
+        searchIndex.find(entry => entry.id === 'nav-parity')
+      ].filter(Boolean);
+      return [...recEntries, ...fallbackExtras].slice(0, 5);
+    }
+
+    const tokens = query.split(/\s+/).filter(Boolean);
+    const binds = getSavedKeybinds();
+
+    const scored = [];
+    searchIndex.forEach(entry => {
+      const titleLower = entry.title.toLowerCase();
+      const subtitleLower = (entry.subtitle || '').toLowerCase();
+      const categoryLower = (entry.category || '').toLowerCase();
+      const keywordsLower = (entry.keywords || '').toLowerCase();
+      const keyLabel = entry.type === 'keybind' ? formatKeyLabel(binds[entry.id]).toLowerCase() : '';
+      const haystack = `${titleLower} ${subtitleLower} ${categoryLower} ${keywordsLower} ${keyLabel}`;
+
+      if (!tokens.every(token => haystack.includes(token))) {
+        return;
+      }
+
+      let score = 0;
+      if (titleLower === query) score += 140;
+      else if (titleLower.startsWith(query)) score += 95;
+      else if (titleLower.includes(query)) score += 65;
+
+      if (categoryLower === query) score += 50;
+      else if (categoryLower.includes(query)) score += 30;
+
+      if (subtitleLower.includes(query)) score += 25;
+      if (keywordsLower.includes(query)) score += 20;
+      if (keyLabel && keyLabel === query) score += 85;
+      else if (keyLabel && keyLabel.includes(query)) score += 35;
+
+      tokens.forEach(token => {
+        if (titleLower.startsWith(token)) score += 18;
+        else if (titleLower.includes(token)) score += 12;
+        if (subtitleLower.includes(token)) score += 5;
+      });
+
+      if (entry.type === 'setting' || entry.type === 'keybind') {
+        score += 8;
+      }
+
+      scored.push({ entry, score });
+    });
+
+    scored.sort((a, b) => b.score - a.score || a.entry.title.localeCompare(b.entry.title));
+    return scored.map(s => s.entry);
+  }
+
+  function appendHighlightedText(parentEl, text, rawQuery) {
+    const query = rawQuery.trim();
+    if (!query) {
+      parentEl.textContent = text;
+      return;
+    }
+
+    const tokens = query
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (tokens.length === 0) {
+      parentEl.textContent = text;
+      return;
+    }
+
+    const regex = new RegExp(`(${tokens.join('|')})`, 'gi');
+    const parts = text.split(regex);
+    parts.forEach(part => {
+      if (!part) return;
+      if (regex.test(part)) {
+        const mark = document.createElement('mark');
+        mark.className = 'm3-search-highlight';
+        mark.textContent = part;
+        parentEl.appendChild(mark);
+      } else {
+        parentEl.appendChild(document.createTextNode(part));
+      }
+      regex.lastIndex = 0;
+    });
+  }
+
+  function flashCard(card) {
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.remove('search-flash');
+    void card.offsetWidth;
+    card.classList.add('search-flash');
+    setTimeout(() => {
+      card.classList.remove('search-flash');
+    }, 1500);
+  }
+
+  function openSearchResultsView(rawQuery) {
+    if (!searchView) return;
+    const query = rawQuery.trim();
+    if (!query) return;
+
+    const matches = getSearchMatches(query);
+    const settingMatches = matches.filter(m => m.type === 'setting');
+    const keybindMatches = matches.filter(m => m.type === 'keybind');
+    const otherMatches = matches.filter(m => m.type === 'section' || m.type === 'action');
+
+    searchView.innerHTML = '';
+
+    const secEl = document.createElement('section');
+    secEl.className = 'section';
+    secEl.id = 'sec-search-results';
+
+    const header = document.createElement('div');
+    header.className = 'section-header';
+
+    const headerText = document.createElement('div');
+    const h2 = document.createElement('h2');
+    h2.className = 'section-title';
+    h2.textContent = 'Search results';
+
+    const totalCount = matches.length;
+    const desc = document.createElement('p');
+    desc.className = 'section-desc';
+    desc.textContent = totalCount === 0
+      ? `No settings matched "${query}"`
+      : `Showing ${totalCount} ${totalCount === 1 ? 'result' : 'results'} for "${query}"`;
+
+    headerText.appendChild(h2);
+    headerText.appendChild(desc);
+
+    const clearViewBtn = document.createElement('button');
+    clearViewBtn.type = 'button';
+    clearViewBtn.className = 'reset-btn';
+    clearViewBtn.textContent = 'Clear search';
+    clearViewBtn.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      updateSearchClearState();
+      closeSearchDropdown();
+      setActiveTab('main');
+    });
+
+    header.appendChild(headerText);
+    header.appendChild(clearViewBtn);
+    secEl.appendChild(header);
+
+    if (settingMatches.length > 0) {
+      const group = document.createElement('div');
+      group.className = 'card-group';
+      settingMatches.forEach(({ item }) => {
+        group.appendChild(createToggleCard(item));
+      });
+      secEl.appendChild(group);
+    }
+
+    if (keybindMatches.length > 0) {
+      const group = document.createElement('div');
+      group.className = 'card-group';
+      keybindMatches.forEach(({ keybind }) => {
+        group.appendChild(createKeybindCard(keybind));
+      });
+      secEl.appendChild(group);
+    }
+
+    if (otherMatches.length > 0) {
+      const group = document.createElement('div');
+      group.className = 'card-group';
+      otherMatches.forEach(entry => {
+        const card = document.createElement('div');
+        card.className = 'setting-card setting-card-clickable';
+
+        const cardLeft = document.createElement('div');
+        cardLeft.className = 'card-left';
+
+        const iconWrap = document.createElement('div');
+        iconWrap.className = 'card-icon';
+        iconWrap.innerHTML = entry.icon;
+
+        const info = document.createElement('div');
+        info.className = 'setting-info';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'setting-title';
+        titleSpan.textContent = entry.title;
+
+        const subSpan = document.createElement('span');
+        subSpan.className = 'setting-subtitle';
+        subSpan.textContent = entry.subtitle;
+
+        info.appendChild(titleSpan);
+        info.appendChild(subSpan);
+        cardLeft.appendChild(iconWrap);
+        cardLeft.appendChild(info);
+
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'reset-btn';
+        openBtn.textContent = entry.type === 'action' ? 'Run' : 'Open';
+
+        card.appendChild(cardLeft);
+        card.appendChild(openBtn);
+        card.addEventListener('click', () => selectSearchEntry(entry));
+        group.appendChild(card);
+      });
+      secEl.appendChild(group);
+    }
+
+    searchView.appendChild(secEl);
+    updateDependencies();
+    syncKeybindsUI();
+    closeSearchDropdown();
+    setActiveTab('search');
+  }
+
+  function selectSearchEntry(entry) {
+    closeSearchDropdown();
+    if (searchInput) {
+      searchInput.blur();
+    }
+
+    if (entry.type === 'action') {
+      if (entry.action === 'export') exportBtn.click();
+      if (entry.action === 'import') importBtn.click();
+      return;
+    }
+
+    setActiveTab(entry.view);
+
+    requestAnimationFrame(() => {
+      let targetViewEl = null;
+      if (entry.view === 'keybinds') targetViewEl = keybindsView;
+      else if (entry.view === 'parity') targetViewEl = parityView;
+      else if (entry.view === 'experiments') targetViewEl = experimentsView;
+      else if (entry.view === 'about') targetViewEl = aboutView;
+      else if (entry.view.startsWith('tab-')) {
+        targetViewEl = sectionViews.get(entry.view.slice(4));
+      }
+
+      if (!targetViewEl) return;
+
+      if (entry.type === 'setting') {
+        const input = targetViewEl.querySelector(`input[data-key="${entry.id}"]`);
+        flashCard(input ? input.closest('.setting-card') : null);
+      } else if (entry.type === 'keybind') {
+        const btn = targetViewEl.querySelector(`.keybind-btn[data-action="${entry.id}"]`);
+        flashCard(btn ? btn.closest('.setting-card') : null);
+      }
+    });
+  }
+
+  function updateSearchClearState() {
+    if (!searchInput || !searchClearBtn) return;
+    searchClearBtn.hidden = searchInput.value.length === 0;
+  }
+
+  function closeSearchDropdown() {
+    if (!searchDropdown || !searchInput || !searchBox) return;
+    isSearchDropdownOpen = false;
+    activeSuggestionIndex = -1;
+    searchDropdown.hidden = true;
+    searchBox.classList.remove('is-open');
+    searchInput.setAttribute('aria-expanded', 'false');
+    searchInput.removeAttribute('aria-activedescendant');
+  }
+
+  function updateActiveSuggestionUI() {
+    if (!searchDropdown || !searchInput) return;
+    const optionEls = searchDropdown.querySelectorAll('.m3-search-item');
+    optionEls.forEach((el, idx) => {
+      const active = idx === activeSuggestionIndex;
+      el.classList.toggle('is-active', active);
+      el.setAttribute('aria-selected', active ? 'true' : 'false');
+      if (active) {
+        searchInput.setAttribute('aria-activedescendant', el.id);
+        el.scrollIntoView({ block: 'nearest' });
+      }
+    });
+    if (activeSuggestionIndex < 0) {
+      searchInput.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function renderSearchDropdown() {
+    if (!searchDropdown || !searchInput || !searchBox) return;
+    const rawQuery = searchInput.value;
+    const trimmed = rawQuery.trim();
+    const allMatches = getSearchMatches(rawQuery);
+    const visibleMatches = allMatches.slice(0, 6);
+    const binds = getSavedKeybinds();
+
+    currentSuggestions = visibleMatches;
+    activeSuggestionIndex = -1;
+    searchDropdown.innerHTML = '';
+
+    const label = document.createElement('div');
+    label.className = 'm3-search-dropdown-label';
+    label.textContent = trimmed ? 'Matching settings' : 'Suggestions';
+    searchDropdown.appendChild(label);
+
+    if (visibleMatches.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'm3-search-empty';
+      empty.textContent = `No settings match "${trimmed}"`;
+      searchDropdown.appendChild(empty);
+    } else {
+      const list = document.createElement('div');
+      list.className = 'm3-search-list';
+
+      visibleMatches.forEach((entry, idx) => {
+        const itemBtn = document.createElement('button');
+        itemBtn.type = 'button';
+        itemBtn.className = 'm3-search-item';
+        itemBtn.id = `m3-search-option-${idx}`;
+        itemBtn.setAttribute('role', 'option');
+        itemBtn.setAttribute('aria-selected', 'false');
+
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'm3-search-item-icon';
+        iconWrap.innerHTML = entry.icon;
+
+        const textWrap = document.createElement('span');
+        textWrap.className = 'm3-search-item-text';
+
+        const titleEl = document.createElement('span');
+        titleEl.className = 'm3-search-item-title';
+        appendHighlightedText(titleEl, entry.title, rawQuery);
+
+        const metaEl = document.createElement('span');
+        metaEl.className = 'm3-search-item-meta';
+        metaEl.textContent = entry.category;
+
+        textWrap.appendChild(titleEl);
+        textWrap.appendChild(metaEl);
+
+        itemBtn.appendChild(iconWrap);
+        itemBtn.appendChild(textWrap);
+
+        if (entry.type === 'keybind') {
+          const badge = document.createElement('span');
+          badge.className = 'm3-search-badge';
+          badge.textContent = formatKeyLabel(binds[entry.id]);
+          itemBtn.appendChild(badge);
+        } else if (entry.type === 'setting') {
+          const isOn = getSettingBool(entry.item);
+          const badge = document.createElement('span');
+          badge.className = `m3-search-badge ${isOn ? 'is-on' : ''}`;
+          badge.textContent = isOn ? 'On' : 'Off';
+          itemBtn.appendChild(badge);
+        }
+
+        itemBtn.addEventListener('mouseenter', () => {
+          activeSuggestionIndex = idx;
+          updateActiveSuggestionUI();
+        });
+
+        itemBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+        });
+
+        itemBtn.addEventListener('click', () => {
+          selectSearchEntry(entry);
+        });
+
+        list.appendChild(itemBtn);
+      });
+
+      searchDropdown.appendChild(list);
+
+      if (trimmed) {
+        const footerBtn = document.createElement('button');
+        footerBtn.type = 'button';
+        footerBtn.className = 'm3-search-footer-btn';
+        footerBtn.textContent = `View all ${allMatches.length} ${allMatches.length === 1 ? 'result' : 'results'} for "${trimmed}"`;
+        footerBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+        });
+        footerBtn.addEventListener('click', () => {
+          openSearchResultsView(trimmed);
+        });
+        searchDropdown.appendChild(footerBtn);
+      }
+    }
+
+    isSearchDropdownOpen = true;
+    searchDropdown.hidden = false;
+    searchBox.classList.add('is-open');
+    searchInput.setAttribute('aria-expanded', 'true');
+  }
+
+  function initSearchBar() {
+    if (!searchInput || !searchClearBtn || !searchDropdown || !searchBox) return;
+
+    searchInput.addEventListener('focus', () => {
+      if (recordingAction) {
+        recordingAction = null;
+        syncKeybindsUI();
+      }
+      renderSearchDropdown();
+    });
+
+    searchInput.addEventListener('input', () => {
+      updateSearchClearState();
+      renderSearchDropdown();
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!isSearchDropdownOpen) {
+          renderSearchDropdown();
+        }
+        if (currentSuggestions.length > 0) {
+          activeSuggestionIndex = (activeSuggestionIndex + 1) % currentSuggestions.length;
+          updateActiveSuggestionUI();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isSearchDropdownOpen) {
+          renderSearchDropdown();
+        }
+        if (currentSuggestions.length > 0) {
+          activeSuggestionIndex = activeSuggestionIndex <= 0
+            ? currentSuggestions.length - 1
+            : activeSuggestionIndex - 1;
+          updateActiveSuggestionUI();
+        }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeSuggestionIndex >= 0 && currentSuggestions[activeSuggestionIndex]) {
+          selectSearchEntry(currentSuggestions[activeSuggestionIndex]);
+        } else if (searchInput.value.trim()) {
+          openSearchResultsView(searchInput.value);
+        }
+      } else if (e.key === 'Escape') {
+        if (isSearchDropdownOpen) {
+          e.preventDefault();
+          closeSearchDropdown();
+        } else if (searchInput.value) {
+          searchInput.value = '';
+          updateSearchClearState();
+        }
+      }
+    });
+
+    searchClearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      updateSearchClearState();
+      searchInput.focus();
+      renderSearchDropdown();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (isSearchDropdownOpen && !searchBox.contains(e.target)) {
+        closeSearchDropdown();
+      }
+    });
+  }
+
   setTimeout(() => {
     loader.style.display = 'none';
 
@@ -1021,6 +1663,7 @@ function initSettingsApp() {
     }
     aboutView.appendChild(buildAboutSection());
 
+    initSearchBar();
     refreshRecommendedSection();
     updateDependencies();
     syncKeybindsUI();
