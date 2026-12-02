@@ -37,6 +37,9 @@
       --bg-sidebar: #28292d;
       --bg-card: #28292d;
       --bg-card-hover: #303136;
+      --bg-search: #2b2d31;
+      --bg-search-hover: #33353b;
+      --bg-search-menu: #2b2c30;
       --border-subtle: #3c4043;
       --pill-active-bg: rgba(255, 171, 204, 0.16);
       --pill-active-text: #ffabcc;
@@ -125,8 +128,270 @@
 
     .sidebar {
       width: 260px;
-      padding: 12px 16px 24px 0;
+      padding: 8px 16px 24px 0;
       flex-shrink: 0;
+    }
+
+    .sidebar-search {
+      position: relative;
+      margin: 0 8px 14px 16px;
+    }
+
+    .m3-search-bar {
+      display: flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 8px 0 14px;
+      gap: 10px;
+      background-color: var(--bg-search);
+      border-radius: 28px;
+      border: 1px solid transparent;
+      transition: background-color 0.18s cubic-bezier(0.2, 0, 0, 1),
+        border-color 0.18s cubic-bezier(0.2, 0, 0, 1),
+        box-shadow 0.18s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .m3-search-bar:hover {
+      background-color: var(--bg-search-hover);
+    }
+
+    .sidebar-search.is-open .m3-search-bar,
+    .m3-search-bar:focus-within {
+      background-color: var(--bg-search-hover);
+      border-color: rgba(255, 171, 204, 0.55);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .m3-search-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      transition: color 0.15s ease;
+    }
+
+    .m3-search-bar:focus-within .m3-search-icon {
+      color: var(--accent);
+    }
+
+    .m3-search-icon svg {
+      width: 20px;
+      height: 20px;
+      fill: currentColor;
+    }
+
+    .m3-search-input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 20px;
+      padding: 0;
+      caret-color: var(--accent);
+    }
+
+    .m3-search-input::placeholder {
+      color: var(--text-secondary);
+    }
+
+    .m3-search-clear {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .m3-search-clear[hidden] {
+      display: none;
+    }
+
+    .m3-search-clear:hover {
+      background-color: rgba(232, 234, 237, 0.1);
+      color: var(--text-primary);
+    }
+
+    .m3-search-clear svg {
+      width: 18px;
+      height: 18px;
+      fill: currentColor;
+    }
+
+    .m3-search-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      width: 332px;
+      max-width: calc(100vw - 32px);
+      background-color: var(--bg-search-menu);
+      border: 1px solid var(--border-subtle);
+      border-radius: 22px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 2px 6px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+      z-index: 60;
+      animation: m3DropdownIn 0.16s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    .m3-search-dropdown[hidden] {
+      display: none;
+    }
+
+    @keyframes m3DropdownIn {
+      from {
+        opacity: 0;
+        transform: translateY(-4px) scale(0.99);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .m3-search-dropdown-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      padding: 12px 16px 6px 16px;
+    }
+
+    .m3-search-list {
+      display: flex;
+      flex-direction: column;
+      padding: 2px 6px 6px 6px;
+      max-height: 340px;
+      overflow-y: auto;
+    }
+
+    .m3-search-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 14px;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .m3-search-item:hover,
+    .m3-search-item.is-active {
+      background-color: var(--pill-active-bg);
+    }
+
+    .m3-search-item-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      transition: color 0.12s ease;
+    }
+
+    .m3-search-item:hover .m3-search-item-icon,
+    .m3-search-item.is-active .m3-search-item-icon {
+      color: var(--accent);
+    }
+
+    .m3-search-item-icon svg {
+      width: 19px;
+      height: 19px;
+      fill: currentColor;
+    }
+
+    .m3-search-item-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .m3-search-item-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .m3-search-item-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .m3-search-highlight {
+      background: transparent;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .m3-search-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background-color: rgba(232, 234, 237, 0.08);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .m3-search-badge.is-on {
+      background-color: var(--pill-active-bg);
+      color: var(--accent);
+    }
+
+    .m3-search-empty {
+      padding: 16px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .m3-search-footer-btn {
+      display: block;
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-top: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    .m3-search-footer-btn:hover {
+      background-color: rgba(255, 171, 204, 0.1);
     }
 
     .nav-pill {
@@ -286,6 +551,29 @@
 
     .setting-card:hover {
       background-color: var(--bg-card-hover);
+    }
+
+    .setting-card-clickable {
+      cursor: pointer;
+    }
+
+    .setting-card.search-flash {
+      animation: settingFlash 1.4s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @keyframes settingFlash {
+      0% {
+        background-color: rgba(255, 171, 204, 0.24);
+        box-shadow: inset 0 0 0 1.5px var(--accent);
+      }
+      70% {
+        background-color: rgba(255, 171, 204, 0.14);
+        box-shadow: inset 0 0 0 1.5px rgba(255, 171, 204, 0.6);
+      }
+      100% {
+        background-color: var(--bg-card);
+        box-shadow: inset 0 0 0 1.5px transparent;
+      }
     }
 
     .setting-card.is-disabled {
@@ -570,6 +858,19 @@
         gap: 8px;
         align-items: center;
       }
+      .sidebar-search {
+        margin: 0;
+        min-width: 210px;
+        flex-shrink: 0;
+      }
+      .m3-search-dropdown {
+        position: fixed;
+        top: 116px;
+        left: 16px;
+        right: 16px;
+        width: auto;
+        max-width: none;
+      }
       .nav-pill {
         border-radius: 24px;
         padding: 8px 16px;
@@ -620,6 +921,31 @@
 
   <div class="layout">
     <aside class="sidebar" aria-label="Settings categories">
+      <div class="sidebar-search" id="settings-search-box">
+        <div class="m3-search-bar">
+          <span class="m3-search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          </span>
+          <input
+            type="text"
+            id="settings-search-input"
+            class="m3-search-input"
+            placeholder="Search settings"
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-label="Search settings"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="settings-search-dropdown"
+          >
+          <button type="button" id="settings-search-clear" class="m3-search-clear" aria-label="Clear search" hidden>
+            <svg viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+          </button>
+        </div>
+        <div id="settings-search-dropdown" class="m3-search-dropdown" role="listbox" hidden></div>
+      </div>
+
       <button type="button" class="nav-pill active" data-view="main">
         <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
         <span>Home</span>
@@ -673,6 +999,7 @@
         <div class="loader-bar"></div>
       </div>
       <div id="main-view"></div>
+      <div id="search-view" class="view-hidden"></div>
       <div id="tab-sec-appearance" class="view-hidden"></div>
       <div id="tab-sec-playback" class="view-hidden"></div>
       <div id="tab-sec-recommendations" class="view-hidden"></div>
@@ -695,6 +1022,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/baseconfig.js?v=25112026"></script>
+  <script src="/static/baseconfig.js?v=02122026"></script>
 </body>
 </html>
