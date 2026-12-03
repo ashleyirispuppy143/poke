@@ -1,11 +1,12 @@
+const fs = require("node:fs")
+const fsp = require("node:fs/promises")
 const path = require("node:path")
-const { DatabaseSync } = require("node:sqlite")
 
 const SETTINGS = Object.freeze({
   telemetry: {
-    enabled: true,
+    enabled: false,
     storage: {
-      dbPath: path.join(__dirname, "telemetry.sqlite")
+      path: path.join(__dirname, "telemetry.json")
     },
     recentLimit: 300,
     jsonLimit: 3000,
@@ -15,22 +16,34 @@ const SETTINGS = Object.freeze({
       refreshMs: 15000
     },
     save: {
-      debounceMs: 5000,
-      maxUnsavedMs: 15000,
-      minIntervalMs: 2000,
-      pruneIntervalMs: 15 * 60 * 1000
+      debounceMs: 60000,
+      maxUnsavedMs: 300000,
+      minIntervalMs: 30000,
+      backupMinIntervalMs: 30 * 60 * 1000
     }
   },
   trending: {
+    storage: {
+      path: path.join(__dirname, "trending.json")
+    },
     itemLimit: 400,
     defaultLimit: 50,
     windowHours: 72,
     halfLifeHours: 18,
-    apiCacheMs: 5000
+    apiCacheMs: 5000,
+    save: {
+      debounceMs: 120000,
+      maxUnsavedMs: 300000,
+      minIntervalMs: 30000
+    }
   }
 })
 
 const getNowIso = () => new Date().toISOString()
+
+const lastJsonByFile = new Map()
+const lastBackupAtByFile = new Map()
+const writePromiseByFile = new Map()
 
 function isMissingRecordedTitle(value) {
   const title = String(value || "").trim().toLowerCase()
@@ -73,6 +86,278 @@ function cleanPageTitle(value) {
   if (cleanPageTitleCache.size > 10000) cleanPageTitleCache.clear()
   cleanPageTitleCache.set(str, title)
   return title
+}
+
+const getEmptyStats = () => ({
+  version: 4,
+  startedAt: getNowIso(),
+  videos: {},
+  pageTitles: {},
+  browsers: {},
+  os: {},
+  users: {},
+  recentVideos: []
+})
+
+function normalizeStats(input) {
+  const stats = getEmptyStats()
+
+  if (!input || typeof input !== "object") return stats
+
+  if (typeof input.startedAt === "string" && input.startedAt.trim()) {
+    stats.startedAt = input.startedAt.trim()
+  }
+
+  if (input.videos && typeof input.videos === "object") {
+    for (const [key, value] of Object.entries(input.videos)) {
+      const id = String(key || "").trim()
+      const count = Math.max(0, Number(value) || 0)
+      if (id && count > 0) stats.videos[id] = (stats.videos[id] || 0) + count
+    }
+  }
+
+  if (input.pageTitles && typeof input.pageTitles === "object") {
+    for (const [key, value] of Object.entries(input.pageTitles)) {
+      const id = String(key || "").trim()
+      const title = cleanPageTitle(value)
+      if (id && shouldReplaceRecordedTitle(stats.pageTitles[id], title)) stats.pageTitles[id] = title
+    }
+  }
+
+  if (input.videoTitles && typeof input.videoTitles === "object") {
+    for (const [key, value] of Object.entries(input.videoTitles)) {
+      const id = String(key || "").trim()
+      const title = cleanPageTitle(value)
+      if (id && shouldReplaceRecordedTitle(stats.pageTitles[id], title)) stats.pageTitles[id] = title
+    }
+  }
+
+  if (input.browsers && typeof input.browsers === "object") {
+    for (const [key, value] of Object.entries(input.browsers)) {
+      const name = String(key || "unknown").trim() || "unknown"
+      const count = Math.max(0, Number(value) || 0)
+      if (count > 0) stats.browsers[name] = (stats.browsers[name] || 0) + count
+    }
+  }
+
+  if (input.os && typeof input.os === "object") {
+    for (const [key, value] of Object.entries(input.os)) {
+      const name = String(key || "unknown").trim() || "unknown"
+      const count = Math.max(0, Number(value) || 0)
+      if (count > 0) stats.os[name] = (stats.os[name] || 0) + count
+    }
+  }
+
+  if (input.users && typeof input.users === "object") {
+    for (const key of Object.keys(input.users)) {
+      const userId = String(key || "").trim()
+      if (userId) stats.users[userId] = true
+    }
+  }
+
+  if (Array.isArray(input.recentVideos)) {
+    const unique = new Set()
+    const valid = []
+    for (let i = input.recentVideos.length - 1; i >= 0; i--) {
+      const id = String(input.recentVideos[i] || "").trim()
+      if (id && !unique.has(id)) {
+        unique.add(id)
+        valid.unshift(id)
+      }
+    }
+    stats.recentVideos = valid.slice(-SETTINGS.telemetry.recentLimit)
+  }
+
+  for (const id of Object.keys(stats.pageTitles)) {
+    if (!stats.videos[id] && !(stats.recentVideos || []).includes(id)) {
+      delete stats.pageTitles[id]
+    }
+  }
+
+  return stats
+}
+
+function mergeStats(target, source) {
+  const clean = normalizeStats(source)
+
+  if (!target.startedAt || new Date(clean.startedAt).getTime() < new Date(target.startedAt).getTime()) {
+    target.startedAt = clean.startedAt
+  }
+
+  for (const [id, count] of Object.entries(clean.videos)) {
+    target.videos[id] = (target.videos[id] || 0) + count
+  }
+
+  for (const [id, title] of Object.entries(clean.pageTitles)) {
+    if (shouldReplaceRecordedTitle(target.pageTitles[id], title)) target.pageTitles[id] = title
+  }
+
+  for (const [name, count] of Object.entries(clean.browsers)) {
+    target.browsers[name] = (target.browsers[name] || 0) + count
+  }
+
+  for (const [name, count] of Object.entries(clean.os)) {
+    target.os[name] = (target.os[name] || 0) + count
+  }
+
+  for (const userId of Object.keys(clean.users)) {
+    target.users[userId] = true
+  }
+
+  if (Array.isArray(clean.recentVideos)) {
+    const merged = [...(target.recentVideos || []), ...clean.recentVideos]
+    const unique = new Set()
+    const valid = []
+    for (let i = merged.length - 1; i >= 0; i--) {
+      const id = merged[i]
+      if (id && !unique.has(id)) {
+        unique.add(id)
+        valid.unshift(id)
+      }
+    }
+    target.recentVideos = valid.slice(-SETTINGS.telemetry.recentLimit)
+  }
+
+  return compactStatsForSave(target)
+}
+
+function safeRead(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return { ok: true, data: null }
+    const raw = fs.readFileSync(filePath, "utf8")
+    if (!raw.trim()) return { ok: false, data: null, error: new Error("file is empty") }
+    return { ok: true, data: JSON.parse(raw) }
+  } catch (error) {
+    return { ok: false, data: null, error }
+  }
+}
+
+async function atomicWriteJson(filePath, data) {
+  const previousWrite = writePromiseByFile.get(filePath) || Promise.resolve()
+
+  const writeJob = previousWrite
+    .catch(() => {})
+    .then(async () => {
+      const dir = path.dirname(filePath)
+      const tmpPath = path.join(dir, `${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`)
+      const backupPath = `${filePath}.bak`
+      // Remove whitespace format to massively drop CPU blockage
+      const json = JSON.stringify(data)
+
+      if (lastJsonByFile.get(filePath) === json) return false
+
+      if (!lastJsonByFile.has(filePath)) {
+        try {
+          const current = await fsp.readFile(filePath, "utf8")
+          if (current === json) {
+            lastJsonByFile.set(filePath, json)
+            return false
+          }
+        } catch (error) {
+          if (!error || error.code !== "ENOENT") {
+            console.error("Could not compare existing JSON file before write:", filePath, error)
+          }
+        }
+      }
+
+      const now = Date.now()
+      const lastBackupAt = lastBackupAtByFile.get(filePath) || 0
+      let shouldBackup = now - lastBackupAt >= SETTINGS.telemetry.save.backupMinIntervalMs
+
+      if (shouldBackup) {
+        try {
+          await fsp.access(filePath, fs.constants.F_OK)
+        } catch {
+          shouldBackup = false
+        }
+      }
+
+      await fsp.writeFile(tmpPath, json, "utf8")
+
+      if (shouldBackup) {
+        try {
+          await fsp.copyFile(filePath, backupPath)
+          lastBackupAtByFile.set(filePath, now)
+        } catch (error) {
+          console.error("Could not create JSON backup for.", filePath, error)
+        }
+      }
+
+      await fsp.rename(tmpPath, filePath)
+      lastJsonByFile.set(filePath, json)
+      return true
+    })
+    .finally(() => {
+      if (writePromiseByFile.get(filePath) === writeJob) {
+        writePromiseByFile.delete(filePath)
+      }
+    })
+
+  writePromiseByFile.set(filePath, writeJob)
+  return writeJob
+}
+
+function compactStatsForSave(input) {
+  const sortedVideos = Object.entries(input.videos && typeof input.videos === "object" ? input.videos : {})
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, SETTINGS.telemetry.jsonLimit)
+
+  const videos = {}
+  for (const [id, count] of sortedVideos) {
+    videos[id] = count
+  }
+
+  const userKeys = Object.keys(input.users && typeof input.users === "object" ? input.users : {})
+  const users = {}
+  for (const key of userKeys.slice(-SETTINGS.telemetry.usersLimit)) {
+    users[key] = true
+  }
+
+  const browsers = input.browsers && typeof input.browsers === "object" ? input.browsers : {}
+  const os = input.os && typeof input.os === "object" ? input.os : {}
+  const recentVideos = Array.isArray(input.recentVideos) ? input.recentVideos.slice(-SETTINGS.telemetry.recentLimit) : []
+
+  const stats = {
+    version: 4,
+    startedAt: typeof input.startedAt === "string" && input.startedAt.trim() ? input.startedAt.trim() : getNowIso(),
+    videos,
+    pageTitles: {},
+    browsers,
+    os,
+    users,
+    recentVideos
+  }
+
+  const sourceTitles = input.pageTitles && typeof input.pageTitles === "object" ? input.pageTitles : {}
+  for (const [id, title] of Object.entries(sourceTitles)) {
+    const clean = cleanPageTitle(title)
+    if (clean && (stats.videos[id] || stats.recentVideos.includes(id))) {
+      stats.pageTitles[id] = clean
+    }
+  }
+
+  return stats
+}
+
+async function saveTelemetryStorage(stats) {
+  const clean = compactStatsForSave(stats)
+  await atomicWriteJson(SETTINGS.telemetry.storage.path, clean)
+  return clean
+}
+
+function readTelemetryStorage() {
+  const result = safeRead(SETTINGS.telemetry.storage.path)
+
+  if (!result.ok || !result.data) {
+    if (!result.ok) console.error("Could not read telemetry file, starting with empty telemetry:", SETTINGS.telemetry.storage.path, result.error)
+    const empty = getEmptyStats()
+    lastJsonByFile.set(SETTINGS.telemetry.storage.path, JSON.stringify(empty))
+    return empty
+  }
+
+  const clean = normalizeStats(result.data)
+  lastJsonByFile.set(SETTINGS.telemetry.storage.path, JSON.stringify(clean))
+  return clean
 }
 
 const YOUTUBE_CATEGORY_ID_TO_GENRE = Object.freeze({
@@ -279,6 +564,17 @@ const TRENDING_GENRE_MODEL = Object.freeze({
 })
 
 let compiledTrendingGenreModel = null
+
+function getEmptyTrending() {
+  return {
+    version: 1,
+    startedAt: getNowIso(),
+    updatedAt: null,
+    maxItems: SETTINGS.trending.itemLimit,
+    windowHours: SETTINGS.trending.windowHours,
+    videos: {}
+  }
+}
 
 function getHourKey(ms) {
   return new Date(ms).toISOString().slice(0, 13)
@@ -516,448 +812,90 @@ function getTrendingGenreInfo(title, options = {}) {
   return inferTrendingGenreFromTitle(title)
 }
 
-function shouldReplaceGenreInfo(oldEntry, newGenreInfo) {
-  if (!newGenreInfo || !newGenreInfo.category) return false
-
-  const oldConfidence = Number(oldEntry && oldEntry.categoryConfidence) || 0
-  const newConfidence = Number(newGenreInfo.confidence) || 0
-
-  if (!oldEntry || !oldEntry.category || oldEntry.category === TRENDING_GENRE_MODEL.lowConfidence) return true
-  if (newGenreInfo.source === "youtube_category_id" && oldEntry.categorySource !== "youtube_category_id") return true
-  if ((newGenreInfo.source === "supplied_category" || newGenreInfo.source === "supplied_genre_tags") && oldEntry.categorySource === "title_heuristic_low_confidence") return true
-  if (newGenreInfo.source === "supplied_category" && oldEntry.categorySource === "supplied_genre_tags") return true
-  if (newConfidence >= oldConfidence + 0.1) return true
-
-  return false
+function categoriseTrendingTitle(value) {
+  return getTrendingGenreInfo(value).category
 }
 
-// ---------------------------------------------------------------------------
-// SQLite Telemetry & Trending Store (node:sqlite WAL)
-// ---------------------------------------------------------------------------
+function normalizeTrending(input) {
+  const trending = getEmptyTrending()
 
-function createTelemetryDb(dbPath) {
-  const db = new DatabaseSync(dbPath)
+  if (!input || typeof input !== "object") return trending
 
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA synchronous = NORMAL;
-    PRAGMA busy_timeout = 5000;
-    PRAGMA temp_store = MEMORY;
-
-    CREATE TABLE IF NOT EXISTS meta (
-      key TEXT PRIMARY KEY,
-      value TEXT NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS videos (
-      id TEXT PRIMARY KEY,
-      views INTEGER NOT NULL DEFAULT 0,
-      title TEXT NOT NULL DEFAULT '',
-      last_seen_ms INTEGER NOT NULL DEFAULT 0
-    );
-    CREATE INDEX IF NOT EXISTS idx_videos_views ON videos(views DESC);
-    CREATE INDEX IF NOT EXISTS idx_videos_recent ON videos(last_seen_ms DESC);
-
-    CREATE TABLE IF NOT EXISTS browsers (
-      name TEXT PRIMARY KEY,
-      count INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS os (
-      name TEXT PRIMARY KEY,
-      count INTEGER NOT NULL DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      last_seen_ms INTEGER NOT NULL DEFAULT 0
-    );
-    CREATE INDEX IF NOT EXISTS idx_users_last_seen ON users(last_seen_ms ASC);
-
-    CREATE TABLE IF NOT EXISTS trending_videos (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL DEFAULT '',
-      category TEXT NOT NULL DEFAULT 'uncategorized',
-      category_source TEXT NOT NULL DEFAULT 'legacy',
-      category_confidence REAL NOT NULL DEFAULT 0,
-      category_id TEXT NOT NULL DEFAULT '',
-      genre TEXT NOT NULL DEFAULT '',
-      genre_tags TEXT NOT NULL DEFAULT '[]',
-      total_views INTEGER NOT NULL DEFAULT 0,
-      first_seen_at TEXT NOT NULL,
-      last_seen_at TEXT NOT NULL,
-      last_seen_ms INTEGER NOT NULL DEFAULT 0
-    );
-    CREATE INDEX IF NOT EXISTS idx_trending_last_seen ON trending_videos(last_seen_ms DESC);
-
-    CREATE TABLE IF NOT EXISTS trending_buckets (
-      video_id TEXT NOT NULL,
-      hour_key TEXT NOT NULL,
-      count INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (video_id, hour_key)
-    );
-    CREATE INDEX IF NOT EXISTS idx_trending_buckets_hour ON trending_buckets(hour_key);
-  `)
-
-  const stmts = {
-    getMeta: db.prepare("SELECT value FROM meta WHERE key = ?"),
-    setMeta: db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"),
-    setMetaIfMissing: db.prepare("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)"),
-
-    getVideo: db.prepare("SELECT id, views, title, last_seen_ms FROM videos WHERE id = ?"),
-    upsertVideo: db.prepare(`
-      INSERT INTO videos (id, views, title, last_seen_ms)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        views = videos.views + excluded.views,
-        title = CASE WHEN excluded.title != '' THEN excluded.title ELSE videos.title END,
-        last_seen_ms = MAX(videos.last_seen_ms, excluded.last_seen_ms)
-    `),
-
-    upsertBrowser: db.prepare(`
-      INSERT INTO browsers (name, count)
-      VALUES (?, ?)
-      ON CONFLICT(name) DO UPDATE SET count = browsers.count + excluded.count
-    `),
-
-    upsertOs: db.prepare(`
-      INSERT INTO os (name, count)
-      VALUES (?, ?)
-      ON CONFLICT(name) DO UPDATE SET count = os.count + excluded.count
-    `),
-
-    upsertUser: db.prepare(`
-      INSERT INTO users (id, last_seen_ms)
-      VALUES (?, ?)
-      ON CONFLICT(id) DO UPDATE SET last_seen_ms = MAX(users.last_seen_ms, excluded.last_seen_ms)
-    `),
-
-    getTrendingVideo: db.prepare("SELECT * FROM trending_videos WHERE id = ?"),
-    upsertTrendingVideo: db.prepare(`
-      INSERT INTO trending_videos (
-        id, title, category, category_source, category_confidence,
-        category_id, genre, genre_tags, total_views, first_seen_at, last_seen_at, last_seen_ms
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        title = CASE WHEN excluded.title != '' THEN excluded.title ELSE trending_videos.title END,
-        category = excluded.category,
-        category_source = excluded.category_source,
-        category_confidence = excluded.category_confidence,
-        category_id = CASE WHEN excluded.category_id != '' THEN excluded.category_id ELSE trending_videos.category_id END,
-        genre = CASE WHEN excluded.genre != '' THEN excluded.genre ELSE trending_videos.genre END,
-        genre_tags = excluded.genre_tags,
-        total_views = trending_videos.total_views + excluded.total_views,
-        last_seen_at = excluded.last_seen_at,
-        last_seen_ms = MAX(trending_videos.last_seen_ms, excluded.last_seen_ms)
-    `),
-
-    upsertTrendingBucket: db.prepare(`
-      INSERT INTO trending_buckets (video_id, hour_key, count)
-      VALUES (?, ?, ?)
-      ON CONFLICT(video_id, hour_key) DO UPDATE SET count = trending_buckets.count + excluded.count
-    `),
-
-    topVideos: db.prepare("SELECT id, views, title FROM videos ORDER BY views DESC LIMIT ?"),
-    recentVideos: db.prepare("SELECT id, title FROM videos WHERE last_seen_ms > 0 ORDER BY last_seen_ms DESC LIMIT ?"),
-    allBrowsers: db.prepare("SELECT name, count FROM browsers"),
-    allOs: db.prepare("SELECT name, count FROM os"),
-    countUsers: db.prepare("SELECT COUNT(*) AS cnt FROM users"),
-    countVideos: db.prepare("SELECT COUNT(*) AS cnt FROM videos"),
-
-    allTrendingVideos: db.prepare("SELECT * FROM trending_videos"),
-    allTrendingBuckets: db.prepare("SELECT video_id, hour_key, count FROM trending_buckets WHERE hour_key >= ?"),
-
-    pruneOldBuckets: db.prepare("DELETE FROM trending_buckets WHERE hour_key < ?"),
-    pruneOrphanTrending: db.prepare(`
-      DELETE FROM trending_videos
-      WHERE id NOT IN (SELECT DISTINCT video_id FROM trending_buckets)
-    `),
-    pruneOldUsers: db.prepare(`
-      DELETE FROM users
-      WHERE id NOT IN (SELECT id FROM users ORDER BY last_seen_ms DESC LIMIT ?)
-    `),
-    pruneOldVideos: db.prepare(`
-      DELETE FROM videos
-      WHERE id NOT IN (
-        SELECT id FROM videos ORDER BY views DESC LIMIT ?
-      )
-      AND id NOT IN (
-        SELECT id FROM videos ORDER BY last_seen_ms DESC LIMIT ?
-      )
-    `)
+  if (typeof input.startedAt === "string" && input.startedAt.trim()) {
+    trending.startedAt = input.startedAt.trim()
   }
 
-  function runTransaction(fn) {
-    db.exec("BEGIN IMMEDIATE")
-    try {
-      const res = fn()
-      db.exec("COMMIT")
-      return res
-    } catch (err) {
-      db.exec("ROLLBACK")
-      throw err
+  if (typeof input.updatedAt === "string" && input.updatedAt.trim()) {
+    trending.updatedAt = input.updatedAt.trim()
+  }
+
+  if (input.videos && typeof input.videos === "object") {
+    for (const [rawId, rawEntry] of Object.entries(input.videos)) {
+      const id = String(rawId || "").trim()
+      if (!id || !rawEntry || typeof rawEntry !== "object") continue
+
+      const title = cleanPageTitle(rawEntry.title || rawEntry.pageTitle || "")
+      const firstSeenAt = typeof rawEntry.firstSeenAt === "string" && rawEntry.firstSeenAt.trim()
+        ? rawEntry.firstSeenAt.trim()
+        : getNowIso()
+      const lastSeenAt = typeof rawEntry.lastSeenAt === "string" && rawEntry.lastSeenAt.trim()
+        ? rawEntry.lastSeenAt.trim()
+        : firstSeenAt
+      const buckets = {}
+      const rawBuckets = rawEntry.buckets && typeof rawEntry.buckets === "object" ? rawEntry.buckets : {}
+
+      for (const [bucket, value] of Object.entries(rawBuckets)) {
+        const key = String(bucket || "").slice(0, 13)
+        const count = Math.max(0, Number(value) || 0)
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(key) && count > 0) {
+          buckets[key] = (buckets[key] || 0) + count
+        }
+      }
+
+      const totalViews = Math.max(0, Number(rawEntry.totalViews || rawEntry.views) || 0)
+      const genreInfo = getTrendingGenreInfo(title, {
+        categoryId: rawEntry.categoryId || rawEntry.videoCategoryId,
+        category: rawEntry.category,
+        genre: rawEntry.genre,
+        videoGenre: rawEntry.videoGenre,
+        tags: rawEntry.tags,
+        genreTags: rawEntry.genreTags,
+        videoGenreTags: rawEntry.videoGenreTags,
+        videoTags: rawEntry.videoTags
+      })
+
+      trending.videos[id] = {
+        id,
+        title,
+        category: genreInfo.category,
+        categorySource: rawEntry.categorySource || genreInfo.source,
+        categoryConfidence: Number(rawEntry.categoryConfidence || genreInfo.confidence) || genreInfo.confidence,
+        totalViews,
+        firstSeenAt,
+        lastSeenAt,
+        buckets
+      }
     }
   }
 
-  // Ensure startedAt exists
-  stmts.setMetaIfMissing.run("startedAt", getNowIso())
-
-  return {
-    flushBatch(batch) {
-      runTransaction(() => {
-        for (const [name, count] of batch.browsers.entries()) {
-          stmts.upsertBrowser.run(name, count)
-        }
-        for (const [name, count] of batch.os.entries()) {
-          stmts.upsertOs.run(name, count)
-        }
-        for (const [userId, lastSeenMs] of batch.users.entries()) {
-          stmts.upsertUser.run(userId, lastSeenMs)
-        }
-
-        for (const [videoId, v] of batch.videos.entries()) {
-          const existing = stmts.getVideo.get(videoId)
-          const nextTitle =
-            existing && !shouldReplaceRecordedTitle(existing.title, v.title)
-              ? existing.title
-              : cleanPageTitle(v.title)
-
-          stmts.upsertVideo.run(videoId, v.views, nextTitle, v.lastSeenMs)
-        }
-
-        let latestTrendingIso = ""
-
-        for (const [videoId, t] of batch.trending.entries()) {
-          const existing = stmts.getTrendingVideo.get(videoId)
-          const existingTags = existing ? JSON.parse(existing.genre_tags || "[]") : []
-          const mergedTags = Array.from(new Set([...existingTags, ...t.genreTags])).slice(0, 20)
-
-          let title = t.title
-          let category = t.genreInfo.category
-          let categorySource = t.genreInfo.source
-          let categoryConfidence = t.genreInfo.confidence
-
-          if (existing) {
-            title = shouldReplaceRecordedTitle(existing.title, t.title) ? t.title : existing.title
-            const oldLike = {
-              category: existing.category,
-              categorySource: existing.category_source,
-              categoryConfidence: existing.category_confidence
-            }
-            if (!shouldReplaceGenreInfo(oldLike, t.genreInfo)) {
-              category = existing.category
-              categorySource = existing.category_source
-              categoryConfidence = existing.category_confidence
-            }
-          }
-
-          stmts.upsertTrendingVideo.run(
-            videoId,
-            title,
-            category,
-            categorySource,
-            categoryConfidence,
-            t.categoryId,
-            t.genre,
-            JSON.stringify(mergedTags),
-            t.views,
-            t.firstSeenAt,
-            t.lastSeenAt,
-            t.lastSeenMs
-          )
-
-          for (const [hourKey, count] of t.buckets.entries()) {
-            stmts.upsertTrendingBucket.run(videoId, hourKey, count)
-          }
-
-          if (t.lastSeenAt > latestTrendingIso) {
-            latestTrendingIso = t.lastSeenAt
-          }
-        }
-
-        if (latestTrendingIso) {
-          stmts.setMeta.run("trendingUpdatedAt", latestTrendingIso)
-          stmts.setMetaIfMissing.run("trendingStartedAt", latestTrendingIso)
-        }
-      })
-    },
-
-    prune() {
-      const cutoffHour = getHourKey(Date.now() - SETTINGS.trending.windowHours * 3600000)
-      runTransaction(() => {
-        stmts.pruneOldBuckets.run(cutoffHour)
-        stmts.pruneOrphanTrending.run()
-        stmts.pruneOldUsers.run(SETTINGS.telemetry.usersLimit)
-        stmts.pruneOldVideos.run(SETTINGS.telemetry.jsonLimit, SETTINGS.telemetry.recentLimit)
-      })
-    },
-
-    getStatsSnapshot(rawLimit) {
-      const parsedLimit = Number.parseInt(String(rawLimit || "100"), 10)
-      const limit = Number.isFinite(parsedLimit)
-        ? Math.max(1, Math.min(parsedLimit, SETTINGS.telemetry.jsonLimit))
-        : 100
-
-      const startedAt = stmts.getMeta.get("startedAt")?.value || null
-      const topRows = stmts.topVideos.all(limit)
-      const recentRows = stmts.recentVideos.all(32)
-      const browserRows = stmts.allBrowsers.all()
-      const osRows = stmts.allOs.all()
-      const totalUsers = stmts.countUsers.get()?.cnt || 0
-      const totalVideoIds = stmts.countVideos.get()?.cnt || 0
-
-      const topEntries = topRows.map((r) => [r.id, r.views])
-      const videos = Object.fromEntries(topEntries)
-      const recentVideos = recentRows.map((r) => r.id)
-      const pageTitles = {}
-
-      for (const r of topRows) {
-        const clean = cleanPageTitle(r.title)
-        if (clean) pageTitles[r.id] = clean
-      }
-      for (const r of recentRows) {
-        const clean = cleanPageTitle(r.title)
-        if (clean) pageTitles[r.id] = clean
-      }
-
-      const browsers = {}
-      for (const r of browserRows) {
-        if (r.count > 0) browsers[r.name] = r.count
-      }
-
-      const os = {}
-      for (const r of osRows) {
-        if (r.count > 0) os[r.name] = r.count
-      }
-
-      const estimatedTotalUsers = computeEstimatedTotalUsersFromCounts(totalUsers, os, browsers)
-      const totalDetections = Math.max(sumObjectValues(os), sumObjectValues(browsers))
-
-      return {
-        startedAt,
-        videos,
-        topEntries,
-        recentVideos,
-        pageTitles,
-        browsers,
-        os,
-        totalUsers,
-        estimatedTotalUsers,
-        totalVideoIds,
-        totalDetections,
-        limit
-      }
-    },
-
-    getTrendingPayload(rawLimit, rawCategory) {
-      const parsedLimit = Number.parseInt(String(rawLimit || SETTINGS.trending.defaultLimit), 10)
-      const limit = Number.isFinite(parsedLimit)
-        ? Math.max(1, Math.min(parsedLimit, SETTINGS.trending.itemLimit))
-        : SETTINGS.trending.defaultLimit
-      const requestedCategory = String(rawCategory || "").trim().toLowerCase()
-
-      const nowMs = Date.now()
-      const cutoffHour = getHourKey(nowMs - SETTINGS.trending.windowHours * 3600000)
-
-      const videoRows = stmts.allTrendingVideos.all()
-      const bucketRows = stmts.allTrendingBuckets.all(cutoffHour)
-
-      const bucketsByVideo = new Map()
-      for (const b of bucketRows) {
-        let map = bucketsByVideo.get(b.video_id)
-        if (!map) {
-          map = {}
-          bucketsByVideo.set(b.video_id, map)
-        }
-        map[b.hour_key] = b.count
-      }
-
-      const categories = {}
-      const items = []
-
-      for (const row of videoRows) {
-        const buckets = bucketsByVideo.get(row.id)
-        if (!buckets) continue
-
-        const entry = {
-          id: row.id,
-          title: row.title,
-          category: row.category,
-          categorySource: row.category_source,
-          categoryConfidence: row.category_confidence,
-          categoryId: row.category_id,
-          genre: row.genre,
-          totalViews: row.total_views,
-          firstSeenAt: row.first_seen_at,
-          lastSeenAt: row.last_seen_at,
-          buckets
-        }
-
-        const computed = computeTrendingEntry(entry, nowMs)
-        if (computed.recentViews <= 0) continue
-
-        const category = computed.category || "uncategorized"
-        if (requestedCategory && requestedCategory !== "all" && requestedCategory !== category) continue
-
-        categories[category] = (categories[category] || 0) + 1
-
-        items.push({
-          videoId: row.id,
-          title: computed.title || "Couldnt record",
-          category,
-          categorySource: computed.categorySource,
-          categoryConfidence: computed.categoryConfidence,
-          totalViews: computed.totalViews,
-          recentViews: computed.recentViews,
-          score: computed.score,
-          firstSeenAt: row.first_seen_at,
-          lastSeenAt: row.last_seen_at,
-          url: `/watch?v=${encodeURIComponent(row.id)}`,
-          thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(row.id)}/hqdefault.jpg`
-        })
-      }
-
-      items.sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score
-        if (b.recentViews !== a.recentViews) return b.recentViews - a.recentViews
-        return String(b.lastSeenAt).localeCompare(String(a.lastSeenAt))
-      })
-
-      return {
-        startedAt: stmts.getMeta.get("trendingStartedAt")?.value || stmts.getMeta.get("startedAt")?.value || null,
-        updatedAt: stmts.getMeta.get("trendingUpdatedAt")?.value || null,
-        generatedAt: getNowIso(),
-        source: "telemetry.sqlite",
-        maxItems: SETTINGS.trending.itemLimit,
-        windowHours: SETTINGS.trending.windowHours,
-        halfLifeHours: SETTINGS.trending.halfLifeHours,
-        limit,
-        category: requestedCategory || "all",
-        categories,
-        totalTrendingVideos: items.length,
-        videos: items.slice(0, limit)
-      }
-    },
-
-    close() {
-      try {
-        db.close()
-      } catch {}
-    }
-  }
+  return compactTrendingForSave(trending)
 }
 
 function computeTrendingEntry(entry, nowMs) {
   const cleanTitle = cleanPageTitle(entry.title || "")
 
+  // Don't heavily re-calculate genre strings if the entry already has one.
   let category = entry.category
   if (!category || category === "uncategorized") {
     const genreInfo = getTrendingGenreInfo(cleanTitle, {
       categoryId: entry.categoryId || entry.videoCategoryId,
       category: entry.category,
       genre: entry.genre,
-      videoGenre: entry.videoGenre
+      videoGenre: entry.videoGenre,
+      tags: entry.tags,
+      genreTags: entry.genreTags,
+      videoGenreTags: entry.videoGenreTags,
+      videoTags: entry.videoTags
     })
     category = genreInfo.category
   }
@@ -1005,16 +943,243 @@ function computeTrendingEntry(entry, nowMs) {
   }
 }
 
+function compactTrendingForSave(input) {
+  const nowMs = Date.now()
+  const trending = {
+    version: 1,
+    startedAt: typeof input.startedAt === "string" && input.startedAt.trim() ? input.startedAt.trim() : getNowIso(),
+    updatedAt: input.updatedAt || null,
+    maxItems: SETTINGS.trending.itemLimit,
+    windowHours: SETTINGS.trending.windowHours,
+    videos: {}
+  }
+
+  const entries = []
+
+  for (const [rawId, rawEntry] of Object.entries((input && input.videos) || {})) {
+    const id = String(rawId || rawEntry.id || "").trim()
+    if (!id || !rawEntry || typeof rawEntry !== "object") continue
+
+    const entry = {
+      id,
+      title: cleanPageTitle(rawEntry.title || ""),
+      category: rawEntry.category || categoriseTrendingTitle(rawEntry.title || ""),
+      categorySource: rawEntry.categorySource || "legacy",
+      categoryConfidence: Number(rawEntry.categoryConfidence) || 0,
+      categoryId: rawEntry.categoryId || rawEntry.videoCategoryId || "",
+      genre: rawEntry.genre || rawEntry.videoGenre || "",
+      genreTags: collectGenreValues(rawEntry.genreTags, rawEntry.videoGenreTags, rawEntry.tags, rawEntry.videoTags),
+      totalViews: Math.max(0, Number(rawEntry.totalViews || rawEntry.views) || 0),
+      firstSeenAt: rawEntry.firstSeenAt || getNowIso(),
+      lastSeenAt: rawEntry.lastSeenAt || rawEntry.firstSeenAt || getNowIso(),
+      buckets: {}
+    }
+
+    for (const [bucket, value] of Object.entries(rawEntry.buckets || {})) {
+      const key = String(bucket || "").slice(0, 13)
+      const bucketMs = getHourMsFromKey(key)
+      const count = Math.max(0, Number(value) || 0)
+
+      if (bucketMs && count > 0 && nowMs - bucketMs <= SETTINGS.trending.windowHours * 3600000) {
+        entry.buckets[key] = count
+      }
+    }
+
+    const computed = computeTrendingEntry(entry, nowMs)
+    if (computed.recentViews > 0) {
+      entry.category = computed.category
+      entry.categorySource = computed.categorySource
+      entry.categoryConfidence = computed.categoryConfidence
+      entries.push({ entry, computed })
+    }
+  }
+
+  entries
+    .sort((a, b) => {
+      if (b.computed.score !== a.computed.score) return b.computed.score - a.computed.score
+      if (b.computed.recentViews !== a.computed.recentViews) return b.computed.recentViews - a.computed.recentViews
+      return String(b.entry.lastSeenAt).localeCompare(String(a.entry.lastSeenAt))
+    })
+    .slice(0, SETTINGS.trending.itemLimit)
+    .forEach(({ entry }) => {
+      trending.videos[entry.id] = entry
+    })
+
+  return trending
+}
+
+async function saveTrendingStorage(trending) {
+  const clean = compactTrendingForSave(trending)
+  await atomicWriteJson(SETTINGS.trending.storage.path, clean)
+  return clean
+}
+
+function readTrendingStorage() {
+  const result = safeRead(SETTINGS.trending.storage.path)
+
+  if (!result.ok || !result.data) {
+    if (!result.ok) console.error("Could not read trending file, starting with empty trending:", SETTINGS.trending.storage.path, result.error)
+    return getEmptyTrending()
+  }
+
+  const clean = normalizeTrending(result.data)
+  lastJsonByFile.set(SETTINGS.trending.storage.path, JSON.stringify(clean))
+  return clean
+}
+
+function shouldReplaceGenreInfo(oldEntry, newGenreInfo) {
+  if (!newGenreInfo || !newGenreInfo.category) return false
+
+  const oldConfidence = Number(oldEntry && oldEntry.categoryConfidence) || 0
+  const newConfidence = Number(newGenreInfo.confidence) || 0
+
+  if (!oldEntry || !oldEntry.category || oldEntry.category === TRENDING_GENRE_MODEL.lowConfidence) return true
+  if (newGenreInfo.source === "youtube_category_id" && oldEntry.categorySource !== "youtube_category_id") return true
+  if ((newGenreInfo.source === "supplied_category" || newGenreInfo.source === "supplied_genre_tags") && oldEntry.categorySource === "title_heuristic_low_confidence") return true
+  if (newGenreInfo.source === "supplied_category" && oldEntry.categorySource === "supplied_genre_tags") return true
+  if (newConfidence >= oldConfidence + 0.1) return true
+
+  return false
+}
+
+function recordTrendingView(trending, videoId, title, genreInfo, metadata = {}) {
+  if (!videoId) return trending
+
+  const now = Date.now()
+  const nowIso = new Date(now).toISOString()
+  const hourKey = getHourKey(now)
+  const cleanTitle = cleanPageTitle(title || "")
+  const genreTags = collectGenreValues(metadata.genreTags, metadata.videoGenreTags, metadata.tags, metadata.videoTags)
+
+  const resolvedGenreInfo = genreInfo || getTrendingGenreInfo(cleanTitle, {
+    categoryId: metadata.categoryId || metadata.videoCategoryId,
+    category: metadata.category,
+    genre: metadata.genre,
+    videoGenre: metadata.videoGenre,
+    tags: metadata.tags,
+    genreTags,
+    videoGenreTags: metadata.videoGenreTags,
+    videoTags: metadata.videoTags
+  })
+
+  const videos = trending.videos || (trending.videos = {})
+  const existing = videos[videoId]
+
+  if (!existing) {
+    videos[videoId] = {
+      id: videoId,
+      title: cleanTitle,
+      category: resolvedGenreInfo.category,
+      categorySource: resolvedGenreInfo.source,
+      categoryConfidence: resolvedGenreInfo.confidence,
+      categoryId: metadata.categoryId || metadata.videoCategoryId || "",
+      genre: metadata.genre || metadata.videoGenre || metadata.category || "",
+      genreTags,
+      totalViews: 1,
+      firstSeenAt: nowIso,
+      lastSeenAt: nowIso,
+      buckets: { [hourKey]: 1 }
+    }
+  } else {
+    existing.id = videoId
+    existing.totalViews = (Number(existing.totalViews) || 0) + 1
+    existing.firstSeenAt = existing.firstSeenAt || nowIso
+    existing.lastSeenAt = nowIso
+    existing.buckets = existing.buckets && typeof existing.buckets === "object" ? existing.buckets : {}
+    existing.buckets[hourKey] = (Number(existing.buckets[hourKey]) || 0) + 1
+
+    if (shouldReplaceRecordedTitle(existing.title, cleanTitle)) existing.title = cleanTitle
+    if (metadata.categoryId || metadata.videoCategoryId) existing.categoryId = metadata.categoryId || metadata.videoCategoryId
+    if (metadata.genre || metadata.videoGenre || metadata.category) existing.genre = metadata.genre || metadata.videoGenre || metadata.category
+
+    if (genreTags.length) {
+      existing.genreTags = Array.from(new Set([...(existing.genreTags || []), ...genreTags])).slice(0, 20)
+    }
+
+    if (shouldReplaceGenreInfo(existing, resolvedGenreInfo)) {
+      existing.category = resolvedGenreInfo.category
+      existing.categorySource = resolvedGenreInfo.source
+      existing.categoryConfidence = resolvedGenreInfo.confidence
+    } else if (!existing.category || existing.category === TRENDING_GENRE_MODEL.lowConfidence) {
+      const fallbackGenreInfo = getTrendingGenreInfo(existing.title || cleanTitle)
+      existing.category = fallbackGenreInfo.category
+      existing.categorySource = fallbackGenreInfo.source
+      existing.categoryConfidence = fallbackGenreInfo.confidence
+    }
+  }
+
+  trending.updatedAt = nowIso
+  return trending
+}
+
+function getTrendingPayload(trending, rawLimit, rawCategory) {
+  const parsedLimit = Number.parseInt(String(rawLimit || SETTINGS.trending.defaultLimit), 10)
+  const limit = Number.isFinite(parsedLimit)
+    ? Math.max(1, Math.min(parsedLimit, SETTINGS.trending.itemLimit))
+    : SETTINGS.trending.defaultLimit
+  const requestedCategory = String(rawCategory || "").trim().toLowerCase()
+  const clean = compactTrendingForSave(trending || getEmptyTrending())
+  const nowMs = Date.now()
+  const categories = {}
+  const items = []
+
+  for (const entry of Object.values(clean.videos || {})) {
+    const computed = computeTrendingEntry(entry, nowMs)
+    const category = computed.category || "uncategorized"
+
+    if (requestedCategory && requestedCategory !== "all" && requestedCategory !== category) continue
+
+    categories[category] = (categories[category] || 0) + 1
+
+    items.push({
+      videoId: entry.id,
+      title: computed.title || "Couldnt record",
+      category,
+      categorySource: computed.categorySource,
+      categoryConfidence: computed.categoryConfidence,
+      totalViews: computed.totalViews,
+      recentViews: computed.recentViews,
+      score: computed.score,
+      firstSeenAt: entry.firstSeenAt,
+      lastSeenAt: entry.lastSeenAt,
+      url: `/watch?v=${encodeURIComponent(entry.id)}`,
+      thumbnail: `https://i.ytimg.com/vi/${encodeURIComponent(entry.id)}/hqdefault.jpg`
+    })
+  }
+
+  items.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    if (b.recentViews !== a.recentViews) return b.recentViews - a.recentViews
+    return String(b.lastSeenAt).localeCompare(String(a.lastSeenAt))
+  })
+
+  return {
+    startedAt: clean.startedAt,
+    updatedAt: clean.updatedAt,
+    generatedAt: getNowIso(),
+    source: "trending.json",
+    maxItems: SETTINGS.trending.itemLimit,
+    windowHours: SETTINGS.trending.windowHours,
+    halfLifeHours: SETTINGS.trending.halfLifeHours,
+    limit,
+    category: requestedCategory || "all",
+    categories,
+    totalTrendingVideos: items.length,
+    videos: items.slice(0, limit)
+  }
+}
+
 function sumObjectValues(obj) {
   return Object.values(obj || {}).reduce((sum, value) => sum + (Number(value) || 0), 0)
 }
 
-function computeEstimatedTotalUsersFromCounts(uniqueUserIds, osObj, browsersObj) {
-  const totalOsDetections = sumObjectValues(osObj)
-  const totalBrowserDetections = sumObjectValues(browsersObj)
+function computeEstimatedTotalUsers(stats) {
+  const uniqueUserIds = Object.keys(stats.users || {}).length
+  const totalOsDetections = sumObjectValues(stats.os)
+  const totalBrowserDetections = sumObjectValues(stats.browsers)
   const totalDetections = Math.max(totalOsDetections, totalBrowserDetections)
-  const distinctOs = Object.keys(osObj || {}).filter((key) => (osObj[key] || 0) > 0).length
-  const distinctBrowsers = Object.keys(browsersObj || {}).filter((key) => (browsersObj[key] || 0) > 0).length
+  const distinctOs = Object.keys(stats.os || {}).filter((key) => (stats.os[key] || 0) > 0).length
+  const distinctBrowsers = Object.keys(stats.browsers || {}).filter((key) => (stats.browsers[key] || 0) > 0).length
 
   if (!uniqueUserIds) return 0
   if (!totalDetections) return uniqueUserIds
@@ -1160,47 +1325,41 @@ function renderServerBreakdown(data, kind) {
   }).join("")
 }
 
-function getEmptySnapshot(rawLimit) {
+function getTelemetrySnapshot(stats, rawLimit) {
   const parsedLimit = Number.parseInt(String(rawLimit || "100"), 10)
   const limit = Number.isFinite(parsedLimit)
     ? Math.max(1, Math.min(parsedLimit, SETTINGS.telemetry.jsonLimit))
     : 100
 
-  return {
-    startedAt: null,
-    videos: {},
-    topEntries: [],
-    recentVideos: [],
-    pageTitles: {},
-    browsers: {},
-    os: {},
-    totalUsers: 0,
-    estimatedTotalUsers: 0,
-    totalVideoIds: 0,
-    totalDetections: 0,
-    limit
+  const sortedVideos = Object.entries((stats && stats.videos) || {}).sort((a, b) => b[1] - a[1])
+  const topEntries = sortedVideos.slice(0, limit)
+  const topVideos = Object.fromEntries(topEntries)
+  const recentVideos = ((stats && stats.recentVideos) || []).slice(-32).reverse()
+  const visibleVideoIds = new Set([...Object.keys(topVideos), ...recentVideos])
+  const pageTitles = {}
+
+  for (const id of visibleVideoIds) {
+    const title = cleanPageTitle(((stats && stats.pageTitles) || {})[id])
+    if (title) pageTitles[id] = title
   }
-}
 
-function getEmptyTrendingPayload(rawLimit, rawCategory) {
-  const parsedLimit = Number.parseInt(String(rawLimit || SETTINGS.trending.defaultLimit), 10)
-  const limit = Number.isFinite(parsedLimit)
-    ? Math.max(1, Math.min(parsedLimit, SETTINGS.trending.itemLimit))
-    : SETTINGS.trending.defaultLimit
+  const totalUsers = Object.keys((stats && stats.users) || {}).length
+  const estimatedTotalUsers = computeEstimatedTotalUsers(stats || getEmptyStats())
+  const totalDetections = Math.max(sumObjectValues((stats && stats.os) || {}), sumObjectValues((stats && stats.browsers) || {}))
 
   return {
-    startedAt: null,
-    updatedAt: null,
-    generatedAt: getNowIso(),
-    source: "telemetry.sqlite",
-    maxItems: SETTINGS.trending.itemLimit,
-    windowHours: SETTINGS.trending.windowHours,
-    halfLifeHours: SETTINGS.trending.halfLifeHours,
-    limit,
-    category: String(rawCategory || "").trim().toLowerCase() || "all",
-    categories: {},
-    totalTrendingVideos: 0,
-    videos: []
+    startedAt: (stats && stats.startedAt) || null,
+    videos: topVideos,
+    topEntries,
+    recentVideos,
+    pageTitles,
+    browsers: (stats && stats.browsers) || {},
+    os: (stats && stats.os) || {},
+    totalUsers,
+    estimatedTotalUsers,
+    totalVideoIds: Object.keys((stats && stats.videos) || {}).length,
+    totalDetections,
+    limit
   }
 }
 
@@ -1226,14 +1385,14 @@ function renderServerVideoCard(videoId, options = {}) {
   </li>`
 }
 
-function renderTelemetryNoJsPage(query, db, telemetryOn) {
+function renderTelemetryNoJsPage(query, stats, trending, telemetryOn) {
   const tab = normalizeTelemetryTab(query && query.tab)
   const snapshot = telemetryOn
-    ? db.getStatsSnapshot(query && query.limit)
-    : getEmptySnapshot(query && query.limit)
+    ? getTelemetrySnapshot(stats, query && query.limit)
+    : getTelemetrySnapshot(getEmptyStats(), query && query.limit)
   const trendingSnapshot = telemetryOn
-    ? db.getTrendingPayload(query && query.limit, query && query.category)
-    : getEmptyTrendingPayload(query && query.limit, query && query.category)
+    ? getTrendingPayload(trending, query && query.limit, query && query.category)
+    : getTrendingPayload(getEmptyTrending(), query && query.limit, query && query.category)
 
   const tabs = [
     ["overview", "Overview"],
@@ -1309,7 +1468,7 @@ function renderTelemetryNoJsPage(query, db, telemetryOn) {
   const trendingPanel = `<section class="panel active">
     <div class="section-help">
       <h2>Trending videos</h2>
-      <p class="note">This server-rendered trending view is ranked from recent local views in <code>telemetry.sqlite</code>. It does not auto-refresh.</p>
+      <p class="note">This server-rendered trending view is ranked from recent local views in <code>trending.json</code>. It does not auto-refresh.</p>
     </div>
     <div class="section-card">
       <div class="compact-head">
@@ -1360,7 +1519,7 @@ function renderTelemetryNoJsPage(query, db, telemetryOn) {
     <div class="section-card api-lines">
       <h2>API usage</h2>
       <p class="note">
-        These API views expose anonymous local telemetry collected by Poke from <code>telemetry.sqlite</code>.<br><br>
+        These API views expose anonymous local telemetry collected by Poke from <code>telemetry.json</code>.<br><br>
 - Live GUI view: <code><a href="/api/stats?view=gui">/api/stats?view=gui</a></code><br>
 - No-JavaScript GUI view: <code><a href="/api/stats?view=gui&amp;nojs=1">/api/stats?view=gui&amp;nojs=1</a></code><br>
 - JSON view: <code><a href="/api/stats?view=json">/api/stats?view=json</a></code><br>
@@ -1443,8 +1602,8 @@ function renderTelemetryNoJsPage(query, db, telemetryOn) {
     </div>
     <div class="telemetry-notice">
       <div>
-        <h2>Telemetry system</h2>
-        <p class="note">This no-JavaScript page is a server-rendered snapshot and does not auto-refresh!</p>
+        <h2>Telemetry system changed</h2>
+        <p class="note">This instance now uses a single <code>telemetry.json</code> file. This no-JavaScript page is a server-rendered snapshot and does not auto-refresh.</p>
       </div>
       <div>
         <a class="seg-btn" href="/api/stats?view=gui&amp;tab=${escapeHtml(tab)}">Open live view</a>
@@ -1475,7 +1634,7 @@ function renderTelemetryNoJsPage(query, db, telemetryOn) {
         <div class="mini-stat">
           <div class="mini-stat-label">telemetry started</div>
           <div class="mini-stat-value">${escapeHtml(telemetryOn ? formatServerStartedAt(snapshot.startedAt) : "Not started")}</div>
-          <div class="mini-stat-sub">Date this local <code>telemetry.sqlite</code> database was started.</div>
+          <div class="mini-stat-sub">Date this local <code>telemetry.json</code> data file was started.</div>
         </div>
       </div>
     </div>
@@ -1488,20 +1647,22 @@ function renderTelemetryNoJsPage(query, db, telemetryOn) {
 }
 
 module.exports = function (app, config, renderTemplate) {
-  const db = createTelemetryDb(SETTINGS.telemetry.storage.dbPath)
+  let memoryStats = readTelemetryStorage()
+  let memoryTrending = readTrendingStorage()
 
-  // In-memory write-batching buffer so high request bursts become 1 tiny SQLite transaction
-  let pendingBatch = {
-    videos: new Map(),
-    browsers: new Map(),
-    os: new Map(),
-    users: new Map(),
-    trending: new Map()
-  }
-  let hasPendingEvents = false
-  let flushTimer = null
+  let needsSave = false
+  let saveInProgress = false
+  let pendingSave = false
+  let saveTimer = null
   let firstUnsavedAt = 0
-  let lastFlushAt = 0
+  let lastSaveAt = 0
+
+  let trendingNeedsSave = false
+  let trendingSaveInProgress = false
+  let trendingPendingSave = false
+  let trendingSaveTimer = null
+  let trendingFirstUnsavedAt = 0
+  let trendingLastSaveAt = 0
 
   let telemetrySnapshotCache = null
   let telemetrySnapshotCacheAt = 0
@@ -1510,6 +1671,28 @@ module.exports = function (app, config, renderTemplate) {
   let trendingPayloadCacheAt = 0
   let trendingPayloadCacheLimit = ""
   let trendingPayloadCacheCategory = ""
+
+  function touchRecentVideo(videoId) {
+    if (!videoId) return
+    const arr = memoryStats.recentVideos || []
+    const idx = arr.indexOf(videoId)
+    if (idx !== -1) arr.splice(idx, 1)
+    arr.push(videoId)
+    if (arr.length > SETTINGS.telemetry.recentLimit) {
+      arr.splice(0, arr.length - SETTINGS.telemetry.recentLimit)
+    }
+    memoryStats.recentVideos = arr
+  }
+
+  function invalidateApiCaches() {
+    telemetrySnapshotCache = null
+    telemetrySnapshotCacheAt = 0
+    telemetrySnapshotCacheLimit = ""
+    trendingPayloadCache = null
+    trendingPayloadCacheAt = 0
+    trendingPayloadCacheLimit = ""
+    trendingPayloadCacheCategory = ""
+  }
 
   function getCachedTelemetrySnapshot(rawLimit) {
     const limitKey = String(rawLimit || "8")
@@ -1523,7 +1706,7 @@ module.exports = function (app, config, renderTemplate) {
       return telemetrySnapshotCache
     }
 
-    telemetrySnapshotCache = db.getStatsSnapshot(rawLimit)
+    telemetrySnapshotCache = getTelemetrySnapshot(memoryStats, rawLimit)
     telemetrySnapshotCacheAt = now
     telemetrySnapshotCacheLimit = limitKey
     return telemetrySnapshotCache
@@ -1543,98 +1726,169 @@ module.exports = function (app, config, renderTemplate) {
       return trendingPayloadCache
     }
 
-    trendingPayloadCache = db.getTrendingPayload(rawLimit, rawCategory)
+    trendingPayloadCache = getTrendingPayload(memoryTrending, rawLimit, rawCategory)
     trendingPayloadCacheAt = now
     trendingPayloadCacheLimit = limitKey
     trendingPayloadCacheCategory = categoryKey
     return trendingPayloadCache
   }
 
-  function flushNow() {
-    if (flushTimer) {
-      clearTimeout(flushTimer)
-      flushTimer = null
-    }
-    if (!hasPendingEvents) return
+  function scheduleTelemetrySave(force) {
+    needsSave = true
 
-    const batchToWrite = pendingBatch
-    pendingBatch = {
-      videos: new Map(),
-      browsers: new Map(),
-      os: new Map(),
-      users: new Map(),
-      trending: new Map()
-    }
-    hasPendingEvents = false
-    firstUnsavedAt = 0
-
-    try {
-      db.flushBatch(batchToWrite)
-      lastFlushAt = Date.now()
-    } catch (error) {
-      console.error("Failed to flush telemetry batch to SQLite:", error)
-    }
-  }
-
-  function scheduleFlush(force = false) {
-    hasPendingEvents = true
     const now = Date.now()
     if (!firstUnsavedAt) firstUnsavedAt = now
 
-    if (flushTimer) {
-      clearTimeout(flushTimer)
-      flushTimer = null
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
     }
 
     if (force) {
-      flushNow()
+      saveTimer = setTimeout(saveNow, 0)
       return
     }
 
     const sinceFirstUnsaved = now - firstUnsavedAt
-    const sinceLastFlush = now - lastFlushAt
+    const sinceLastSave = now - lastSaveAt
 
-    if (sinceFirstUnsaved >= SETTINGS.telemetry.save.maxUnsavedMs && sinceLastFlush >= SETTINGS.telemetry.save.minIntervalMs) {
-      flushNow()
+    if (sinceFirstUnsaved >= SETTINGS.telemetry.save.maxUnsavedMs && sinceLastSave >= SETTINGS.telemetry.save.minIntervalMs) {
+      saveTimer = setTimeout(saveNow, 0)
       return
     }
 
-    const minIntervalDelay = Math.max(0, SETTINGS.telemetry.save.minIntervalMs - sinceLastFlush)
+    const minIntervalDelay = Math.max(0, SETTINGS.telemetry.save.minIntervalMs - sinceLastSave)
     const maxUnsavedDelay = Math.max(0, SETTINGS.telemetry.save.maxUnsavedMs - sinceFirstUnsaved)
-    const delay = Math.min(Math.max(SETTINGS.telemetry.save.debounceMs, minIntervalDelay), maxUnsavedDelay)
+    const debounceDelay = SETTINGS.telemetry.save.debounceMs
+    const delay = Math.min(Math.max(debounceDelay, minIntervalDelay), maxUnsavedDelay)
 
-    flushTimer = setTimeout(flushNow, delay)
-    flushTimer.unref()
+    saveTimer = setTimeout(saveNow, delay)
+  }
+
+  async function saveNow() {
+    if (!needsSave) return
+    if (saveInProgress) {
+      pendingSave = true
+      return
+    }
+
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+
+    saveInProgress = true
+
+    try {
+      memoryStats = await saveTelemetryStorage(memoryStats)
+      needsSave = false
+      firstUnsavedAt = 0
+      lastSaveAt = Date.now()
+    } catch (error) {
+      console.error("Failed to save telemetry", error)
+      scheduleTelemetrySave(false)
+    } finally {
+      saveInProgress = false
+      if (pendingSave) {
+        pendingSave = false
+        scheduleTelemetrySave(false)
+      }
+    }
+  }
+
+  function scheduleTrendingSave(force) {
+    trendingNeedsSave = true
+
+    const now = Date.now()
+    if (!trendingFirstUnsavedAt) trendingFirstUnsavedAt = now
+
+    if (trendingSaveTimer) {
+      clearTimeout(trendingSaveTimer)
+      trendingSaveTimer = null
+    }
+
+    if (force) {
+      trendingSaveTimer = setTimeout(saveTrendingNow, 0)
+      return
+    }
+
+    const sinceFirstUnsaved = now - trendingFirstUnsavedAt
+    const sinceLastSave = now - trendingLastSaveAt
+
+    if (sinceFirstUnsaved >= SETTINGS.trending.save.maxUnsavedMs && sinceLastSave >= SETTINGS.trending.save.minIntervalMs) {
+      trendingSaveTimer = setTimeout(saveTrendingNow, 0)
+      return
+    }
+
+    const minIntervalDelay = Math.max(0, SETTINGS.trending.save.minIntervalMs - sinceLastSave)
+    const maxUnsavedDelay = Math.max(0, SETTINGS.trending.save.maxUnsavedMs - sinceFirstUnsaved)
+    const debounceDelay = SETTINGS.trending.save.debounceMs
+    const delay = Math.min(Math.max(debounceDelay, minIntervalDelay), maxUnsavedDelay)
+
+    trendingSaveTimer = setTimeout(saveTrendingNow, delay)
+  }
+
+  async function saveTrendingNow() {
+    if (!trendingNeedsSave) return
+    if (trendingSaveInProgress) {
+      trendingPendingSave = true
+      return
+    }
+
+    if (trendingSaveTimer) {
+      clearTimeout(trendingSaveTimer)
+      trendingSaveTimer = null
+    }
+
+    trendingSaveInProgress = true
+
+    try {
+      memoryTrending = await saveTrendingStorage(memoryTrending)
+      trendingNeedsSave = false
+      trendingFirstUnsavedAt = 0
+      trendingLastSaveAt = Date.now()
+    } catch (error) {
+      console.error("Failed to save trending", error)
+      scheduleTrendingSave(false)
+    } finally {
+      trendingSaveInProgress = false
+      if (trendingPendingSave) {
+        trendingPendingSave = false
+        scheduleTrendingSave(false)
+      }
+    }
   }
 
   setInterval(() => {
-    if (hasPendingEvents && firstUnsavedAt && Date.now() - firstUnsavedAt >= SETTINGS.telemetry.save.maxUnsavedMs) {
-      flushNow()
-    }
-  }, Math.max(SETTINGS.telemetry.save.minIntervalMs, 1000)).unref()
+    if (needsSave && firstUnsavedAt && Date.now() - firstUnsavedAt >= SETTINGS.telemetry.save.maxUnsavedMs) scheduleTelemetrySave(true)
+    if (trendingNeedsSave && trendingFirstUnsavedAt && Date.now() - trendingFirstUnsavedAt >= SETTINGS.trending.save.maxUnsavedMs) scheduleTrendingSave(true)
+  }, Math.max(Math.min(SETTINGS.telemetry.save.minIntervalMs, SETTINGS.trending.save.minIntervalMs), 1000)).unref()
 
-  setInterval(() => {
+  process.once("SIGINT", async () => {
     try {
-      db.prune()
-    } catch (err) {
-      console.error("SQLite telemetry prune failed:", err)
-    }
-  }, SETTINGS.telemetry.save.pruneIntervalMs).unref()
-
-  const shutdown = () => {
-    try {
-      flushNow()
-      db.close()
+      scheduleTelemetrySave(true)
+      scheduleTrendingSave(true)
+      await saveNow()
+      await saveTrendingNow()
     } finally {
       process.exit(0)
     }
-  }
+  })
 
-  process.once("SIGINT", shutdown)
-  process.once("SIGTERM", shutdown)
-  process.once("beforeExit", () => {
-    flushNow()
-    db.close()
+  process.once("SIGTERM", async () => {
+    try {
+      scheduleTelemetrySave(true)
+      scheduleTrendingSave(true)
+      await saveNow()
+      await saveTrendingNow()
+    } finally {
+      process.exit(0)
+    }
+  })
+
+  process.once("beforeExit", async () => {
+    await saveNow()
+    await saveTrendingNow()
   })
 
   app.post(["/api/stats", "/api/nexus"], (req, res) => {
@@ -1670,71 +1924,31 @@ module.exports = function (app, config, renderTemplate) {
     if (!isSafeId(userId, 256)) return res.status(400).json({ error: "missing or invalid userId" })
 
     const parsed = parseUA(req.headers["user-agent"] || "")
-    const now = Date.now()
-    const nowIso = new Date(now).toISOString()
-    const hourKey = getHourKey(now)
 
-    pendingBatch.browsers.set(parsed.browser, (pendingBatch.browsers.get(parsed.browser) || 0) + 1)
-    pendingBatch.os.set(parsed.os, (pendingBatch.os.get(parsed.os) || 0) + 1)
-    pendingBatch.users.set(userId, now)
-
-    const existingVideo = pendingBatch.videos.get(videoId)
-    if (!existingVideo) {
-      pendingBatch.videos.set(videoId, {
-        views: 1,
-        title: pageTitle,
-        lastSeenMs: now
-      })
-    } else {
-      existingVideo.views += 1
-      existingVideo.lastSeenMs = now
-      if (shouldReplaceRecordedTitle(existingVideo.title, pageTitle)) {
-        existingVideo.title = pageTitle
-      }
+    memoryStats.videos[videoId] = (memoryStats.videos[videoId] || 0) + 1
+    if (shouldReplaceRecordedTitle(memoryStats.pageTitles[videoId], pageTitle)) {
+      memoryStats.pageTitles[videoId] = cleanPageTitle(pageTitle)
     }
 
-    const existingTrending = pendingBatch.trending.get(videoId)
-    if (!existingTrending) {
-      const buckets = new Map()
-      buckets.set(hourKey, 1)
-      pendingBatch.trending.set(videoId, {
-        views: 1,
-        title: pageTitle,
-        genreInfo,
-        categoryId,
-        genre: suppliedCategory || body.genre || body.videoGenre || "",
-        genreTags,
-        firstSeenAt: nowIso,
-        lastSeenAt: nowIso,
-        lastSeenMs: now,
-        buckets
-      })
-    } else {
-      existingTrending.views += 1
-      existingTrending.lastSeenAt = nowIso
-      existingTrending.lastSeenMs = now
-      existingTrending.buckets.set(hourKey, (existingTrending.buckets.get(hourKey) || 0) + 1)
+    memoryStats.browsers[parsed.browser] = (memoryStats.browsers[parsed.browser] || 0) + 1
+    memoryStats.os[parsed.os] = (memoryStats.os[parsed.os] || 0) + 1
+    memoryStats.users[userId] = true
 
-      if (shouldReplaceRecordedTitle(existingTrending.title, pageTitle)) {
-        existingTrending.title = pageTitle
-      }
-      if (categoryId) existingTrending.categoryId = categoryId
-      if (suppliedCategory || body.genre || body.videoGenre) {
-        existingTrending.genre = suppliedCategory || body.genre || body.videoGenre
-      }
-      if (genreTags.length) {
-        existingTrending.genreTags = Array.from(new Set([...existingTrending.genreTags, ...genreTags])).slice(0, 20)
-      }
-      if (shouldReplaceGenreInfo({
-        category: existingTrending.genreInfo.category,
-        categorySource: existingTrending.genreInfo.source,
-        categoryConfidence: existingTrending.genreInfo.confidence
-      }, genreInfo)) {
-        existingTrending.genreInfo = genreInfo
-      }
-    }
+    touchRecentVideo(videoId)
 
-    scheduleFlush(false)
+    memoryTrending = recordTrendingView(memoryTrending, videoId, pageTitle, genreInfo, {
+      categoryId,
+      category: suppliedCategory,
+      genre: body.genre,
+      videoGenre: body.videoGenre,
+      tags: body.tags,
+      genreTags,
+      videoGenreTags: body.videoGenreTags,
+      videoTags: body.videoTags
+    })
+
+    scheduleTelemetrySave(false)
+    scheduleTrendingSave(false)
 
     res.json({ ok: true })
   })
@@ -1859,7 +2073,11 @@ module.exports = function (app, config, renderTemplate) {
     res.set("Expires", "0")
 
     if (!SETTINGS.telemetry.enabled) {
-      return res.json(getEmptyTrendingPayload(0, "all"))
+      return res.json({
+        startedAt: null, updatedAt: null, generatedAt: getNowIso(), source: "trending.json",
+        maxItems: SETTINGS.trending.itemLimit, windowHours: SETTINGS.trending.windowHours, halfLifeHours: SETTINGS.trending.halfLifeHours,
+        limit: 0, category: "all", categories: {}, totalTrendingVideos: 0, videos: []
+      })
     }
 
     const payload = getCachedTrendingPayload(req.query.limit, req.query.category || req.query.genre)
@@ -1905,7 +2123,7 @@ module.exports = function (app, config, renderTemplate) {
       const telemetryOn = SETTINGS.telemetry.enabled
 
       if ((req.query.nojs || "").toString() === "1") {
-        return res.send(renderTelemetryNoJsPage(req.query || {}, db, telemetryOn))
+        return res.send(renderTelemetryNoJsPage(req.query || {}, memoryStats, memoryTrending, telemetryOn))
       }
 
       return res.send(`<!DOCTYPE html>
@@ -2013,8 +2231,8 @@ module.exports = function (app, config, renderTemplate) {
     </div>
     <div class="telemetry-notice">
       <div>
-        <h2>Telemetry system</h2>
-        <p class="note">This GUI reads the JSON API and can refresh itself while you keep this page open!</p>
+        <h2>Telemetry system changed</h2>
+        <p class="note">Poke now stores anonymous local telemetry in one <code>telemetry.json</code> file. This GUI reads the JSON API and can refresh itself while you keep this page open.</p>
       </div>
       <div class="telemetry-settings">
         <label class="telemetry-checkbox" for="auto-refresh-toggle">
@@ -2052,7 +2270,7 @@ module.exports = function (app, config, renderTemplate) {
         <div class="mini-stat">
           <div class="mini-stat-label">telemetry started</div>
           <div id="telemetry-started-at" class="mini-stat-value">Loading…</div>
-          <div class="mini-stat-sub">Date this local <code>telemetry.sqlite</code> database was started.</div>
+          <div class="mini-stat-sub">Date this local <code>telemetry.json</code> data file was started.</div>
         </div>
       </div>
     </div>
@@ -2108,7 +2326,7 @@ module.exports = function (app, config, renderTemplate) {
     <section id="trending-panel" class="panel">
       <div class="section-help">
         <h2>Trending videos</h2>
-        <p class="note">Trending is calculated from recent local views in <code>telemetry.sqlite</code>. It uses recency-weighted hourly buckets, keeps at most 400 videos, and auto-categorises genre from the recorded page title.</p>
+        <p class="note">Trending is calculated from recent local views in <code>trending.json</code>. It uses recency-weighted hourly buckets, keeps at most 400 videos, and auto-categorises genre from the recorded page title.</p>
       </div>
       <div class="section-card">
         <div class="compact-head">
@@ -2156,7 +2374,7 @@ module.exports = function (app, config, renderTemplate) {
       <div class="section-card api-lines">
         <h2>API usage</h2>
         <p class="note">
-          These API views expose anonymous local telemetry collected by Poke from <code>telemetry.sqlite</code>.<br><br>
+          These API views expose anonymous local telemetry collected by Poke from <code>telemetry.json</code>.<br><br>
 - GUI view: <code><a href="/api/stats?view=gui">/api/stats?view=gui</a></code><br>
 - GUI top videos tab: <code><a href="/api/stats?view=gui&amp;tab=topvideos">/api/stats?view=gui&amp;tab=topvideos</a></code><br>
 - GUI trending tab: <code><a href="/api/stats?view=gui&amp;tab=trending">/api/stats?view=gui&amp;tab=trending</a></code><br>
