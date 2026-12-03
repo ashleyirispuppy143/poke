@@ -78,7 +78,9 @@ window.SyncLevel = SyncLevel;
     { id: 'sub_autotranslate_name', key: 'alabaster_subtitles_autotranslate_name', legacy: null },
     { id: 'browser_check_bypass_forever', key: 'alabaster_bypass_browser_check', legacy: null },
     { id: 'browser_check_hit_count', key: 'alabaster_browser_check_count', legacy: null },
-    { id: 'theater_mode', key: 'theaterMode', legacy: null }
+    { id: 'theater_mode', key: 'theaterMode', legacy: null },
+    { id: 'repeat_color_preset', key: 'alabaster_repeat_section_color_preset', legacy: null },
+    { id: 'repeat_custom_color', key: 'alabaster_repeat_section_custom_color', legacy: null }
   ];
 
   function findStorageKeyEntry(idOrKey) {
@@ -335,6 +337,16 @@ window.SyncLevel = SyncLevel;
     _setSyncedPlaybackRate: null,
     _gifMakerOpen: false,
     _suppressVolumePersistUntil: 0,
+    _repeatSection: {
+      enabled: false,
+      start: 0,
+      end: 0,
+      beatSize: 0,
+      bpm: 120,
+      colorPreset: 'pink',
+      customColor: '#ff4da6',
+      lastJumpAt: 0
+    },
     _frameStats: {
       lastRawTotal: 0,
       lastRawDropped: 0,
@@ -481,6 +493,9 @@ window.SyncLevel = SyncLevel;
   var compat = {
     now: function() {
       return Date.now();
+    },
+    perfNow: function() {
+      return (window.performance && typeof window.performance.now === 'function') ? window.performance.now() : Date.now();
     },
     raf: function(fn) {
       if (document.hidden) {
@@ -2111,6 +2126,379 @@ window.SyncLevel = SyncLevel;
       '}',
       '.vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-icon-pause {',
       '  display: none !important;',
+      '}',
+      '.video-js .vjs-progress-holder .alabaster-repeat-seek-range, .alabaster-repeat-seek-range {',
+      '  position: absolute !important;',
+      '  top: -2px !important;',
+      '  bottom: -2px !important;',
+      '  z-index: 6 !important;',
+      '  display: none;',
+      '  border-radius: 3px !important;',
+      '  pointer-events: none !important;',
+      '  box-sizing: border-box !important;',
+      '  transition: background-color 0.15s ease, box-shadow 0.15s ease !important;',
+      '}',
+      '.alabaster-repeat-seek-cap {',
+      '  position: absolute !important;',
+      '  top: -4px !important;',
+      '  bottom: -2px !important;',
+      '  width: 3px !important;',
+      '  border-radius: 999px !important;',
+      '  pointer-events: none !important;',
+      '}',
+      '.alabaster-repeat-seek-cap.is-start {',
+      '  left: 0 !important;',
+      '}',
+      '.alabaster-repeat-seek-cap.is-end {',
+      '  right: 0 !important;',
+      '}',
+      '.video-js .vjs-alabaster-repeat-indicator, .vjs-alabaster-repeat-indicator {',
+      '  display: none;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  align-self: center !important;',
+      '  gap: 6px !important;',
+      '  width: auto !important;',
+      '  min-width: 0 !important;',
+      '  height: 26px !important;',
+      '  padding: 0 10px !important;',
+      '  margin: 0 4px !important;',
+      '  border-radius: 999px !important;',
+      '  background: rgba(15, 15, 15, 0.72) !important;',
+      '  background-image: none !important;',
+      '  border: 1px solid rgba(255, 77, 166, 0.65) !important;',
+      '  color: #ffffff !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;',
+      '  font-size: 11.5px !important;',
+      '  font-weight: 600 !important;',
+      '  line-height: 1 !important;',
+      '  white-space: nowrap !important;',
+      '  cursor: pointer !important;',
+      '  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;',
+      '  flex: 0 0 auto !important;',
+      '  transition: background 0.15s ease, transform 0.14s ease !important;',
+      '}',
+      '.video-js .vjs-alabaster-repeat-indicator.is-active, .vjs-alabaster-repeat-indicator.is-active {',
+      '  display: inline-flex !important;',
+      '}',
+      '.video-js .vjs-alabaster-repeat-indicator:hover, .vjs-alabaster-repeat-indicator:hover {',
+      '  background: rgba(35, 35, 35, 0.88) !important;',
+      '}',
+      '.alabaster-repeat-ind-icon {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  flex-shrink: 0 !important;',
+      '  pointer-events: none !important;',
+      '}',
+      '.alabaster-repeat-ind-text {',
+      '  line-height: 1 !important;',
+      '  pointer-events: none !important;',
+      '}',
+      '.video-js .alabaster-repeat-panel-body, .alabaster-repeat-panel-body {',
+      '  display: flex !important;',
+      '  flex-direction: column !important;',
+      '  padding: 12px 16px 10px 16px !important;',
+      '  gap: 11px !important;',
+      '  width: 100% !important;',
+      '  box-sizing: border-box !important;',
+      '}',
+      '.alabaster-repeat-time-grid {',
+      '  display: grid !important;',
+      '  grid-template-columns: 1fr 1fr !important;',
+      '  gap: 8px !important;',
+      '  width: 100% !important;',
+      '  box-sizing: border-box !important;',
+      '}',
+      '.alabaster-repeat-field {',
+      '  display: flex !important;',
+      '  flex-direction: column !important;',
+      '  gap: 4px !important;',
+      '  min-width: 0 !important;',
+      '}',
+      '.alabaster-repeat-label-row {',
+      '  display: flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: space-between !important;',
+      '  gap: 4px !important;',
+      '  font-size: 11.5px !important;',
+      '  color: #aaaaaa !important;',
+      '  font-weight: 500 !important;',
+      '}',
+      '.video-js .alabaster-repeat-now-btn, .alabaster-repeat-now-btn {',
+      '  padding: 2px 6px !important;',
+      '  margin: 0 !important;',
+      '  height: auto !important;',
+      '  border: none !important;',
+      '  border-radius: 999px !important;',
+      '  background: rgba(255, 255, 255, 0.1) !important;',
+      '  color: #e6e6e6 !important;',
+      '  font-size: 10.5px !important;',
+      '  font-weight: 600 !important;',
+      '  line-height: 1.2 !important;',
+      '  cursor: pointer !important;',
+      '  box-shadow: none !important;',
+      '  transition: background 0.14s ease !important;',
+      '}',
+      '.video-js .alabaster-repeat-now-btn:hover, .alabaster-repeat-now-btn:hover {',
+      '  background: rgba(255, 255, 255, 0.2) !important;',
+      '}',
+      '.video-js .alabaster-repeat-input, .alabaster-repeat-input {',
+      '  width: 100% !important;',
+      '  height: 34px !important;',
+      '  padding: 0 10px !important;',
+      '  box-sizing: border-box !important;',
+      '  border-radius: 8px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.16) !important;',
+      '  background: rgba(255, 255, 255, 0.07) !important;',
+      '  color: #ffffff !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;',
+      '  font-size: 13px !important;',
+      '  font-weight: 500 !important;',
+      '  outline: none !important;',
+      '  user-select: text !important;',
+      '  transition: border-color 0.14s ease, background 0.14s ease !important;',
+      '}',
+      '.video-js .alabaster-repeat-input:focus, .alabaster-repeat-input:focus {',
+      '  border-color: rgba(255, 255, 255, 0.45) !important;',
+      '  background: rgba(255, 255, 255, 0.11) !important;',
+      '}',
+      '.alabaster-repeat-actions-row {',
+      '  display: grid !important;',
+      '  grid-template-columns: 1fr 1fr !important;',
+      '  gap: 8px !important;',
+      '  width: 100% !important;',
+      '}',
+      '.video-js .alabaster-repeat-btn, .alabaster-repeat-btn {',
+      '  width: 100% !important;',
+      '  height: 34px !important;',
+      '  padding: 0 10px !important;',
+      '  margin: 0 !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.14) !important;',
+      '  background: rgba(255, 255, 255, 0.09) !important;',
+      '  background-image: none !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;',
+      '  font-size: 12.5px !important;',
+      '  font-weight: 600 !important;',
+      '  line-height: 1 !important;',
+      '  cursor: pointer !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  gap: 5px !important;',
+      '  box-shadow: none !important;',
+      '  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;',
+      '}',
+      '.video-js .alabaster-repeat-btn:hover, .alabaster-repeat-btn:hover {',
+      '  background: rgba(255, 255, 255, 0.17) !important;',
+      '}',
+      '.video-js .alabaster-repeat-btn.is-primary, .alabaster-repeat-btn.is-primary {',
+      '  background: #ffffff !important;',
+      '  border-color: #ffffff !important;',
+      '  color: #141210 !important;',
+      '}',
+      '.video-js .alabaster-repeat-btn.is-primary:hover, .alabaster-repeat-btn.is-primary:hover {',
+      '  background: #e6e6e6 !important;',
+      '}',
+      '.alabaster-repeat-note {',
+      '  font-size: 11.5px !important;',
+      '  color: #aaaaaa !important;',
+      '  line-height: 1.3 !important;',
+      '  text-align: center !important;',
+      '}',
+      '.alabaster-repeat-note.is-error {',
+      '  color: #ff6b81 !important;',
+      '}',
+      '.alabaster-repeat-color-section {',
+      '  display: flex !important;',
+      '  flex-direction: column !important;',
+      '  gap: 6px !important;',
+      '  width: 100% !important;',
+      '}',
+      '.alabaster-repeat-color-row {',
+      '  display: grid !important;',
+      '  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;',
+      '  gap: 6px !important;',
+      '  width: 100% !important;',
+      '}',
+      '.video-js .alabaster-repeat-color-pill, .alabaster-repeat-color-pill {',
+      '  position: relative !important;',
+      '  width: 100% !important;',
+      '  height: 32px !important;',
+      '  padding: 0 6px !important;',
+      '  margin: 0 !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.12) !important;',
+      '  background: rgba(255, 255, 255, 0.08) !important;',
+      '  background-image: none !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;',
+      '  font-size: 12px !important;',
+      '  font-weight: 600 !important;',
+      '  line-height: 1 !important;',
+      '  cursor: pointer !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  gap: 6px !important;',
+      '  box-shadow: none !important;',
+      '  transition: background 0.14s ease, border-color 0.14s ease !important;',
+      '}',
+      '.video-js .alabaster-repeat-color-pill:hover, .alabaster-repeat-color-pill:hover {',
+      '  background: rgba(255, 255, 255, 0.15) !important;',
+      '}',
+      '.video-js .alabaster-repeat-color-pill.is-selected, .alabaster-repeat-color-pill.is-selected {',
+      '  background: rgba(255, 255, 255, 0.22) !important;',
+      '  border-color: rgba(255, 255, 255, 0.45) !important;',
+      '  color: #ffffff !important;',
+      '}',
+      '.alabaster-repeat-color-dot {',
+      '  width: 11px !important;',
+      '  height: 11px !important;',
+      '  border-radius: 50% !important;',
+      '  flex-shrink: 0 !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.35) !important;',
+      '  pointer-events: none !important;',
+      '}',
+      '.alabaster-repeat-color-picker {',
+      '  position: absolute !important;',
+      '  inset: 0 !important;',
+      '  width: 100% !important;',
+      '  height: 100% !important;',
+      '  opacity: 0 !important;',
+      '  cursor: pointer !important;',
+      '  border: none !important;',
+      '  padding: 0 !important;',
+      '  margin: 0 !important;',
+      '}',
+      '.alabaster-repeat-adv-divider {',
+      '  width: 100% !important;',
+      '  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;',
+      '  margin-top: 2px !important;',
+      '  padding-top: 4px !important;',
+      '}',
+      '.alabaster-repeat-loop-grid {',
+      '  display: grid !important;',
+      '  grid-template-columns: 1fr 1fr !important;',
+      '  gap: 8px !important;',
+      '  width: 100% !important;',
+      '}',
+      '.video-js .alabaster-repeat-loop-btn, .alabaster-repeat-loop-btn {',
+      '  width: 100% !important;',
+      '  min-height: 44px !important;',
+      '  height: auto !important;',
+      '  padding: 6px 10px !important;',
+      '  margin: 0 !important;',
+      '  border-radius: 10px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.14) !important;',
+      '  background: rgba(255, 255, 255, 0.08) !important;',
+      '  background-image: none !important;',
+      '  color: #ffffff !important;',
+      '  display: flex !important;',
+      '  flex-direction: column !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  gap: 2px !important;',
+      '  cursor: pointer !important;',
+      '  box-shadow: none !important;',
+      '  transition: background 0.14s ease, border-color 0.14s ease !important;',
+      '}',
+      '.video-js .alabaster-repeat-loop-btn:hover, .alabaster-repeat-loop-btn:hover {',
+      '  background: rgba(255, 255, 255, 0.16) !important;',
+      '}',
+      '.video-js .alabaster-repeat-loop-btn.is-set, .alabaster-repeat-loop-btn.is-set {',
+      '  border-color: rgba(255, 255, 255, 0.38) !important;',
+      '  background: rgba(255, 255, 255, 0.15) !important;',
+      '}',
+      '.alabaster-repeat-loop-btn-title {',
+      '  font-size: 12.5px !important;',
+      '  font-weight: 700 !important;',
+      '  line-height: 1.15 !important;',
+      '}',
+      '.alabaster-repeat-loop-btn-sub {',
+      '  font-size: 11px !important;',
+      '  font-weight: 400 !important;',
+      '  color: #b5b5b5 !important;',
+      '  line-height: 1.15 !important;',
+      '}',
+      '.alabaster-repeat-bpm-row {',
+      '  display: flex !important;',
+      '  align-items: center !important;',
+      '  gap: 6px !important;',
+      '  width: 100% !important;',
+      '}',
+      '.video-js .alabaster-repeat-bpm-step, .alabaster-repeat-bpm-step {',
+      '  width: 32px !important;',
+      '  height: 32px !important;',
+      '  min-width: 32px !important;',
+      '  border-radius: 50% !important;',
+      '  border: none !important;',
+      '  background: rgba(255, 255, 255, 0.1) !important;',
+      '  color: #ffffff !important;',
+      '  font-size: 17px !important;',
+      '  font-weight: 600 !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  cursor: pointer !important;',
+      '  padding: 0 !important;',
+      '  margin: 0 !important;',
+      '  box-shadow: none !important;',
+      '}',
+      '.video-js .alabaster-repeat-bpm-step:hover, .alabaster-repeat-bpm-step:hover {',
+      '  background: rgba(255, 255, 255, 0.2) !important;',
+      '}',
+      '.video-js .alabaster-repeat-bpm-input, .alabaster-repeat-bpm-input {',
+      '  flex: 1 1 auto !important;',
+      '  width: 60px !important;',
+      '  min-width: 0 !important;',
+      '  height: 32px !important;',
+      '  padding: 0 8px !important;',
+      '  text-align: center !important;',
+      '  box-sizing: border-box !important;',
+      '  border-radius: 8px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.16) !important;',
+      '  background: rgba(255, 255, 255, 0.07) !important;',
+      '  color: #ffffff !important;',
+      '  font-size: 13px !important;',
+      '  font-weight: 600 !important;',
+      '  outline: none !important;',
+      '  user-select: text !important;',
+      '}',
+      '.video-js .alabaster-repeat-tap-btn, .alabaster-repeat-tap-btn {',
+      '  height: 32px !important;',
+      '  padding: 0 11px !important;',
+      '  margin: 0 !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.16) !important;',
+      '  background: rgba(255, 255, 255, 0.1) !important;',
+      '  color: #ffffff !important;',
+      '  font-size: 12px !important;',
+      '  font-weight: 600 !important;',
+      '  cursor: pointer !important;',
+      '  flex-shrink: 0 !important;',
+      '  box-shadow: none !important;',
+      '}',
+      '.video-js .alabaster-repeat-tap-btn:hover, .alabaster-repeat-tap-btn:hover {',
+      '  background: rgba(255, 255, 255, 0.2) !important;',
+      '}',
+      '.alabaster-repeat-beat-grid {',
+      '  display: grid !important;',
+      '  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;',
+      '  gap: 6px !important;',
+      '  width: 100% !important;',
+      '}',
+      '.alabaster-repeat-readout {',
+      '  padding: 8px 10px !important;',
+      '  border-radius: 10px !important;',
+      '  background: rgba(255, 255, 255, 0.06) !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.08) !important;',
+      '  font-size: 11.5px !important;',
+      '  color: #d6d6d6 !important;',
+      '  text-align: center !important;',
+      '  line-height: 1.35 !important;',
       '}',
       '@media (max-width: 560px) {',
       '  .video-js .alabaster-endscreen-overlay, .alabaster-endscreen-overlay {',
@@ -4310,6 +4698,9 @@ window.SyncLevel = SyncLevel;
       var fsAutoplayBtn = null;
       var syncAutoplayNextBtnUI = null;
 
+      var repeatControlBtn = null;
+      var syncRepeatSectionUI = null;
+
       var fsTheaterBtn = null;
       var lastTheaterMode = null;
       var syncTheaterBtnUI = null;
@@ -4804,6 +5195,7 @@ window.SyncLevel = SyncLevel;
             barElNode.appendChild(fsCommentsBtn);
           }
         }
+        var autoOrder = '';
         if (fsAutoplayBtn) {
           var ccBtnEl = barElNode.querySelector('.vjs-subs-caps-button:not(.vjs-hidden), .vjs-captions-button:not(.vjs-hidden), .vjs-subtitles-button:not(.vjs-hidden)');
           var hasCaptionsAvail = false;
@@ -4828,7 +5220,6 @@ window.SyncLevel = SyncLevel;
             if (fsAutoplayBtn.nextSibling !== autoAnchor) {
               autoAnchor.parentNode.insertBefore(fsAutoplayBtn, autoAnchor);
             }
-            var autoOrder = '';
             if (window.getComputedStyle) {
               var compAutoOrder = window.getComputedStyle(autoAnchor).order;
               if (compAutoOrder && compAutoOrder !== '0' && compAutoOrder !== 'auto') {
@@ -4840,6 +5231,21 @@ window.SyncLevel = SyncLevel;
             else fsAutoplayBtn.style.removeProperty('order');
           } else if (fsAutoplayBtn.parentNode !== barElNode) {
             barElNode.appendChild(fsAutoplayBtn);
+          }
+        }
+        if (repeatControlBtn) {
+          var repAnchor = (fsAutoplayBtn && fsAutoplayBtn.parentNode === barElNode)
+            ? fsAutoplayBtn
+            : ((fsCommentsBtn && fsCommentsBtn.parentNode === barElNode) ? fsCommentsBtn : ((fsSettingsBtn && fsSettingsBtn.parentNode === barElNode) ? fsSettingsBtn : anchorEl));
+          if (repAnchor && repAnchor.parentNode) {
+            if (repeatControlBtn.nextSibling !== repAnchor) {
+              repAnchor.parentNode.insertBefore(repeatControlBtn, repAnchor);
+            }
+            if (autoOrder) repeatControlBtn.style.order = autoOrder;
+            else if (orderVal) repeatControlBtn.style.order = orderVal;
+            else repeatControlBtn.style.removeProperty('order');
+          } else if (repeatControlBtn.parentNode !== barElNode) {
+            barElNode.appendChild(repeatControlBtn);
           }
         }
         if (typeof positionRecOpenBtn === 'function') {
@@ -5068,8 +5474,14 @@ window.SyncLevel = SyncLevel;
         var autoTranslatePanel = document.createElement('div');
         autoTranslatePanel.className = 'alabaster-settings-panel';
 
+        var repeatPanel = document.createElement('div');
+        repeatPanel.className = 'alabaster-settings-panel';
+
+        var repeatAdvancedPanel = document.createElement('div');
+        repeatAdvancedPanel.className = 'alabaster-settings-panel';
+
         var showSettingsPanel = function(targetPanel) {
-          [mainPanel, speedPanel, audioPanel, subtitlesPanel, autoTranslatePanel].forEach(function(p) {
+          [mainPanel, speedPanel, audioPanel, subtitlesPanel, autoTranslatePanel, repeatPanel, repeatAdvancedPanel].forEach(function(p) {
             if (p === targetPanel) p.classList.add('is-active');
             else p.classList.remove('is-active');
           });
@@ -5808,6 +6220,32 @@ window.SyncLevel = SyncLevel;
         ].join('');
         loopMenuRow.appendChild(loopSwitchEl);
 
+        var repeatMenuRow = document.createElement('div');
+        repeatMenuRow.className = 'alabaster-settings-item';
+        repeatMenuRow.setAttribute('role', 'button');
+        repeatMenuRow.tabIndex = 0;
+        var repeatMenuValueLabel = document.createElement('span');
+        repeatMenuValueLabel.textContent = 'Off';
+        var repeatMenuRightWrap = document.createElement('div');
+        repeatMenuRightWrap.className = 'alabaster-settings-item-right';
+        repeatMenuRightWrap.appendChild(repeatMenuValueLabel);
+        repeatMenuRightWrap.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>');
+        repeatMenuRow.innerHTML = [
+          '<div class="alabaster-settings-item-left">',
+          '  <span class="alabaster-settings-icon">',
+          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '      <path d="M17 2l4 4-4 4"></path>',
+          '      <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>',
+          '      <path d="M7 22l-4-4 4-4"></path>',
+          '      <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>',
+          '      <line x1="12" y1="9" x2="12" y2="15"></line>',
+          '    </svg>',
+          '  </span>',
+          '  <span class="alabaster-settings-label">Repeat section</span>',
+          '</div>'
+        ].join('');
+        repeatMenuRow.appendChild(repeatMenuRightWrap);
+
         var speedMenuRow = document.createElement('div');
         speedMenuRow.className = 'alabaster-settings-item';
         speedMenuRow.setAttribute('role', 'button');
@@ -5977,6 +6415,7 @@ window.SyncLevel = SyncLevel;
         statsForNerdsRow.querySelector('.alabaster-settings-item-left').appendChild(statsMenuLabelEl);
 
         mainPanel.appendChild(loopMenuRow);
+        mainPanel.appendChild(repeatMenuRow);
         mainPanel.appendChild(speedMenuRow);
         mainPanel.appendChild(audioMenuRow);
         mainPanel.appendChild(subtitlesMenuRow);
@@ -6294,6 +6733,799 @@ window.SyncLevel = SyncLevel;
         speedBody.appendChild(speedPresetsWrap);
         speedPanel.appendChild(speedHeader);
         speedPanel.appendChild(speedBody);
+
+        var repeatSectionState = window.Alabaster._repeatSection;
+        var REPEAT_MIN_SEC = 5;
+        var REPEAT_COLOR_PINK = '#ff4da6';
+        var REPEAT_COLOR_BLUE = '#3ea6ff';
+
+        var savedRepeatPreset = String(getStorageValue('repeat_color_preset') || 'pink').trim().toLowerCase();
+        if (savedRepeatPreset !== 'pink' && savedRepeatPreset !== 'blue' && savedRepeatPreset !== 'custom') {
+          savedRepeatPreset = 'pink';
+        }
+        var savedRepeatCustom = String(getStorageValue('repeat_custom_color') || REPEAT_COLOR_PINK).trim();
+        if (!/^#[0-9a-fA-F]{6}$/.test(savedRepeatCustom)) {
+          savedRepeatCustom = REPEAT_COLOR_PINK;
+        }
+        repeatSectionState.colorPreset = savedRepeatPreset;
+        repeatSectionState.customColor = savedRepeatCustom;
+
+        var getActiveRepeatHex = function() {
+          if (repeatSectionState.colorPreset === 'blue') return REPEAT_COLOR_BLUE;
+          if (repeatSectionState.colorPreset === 'custom') return repeatSectionState.customColor || REPEAT_COLOR_PINK;
+          return REPEAT_COLOR_PINK;
+        };
+
+        var repeatSeekRangeEl = null;
+        var repeatSeekCapStart = null;
+        var repeatSeekCapEnd = null;
+        var ensureRepeatSeekOverlay = function() {
+          if (!rootEl) return null;
+          var holder = rootEl.querySelector('.vjs-progress-holder');
+          if (!holder) return null;
+          if (!repeatSeekRangeEl) {
+            repeatSeekRangeEl = document.createElement('div');
+            repeatSeekRangeEl.className = 'alabaster-repeat-seek-range';
+            repeatSeekCapStart = document.createElement('span');
+            repeatSeekCapStart.className = 'alabaster-repeat-seek-cap is-start';
+            repeatSeekCapEnd = document.createElement('span');
+            repeatSeekCapEnd.className = 'alabaster-repeat-seek-cap is-end';
+            repeatSeekRangeEl.appendChild(repeatSeekCapStart);
+            repeatSeekRangeEl.appendChild(repeatSeekCapEnd);
+          }
+          if (repeatSeekRangeEl.parentNode !== holder) {
+            holder.appendChild(repeatSeekRangeEl);
+          }
+          return repeatSeekRangeEl;
+        };
+
+        var getRepeatVideoDuration = function() {
+          var vNode = getVideoElementNode();
+          var d = Number(player.duration ? player.duration() : (vNode ? vNode.duration : 0));
+          return (isFinite(d) && d > 0) ? d : 0;
+        };
+
+        var getRepeatCurrentTime = function() {
+          var vNode = getVideoElementNode();
+          var t = Number(player.currentTime ? player.currentTime() : (vNode ? vNode.currentTime : 0));
+          return (isFinite(t) && t >= 0) ? t : 0;
+        };
+
+        var repeatHeader = document.createElement('div');
+        repeatHeader.className = 'alabaster-settings-subheader';
+        var repeatBackBtn = document.createElement('div');
+        repeatBackBtn.className = 'alabaster-settings-back-btn';
+        repeatBackBtn.setAttribute('role', 'button');
+        repeatBackBtn.tabIndex = 0;
+        repeatBackBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+        var repeatSubTitle = document.createElement('span');
+        repeatSubTitle.className = 'alabaster-settings-subtitle';
+        repeatSubTitle.textContent = 'Repeat section';
+        repeatHeader.appendChild(repeatBackBtn);
+        repeatHeader.appendChild(repeatSubTitle);
+
+        var repeatBody = document.createElement('div');
+        repeatBody.className = 'alabaster-repeat-panel-body';
+
+        var repeatTimeGrid = document.createElement('div');
+        repeatTimeGrid.className = 'alabaster-repeat-time-grid';
+
+        var repeatStartField = document.createElement('div');
+        repeatStartField.className = 'alabaster-repeat-field';
+        var repeatStartLabelRow = document.createElement('div');
+        repeatStartLabelRow.className = 'alabaster-repeat-label-row';
+        var repeatStartLbl = document.createElement('span');
+        repeatStartLbl.textContent = 'Start';
+        var repeatStartNowBtn = document.createElement('button');
+        repeatStartNowBtn.type = 'button';
+        repeatStartNowBtn.className = 'alabaster-repeat-now-btn';
+        repeatStartNowBtn.textContent = 'Now';
+        repeatStartLabelRow.appendChild(repeatStartLbl);
+        repeatStartLabelRow.appendChild(repeatStartNowBtn);
+        var repeatStartInput = document.createElement('input');
+        repeatStartInput.type = 'text';
+        repeatStartInput.className = 'alabaster-repeat-input';
+        repeatStartInput.placeholder = '0:00';
+        repeatStartInput.value = '0:00';
+        repeatStartField.appendChild(repeatStartLabelRow);
+        repeatStartField.appendChild(repeatStartInput);
+
+        var repeatEndField = document.createElement('div');
+        repeatEndField.className = 'alabaster-repeat-field';
+        var repeatEndLabelRow = document.createElement('div');
+        repeatEndLabelRow.className = 'alabaster-repeat-label-row';
+        var repeatEndLbl = document.createElement('span');
+        repeatEndLbl.textContent = 'End (min 5s)';
+        var repeatEndNowBtn = document.createElement('button');
+        repeatEndNowBtn.type = 'button';
+        repeatEndNowBtn.className = 'alabaster-repeat-now-btn';
+        repeatEndNowBtn.textContent = 'Now';
+        repeatEndLabelRow.appendChild(repeatEndLbl);
+        repeatEndLabelRow.appendChild(repeatEndNowBtn);
+        var repeatEndInput = document.createElement('input');
+        repeatEndInput.type = 'text';
+        repeatEndInput.className = 'alabaster-repeat-input';
+        repeatEndInput.placeholder = '0:05';
+        repeatEndInput.value = '0:05';
+        repeatEndField.appendChild(repeatEndLabelRow);
+        repeatEndField.appendChild(repeatEndInput);
+
+        repeatTimeGrid.appendChild(repeatStartField);
+        repeatTimeGrid.appendChild(repeatEndField);
+
+        var repeatActionsRow = document.createElement('div');
+        repeatActionsRow.className = 'alabaster-repeat-actions-row';
+        var repeatApplyBtn = document.createElement('button');
+        repeatApplyBtn.type = 'button';
+        repeatApplyBtn.className = 'alabaster-repeat-btn is-primary';
+        repeatApplyBtn.textContent = 'Start repeat';
+        var repeatClearBtn = document.createElement('button');
+        repeatClearBtn.type = 'button';
+        repeatClearBtn.className = 'alabaster-repeat-btn';
+        repeatClearBtn.textContent = 'Off';
+        repeatActionsRow.appendChild(repeatApplyBtn);
+        repeatActionsRow.appendChild(repeatClearBtn);
+
+        var repeatNoteEl = document.createElement('div');
+        repeatNoteEl.className = 'alabaster-repeat-note';
+        repeatNoteEl.textContent = 'Minimum repeat length: 5 seconds';
+
+        var repeatColorSection = document.createElement('div');
+        repeatColorSection.className = 'alabaster-repeat-color-section';
+        var repeatColorLbl = document.createElement('div');
+        repeatColorLbl.className = 'alabaster-repeat-label-row';
+        repeatColorLbl.textContent = 'Bar color';
+
+        var repeatColorRow = document.createElement('div');
+        repeatColorRow.className = 'alabaster-repeat-color-row';
+
+        var repeatPinkPill = document.createElement('button');
+        repeatPinkPill.type = 'button';
+        repeatPinkPill.className = 'alabaster-repeat-color-pill';
+        repeatPinkPill.innerHTML = '<span class="alabaster-repeat-color-dot" style="background:' + REPEAT_COLOR_PINK + ';"></span><span>Pink</span>';
+
+        var repeatBluePill = document.createElement('button');
+        repeatBluePill.type = 'button';
+        repeatBluePill.className = 'alabaster-repeat-color-pill';
+        repeatBluePill.innerHTML = '<span class="alabaster-repeat-color-dot" style="background:' + REPEAT_COLOR_BLUE + ';"></span><span>Blue</span>';
+
+        var repeatCustomPill = document.createElement('button');
+        repeatCustomPill.type = 'button';
+        repeatCustomPill.className = 'alabaster-repeat-color-pill';
+        var repeatCustomDot = document.createElement('span');
+        repeatCustomDot.className = 'alabaster-repeat-color-dot';
+        repeatCustomDot.style.background = repeatSectionState.customColor;
+        var repeatCustomTxt = document.createElement('span');
+        repeatCustomTxt.textContent = 'Custom';
+        var repeatCustomInput = document.createElement('input');
+        repeatCustomInput.type = 'color';
+        repeatCustomInput.className = 'alabaster-repeat-color-picker';
+        repeatCustomInput.value = repeatSectionState.customColor;
+        repeatCustomInput.setAttribute('aria-label', 'Custom repeat color');
+        repeatCustomPill.appendChild(repeatCustomDot);
+        repeatCustomPill.appendChild(repeatCustomTxt);
+        repeatCustomPill.appendChild(repeatCustomInput);
+
+        repeatColorRow.appendChild(repeatPinkPill);
+        repeatColorRow.appendChild(repeatBluePill);
+        repeatColorRow.appendChild(repeatCustomPill);
+        repeatColorSection.appendChild(repeatColorLbl);
+        repeatColorSection.appendChild(repeatColorRow);
+
+        repeatBody.appendChild(repeatTimeGrid);
+        repeatBody.appendChild(repeatActionsRow);
+        repeatBody.appendChild(repeatNoteEl);
+        repeatBody.appendChild(repeatColorSection);
+
+        var repeatAdvDivider = document.createElement('div');
+        repeatAdvDivider.className = 'alabaster-repeat-adv-divider';
+        var repeatAdvRow = document.createElement('div');
+        repeatAdvRow.className = 'alabaster-settings-item';
+        repeatAdvRow.setAttribute('role', 'button');
+        repeatAdvRow.tabIndex = 0;
+        var repeatAdvValueLabel = document.createElement('span');
+        repeatAdvValueLabel.textContent = 'Beat / In-Out';
+        var repeatAdvRightWrap = document.createElement('div');
+        repeatAdvRightWrap.className = 'alabaster-settings-item-right';
+        repeatAdvRightWrap.appendChild(repeatAdvValueLabel);
+        repeatAdvRightWrap.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>');
+        repeatAdvRow.innerHTML = [
+          '<div class="alabaster-settings-item-left">',
+          '  <span class="alabaster-settings-icon">',
+          '    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '      <line x1="4" y1="21" x2="4" y2="14"></line>',
+          '      <line x1="4" y1="10" x2="4" y2="3"></line>',
+          '      <line x1="12" y1="21" x2="12" y2="12"></line>',
+          '      <line x1="12" y1="8" x2="12" y2="3"></line>',
+          '      <line x1="20" y1="21" x2="20" y2="16"></line>',
+          '      <line x1="20" y1="12" x2="20" y2="3"></line>',
+          '      <line x1="1" y1="14" x2="7" y2="14"></line>',
+          '      <line x1="9" y1="8" x2="15" y2="8"></line>',
+          '      <line x1="17" y1="16" x2="23" y2="16"></line>',
+          '    </svg>',
+          '  </span>',
+          '  <span class="alabaster-settings-label">Advanced..</span>',
+          '</div>'
+        ].join('');
+        repeatAdvRow.appendChild(repeatAdvRightWrap);
+        repeatAdvDivider.appendChild(repeatAdvRow);
+
+        repeatPanel.appendChild(repeatHeader);
+        repeatPanel.appendChild(repeatBody);
+        repeatPanel.appendChild(repeatAdvDivider);
+
+        var repeatAdvHeader = document.createElement('div');
+        repeatAdvHeader.className = 'alabaster-settings-subheader';
+        var repeatAdvBackBtn = document.createElement('div');
+        repeatAdvBackBtn.className = 'alabaster-settings-back-btn';
+        repeatAdvBackBtn.setAttribute('role', 'button');
+        repeatAdvBackBtn.tabIndex = 0;
+        repeatAdvBackBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+        var repeatAdvSubTitle = document.createElement('span');
+        repeatAdvSubTitle.className = 'alabaster-settings-subtitle';
+        repeatAdvSubTitle.textContent = 'Advanced';
+        repeatAdvHeader.appendChild(repeatAdvBackBtn);
+        repeatAdvHeader.appendChild(repeatAdvSubTitle);
+
+        var repeatAdvBody = document.createElement('div');
+        repeatAdvBody.className = 'alabaster-repeat-panel-body';
+
+        var advLoopLabel = document.createElement('div');
+        advLoopLabel.className = 'alabaster-repeat-label-row';
+        advLoopLabel.textContent = 'Loop In / Out';
+
+        var advLoopGrid = document.createElement('div');
+        advLoopGrid.className = 'alabaster-repeat-loop-grid';
+
+        var advLoopInBtn = document.createElement('button');
+        advLoopInBtn.type = 'button';
+        advLoopInBtn.className = 'alabaster-repeat-loop-btn';
+        var advLoopInTitle = document.createElement('span');
+        advLoopInTitle.className = 'alabaster-repeat-loop-btn-title';
+        advLoopInTitle.textContent = 'Loop In';
+        var advLoopInSub = document.createElement('span');
+        advLoopInSub.className = 'alabaster-repeat-loop-btn-sub';
+        advLoopInSub.textContent = '--:--';
+        advLoopInBtn.appendChild(advLoopInTitle);
+        advLoopInBtn.appendChild(advLoopInSub);
+
+        var advLoopOutBtn = document.createElement('button');
+        advLoopOutBtn.type = 'button';
+        advLoopOutBtn.className = 'alabaster-repeat-loop-btn';
+        var advLoopOutTitle = document.createElement('span');
+        advLoopOutTitle.className = 'alabaster-repeat-loop-btn-title';
+        advLoopOutTitle.textContent = 'Loop Out';
+        var advLoopOutSub = document.createElement('span');
+        advLoopOutSub.className = 'alabaster-repeat-loop-btn-sub';
+        advLoopOutSub.textContent = '--:--';
+        advLoopOutBtn.appendChild(advLoopOutTitle);
+        advLoopOutBtn.appendChild(advLoopOutSub);
+
+        advLoopGrid.appendChild(advLoopInBtn);
+        advLoopGrid.appendChild(advLoopOutBtn);
+
+        var advBpmSection = document.createElement('div');
+        advBpmSection.className = 'alabaster-repeat-field';
+        var advBpmLbl = document.createElement('div');
+        advBpmLbl.className = 'alabaster-repeat-label-row';
+        advBpmLbl.textContent = 'Tempo (BPM)';
+        var advBpmRow = document.createElement('div');
+        advBpmRow.className = 'alabaster-repeat-bpm-row';
+        var advBpmMinus = document.createElement('button');
+        advBpmMinus.type = 'button';
+        advBpmMinus.className = 'alabaster-repeat-bpm-step';
+        advBpmMinus.textContent = '-';
+        var advBpmInput = document.createElement('input');
+        advBpmInput.type = 'number';
+        advBpmInput.className = 'alabaster-repeat-bpm-input';
+        advBpmInput.min = '30';
+        advBpmInput.max = '300';
+        advBpmInput.step = '1';
+        advBpmInput.value = String(repeatSectionState.bpm || 120);
+        var advBpmPlus = document.createElement('button');
+        advBpmPlus.type = 'button';
+        advBpmPlus.className = 'alabaster-repeat-bpm-step';
+        advBpmPlus.textContent = '+';
+        var advBpmTapBtn = document.createElement('button');
+        advBpmTapBtn.type = 'button';
+        advBpmTapBtn.className = 'alabaster-repeat-tap-btn';
+        advBpmTapBtn.textContent = 'Tap';
+        advBpmRow.appendChild(advBpmMinus);
+        advBpmRow.appendChild(advBpmInput);
+        advBpmRow.appendChild(advBpmPlus);
+        advBpmRow.appendChild(advBpmTapBtn);
+        advBpmSection.appendChild(advBpmLbl);
+        advBpmSection.appendChild(advBpmRow);
+
+        var advBeatSection = document.createElement('div');
+        advBeatSection.className = 'alabaster-repeat-field';
+        var advBeatLbl = document.createElement('div');
+        advBeatLbl.className = 'alabaster-repeat-label-row';
+        advBeatLbl.textContent = 'Beat size';
+        var advBeatGrid = document.createElement('div');
+        advBeatGrid.className = 'alabaster-repeat-beat-grid';
+        var beatSizeValues = [8, 16, 32, 64, 128];
+        var beatSizeButtons = [];
+        for (var bsIdx = 0; bsIdx < beatSizeValues.length; bsIdx++) {
+          (function(bVal) {
+            var bBtn = document.createElement('div');
+            bBtn.className = 'alabaster-speed-pill';
+            bBtn.setAttribute('role', 'button');
+            bBtn.tabIndex = 0;
+            bBtn.textContent = String(bVal);
+            advBeatGrid.appendChild(bBtn);
+            beatSizeButtons.push({ btn: bBtn, val: bVal });
+          })(beatSizeValues[bsIdx]);
+        }
+        advBeatSection.appendChild(advBeatLbl);
+        advBeatSection.appendChild(advBeatGrid);
+
+        var advReadoutEl = document.createElement('div');
+        advReadoutEl.className = 'alabaster-repeat-readout';
+        advReadoutEl.textContent = 'Set Loop In and Loop Out or pick a beat size (min 5s)';
+
+        var advExitBtn = document.createElement('button');
+        advExitBtn.type = 'button';
+        advExitBtn.className = 'alabaster-repeat-btn';
+        advExitBtn.textContent = 'Exit loop';
+
+        repeatAdvBody.appendChild(advLoopLabel);
+        repeatAdvBody.appendChild(advLoopGrid);
+        repeatAdvBody.appendChild(advBpmSection);
+        repeatAdvBody.appendChild(advBeatSection);
+        repeatAdvBody.appendChild(advReadoutEl);
+        repeatAdvBody.appendChild(advExitBtn);
+
+        repeatAdvancedPanel.appendChild(repeatAdvHeader);
+        repeatAdvancedPanel.appendChild(repeatAdvBody);
+
+        var advLoopInTime = null;
+        var advLoopOutTime = null;
+        var tapTimestamps = [];
+
+        var setRepeatNote = function(msg, isErr) {
+          repeatNoteEl.textContent = msg;
+          repeatNoteEl.classList.toggle('is-error', Boolean(isErr));
+        };
+
+        var setAdvReadout = function(msg, isErr) {
+          advReadoutEl.textContent = msg;
+          advReadoutEl.style.color = isErr ? '#ff6b81' : '#d6d6d6';
+        };
+
+        var jumpPlayerToRepeatStart = function(targetSec) {
+          var vNode = getVideoElementNode();
+          if (typeof player.currentTime === 'function') {
+            player.currentTime(targetSec);
+          } else if (vNode) {
+            vNode.currentTime = targetSec;
+          }
+        };
+
+        syncRepeatSectionUI = function() {
+          var colorHex = getActiveRepeatHex();
+          var dur = getRepeatVideoDuration();
+          var isOn = Boolean(repeatSectionState.enabled && repeatSectionState.end - repeatSectionState.start >= REPEAT_MIN_SEC);
+
+          repeatPinkPill.classList.toggle('is-selected', repeatSectionState.colorPreset === 'pink');
+          repeatBluePill.classList.toggle('is-selected', repeatSectionState.colorPreset === 'blue');
+          repeatCustomPill.classList.toggle('is-selected', repeatSectionState.colorPreset === 'custom');
+          repeatCustomDot.style.background = repeatSectionState.customColor || REPEAT_COLOR_PINK;
+          repeatCustomInput.value = repeatSectionState.customColor || REPEAT_COLOR_PINK;
+
+          var rangeSummary = isOn
+            ? (compat.formatClock(repeatSectionState.start) + '-' + compat.formatClock(repeatSectionState.end))
+            : 'Off';
+          repeatMenuValueLabel.textContent = rangeSummary;
+          repeatApplyBtn.textContent = isOn ? 'Update repeat' : 'Start repeat';
+          repeatClearBtn.textContent = isOn ? 'Stop repeat' : 'Off';
+
+          if (repeatSectionState.beatSize > 0 && isOn) {
+            repeatAdvValueLabel.textContent = repeatSectionState.beatSize + ' beats';
+          } else {
+            repeatAdvValueLabel.textContent = 'Beat / In-Out';
+          }
+
+          advLoopInBtn.classList.toggle('is-set', advLoopInTime !== null);
+          advLoopOutBtn.classList.toggle('is-set', advLoopOutTime !== null);
+          advLoopInSub.textContent = advLoopInTime !== null ? compat.formatPreciseClock(advLoopInTime) : '--:--';
+          advLoopOutSub.textContent = advLoopOutTime !== null ? compat.formatPreciseClock(advLoopOutTime) : '--:--';
+
+          for (var bi = 0; bi < beatSizeButtons.length; bi++) {
+            beatSizeButtons[bi].btn.classList.toggle('is-active', Boolean(isOn && repeatSectionState.beatSize === beatSizeButtons[bi].val));
+          }
+
+          var seekEl = ensureRepeatSeekOverlay();
+          if (seekEl) {
+            if (isOn && dur > 0) {
+              var leftPct = Math.max(0, Math.min(100, (repeatSectionState.start / dur) * 100));
+              var rightPct = Math.max(leftPct, Math.min(100, (repeatSectionState.end / dur) * 100));
+              var widthPct = Math.max(0.4, rightPct - leftPct);
+              seekEl.style.setProperty('display', 'block', 'important');
+              seekEl.style.setProperty('left', leftPct + '%', 'important');
+              seekEl.style.setProperty('width', widthPct + '%', 'important');
+              seekEl.style.setProperty('background-color', colorHex, 'important');
+              seekEl.style.setProperty('opacity', '0.92', 'important');
+              seekEl.style.setProperty('box-shadow', '0 0 8px ' + colorHex, 'important');
+              if (repeatSeekCapStart) repeatSeekCapStart.style.setProperty('background-color', '#ffffff', 'important');
+              if (repeatSeekCapEnd) repeatSeekCapEnd.style.setProperty('background-color', '#ffffff', 'important');
+            } else {
+              seekEl.style.setProperty('display', 'none', 'important');
+            }
+          }
+
+          if (repeatControlBtn) {
+            var iconSpan = repeatControlBtn.querySelector('.alabaster-repeat-ind-icon');
+            var textSpan = repeatControlBtn.querySelector('.alabaster-repeat-ind-text');
+            if (isOn) {
+              var badgeText = (repeatSectionState.beatSize > 0 ? (repeatSectionState.beatSize + 'B \u00B7 ') : '') +
+                compat.formatClock(repeatSectionState.start) + ' - ' + compat.formatClock(repeatSectionState.end);
+              repeatControlBtn.classList.add('is-active');
+              repeatControlBtn.style.setProperty('border-color', colorHex, 'important');
+              repeatControlBtn.setAttribute('title', 'Repeating ' + badgeText);
+              repeatControlBtn.setAttribute('aria-label', 'Repeating ' + badgeText);
+              if (iconSpan) iconSpan.style.color = colorHex;
+              if (textSpan) textSpan.textContent = badgeText;
+            } else {
+              repeatControlBtn.classList.remove('is-active');
+            }
+          }
+
+          positionCustomButtons();
+        };
+
+        var activateRepeatRange = function(startSec, endSec, beatSz) {
+          var dur = getRepeatVideoDuration();
+          var s = Math.max(0, Number(startSec) || 0);
+          var e = Math.max(0, Number(endSec) || 0);
+          if (dur > 0) {
+            if (dur < REPEAT_MIN_SEC) {
+              setRepeatNote('Video must be at least 5 seconds long', true);
+              setAdvReadout('Video must be at least 5 seconds long', true);
+              return false;
+            }
+            s = Math.min(dur, s);
+            e = Math.min(dur, e);
+          }
+          if (e - s < REPEAT_MIN_SEC - 0.001) {
+            setRepeatNote('Minimum repeat length is 5 seconds', true);
+            setAdvReadout('Minimum repeat length is 5 seconds', true);
+            return false;
+          }
+
+          repeatSectionState.enabled = true;
+          repeatSectionState.start = Math.round(s * 100) / 100;
+          repeatSectionState.end = Math.round(e * 100) / 100;
+          repeatSectionState.beatSize = beatSz || 0;
+          repeatSectionState.lastJumpAt = 0;
+
+          advLoopInTime = repeatSectionState.start;
+          advLoopOutTime = repeatSectionState.end;
+          repeatStartInput.value = compat.formatPreciseClock(repeatSectionState.start);
+          repeatEndInput.value = compat.formatPreciseClock(repeatSectionState.end);
+
+          var spanDur = (repeatSectionState.end - repeatSectionState.start).toFixed(1);
+          setRepeatNote('Repeating ' + compat.formatPreciseClock(repeatSectionState.start) + ' - ' + compat.formatPreciseClock(repeatSectionState.end) + ' (' + spanDur + 's)', false);
+          if (repeatSectionState.beatSize > 0) {
+            var rawBeatSec = (60 / (repeatSectionState.bpm || 120)) * repeatSectionState.beatSize;
+            var clampNote = rawBeatSec < REPEAT_MIN_SEC - 0.01 ? ' (5s min)' : '';
+            setAdvReadout(repeatSectionState.beatSize + ' beats @ ' + repeatSectionState.bpm + ' BPM = ' + spanDur + 's' + clampNote, false);
+          } else {
+            setAdvReadout('In ' + compat.formatPreciseClock(repeatSectionState.start) + ' \u2192 Out ' + compat.formatPreciseClock(repeatSectionState.end) + ' (' + spanDur + 's)', false);
+          }
+
+          syncRepeatSectionUI();
+
+          var curT = getRepeatCurrentTime();
+          if (curT < repeatSectionState.start - 0.05 || curT >= repeatSectionState.end - 0.1) {
+            jumpPlayerToRepeatStart(repeatSectionState.start);
+          }
+          return true;
+        };
+
+        var disableRepeatSection = function() {
+          repeatSectionState.enabled = false;
+          repeatSectionState.beatSize = 0;
+          repeatSectionState.lastJumpAt = 0;
+          advLoopInTime = null;
+          advLoopOutTime = null;
+          setRepeatNote('Minimum repeat length: 5 seconds', false);
+          setAdvReadout('Set Loop In and Loop Out or pick a beat size (min 5s)', false);
+          syncRepeatSectionUI();
+        };
+
+        var applyBeatSizeLoop = function(beatCount) {
+          var dur = getRepeatVideoDuration();
+          if (dur > 0 && dur < REPEAT_MIN_SEC) {
+            setAdvReadout('Video must be at least 5 seconds long', true);
+            return;
+          }
+          var bpmVal = Math.max(30, Math.min(300, Number(repeatSectionState.bpm) || 120));
+          repeatSectionState.bpm = bpmVal;
+          advBpmInput.value = String(bpmVal);
+
+          var rawDur = (60 / bpmVal) * beatCount;
+          var effDur = Math.max(REPEAT_MIN_SEC, rawDur);
+          var anchor = advLoopInTime !== null
+            ? advLoopInTime
+            : (repeatSectionState.enabled ? repeatSectionState.start : getRepeatCurrentTime());
+          if (dur > 0 && anchor + effDur > dur) {
+            anchor = Math.max(0, dur - effDur);
+          }
+          var endSec = dur > 0 ? Math.min(dur, anchor + effDur) : (anchor + effDur);
+          activateRepeatRange(anchor, endSec, beatCount);
+        };
+
+        var setRepeatColorChoice = function(preset, customHex) {
+          repeatSectionState.colorPreset = preset;
+          if (customHex && /^#[0-9a-fA-F]{6}$/.test(customHex)) {
+            repeatSectionState.customColor = customHex;
+            setStorageValue('repeat_custom_color', customHex);
+          }
+          setStorageValue('repeat_color_preset', preset);
+          syncRepeatSectionUI();
+        };
+
+        repeatMenuRow.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          if (!repeatSectionState.enabled) {
+            var curT = getRepeatCurrentTime();
+            var dur = getRepeatVideoDuration();
+            var defEnd = dur > 0 ? Math.min(dur, curT + REPEAT_MIN_SEC) : (curT + REPEAT_MIN_SEC);
+            var defStart = dur > 0 && defEnd - curT < REPEAT_MIN_SEC ? Math.max(0, defEnd - REPEAT_MIN_SEC) : curT;
+            repeatStartInput.value = compat.formatPreciseClock(defStart);
+            repeatEndInput.value = compat.formatPreciseClock(defEnd);
+          } else {
+            repeatStartInput.value = compat.formatPreciseClock(repeatSectionState.start);
+            repeatEndInput.value = compat.formatPreciseClock(repeatSectionState.end);
+          }
+          syncRepeatSectionUI();
+          showSettingsPanel(repeatPanel);
+        });
+
+        repeatBackBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          showSettingsPanel(mainPanel);
+        });
+
+        repeatAdvRow.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          syncRepeatSectionUI();
+          showSettingsPanel(repeatAdvancedPanel);
+        });
+
+        repeatAdvBackBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          syncRepeatSectionUI();
+          showSettingsPanel(repeatPanel);
+        });
+
+        repeatStartNowBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var curT = getRepeatCurrentTime();
+          repeatStartInput.value = compat.formatPreciseClock(curT);
+          var parsedEnd = compat.parseClockText(repeatEndInput.value);
+          var dur = getRepeatVideoDuration();
+          if (isNaN(parsedEnd) || parsedEnd - curT < REPEAT_MIN_SEC) {
+            var nextEnd = dur > 0 ? Math.min(dur, curT + REPEAT_MIN_SEC) : (curT + REPEAT_MIN_SEC);
+            repeatEndInput.value = compat.formatPreciseClock(nextEnd);
+          }
+        });
+
+        repeatEndNowBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var curT = getRepeatCurrentTime();
+          repeatEndInput.value = compat.formatPreciseClock(curT);
+        });
+
+        var applyManualRepeatFromInputs = function() {
+          var sVal = compat.parseClockText(repeatStartInput.value);
+          var eVal = compat.parseClockText(repeatEndInput.value);
+          if (isNaN(sVal) || isNaN(eVal)) {
+            setRepeatNote('Enter valid timestamps (e.g. 0:10 and 0:25)', true);
+            return;
+          }
+          activateRepeatRange(sVal, eVal, 0);
+        };
+
+        repeatApplyBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          applyManualRepeatFromInputs();
+        });
+
+        repeatClearBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          disableRepeatSection();
+        });
+
+        repeatPinkPill.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          setRepeatColorChoice('pink');
+        });
+
+        repeatBluePill.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          setRepeatColorChoice('blue');
+        });
+
+        repeatCustomPill.addEventListener('click', function(evt) {
+          evt.stopPropagation();
+          if (evt.target !== repeatCustomInput) {
+            setRepeatColorChoice('custom', repeatCustomInput.value);
+            try { repeatCustomInput.click(); } catch (_) {}
+          }
+        });
+
+        repeatCustomInput.addEventListener('input', function(evt) {
+          evt.stopPropagation();
+          setRepeatColorChoice('custom', repeatCustomInput.value);
+        });
+
+        repeatCustomInput.addEventListener('change', function(evt) {
+          evt.stopPropagation();
+          setRepeatColorChoice('custom', repeatCustomInput.value);
+        });
+
+        advLoopInBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var curT = getRepeatCurrentTime();
+          advLoopInTime = Math.round(curT * 100) / 100;
+          if (repeatSectionState.beatSize > 0) {
+            applyBeatSizeLoop(repeatSectionState.beatSize);
+            return;
+          }
+          if (advLoopOutTime !== null && advLoopOutTime - advLoopInTime >= REPEAT_MIN_SEC) {
+            activateRepeatRange(advLoopInTime, advLoopOutTime, 0);
+          } else {
+            advLoopOutTime = null;
+            setAdvReadout('Loop In set at ' + compat.formatPreciseClock(advLoopInTime) + ' \u2014 press Loop Out (min 5s)', false);
+            syncRepeatSectionUI();
+          }
+        });
+
+        advLoopOutBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var curT = Math.round(getRepeatCurrentTime() * 100) / 100;
+          if (advLoopInTime === null) {
+            advLoopInTime = Math.max(0, Math.round((curT - REPEAT_MIN_SEC) * 100) / 100);
+          }
+          if (curT - advLoopInTime < REPEAT_MIN_SEC) {
+            setAdvReadout('Loop Out must be at least 5s after Loop In (' + compat.formatPreciseClock(advLoopInTime) + ')', true);
+            syncRepeatSectionUI();
+            return;
+          }
+          advLoopOutTime = curT;
+          activateRepeatRange(advLoopInTime, advLoopOutTime, 0);
+        });
+
+        var updateRepeatBpm = function(nextBpm) {
+          var clamped = Math.max(30, Math.min(300, Math.round(Number(nextBpm) || 120)));
+          repeatSectionState.bpm = clamped;
+          advBpmInput.value = String(clamped);
+          if (repeatSectionState.enabled && repeatSectionState.beatSize > 0) {
+            applyBeatSizeLoop(repeatSectionState.beatSize);
+          }
+        };
+
+        advBpmMinus.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          updateRepeatBpm((repeatSectionState.bpm || 120) - 1);
+        });
+
+        advBpmPlus.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          updateRepeatBpm((repeatSectionState.bpm || 120) + 1);
+        });
+
+        advBpmInput.addEventListener('change', function(evt) {
+          evt.stopPropagation();
+          updateRepeatBpm(advBpmInput.value);
+        });
+
+        advBpmTapBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var nowMs = compat.now();
+          if (tapTimestamps.length > 0 && nowMs - tapTimestamps[tapTimestamps.length - 1] > 2500) {
+            tapTimestamps.length = 0;
+          }
+          tapTimestamps.push(nowMs);
+          if (tapTimestamps.length > 6) tapTimestamps.shift();
+          if (tapTimestamps.length >= 2) {
+            var totalDiff = tapTimestamps[tapTimestamps.length - 1] - tapTimestamps[0];
+            var avgInterval = totalDiff / (tapTimestamps.length - 1);
+            if (avgInterval > 0) {
+              updateRepeatBpm(60000 / avgInterval);
+            }
+          }
+        });
+
+        for (var bIdx = 0; bIdx < beatSizeButtons.length; bIdx++) {
+          (function(entry) {
+            entry.btn.addEventListener('click', function(evt) {
+              evt.preventDefault();
+              evt.stopPropagation();
+              applyBeatSizeLoop(entry.val);
+            });
+          })(beatSizeButtons[bIdx]);
+        }
+
+        advExitBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          disableRepeatSection();
+        });
+
+        [repeatStartInput, repeatEndInput, advBpmInput].forEach(function(inp) {
+          ['keydown', 'keyup', 'keypress'].forEach(function(evName) {
+            inp.addEventListener(evName, function(evt) {
+              if (evt.key !== 'Escape') {
+                evt.stopPropagation();
+              }
+              if (evName === 'keydown' && evt.key === 'Enter') {
+                evt.preventDefault();
+                if (inp === advBpmInput) {
+                  updateRepeatBpm(advBpmInput.value);
+                } else {
+                  applyManualRepeatFromInputs();
+                }
+              }
+            }, false);
+          });
+        });
+
+        player.on('loadedmetadata', syncRepeatSectionUI);
+        player.on('durationchange', syncRepeatSectionUI);
+
+        var cBarForRepeat = player.controlBar && player.controlBar.el && player.controlBar.el();
+        if (cBarForRepeat && !cBarForRepeat.querySelector('.vjs-alabaster-repeat-indicator')) {
+          repeatControlBtn = document.createElement('button');
+          repeatControlBtn.type = 'button';
+          repeatControlBtn.className = 'vjs-alabaster-repeat-indicator vjs-control vjs-button';
+          repeatControlBtn.innerHTML = [
+            '<span class="alabaster-repeat-ind-icon">',
+            '  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">',
+            '    <polyline points="17 1 21 5 17 9"></polyline>',
+            '    <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>',
+            '    <polyline points="7 23 3 19 7 15"></polyline>',
+            '    <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>',
+            '  </svg>',
+            '</span>',
+            '<span class="alabaster-repeat-ind-text"></span>'
+          ].join('');
+
+          ['mousedown', 'pointerdown', 'touchstart', 'touchend'].forEach(function(evName) {
+            repeatControlBtn.addEventListener(evName, function(evt) {
+              evt.stopPropagation();
+            }, false);
+          });
+
+          repeatControlBtn.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            if (!isFsSettingsOpen) {
+              setSettingsPopupState(true);
+            }
+            syncRepeatSectionUI();
+            showSettingsPanel(repeatPanel);
+          });
+
+          positionCustomButtons();
+        }
 
         var audioHeader = document.createElement('div');
         audioHeader.className = 'alabaster-settings-subheader';
@@ -6738,6 +7970,8 @@ window.SyncLevel = SyncLevel;
         fsSettingsPopup.appendChild(audioPanel);
         fsSettingsPopup.appendChild(subtitlesPanel);
         fsSettingsPopup.appendChild(autoTranslatePanel);
+        fsSettingsPopup.appendChild(repeatPanel);
+        fsSettingsPopup.appendChild(repeatAdvancedPanel);
         rootEl.appendChild(fsSettingsPopup);
 
         var isLoopCurrentlyEnabled = function() {
@@ -6805,6 +8039,7 @@ window.SyncLevel = SyncLevel;
             else ab.btn.classList.remove('is-selected');
           }
 
+          if (typeof syncRepeatSectionUI === 'function') syncRepeatSectionUI();
           if (typeof syncYoutubeCaptionsUI === 'function') syncYoutubeCaptionsUI();
         };
 
@@ -9347,6 +10582,7 @@ window.SyncLevel = SyncLevel;
                 cls.indexOf('vjs-fullscreen-control') !== -1 ||
                 cls.indexOf('vjs-picture-in-picture') !== -1 ||
                 cls.indexOf('vjs-alabaster-autoplay-btn') !== -1 ||
+                cls.indexOf('vjs-alabaster-repeat-indicator') !== -1 ||
                 cls.indexOf('vjs-alabaster-theater-btn') !== -1 ||
                 cls.indexOf('vjs-alabaster-comments-btn') !== -1 ||
                 cls.indexOf('vjs-alabaster-settings-btn') !== -1 ||
@@ -9369,7 +10605,7 @@ window.SyncLevel = SyncLevel;
             if (tRect.width > 0) leftBoundary = Math.max(leftBoundary, tRect.right + 16);
           }
 
-          var rightButtons = bar.querySelectorAll('.vjs-alabaster-autoplay-btn, .vjs-alabaster-theater-btn, .vjs-alabaster-comments-btn, .vjs-alabaster-settings-btn, .vjs-picture-in-picture-control, .vjs-fullscreen-control, .vjs-subs-caps-button, .vjs-playback-rate, .vjs-quality-selector');
+          var rightButtons = bar.querySelectorAll('.vjs-alabaster-repeat-indicator, .vjs-alabaster-autoplay-btn, .vjs-alabaster-theater-btn, .vjs-alabaster-comments-btn, .vjs-alabaster-settings-btn, .vjs-picture-in-picture-control, .vjs-fullscreen-control, .vjs-subs-caps-button, .vjs-playback-rate, .vjs-quality-selector');
           for (var i = 0; i < rightButtons.length; i++) {
             var rbRect = rightButtons[i].getBoundingClientRect();
             if (rbRect.width > 0 && rbRect.left > barRect.left + barRect.width * 0.45) {
@@ -9596,7 +10832,8 @@ window.SyncLevel = SyncLevel;
             isFsSettingsOpen &&
             fsSettingsPopup &&
             !fsSettingsPopup.contains(target) &&
-            (!fsSettingsBtn || !fsSettingsBtn.contains(target))
+            (!fsSettingsBtn || !fsSettingsBtn.contains(target)) &&
+            (!repeatControlBtn || !repeatControlBtn.contains(target))
           );
 
           if (!clickedOutsideRec && !clickedOutsideDesc && !clickedOutsideComments && !clickedOutsideSettings) return;
@@ -10131,6 +11368,11 @@ window.SyncLevel = SyncLevel;
         showEndscreen = function() {
           if (!endscreenOverlay || !rootEl) return;
           clearUpNextTimer();
+          var rsEnd = window.Alabaster._repeatSection;
+          if (rsEnd && rsEnd.enabled && rsEnd.end - rsEnd.start >= 5) {
+            hideEndscreen();
+            return;
+          }
           var vNode = (rootEl && rootEl.querySelector('video')) || document.querySelector('video.video-js, video');
           var loopOn = Boolean((vNode && (vNode.loop || vNode.hasAttribute('loop'))) || (typeof player.loop === 'function' && player.loop()));
           if (loopOn) {
@@ -10369,6 +11611,18 @@ window.SyncLevel = SyncLevel;
 
         if (typeof checkTheaterMode === 'function') {
           checkTheaterMode();
+        }
+
+        if (typeof syncRepeatSectionUI === 'function') {
+          var stPreset = String(getStorageValue('repeat_color_preset') || '').trim().toLowerCase();
+          if (stPreset === 'pink' || stPreset === 'blue' || stPreset === 'custom') {
+            window.Alabaster._repeatSection.colorPreset = stPreset;
+          }
+          var stCustom = String(getStorageValue('repeat_custom_color') || '').trim();
+          if (/^#[0-9a-fA-F]{6}$/.test(stCustom)) {
+            window.Alabaster._repeatSection.customColor = stCustom;
+          }
+          syncRepeatSectionUI();
         }
 
         if (skipEndscreenSync !== true && isEndscreenVisible && !isStorageFlagEnabled('play_next_video')) {
@@ -11479,7 +12733,7 @@ window.SyncLevel = SyncLevel;
         var origMuxSetAttr = Element.prototype.setAttribute.bind(videoEl);
         var origMuxRemoveAttr = Element.prototype.removeAttribute.bind(videoEl);
 
-        var MAX_MUX_VIDEO_RETRIES = 5;
+        var MAX_MUX_VIDEO_RETRIES = 10;
         var muxSourceSnapshot = {
           hasDirectSrc: false,
           directSrc: '',
@@ -11643,7 +12897,7 @@ window.SyncLevel = SyncLevel;
           SyncLevel.error = 'VIDEO_BUFFER_FAILED';
           SyncLevel.status = 'video-failed';
           showCustomErrorUI(
-            reasonMsg || 'Video failed to buffer after 5 retries. Please refresh the page to fix this issue.',
+            reasonMsg || 'Video failed to buffer after 10 retries. Please refresh the page to fix this issue.',
             'Video unavailable',
             false,
             true
@@ -11734,7 +12988,7 @@ window.SyncLevel = SyncLevel;
               muxState.retryMetaHandler = finishMuxRestore;
               videoEl.addEventListener('loadedmetadata', finishMuxRestore, false);
             }
-          }, 250 * attemptNum);
+          }, Math.min(1500, 250 * attemptNum));
         }
 
         function checkMuxVideoBufferHealth(now) {
@@ -12089,13 +13343,33 @@ window.SyncLevel = SyncLevel;
           }
         });
 
+        var checkMuxRepeatLoop = function(now) {
+          var rs = window.Alabaster._repeatSection;
+          if (!rs || !rs.enabled || rs.end - rs.start < 5) return false;
+          if (!muxState.wantPlaying || videoEl.paused || videoEl.seeking) return false;
+          if (videoEl.currentTime >= rs.end - 0.04 && (now - (rs.lastJumpAt || 0)) >= 250) {
+            rs.lastJumpAt = now;
+            try { videoEl.currentTime = rs.start; } catch (_) {}
+            return true;
+          }
+          return false;
+        };
+
         videoEl.addEventListener('timeupdate', function() {
           if (!videoEl.paused && !videoEl.seeking && videoEl.currentTime > 0.05) {
             muxState.savedTime = videoEl.currentTime;
           }
+          checkMuxRepeatLoop(compat.now());
           sampleVideoFrameStats(videoEl, !videoEl.paused && !videoEl.seeking && !document.hidden);
         }, false);
         videoEl.addEventListener('ended', function() {
+          var rs = window.Alabaster._repeatSection;
+          if (rs && rs.enabled && rs.end - rs.start >= 5) {
+            rs.lastJumpAt = compat.now();
+            try { videoEl.currentTime = rs.start; } catch (_) {}
+            compat.safePlay(nativeMuxPlay);
+            return;
+          }
           muxState.wantPlaying = false;
           player.removeClass('vjs-waiting');
           player.removeClass('vjs-seeking');
@@ -12112,14 +13386,19 @@ window.SyncLevel = SyncLevel;
           }
         });
 
+        var lastMuxHealthAt = 0;
         muxState.tickTimer = setInterval(function() {
           var now = compat.now();
-          var vCur = videoEl.currentTime || 0;
-          SyncLevel.videoTime = Number(vCur.toFixed(3));
-          SyncLevel.videoReadyState = videoEl.readyState;
-          SyncLevel.videoBufferAhead = Number(bufferMonitor.ahead(videoEl, vCur).toFixed(2));
-          checkMuxVideoBufferHealth(now);
-        }, 250);
+          checkMuxRepeatLoop(now);
+          if (now - lastMuxHealthAt >= 240) {
+            lastMuxHealthAt = now;
+            var vCur = videoEl.currentTime || 0;
+            SyncLevel.videoTime = Number(vCur.toFixed(3));
+            SyncLevel.videoReadyState = videoEl.readyState;
+            SyncLevel.videoBufferAhead = Number(bufferMonitor.ahead(videoEl, vCur).toFixed(2));
+            checkMuxVideoBufferHealth(now);
+          }
+        }, 50);
 
         var onMuxVisibilityChange = function() {
           if (!document.hidden && pendingMuxedBgAutoplay) {
@@ -12237,7 +13516,7 @@ window.SyncLevel = SyncLevel;
       compat.lockPitch(videoEl);
       compat.lockPitch(audioEl);
 
-      var MAX_AUDIO_RETRIES = 5;
+      var MAX_AUDIO_RETRIES = 10;
       var audioSourceSnapshot = {
         hasDirectSrc: false,
         directSrc: '',
@@ -12341,7 +13620,7 @@ window.SyncLevel = SyncLevel;
       var origHasAttr = Element.prototype.hasAttribute.bind(videoEl);
       var origGetAttr = Element.prototype.getAttribute.bind(videoEl);
 
-      var MAX_VIDEO_RETRIES = 5;
+      var MAX_VIDEO_RETRIES = 10;
       var videoSourceSnapshot = {
         hasDirectSrc: false,
         directSrc: '',
@@ -12426,6 +13705,7 @@ window.SyncLevel = SyncLevel;
 
       var shield = createBackgroundShield();
       var registeredEvents = [];
+      var isFirefoxUA = /\bFirefox\//i.test((navigator && navigator.userAgent) || '');
 
       var state = {
         wantPlaying: false,
@@ -12453,6 +13733,10 @@ window.SyncLevel = SyncLevel;
         buffering: false,
         launchingPlay: false,
         audioStarting: false,
+        audioLaunchMuted: false,
+        audioLaunchSeekCleanup: null,
+        measuredVSpinUpSec: isFirefoxUA ? 0.024 : 0.012,
+        measuredASeekSec: isFirefoxUA ? 0.020 : 0.012,
         audioFadeFactor: 1,
         audioFadeTimer: 0,
         audioFadingOut: false,
@@ -12485,6 +13769,7 @@ window.SyncLevel = SyncLevel;
         videoNeedsReloadOnPlay: false,
         holdingVideoForSync: false,
         holdTimer: 0,
+        holdRafId: 0,
         wakeSyncing: false,
         cancelWakeSync: null,
         wakeFrameTimer: 0,
@@ -12879,7 +14164,7 @@ window.SyncLevel = SyncLevel;
         SyncLevel.error = 'AUDIO_BUFFER_FAILED';
         SyncLevel.status = 'audio-failed';
         showCustomErrorUI(
-          'Audio failed to buffer after 5 retries. Please refresh the page to fix this issue.',
+          'Audio failed to buffer after 10 retries. Please refresh the page to fix this issue.',
           'Audio unavailable',
           false,
           true
@@ -12913,7 +14198,7 @@ window.SyncLevel = SyncLevel;
         SyncLevel.error = 'VIDEO_BUFFER_FAILED';
         SyncLevel.status = 'video-failed';
         showCustomErrorUI(
-          reasonMsg || 'Video failed to buffer after 5 retries. Please refresh the page to fix this issue.',
+          reasonMsg || 'Video failed to buffer after 10 retries. Please refresh the page to fix this issue.',
           'Video unavailable',
           false,
           true
@@ -13007,7 +14292,7 @@ window.SyncLevel = SyncLevel;
             audioEl.addEventListener('loadedmetadata', finishRetryRestore, false);
             armNetworkWatchdog();
           }
-        }, 250 * attemptNum);
+        }, Math.min(1500, 250 * attemptNum));
       }
 
       function triggerSilentVideoRetry() {
@@ -13113,7 +14398,7 @@ window.SyncLevel = SyncLevel;
             videoEl.addEventListener('loadedmetadata', finishRetryRestore, false);
             armNetworkWatchdog();
           }
-        }, 250 * attemptNum);
+        }, Math.min(1500, 250 * attemptNum));
       }
 
       function checkAudioBufferHealth(now) {
@@ -13395,7 +14680,7 @@ window.SyncLevel = SyncLevel;
         if (Math.abs(curAVol - target) > 0.0005) {
           try { nativeSetAVol(target); } catch (_) {}
         }
-        var vMuted = Boolean(nativeGetVMuted());
+        var vMuted = Boolean(nativeGetVMuted()) || Boolean(state.audioLaunchMuted);
         if (Boolean(nativeGetAMuted()) !== vMuted) {
           try { nativeSetAMuted(vMuted); } catch (_) {}
         }
@@ -13817,6 +15102,10 @@ window.SyncLevel = SyncLevel;
           clearTimeout(state.holdTimer);
           state.holdTimer = 0;
         }
+        if (state.holdRafId && typeof window.cancelAnimationFrame === 'function') {
+          try { window.cancelAnimationFrame(state.holdRafId); } catch (_) {}
+          state.holdRafId = 0;
+        }
       }
 
       function clearLaunchPoll() {
@@ -13828,6 +15117,34 @@ window.SyncLevel = SyncLevel;
           try { videoEl.cancelVideoFrameCallback(state.launchRvfId); } catch (_) {}
           state.launchRvfId = 0;
         }
+        if (state.audioLaunchSeekCleanup) {
+          var cleanFn = state.audioLaunchSeekCleanup;
+          state.audioLaunchSeekCleanup = null;
+          cleanFn();
+        }
+      }
+
+      function calibrateVideoSpinUpAfterStart(vStartPos, estSpinUp, baseRate, seq) {
+        var startedAt = compat.perfNow();
+        var checkSpin = function() {
+          if (seq !== state.sequence || !state.wantPlaying || isEffectivelyHidden() || isVideoBypassed() || state.userSeeking || state.buffering) {
+            return;
+          }
+          var vCur = nativeGetVTime();
+          if (vCur > vStartPos + 0.0005) {
+            var aCur = nativeGetATime();
+            var errSec = (vCur - aCur) / Math.max(0.25, baseRate);
+            var measured = estSpinUp - errSec;
+            if (isFinite(measured) && measured >= 0.001 && measured <= 0.095) {
+              state.measuredVSpinUpSec = Math.max(0.002, Math.min(0.085, state.measuredVSpinUpSec * 0.4 + measured * 0.6));
+            }
+            return;
+          }
+          if (compat.perfNow() - startedAt < 280) {
+            setTimeout(checkSpin, 4);
+          }
+        };
+        setTimeout(checkSpin, 4);
       }
 
       function cancelWakeSync() {
@@ -13870,18 +15187,21 @@ window.SyncLevel = SyncLevel;
         }, 260);
       }
 
-      function scheduleWakeHoldResume(deltaSec, baseRate) {
-        var holdMs = Math.max(8, Math.min(350, Math.round(((deltaSec / baseRate) * 1000) - 10)));
+      function scheduleWakeHoldResume(vHoldTarget, baseRate) {
         cancelVideoHold();
         state.holdingVideoForSync = true;
-        state.tabWakeUntil = compat.now() + holdMs + 250;
+        var holdSeq = state.sequence;
+        var spinLead = Math.max(0.002, Math.min(0.085, state.measuredVSpinUpSec || 0.015));
+        var triggerAtAudio = vHoldTarget - (spinLead * baseRate);
+        var startedAt = compat.perfNow();
+        var maxWaitMs = Math.max(120, Math.min(600, Math.round((Math.max(0, vHoldTarget - nativeGetATime()) / Math.max(0.25, baseRate)) * 1000) + 180));
+        state.tabWakeUntil = compat.now() + maxWaitMs + 250;
         player.removeClass('vjs-waiting');
         player.removeClass('vjs-seeking');
-        var holdSeq = state.sequence;
-        state.holdTimer = setTimeout(function() {
-          state.holdTimer = 0;
+
+        var fireResume = function() {
           if (holdSeq !== state.sequence || !state.holdingVideoForSync) return;
-          state.holdingVideoForSync = false;
+          cancelVideoHold();
           state.tabWakeUntil = 0;
           state.liveSnapUntil = 0;
           if (!state.wantPlaying || isEffectivelyHidden() || isVideoBypassed() || state.userSeeking || state.videoRetrying || state.buffering) {
@@ -13899,12 +15219,36 @@ window.SyncLevel = SyncLevel;
           state.lastCorrectionAt = resumeNow;
           state.lastRawVSample = vRes;
           state.lastRawVSampleAt = resumeNow;
-          state.avPipelineBias = vRes - aRes;
+          state.avPipelineBias = 0;
           if (nativeGetVPaused() && !nativeGetVEnded()) {
             runInternal(function() { compat.safePlay(nativeVideoPlay); });
+            calibrateVideoSpinUpAfterStart(vRes, spinLead, baseRate, holdSeq);
           }
           verifyPostWakeFramePaint();
-        }, holdMs);
+        };
+
+        var pollHold = function() {
+          state.holdTimer = 0;
+          state.holdRafId = 0;
+          if (holdSeq !== state.sequence || !state.holdingVideoForSync) return;
+          if (!state.wantPlaying || isEffectivelyHidden() || isVideoBypassed() || state.userSeeking || state.videoRetrying || state.buffering) {
+            cancelVideoHold();
+            return;
+          }
+          var aNow = nativeGetATime();
+          if (aNow >= triggerAtAudio || (compat.perfNow() - startedAt) >= maxWaitMs) {
+            fireResume();
+            return;
+          }
+          var remMs = ((triggerAtAudio - aNow) / Math.max(0.25, baseRate)) * 1000;
+          if (remMs <= 20 || document.hidden || typeof window.requestAnimationFrame !== 'function') {
+            state.holdTimer = setTimeout(pollHold, remMs <= 8 ? 1 : 3);
+          } else {
+            state.holdRafId = window.requestAnimationFrame(pollHold);
+          }
+        };
+
+        pollHold();
       }
 
       function resyncVideoToLiveAudioOnWake(attempt, prevSeekSec) {
@@ -13933,8 +15277,9 @@ window.SyncLevel = SyncLevel;
         var baseRate = getTargetPlaybackRate();
         var dur = getAuthoritativeDuration() || 0;
         var minWakeBuf = isStreamNearItsEnd(videoEl, true) ? 0 : Math.min(0.25, getMinPlayBuffer());
+        var spinLead = Math.max(0.002, Math.min(0.085, state.measuredVSpinUpSec || 0.015));
 
-        if (Math.abs(vNow - aNow) <= 0.028 * baseRate && videoEl.readyState >= 2 && !videoEl.seeking && bufferMonitor.ahead(videoEl, vNow) >= minWakeBuf) {
+        if (vNow >= aNow + spinLead * baseRate - 0.010 && vNow <= aNow + spinLead * baseRate + 0.010 && videoEl.readyState >= 2 && !videoEl.seeking && bufferMonitor.ahead(videoEl, vNow) >= minWakeBuf) {
           state.lastHiddenDurationMs = 0;
           state.tabWakeUntil = 0;
           state.liveSnapUntil = 0;
@@ -13943,30 +15288,31 @@ window.SyncLevel = SyncLevel;
           state.lastCorrectionAt = compat.now();
           state.lastRawVSample = vNow;
           state.lastRawVSampleAt = compat.now();
-          state.avPipelineBias = vNow - aNow;
+          state.avPipelineBias = 0;
           player.removeClass('vjs-waiting');
           player.removeClass('vjs-seeking');
           if (nativeGetVPaused() && !nativeGetVEnded()) {
             runInternal(function() { compat.safePlay(nativeVideoPlay); });
+            calibrateVideoSpinUpAfterStart(vNow, spinLead, baseRate, state.sequence);
           }
           verifyPostWakeFramePaint();
           return;
         }
 
-        if (vNow > aNow + 0.028 * baseRate && vNow - aNow <= 0.35 * baseRate && videoEl.readyState >= 2 && !videoEl.seeking && bufferMonitor.ahead(videoEl, vNow) >= minWakeBuf) {
+        if (vNow > aNow + spinLead * baseRate + 0.006 && vNow - aNow <= 0.45 * baseRate && videoEl.readyState >= 2 && !videoEl.seeking && bufferMonitor.ahead(videoEl, vNow) >= minWakeBuf) {
           state.lastHiddenDurationMs = 0;
           pauseVideoOnly();
-          scheduleWakeHoldResume(vNow - aNow, baseRate);
+          scheduleWakeHoldResume(vNow, baseRate);
           return;
         }
 
         var isColdWake = Boolean(state.lastHiddenDurationMs > 10000 || state.lastRawVSample < 0);
         state.lastHiddenDurationMs = 0;
 
-        var minEst = isHighResVideo() ? (isColdWake ? 0.14 : 0.08) : (isColdWake ? 0.10 : 0.04);
+        var minEst = isHighResVideo() ? (isColdWake ? 0.14 : 0.08) : (isColdWake ? 0.10 : 0.05);
         var baseLead = (typeof prevSeekSec === 'number' && prevSeekSec > 0)
-          ? Math.min(0.65, Math.max(minEst, prevSeekSec + 0.05))
-          : Math.min(0.38, Math.max(minEst, state.avgVideoSeekSec + (isColdWake ? 0.045 : 0.025)));
+          ? Math.min(0.65, Math.max(minEst, prevSeekSec + 0.055))
+          : Math.min(0.40, Math.max(minEst, state.avgVideoSeekSec + (isColdWake ? 0.050 : 0.035)));
         var leadSec = baseLead * baseRate;
         var dest = aNow + leadSec;
         if (dur > 0 && isFinite(dur) && dest >= dur - 0.06) {
@@ -14041,10 +15387,19 @@ window.SyncLevel = SyncLevel;
             return;
           }
 
-          if (delta < -0.052 * baseRate) {
-            var nextLead = Math.min(0.65, Math.max(minEst, actualSeekSec + 0.05)) * baseRate;
+          var targetLead = Math.max(0.004, Math.min(0.085, state.measuredVSpinUpSec || 0.015)) * baseRate;
+
+          if (delta < targetLead - 0.018 * baseRate) {
+            var nextLead = Math.min(0.65, Math.max(minEst, actualSeekSec + 0.055)) * baseRate;
             if (tryNum < 1 && actualSeekSec < 0.35 && bufferMonitor.isTimeBuffered(videoEl, aAfter + nextLead, 0.12)) {
               resyncVideoToLiveAudioOnWake(tryNum + 1, actualSeekSec);
+              return;
+            }
+            var preRollAudio = Math.min(vAfter, Math.max(0.040, (state.measuredVSpinUpSec + 0.025)) * baseRate);
+            var audioAlignTarget = Math.max(0, vAfter - preRollAudio);
+            if (bufferMonitor.isTimeBuffered(audioEl, audioAlignTarget, preRollAudio + 0.10)) {
+              setAudioTimeInternally(audioAlignTarget);
+              scheduleWakeHoldResume(vAfter, baseRate);
               return;
             }
             if (bufferMonitor.isTimeBuffered(audioEl, vAfter, 0.10)) {
@@ -14054,8 +15409,8 @@ window.SyncLevel = SyncLevel;
             }
           }
 
-          if (delta > 0.024 * baseRate && delta <= 0.42 * baseRate && !nativeGetAPaused() && !audioEl.ended) {
-            scheduleWakeHoldResume(delta, baseRate);
+          if (delta > targetLead + 0.006 && delta <= 0.45 * baseRate && !nativeGetAPaused() && !audioEl.ended) {
+            scheduleWakeHoldResume(vAfter, baseRate);
             return;
           }
 
@@ -14066,9 +15421,10 @@ window.SyncLevel = SyncLevel;
           state.lastCorrectionAt = compat.now();
           state.lastRawVSample = vAfter;
           state.lastRawVSampleAt = compat.now();
-          state.avPipelineBias = vAfter - aAfter;
+          state.avPipelineBias = 0;
           if (nativeGetVPaused() && !nativeGetVEnded()) {
             runInternal(function() { compat.safePlay(nativeVideoPlay); });
+            calibrateVideoSpinUpAfterStart(vAfter, Math.max(0.002, delta / Math.max(0.25, baseRate)), baseRate, wakeSeq);
           }
           verifyPostWakeFramePaint();
         }, seekWin, nativeGetVTime, dest);
@@ -14183,6 +15539,7 @@ window.SyncLevel = SyncLevel;
 
       function pauseAudioOnly(useFade) {
         state.audioStarting = false;
+        state.audioLaunchMuted = false;
         if (useFade) {
           fadeOutAndPauseAudio();
           return;
@@ -14204,7 +15561,7 @@ window.SyncLevel = SyncLevel;
         }
         state.lastRawVSample = nativeGetVTime();
         state.lastRawVSampleAt = compat.now();
-        state.avPipelineBias = state.lastRawVSample - nativeGetATime();
+        state.avPipelineBias = 0;
         if (verifyWakeOnResume) {
           verifyPostWakeFramePaint();
         }
@@ -14259,6 +15616,7 @@ window.SyncLevel = SyncLevel;
         clearRateTransitionTimer();
         clearAudioFadeTimer();
         state.audioFadeFactor = 1;
+        state.audioLaunchMuted = false;
         state.wantPlaying = false;
         state.initialAutoplayAttempt = false;
         state.pendingBackgroundAutoplay = false;
@@ -14306,7 +15664,7 @@ window.SyncLevel = SyncLevel;
         }
         if (typeof aCur === 'number' && !isNaN(aCur) && isFinite(aCur)) {
           if (!nativeGetAPaused() || aCur > 0.02) {
-            if (state.wantPlaying && canAcceptLiveAudioAdvance(aCur)) {
+            if (state.wantPlaying && !state.launchingPlay && canAcceptLiveAudioAdvance(aCur)) {
               state.savedMasterTime = aCur;
             }
             return state.savedMasterTime;
@@ -14372,6 +15730,8 @@ window.SyncLevel = SyncLevel;
         clearLaunchPoll();
         cancelWakeSync();
         clearWakeFrameCheck();
+        state.audioLaunchMuted = false;
+        applyAudioOutputVolume();
         player[active ? 'addClass' : 'removeClass']('vjs-audio-only-mode');
         if (active) {
           stopBackgroundVideoWarming(true);
@@ -14588,6 +15948,7 @@ window.SyncLevel = SyncLevel;
         state.sequence++;
         state.launchingPlay = false;
         state.audioStarting = false;
+        state.audioLaunchMuted = false;
         state.isFrozen = true;
         state.liveSnapUntil = 0;
         state.tabWakeUntil = 0;
@@ -14695,33 +16056,7 @@ window.SyncLevel = SyncLevel;
         } catch (_) {}
       }
 
-      function getCalibratedVideoClock(vCur, aCur, activeRate, now) {
-        if (isVideoBypassed() || isEffectivelyHidden()) return aCur;
-        if (Math.abs(vCur - state.lastRawVSample) > 0.0001) {
-          state.lastRawVSample = vCur;
-          state.lastRawVSampleAt = now;
-        }
-        var vInterp = vCur;
-        if (state.wantPlaying && !state.buffering && !state.userSeeking && !nativeGetVPaused() && !nativeGetAPaused() && !videoEl.seeking && !audioEl.seeking) {
-          var frameStep = state.lastRawVSampleAt > 0 ? Math.max(0, Math.min(0.042, ((now - state.lastRawVSampleAt) / 1000) * activeRate)) : 0;
-          vInterp = vCur + frameStep;
-        }
-        var rawDelta = vInterp - aCur;
-        var maxBand = 0.024 * activeRate;
-        if (Math.abs(rawDelta - state.avPipelineBias) > maxBand) {
-          if (rawDelta > state.avPipelineBias) {
-            state.avPipelineBias = rawDelta - maxBand;
-          } else {
-            state.avPipelineBias = rawDelta + maxBand;
-          }
-        } else {
-          state.avPipelineBias = state.avPipelineBias * 0.9 + rawDelta * 0.1;
-        }
-        return vInterp - state.avPipelineBias;
-      }
-
       function updateSyncTelemetry() {
-        var now = compat.now();
         var vCur = nativeGetVTime() || 0;
         var aCur = nativeGetATime() || 0;
         if (state.endedCompleted && state.endedAtTime > 0) {
@@ -14733,9 +16068,8 @@ window.SyncLevel = SyncLevel;
           aCur = maxEndCur;
         }
         var hiddenEffective = isEffectivelyHidden();
-        var activeRate = Math.max(1, getTargetPlaybackRate());
-        var vCalibrated = getCalibratedVideoClock(vCur, aCur, activeRate, now);
-        var dSec = (isVideoBypassed() || hiddenEffective) ? 0 : Math.min(0.028, Math.abs(vCalibrated - aCur) / activeRate);
+        var activeRate = Math.max(0.25, getTargetPlaybackRate());
+        var dSec = (isVideoBypassed() || hiddenEffective || state.launchingPlay) ? 0 : Math.abs(vCur - aCur) / activeRate;
         var dMs = Math.round(dSec * 1000);
         SyncLevel.videoTime = Number(vCur.toFixed(3));
         SyncLevel.audioTime = Number(aCur.toFixed(3));
@@ -14748,7 +16082,7 @@ window.SyncLevel = SyncLevel;
         SyncLevel.buffering = Boolean(state.buffering);
         SyncLevel.longVideoMode = isLongVideo();
         SyncLevel.highResMode = isHighResVideo();
-        SyncLevel.synced = (isVideoBypassed() || hiddenEffective) ? true : (dSec <= 0.03);
+        SyncLevel.synced = (isVideoBypassed() || hiddenEffective || state.launchingPlay) ? true : (dSec <= 0.03);
         if (window.Alabaster.testErrorActive) {
           SyncLevel.status = 'error-test-ui';
         } else if (SyncLevel.error === 'AUDIO_BUFFER_FAILED') {
@@ -14983,6 +16317,7 @@ window.SyncLevel = SyncLevel;
         }
 
         clearAudioFadeTimer();
+        state.audioLaunchMuted = false;
         enforceRateAndVolume();
 
         var currentSeq = ++state.sequence;
@@ -15198,24 +16533,39 @@ window.SyncLevel = SyncLevel;
         runInternal(function() {
           enforceRateAndVolume();
 
+          var baseRate = Math.max(0.25, getTargetPlaybackRate());
           var v0 = nativeGetVTime();
-          if (Math.abs(nativeGetATime() - v0) > 0.004 && bufferMonitor.isTimeBuffered(audioEl, v0, 0.1)) {
-            try { nativeSetATime(v0); } catch (_) {}
-          }
+          var estVSpinUp = Math.max(0.002, Math.min(0.085, state.measuredVSpinUpSec || (isFirefoxUA ? 0.024 : 0.012)));
+          var preRollSec = Math.min(v0, Math.max(0.050, estVSpinUp + 0.032) * baseRate);
+          var canPreRoll = Boolean(
+            !isVideoBypassed() &&
+            !isStreamNearItsEnd(videoEl, true) &&
+            v0 >= 0.05 &&
+            preRollSec >= 0.035 &&
+            bufferMonitor.isTimeBuffered(audioEl, v0 - preRollSec, preRollSec + 0.15)
+          );
+
           var finished = false;
+          var videoPlayTriggered = false;
 
           var finishLaunchSuccess = function() {
             if (finished) return;
             finished = true;
             clearTimeout(launchTimer);
             clearLaunchPoll();
-            if (currentSeq !== state.sequence) return;
+            if (currentSeq !== state.sequence) {
+              state.audioLaunchMuted = false;
+              applyAudioOutputVolume();
+              return;
+            }
             state.launchingPlay = false;
             state.audioStarting = false;
+            state.audioLaunchMuted = false;
 
             if (isEffectivelyHidden()) {
               pauseVideoOnly();
               if (nativeGetAPaused()) {
+                applyAudioOutputVolume();
                 if (state.initialAutoplayAttempt) {
                   state.pendingBackgroundAutoplay = true;
                   return;
@@ -15224,6 +16574,7 @@ window.SyncLevel = SyncLevel;
                 return;
               }
             } else if (!isVideoBypassed() && (nativeGetVPaused() || nativeGetAPaused())) {
+              applyAudioOutputVolume();
               if (state.initialAutoplayAttempt) {
                 if (document.hidden) {
                   state.pendingBackgroundAutoplay = true;
@@ -15242,10 +16593,9 @@ window.SyncLevel = SyncLevel;
             hidePlayOverlay();
             var finishNow = compat.now();
             var vStarted = nativeGetVTime();
-            var aStarted = nativeGetATime();
             state.lastRawVSample = vStarted;
             state.lastRawVSampleAt = finishNow;
-            state.avPipelineBias = vStarted - aStarted;
+            state.avPipelineBias = 0;
             state.wasHiddenWhilePaused = false;
             state.hasStartedPlayback = true;
             state.initialAutoplayAttempt = false;
@@ -15283,6 +16633,7 @@ window.SyncLevel = SyncLevel;
             clearLaunchPoll();
             state.launchingPlay = false;
             state.audioStarting = false;
+            state.audioLaunchMuted = false;
             state.audioFadeFactor = 1;
             applyAudioOutputVolume();
             if (errName === 'AbortError') {
@@ -15319,6 +16670,8 @@ window.SyncLevel = SyncLevel;
               clearLaunchPoll();
               state.launchingPlay = false;
               state.audioStarting = false;
+              state.audioLaunchMuted = false;
+              applyAudioOutputVolume();
               if (isEffectivelyHidden() && !nativeGetAPaused()) {
                 pauseVideoOnly();
                 fadeAudioInSmoothly();
@@ -15347,35 +16700,188 @@ window.SyncLevel = SyncLevel;
             }
           }, 3200);
 
-          state.audioStarting = true;
-          prepareAudioSilentForPlay();
-
-          var pV = (!isVideoBypassed() && nativeGetVPaused()) ? nativeVideoPlay() : Promise.resolve();
-          var pA = nativeGetAPaused() ? nativeAudioPlay() : Promise.resolve();
-          if (!pV || typeof pV.then !== 'function') pV = Promise.resolve();
-          if (!pA || typeof pA.then !== 'function') pA = Promise.resolve();
-
-          var vOk = false;
-          var aOk = false;
-
-          pV.then(function() {
-            if (finished || currentSeq !== state.sequence) return;
-            vOk = true;
-            if (aOk) finishLaunchSuccess();
-          }).catch(function(err) {
-            if (isEffectivelyHidden() && state.wantPlaying && !state.userSeeking) {
-              pauseVideoOnly();
-              vOk = true;
-              if (aOk) finishLaunchSuccess();
-              return;
+          if (isVideoBypassed()) {
+            if (Math.abs(nativeGetATime() - v0) > 0.004 && bufferMonitor.isTimeBuffered(audioEl, v0, 0.1)) {
+              try { nativeSetATime(v0); } catch (_) {}
             }
-            handleLaunchFailure(err, false);
-          });
+            state.audioStarting = true;
+            prepareAudioSilentForPlay();
+            var pOnlyA = nativeGetAPaused() ? nativeAudioPlay() : Promise.resolve();
+            if (!pOnlyA || typeof pOnlyA.then !== 'function') pOnlyA = Promise.resolve();
+            pOnlyA.then(function() {
+              if (finished || currentSeq !== state.sequence) return;
+              finishLaunchSuccess();
+            }).catch(function(err) {
+              handleLaunchFailure(err, true);
+            });
+            return;
+          }
+
+          var aStartTarget = canPreRoll ? Math.max(0, v0 - preRollSec) : v0;
+          state.audioStarting = true;
+          state.audioLaunchMuted = true;
+          applyAudioOutputVolume();
+
+          if (Math.abs(nativeGetATime() - aStartTarget) > 0.004 && bufferMonitor.isTimeBuffered(audioEl, aStartTarget, 0.1)) {
+            state.internalAudioSeeking = true;
+            state.internalASeekUntil = compat.now() + 800;
+            try { nativeSetATime(aStartTarget); } catch (_) {}
+          }
+
+          var aStartBaseline = nativeGetATime();
+          var pA = nativeGetAPaused() ? nativeAudioPlay() : Promise.resolve();
+          if (!pA || typeof pA.then !== 'function') pA = Promise.resolve();
 
           pA.then(function() {
             if (finished || currentSeq !== state.sequence) return;
-            aOk = true;
-            if (vOk || isEffectivelyHidden()) finishLaunchSuccess();
+            if (isEffectivelyHidden()) {
+              pauseVideoOnly();
+              finishLaunchSuccess();
+              return;
+            }
+            var audioReadyAt = compat.perfNow();
+
+            if (canPreRoll) {
+              var triggerVAt = v0 - (estVSpinUp * baseRate);
+              var pollPreRoll = function() {
+                state.launchPollTimer = 0;
+                if (finished || currentSeq !== state.sequence) return;
+                if (isEffectivelyHidden()) {
+                  pauseVideoOnly();
+                  finishLaunchSuccess();
+                  return;
+                }
+                var aLive = nativeGetATime();
+                var elapsedMs = compat.perfNow() - audioReadyAt;
+
+                if (!videoPlayTriggered) {
+                  if ((aLive > aStartBaseline + 0.0005 && aLive >= triggerVAt) || elapsedMs >= 500) {
+                    videoPlayTriggered = true;
+                    var pVPre = nativeGetVPaused() ? nativeVideoPlay() : Promise.resolve();
+                    if (!pVPre || typeof pVPre.then !== 'function') pVPre = Promise.resolve();
+                    pVPre.catch(function(err) {
+                      if (isEffectivelyHidden() && state.wantPlaying && !state.userSeeking) {
+                        pauseVideoOnly();
+                        finishLaunchSuccess();
+                        return;
+                      }
+                      handleLaunchFailure(err, false);
+                    });
+                    if (aLive >= v0 - 0.003 || elapsedMs >= 500) {
+                      finishLaunchSuccess();
+                      calibrateVideoSpinUpAfterStart(v0, estVSpinUp, baseRate, currentSeq);
+                      return;
+                    }
+                  }
+                } else {
+                  if (aLive >= v0 - 0.003 || elapsedMs >= 650) {
+                    finishLaunchSuccess();
+                    calibrateVideoSpinUpAfterStart(v0, estVSpinUp, baseRate, currentSeq);
+                    return;
+                  }
+                }
+                state.launchPollTimer = setTimeout(pollPreRoll, 2);
+              };
+              pollPreRoll();
+            } else {
+              var pollDirectAudioHot = function() {
+                state.launchPollTimer = 0;
+                if (finished || currentSeq !== state.sequence) return;
+                if (isEffectivelyHidden()) {
+                  pauseVideoOnly();
+                  finishLaunchSuccess();
+                  return;
+                }
+                var aHot = nativeGetATime();
+                var waitAudioMs = compat.perfNow() - audioReadyAt;
+                if (aHot <= aStartBaseline + 0.0005 && waitAudioMs < 450) {
+                  state.launchPollTimer = setTimeout(pollDirectAudioHot, 2);
+                  return;
+                }
+
+                var vPlayAt = compat.perfNow();
+                var pVDir = nativeGetVPaused() ? nativeVideoPlay() : Promise.resolve();
+                if (!pVDir || typeof pVDir.then !== 'function') pVDir = Promise.resolve();
+                pVDir.then(function() {
+                  if (finished || currentSeq !== state.sequence) return;
+                  var pollVideoTick = function() {
+                    state.launchPollTimer = 0;
+                    if (finished || currentSeq !== state.sequence) return;
+                    if (isEffectivelyHidden()) {
+                      pauseVideoOnly();
+                      finishLaunchSuccess();
+                      return;
+                    }
+                    var vLive = nativeGetVTime();
+                    var waitVideoMs = compat.perfNow() - vPlayAt;
+                    if (vLive <= v0 + 0.0005 && waitVideoMs < 300) {
+                      state.launchPollTimer = setTimeout(pollVideoTick, 2);
+                      return;
+                    }
+                    var vSpinMeasured = (compat.perfNow() - vPlayAt) / 1000;
+                    if (vLive > v0 + 0.0005 && vSpinMeasured > 0.001 && vSpinMeasured < 0.095) {
+                      state.measuredVSpinUpSec = Math.max(0.002, Math.min(0.085, state.measuredVSpinUpSec * 0.4 + vSpinMeasured * 0.6));
+                    }
+
+                    var aCurAfterV = nativeGetATime();
+                    if (Math.abs(vLive - aCurAfterV) <= 0.006 * baseRate) {
+                      finishLaunchSuccess();
+                      return;
+                    }
+
+                    var aSeekEst = Math.max(0.003, Math.min(0.050, state.measuredASeekSec || (isFirefoxUA ? 0.020 : 0.012)));
+                    var destA = Math.max(0, vLive + aSeekEst * baseRate);
+                    if (!bufferMonitor.isTimeBuffered(audioEl, destA, 0.10)) {
+                      finishLaunchSuccess();
+                      return;
+                    }
+
+                    var aSeekStarted = compat.perfNow();
+                    var seekSettled = false;
+                    var seekFallback = 0;
+                    var onAudioAligned = function() {
+                      if (seekSettled) return;
+                      seekSettled = true;
+                      clearTimeout(seekFallback);
+                      audioEl.removeEventListener('seeked', onAudioAligned, false);
+                      state.audioLaunchSeekCleanup = null;
+                      state.internalAudioSeeking = false;
+                      if (finished || currentSeq !== state.sequence) return;
+                      var actualASeek = (compat.perfNow() - aSeekStarted) / 1000;
+                      if (actualASeek > 0.001 && actualASeek < 0.080) {
+                        var errAfterA = (nativeGetVTime() - nativeGetATime()) / baseRate;
+                        var refinedASeek = aSeekEst + errAfterA;
+                        if (isFinite(refinedASeek) && refinedASeek >= 0.001 && refinedASeek <= 0.060) {
+                          state.measuredASeekSec = Math.max(0.002, Math.min(0.055, state.measuredASeekSec * 0.4 + refinedASeek * 0.6));
+                        }
+                      }
+                      finishLaunchSuccess();
+                    };
+                    state.audioLaunchSeekCleanup = function() {
+                      seekSettled = true;
+                      clearTimeout(seekFallback);
+                      audioEl.removeEventListener('seeked', onAudioAligned, false);
+                    };
+                    audioEl.addEventListener('seeked', onAudioAligned, false);
+                    seekFallback = setTimeout(onAudioAligned, 160);
+                    state.internalAudioSeeking = true;
+                    state.internalASeekUntil = compat.now() + 600;
+                    runInternal(function() {
+                      try { nativeSetATime(destA); } catch (_) { onAudioAligned(); }
+                    });
+                  };
+                  pollVideoTick();
+                }).catch(function(err) {
+                  if (isEffectivelyHidden() && state.wantPlaying && !state.userSeeking) {
+                    pauseVideoOnly();
+                    finishLaunchSuccess();
+                    return;
+                  }
+                  handleLaunchFailure(err, false);
+                });
+              };
+              pollDirectAudioHot();
+            }
           }).catch(function(err) {
             handleLaunchFailure(err, true);
           });
@@ -15627,7 +17133,7 @@ window.SyncLevel = SyncLevel;
         state.lastSeekAt = compat.now();
         state.lastRawVSample = vNow;
         state.lastRawVSampleAt = state.lastSeekAt;
-        state.avPipelineBias = bypassVideo ? 0 : (vNow - aNow);
+        state.avPipelineBias = 0;
         state.userSeeking = false;
         state.seekAudioRetried = false;
         state.seekVideoRetried = false;
@@ -16065,7 +17571,7 @@ window.SyncLevel = SyncLevel;
             return;
           }
         }
-        if (state.userSeeking || (state.buffering && !currentlyHidden)) return;
+        if (state.userSeeking || state.launchingPlay || (state.buffering && !currentlyHidden)) return;
         var aCur = nativeGetATime();
         if (aCur > 0.05) {
           if (canAcceptLiveAudioAdvance(aCur)) {
@@ -16174,6 +17680,17 @@ window.SyncLevel = SyncLevel;
       });
 
       var onStreamEnded = function(evt) {
+        var rsOnEnd = window.Alabaster._repeatSection;
+        if (rsOnEnd && rsOnEnd.enabled && rsOnEnd.end - rsOnEnd.start >= 5 && state.wantPlaying) {
+          if (evt && evt.target === videoEl) evt.stopImmediatePropagation();
+          rsOnEnd.lastJumpAt = compat.now();
+          state.endedCompleted = false;
+          state.endedAtTime = 0;
+          state.endStallSince = 0;
+          player.removeClass('vjs-ended');
+          beginExternalUserSeek(rsOnEnd.start);
+          return;
+        }
         if (evt && evt.target === videoEl) {
           evt.stopImmediatePropagation();
           if (!audioEl.ended) {
@@ -16209,6 +17726,8 @@ window.SyncLevel = SyncLevel;
           clearWakeFrameCheck();
           clearRateTransitionTimer();
           clearAudioFadeTimer();
+          state.audioLaunchMuted = false;
+          applyAudioOutputVolume();
           var loopEnabled = isLoopActive();
           clearPendingWait();
           clearWatchdog();
@@ -16269,6 +17788,8 @@ window.SyncLevel = SyncLevel;
         clearLaunchPoll();
         cancelWakeSync();
         clearWakeFrameCheck();
+        state.audioLaunchMuted = false;
+        applyAudioOutputVolume();
 
         if (isInPiP()) {
           return;
@@ -16576,12 +18097,22 @@ window.SyncLevel = SyncLevel;
 
         var liveAudio = nativeGetATime();
         var liveVideo = nativeGetVTime();
+
+        var rsTick = window.Alabaster._repeatSection;
+        if (rsTick && rsTick.enabled && rsTick.end - rsTick.start >= 5 && !state.buffering && !state.launchingPlay && !state.audioStarting && !state.wakeSyncing && !state.holdingVideoForSync && !state.endedCompleted && !audioEl.seeking) {
+          if (liveAudio >= rsTick.end - 0.04 && (now - (rsTick.lastJumpAt || 0)) >= 280) {
+            rsTick.lastJumpAt = now;
+            beginExternalUserSeek(rsTick.start);
+            return;
+          }
+        }
+
         var rawVDurNow = (nativeGetVDur ? nativeGetVDur() : 0) || getAuthoritativeDuration() || 0;
         var rawADurNow = (nativeGetADur ? nativeGetADur() : audioEl.duration) || getAuthoritativeDuration() || 0;
         var vFinishedAtEnd = Boolean(vEndedNative || (rawVDurNow > 0 && rawVDurNow - liveVideo <= 0.06 && vPaused));
         var aFinishedAtEnd = Boolean(aEndedNative || (rawADurNow > 0 && rawADurNow - liveAudio <= 0.06 && aPaused));
 
-        if (!state.userSeeking && !state.buffering && !audioEl.seeking && !aPaused && liveAudio > 0.05) {
+        if (!state.userSeeking && !state.launchingPlay && !state.buffering && !audioEl.seeking && !aPaused && liveAudio > 0.05) {
           if (canAcceptLiveAudioAdvance(liveAudio)) {
             state.savedMasterTime = liveAudio;
           }
@@ -16989,6 +18520,7 @@ window.SyncLevel = SyncLevel;
         clearWakeFrameCheck();
         clearRateTransitionTimer();
         clearAudioFadeTimer();
+        state.audioLaunchMuted = false;
         if (origPlayerError) {
           player.error = origPlayerError;
         }
