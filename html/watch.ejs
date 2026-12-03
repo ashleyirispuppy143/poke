@@ -5083,9 +5083,9 @@ const vid = document.getElementById("video");
             </a>
         </div>
 
-        <% if (error) { %>
+        <% if (VideoData?.error) { %>
             <div class="backend-error">
-                <strong>Error Details:</strong> <%= error %>
+                <strong>Error Details:</strong> <%=VideoData?.error%>
             </div>
         <% } %> 
 
