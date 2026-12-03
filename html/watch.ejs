@@ -1288,18 +1288,20 @@ Offical Discord Server! :3
 
   const forceItagMatch = typeof qua === 'string' ? qua.match(/^forceitag-(\d+)$/) : null;
   const forcedItag = forceItagMatch ? forceItagMatch[1] : null;
+  const validQualities = new Set(['medium', 'force1080', 'ultrahigh', '4k']);
+  const normalizedQua = (typeof qua === 'string' && (validQualities.has(qua) || forcedItag)) ? qua : null;
 
   if (forcedItag && forcedItag !== '18') {
     itag = preferredAudioItag;
   }
 
   const isFallbackTo18 = 
-    qua === 'medium' ||
+    normalizedQua === 'medium' ||
     forcedItag === '18' ||
-    (!qua && !hasHD) ||
-    (qua === 'force1080' && !has1080) ||
-    (qua === 'ultrahigh' && !hasUHD) ||
-    (qua === '4k' && !has4K);
+    (!normalizedQua && !hasHD) ||
+    (normalizedQua === 'force1080' && !has1080) ||
+    (normalizedQua === 'ultrahigh' && !hasUHD) ||
+    (normalizedQua === '4k' && !has4K);
 
   let qualityOptions = [];
   if (hasHD) qualityOptions.push("default");
@@ -1312,13 +1314,13 @@ Offical Discord Server! :3
     activeQuality = "forced";
   } else if (qualityOptions.length === 0 || isFallbackTo18) {
     activeQuality = "medium";
-  } else if (qua === "medium") {
+  } else if (normalizedQua === "medium") {
     activeQuality = "medium";
-  } else if (qua === "force1080" && has1080) {
+  } else if (normalizedQua === "force1080" && has1080) {
     activeQuality = "force1080";
-  } else if (qua === "ultrahigh" && hasUHD) {
+  } else if (normalizedQua === "ultrahigh" && hasUHD) {
     activeQuality = "ultrahigh";
-  } else if (qua === "4k" && has4K) {
+  } else if (normalizedQua === "4k" && has4K) {
     activeQuality = "4k";
   }
 %>  
@@ -1340,7 +1342,7 @@ Offical Discord Server! :3
 <% } %>
 
 <video poster="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= VideoData.videoId %>/maxresdefault.jpg" class="video-js player video-ambient-container" id="video" crossorigin="anonymous" style="border-radius: 16px; box-sizing: border-box; min-width: 100%; display: block;" preload autoplay controls> 
-  <% if (!qua) { %>
+  <% if (!normalizedQua) { %>
     <% if (hasHD) { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=defaultHdItag%>&local=true" type="<%=defaultHdMime%>" label="<%=defaultHdLabel%>" selected="true">
     <% } else { %>
@@ -1348,7 +1350,7 @@ Offical Discord Server! :3
     <% } %>
   <% } %>
 
-  <% if (qua === "force1080") { %>
+  <% if (normalizedQua === "force1080") { %>
     <% if (has1080) { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=hd1080Itag%>&local=true" type="<%=hd1080Mime%>" label="hd1080" selected="true">
     <% } else { %>
@@ -1363,11 +1365,11 @@ Offical Discord Server! :3
     <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=forcedItag%>&local=true" type="<%=forcedMime%>" label="itag-<%=forcedItag%>" selected="true">
   <% } %>
 
-  <% if (qua === "medium") { %>
+  <% if (normalizedQua === "medium") { %>
     <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
   <% } %>
 
-  <% if (qua === "ultrahigh") { %>
+  <% if (normalizedQua === "ultrahigh") { %>
     <% if (hasUHD) { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=ultraItag%>&local=true" type="<%=ultraMime%>" label="ultrahigh" selected="true">
     <% } else { %>
@@ -1375,7 +1377,7 @@ Offical Discord Server! :3
     <% } %>
   <% } %>
 
-  <% if (qua === "4k") { %>
+  <% if (normalizedQua === "4k") { %>
     <% if (has4K) { %>
       <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=fourKItag%>&local=true" type="<%=fourKMime%>" label="4k" selected="true">
     <% } else { %>
