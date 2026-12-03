@@ -2020,9 +2020,9 @@
       catCountLabel.textContent = activeCats + ' active';
 
       if (!config.enabled) {
-        sbStatusLine.textContent = 'SponsorBlock is off. Repeat section is available.';
+        sbStatusLine.textContent = 'SponsorBlock is off!';
       } else if (activeCats === 0) {
-        sbStatusLine.textContent = 'All categories are off.';
+        sbStatusLine.textContent = 'All categories are off!';
       } else if (isFetching) {
         sbStatusLine.textContent = 'Loading SponsorBlock segments...';
       } else if (fetchError) {
