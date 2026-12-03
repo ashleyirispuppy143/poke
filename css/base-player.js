@@ -1334,7 +1334,7 @@ window.SyncLevel = SyncLevel;
     }
 
     function create(width, height) {
-   // https://www.w3.org/Graphics/GIF/spec-gif89a.txt
+      // https://www.w3.org/Graphics/GIF/spec-gif89a.txt
       var header = new Uint8Array([
         0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
         width & 0xFF, (width >> 8) & 0xFF,
@@ -3121,6 +3121,13 @@ window.SyncLevel = SyncLevel;
       '  gap: 5px !important;',
       '  min-width: 0 !important;',
       '}',
+      '.video-js .alabaster-repeat-field-header, .alabaster-repeat-field-header {',
+      '  display: flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: space-between !important;',
+      '  gap: 6px !important;',
+      '  width: 100% !important;',
+      '}',
       '.video-js .alabaster-repeat-field-label, .alabaster-repeat-field-label {',
       '  font-size: 12px !important;',
       '  font-weight: 500 !important;',
@@ -3201,6 +3208,9 @@ window.SyncLevel = SyncLevel;
       '  color: #ffffff !important;',
       '  border: 1px solid rgba(255, 255, 255, 0.22) !important;',
       '}',
+      '.video-js .alabaster-repeat-btn-dark span:not(.alabaster-repeat-color-swatch), .alabaster-repeat-btn-dark span:not(.alabaster-repeat-color-swatch) {',
+      '  color: #ffffff !important;',
+      '}',
       '.video-js .alabaster-repeat-btn-dark:hover:not(:disabled), .alabaster-repeat-btn-dark:hover:not(:disabled) {',
       '  background: #272727 !important;',
       '  background-color: #272727 !important;',
@@ -3210,14 +3220,27 @@ window.SyncLevel = SyncLevel;
       '.video-js .alabaster-repeat-btn-dark.is-selected, .alabaster-repeat-btn-dark.is-selected {',
       '  background: #ffffff !important;',
       '  background-color: #ffffff !important;',
-      '  color: #0f0f0f !important;',
+      '  color: #000000 !important;',
       '  border: 1px solid #ffffff !important;',
+      '}',
+      '.video-js .alabaster-repeat-btn-dark.is-selected span:not(.alabaster-repeat-color-swatch), .alabaster-repeat-btn-dark.is-selected span:not(.alabaster-repeat-color-swatch) {',
+      '  color: #000000 !important;',
       '}',
       '.video-js .alabaster-repeat-btn-dark.is-selected:hover:not(:disabled), .alabaster-repeat-btn-dark.is-selected:hover:not(:disabled) {',
       '  background: #d9d9d9 !important;',
       '  background-color: #d9d9d9 !important;',
       '  border-color: #d9d9d9 !important;',
-      '  color: #0f0f0f !important;',
+      '  color: #000000 !important;',
+      '}',
+      '.video-js .alabaster-repeat-btn-dark.is-selected:hover:not(:disabled) span:not(.alabaster-repeat-color-swatch), .alabaster-repeat-btn-dark.is-selected:hover:not(:disabled) span:not(.alabaster-repeat-color-swatch) {',
+      '  color: #000000 !important;',
+      '}',
+      '.video-js .alabaster-repeat-now-btn, .alabaster-repeat-now-btn {',
+      '  height: 22px !important;',
+      '  min-height: 22px !important;',
+      '  padding: 0 9px !important;',
+      '  font-size: 11px !important;',
+      '  border-radius: 999px !important;',
       '}',
       '.video-js .alabaster-repeat-section, .alabaster-repeat-section {',
       '  display: flex !important;',
@@ -3225,20 +3248,6 @@ window.SyncLevel = SyncLevel;
       '  gap: 7px !important;',
       '  width: 100% !important;',
       '  box-sizing: border-box !important;',
-      '}',
-      '.video-js .alabaster-repeat-section-header, .alabaster-repeat-section-header {',
-      '  display: flex !important;',
-      '  flex-direction: row !important;',
-      '  align-items: center !important;',
-      '  justify-content: space-between !important;',
-      '  gap: 8px !important;',
-      '  width: 100% !important;',
-      '}',
-      '.video-js .alabaster-repeat-status-text, .alabaster-repeat-status-text {',
-      '  font-size: 12px !important;',
-      '  font-weight: 500 !important;',
-      '  color: #ffffff !important;',
-      '  white-space: nowrap !important;',
       '}',
       '.video-js .alabaster-repeat-color-row, .alabaster-repeat-color-row {',
       '  display: grid !important;',
@@ -3269,54 +3278,6 @@ window.SyncLevel = SyncLevel;
       '  height: 1px !important;',
       '  opacity: 0 !important;',
       '  pointer-events: none !important;',
-      '}',
-      '.video-js .alabaster-repeat-divider, .alabaster-repeat-divider {',
-      '  height: 1px !important;',
-      '  width: 100% !important;',
-      '  background: rgba(255, 255, 255, 0.1) !important;',
-      '  margin: 2px 0 !important;',
-      '}',
-      '.video-js .alabaster-repeat-inout-row, .alabaster-repeat-inout-row {',
-      '  display: grid !important;',
-      '  grid-template-columns: 1fr 1fr !important;',
-      '  gap: 8px !important;',
-      '  width: 100% !important;',
-      '}',
-      '.video-js .alabaster-repeat-bpm-row, .alabaster-repeat-bpm-row {',
-      '  display: inline-flex !important;',
-      '  align-items: center !important;',
-      '  gap: 6px !important;',
-      '}',
-      '.video-js .alabaster-repeat-bpm-input, .alabaster-repeat-bpm-input {',
-      '  width: 58px !important;',
-      '  height: 28px !important;',
-      '  padding: 0 8px !important;',
-      '  text-align: center !important;',
-      '  font-size: 12.5px !important;',
-      '  -moz-appearance: textfield !important;',
-      '}',
-      '.alabaster-repeat-bpm-input::-webkit-inner-spin-button, .alabaster-repeat-bpm-input::-webkit-outer-spin-button {',
-      '  -webkit-appearance: none !important;',
-      '  margin: 0 !important;',
-      '}',
-      '.video-js .alabaster-repeat-tap-btn, .alabaster-repeat-tap-btn {',
-      '  height: 28px !important;',
-      '  min-height: 28px !important;',
-      '  padding: 0 12px !important;',
-      '  font-size: 12px !important;',
-      '}',
-      '.video-js .alabaster-repeat-beat-grid, .alabaster-repeat-beat-grid {',
-      '  display: grid !important;',
-      '  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;',
-      '  gap: 6px !important;',
-      '  width: 100% !important;',
-      '}',
-      '.video-js .alabaster-repeat-beat-btn, .alabaster-repeat-beat-btn {',
-      '  height: 34px !important;',
-      '  min-height: 34px !important;',
-      '  padding: 0 !important;',
-      '  width: 100% !important;',
-      '  font-size: 13px !important;',
       '}',
       '.video-js .alabaster-repeat-seek-overlay, .alabaster-repeat-seek-overlay {',
       '  position: absolute !important;',
@@ -3385,6 +3346,8 @@ window.SyncLevel = SyncLevel;
       '  justify-content: center !important;',
       '  gap: 6px !important;',
       '  height: 26px !important;',
+      '  min-width: 0 !important;',
+      '  flex: 0 0 auto !important;',
       '  padding: 0 10px !important;',
       '  margin: 0 6px !important;',
       '  align-self: center !important;',
@@ -3406,13 +3369,6 @@ window.SyncLevel = SyncLevel;
       '.video-js .alabaster-repeat-bar-badge:hover, .alabaster-repeat-bar-badge:hover {',
       '  background: #272727 !important;',
       '  border-color: rgba(255, 255, 255, 0.4) !important;',
-      '}',
-      '.video-js .alabaster-repeat-bar-dot, .alabaster-repeat-bar-dot {',
-      '  width: 7px !important;',
-      '  height: 7px !important;',
-      '  border-radius: 50% !important;',
-      '  display: inline-block !important;',
-      '  flex-shrink: 0 !important;',
       '}',
       '.video-js .alabaster-audio-option-item, .alabaster-audio-option-item {',
       '  display: flex !important;',
@@ -5195,19 +5151,25 @@ window.SyncLevel = SyncLevel;
           }
         }
         if (repeatBarBadge) {
-          var timeToggleEl = barElNode.querySelector('.vjs-player-time-toggle');
-          if (timeToggleEl && timeToggleEl.parentNode === barElNode) {
-            if (timeToggleEl.nextSibling !== repeatBarBadge) {
-              barElNode.insertBefore(repeatBarBadge, timeToggleEl.nextSibling);
+          var repeatAnchor = (fsAutoplayBtn && fsAutoplayBtn.parentNode === barElNode)
+            ? fsAutoplayBtn
+            : ((fsCommentsBtn && fsCommentsBtn.parentNode === barElNode)
+              ? fsCommentsBtn
+              : ((fsSettingsBtn && fsSettingsBtn.parentNode === barElNode) ? fsSettingsBtn : anchorEl));
+          if (repeatAnchor && repeatAnchor.parentNode === barElNode) {
+            if (repeatBarBadge.nextSibling !== repeatAnchor) {
+              barElNode.insertBefore(repeatBarBadge, repeatAnchor);
             }
+            var repeatOrder = '';
             if (window.getComputedStyle) {
-              var compTimeOrder = window.getComputedStyle(timeToggleEl).order;
-              if (compTimeOrder && compTimeOrder !== '0' && compTimeOrder !== 'auto') {
-                repeatBarBadge.style.order = compTimeOrder;
-              } else {
-                repeatBarBadge.style.removeProperty('order');
+              var compRepeatOrder = window.getComputedStyle(repeatAnchor).order;
+              if (compRepeatOrder && compRepeatOrder !== '0' && compRepeatOrder !== 'auto') {
+                repeatOrder = compRepeatOrder;
               }
             }
+            if (repeatOrder) repeatBarBadge.style.order = repeatOrder;
+            else if (orderVal) repeatBarBadge.style.order = orderVal;
+            else repeatBarBadge.style.removeProperty('order');
           } else if (repeatBarBadge.parentNode !== barElNode) {
             barElNode.appendChild(repeatBarBadge);
           }
@@ -5432,9 +5394,6 @@ window.SyncLevel = SyncLevel;
         var repeatPanel = document.createElement('div');
         repeatPanel.className = 'alabaster-settings-panel';
 
-        var repeatAdvancedPanel = document.createElement('div');
-        repeatAdvancedPanel.className = 'alabaster-settings-panel';
-
         var audioPanel = document.createElement('div');
         audioPanel.className = 'alabaster-settings-panel';
 
@@ -5445,7 +5404,7 @@ window.SyncLevel = SyncLevel;
         autoTranslatePanel.className = 'alabaster-settings-panel';
 
         var showSettingsPanel = function(targetPanel) {
-          [mainPanel, speedPanel, repeatPanel, repeatAdvancedPanel, audioPanel, subtitlesPanel, autoTranslatePanel].forEach(function(p) {
+          [mainPanel, speedPanel, repeatPanel, audioPanel, subtitlesPanel, autoTranslatePanel].forEach(function(p) {
             if (p === targetPanel) p.classList.add('is-active');
             else p.classList.remove('is-active');
           });
@@ -6625,13 +6584,9 @@ window.SyncLevel = SyncLevel;
           active: false,
           start: 0,
           end: 5,
-          inPoint: null,
-          bpm: 120,
-          beatSize: null,
           colorMode: savedRepeatColorMode,
           customColor: savedRepeatCustomColor,
           lastJumpAt: 0,
-          tapTimes: [],
           tickId: 0
         };
         window.Alabaster._repeatSection = repeatState;
@@ -6684,26 +6639,42 @@ window.SyncLevel = SyncLevel;
 
         var repeatFromField = document.createElement('div');
         repeatFromField.className = 'alabaster-repeat-field';
+        var repeatFromHeader = document.createElement('div');
+        repeatFromHeader.className = 'alabaster-repeat-field-header';
         var repeatFromLabel = document.createElement('label');
         repeatFromLabel.className = 'alabaster-repeat-field-label';
         repeatFromLabel.textContent = 'From';
+        var repeatFromNowBtn = document.createElement('button');
+        repeatFromNowBtn.type = 'button';
+        repeatFromNowBtn.className = 'alabaster-repeat-btn alabaster-repeat-btn-dark alabaster-repeat-now-btn';
+        repeatFromNowBtn.textContent = 'Now';
+        repeatFromHeader.appendChild(repeatFromLabel);
+        repeatFromHeader.appendChild(repeatFromNowBtn);
         var repeatFromInput = document.createElement('input');
         repeatFromInput.type = 'text';
         repeatFromInput.className = 'alabaster-repeat-input';
         repeatFromInput.placeholder = '0:00';
-        repeatFromField.appendChild(repeatFromLabel);
+        repeatFromField.appendChild(repeatFromHeader);
         repeatFromField.appendChild(repeatFromInput);
 
         var repeatToField = document.createElement('div');
         repeatToField.className = 'alabaster-repeat-field';
+        var repeatToHeader = document.createElement('div');
+        repeatToHeader.className = 'alabaster-repeat-field-header';
         var repeatToLabel = document.createElement('label');
         repeatToLabel.className = 'alabaster-repeat-field-label';
         repeatToLabel.textContent = 'To';
+        var repeatToNowBtn = document.createElement('button');
+        repeatToNowBtn.type = 'button';
+        repeatToNowBtn.className = 'alabaster-repeat-btn alabaster-repeat-btn-dark alabaster-repeat-now-btn';
+        repeatToNowBtn.textContent = 'Now';
+        repeatToHeader.appendChild(repeatToLabel);
+        repeatToHeader.appendChild(repeatToNowBtn);
         var repeatToInput = document.createElement('input');
         repeatToInput.type = 'text';
         repeatToInput.className = 'alabaster-repeat-input';
         repeatToInput.placeholder = '0:05';
-        repeatToField.appendChild(repeatToLabel);
+        repeatToField.appendChild(repeatToHeader);
         repeatToField.appendChild(repeatToInput);
 
         repeatInputsRow.appendChild(repeatFromField);
@@ -6730,7 +6701,7 @@ window.SyncLevel = SyncLevel;
         repeatColorSection.className = 'alabaster-repeat-section';
         var repeatColorLabel = document.createElement('span');
         repeatColorLabel.className = 'alabaster-repeat-field-label';
-        repeatColorLabel.textContent = 'Color';
+        repeatColorLabel.textContent = 'Seekbar section color';
 
         var repeatColorRow = document.createElement('div');
         repeatColorRow.className = 'alabaster-repeat-color-row';
@@ -6773,147 +6744,8 @@ window.SyncLevel = SyncLevel;
         repeatBody.appendChild(repeatActionsRow);
         repeatBody.appendChild(repeatColorSection);
 
-        var repeatAdvDivider = document.createElement('div');
-        repeatAdvDivider.className = 'alabaster-repeat-divider';
-
-        var repeatAdvancedRow = document.createElement('div');
-        repeatAdvancedRow.className = 'alabaster-settings-item';
-        repeatAdvancedRow.setAttribute('role', 'button');
-        repeatAdvancedRow.tabIndex = 0;
-        repeatAdvancedRow.innerHTML = [
-          '<div class="alabaster-settings-item-left">',
-          '  <span class="alabaster-settings-icon">',
-          '    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
-          '      <line x1="4" y1="21" x2="4" y2="14"></line>',
-          '      <line x1="4" y1="10" x2="4" y2="3"></line>',
-          '      <line x1="12" y1="21" x2="12" y2="12"></line>',
-          '      <line x1="12" y1="8" x2="12" y2="3"></line>',
-          '      <line x1="20" y1="21" x2="20" y2="16"></line>',
-          '      <line x1="20" y1="12" x2="20" y2="3"></line>',
-          '      <line x1="1" y1="14" x2="7" y2="14"></line>',
-          '      <line x1="9" y1="8" x2="15" y2="8"></line>',
-          '      <line x1="17" y1="16" x2="23" y2="16"></line>',
-          '    </svg>',
-          '  </span>',
-          '  <span class="alabaster-settings-label">Advanced..</span>',
-          '</div>',
-          '<div class="alabaster-settings-item-right">',
-          '  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>',
-          '</div>'
-        ].join('');
-
         repeatPanel.appendChild(repeatHeader);
         repeatPanel.appendChild(repeatBody);
-        repeatPanel.appendChild(repeatAdvDivider);
-        repeatPanel.appendChild(repeatAdvancedRow);
-
-        var repeatAdvHeader = document.createElement('div');
-        repeatAdvHeader.className = 'alabaster-settings-subheader';
-        var repeatAdvBackBtn = document.createElement('div');
-        repeatAdvBackBtn.className = 'alabaster-settings-back-btn';
-        repeatAdvBackBtn.setAttribute('role', 'button');
-        repeatAdvBackBtn.tabIndex = 0;
-        repeatAdvBackBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
-        var repeatAdvTitle = document.createElement('span');
-        repeatAdvTitle.className = 'alabaster-settings-subtitle';
-        repeatAdvTitle.textContent = 'Advanced..';
-        repeatAdvHeader.appendChild(repeatAdvBackBtn);
-        repeatAdvHeader.appendChild(repeatAdvTitle);
-
-        var repeatAdvBody = document.createElement('div');
-        repeatAdvBody.className = 'alabaster-repeat-body';
-
-        var repeatInOutSection = document.createElement('div');
-        repeatInOutSection.className = 'alabaster-repeat-section';
-        var repeatInOutHeader = document.createElement('div');
-        repeatInOutHeader.className = 'alabaster-repeat-section-header';
-        var repeatInOutLabel = document.createElement('span');
-        repeatInOutLabel.className = 'alabaster-repeat-field-label';
-        repeatInOutLabel.textContent = 'Loop In / Out';
-        var repeatInOutStatus = document.createElement('span');
-        repeatInOutStatus.className = 'alabaster-repeat-status-text';
-        repeatInOutStatus.textContent = 'Off';
-        repeatInOutHeader.appendChild(repeatInOutLabel);
-        repeatInOutHeader.appendChild(repeatInOutStatus);
-
-        var repeatInOutRow = document.createElement('div');
-        repeatInOutRow.className = 'alabaster-repeat-inout-row';
-
-        var repeatLoopInBtn = document.createElement('button');
-        repeatLoopInBtn.type = 'button';
-        repeatLoopInBtn.className = 'alabaster-repeat-btn alabaster-repeat-btn-dark';
-        repeatLoopInBtn.textContent = 'Loop In';
-
-        var repeatLoopOutBtn = document.createElement('button');
-        repeatLoopOutBtn.type = 'button';
-        repeatLoopOutBtn.className = 'alabaster-repeat-btn alabaster-repeat-btn-dark';
-        repeatLoopOutBtn.textContent = 'Loop Out';
-
-        repeatInOutRow.appendChild(repeatLoopInBtn);
-        repeatInOutRow.appendChild(repeatLoopOutBtn);
-        repeatInOutSection.appendChild(repeatInOutHeader);
-        repeatInOutSection.appendChild(repeatInOutRow);
-
-        var repeatBeatSection = document.createElement('div');
-        repeatBeatSection.className = 'alabaster-repeat-section';
-        var repeatBeatHeader = document.createElement('div');
-        repeatBeatHeader.className = 'alabaster-repeat-section-header';
-        var repeatBeatLabel = document.createElement('span');
-        repeatBeatLabel.className = 'alabaster-repeat-field-label';
-        repeatBeatLabel.textContent = 'Beat size';
-
-        var repeatBpmWrap = document.createElement('div');
-        repeatBpmWrap.className = 'alabaster-repeat-bpm-row';
-        var repeatBpmInput = document.createElement('input');
-        repeatBpmInput.type = 'number';
-        repeatBpmInput.className = 'alabaster-repeat-input alabaster-repeat-bpm-input';
-        repeatBpmInput.min = '40';
-        repeatBpmInput.max = '240';
-        repeatBpmInput.step = '1';
-        repeatBpmInput.value = String(repeatState.bpm);
-        repeatBpmInput.setAttribute('aria-label', 'BPM');
-        var repeatTapBtn = document.createElement('button');
-        repeatTapBtn.type = 'button';
-        repeatTapBtn.className = 'alabaster-repeat-btn alabaster-repeat-btn-dark alabaster-repeat-tap-btn';
-        repeatTapBtn.textContent = 'Tap';
-        repeatBpmWrap.appendChild(repeatBpmInput);
-        repeatBpmWrap.appendChild(repeatTapBtn);
-
-        repeatBeatHeader.appendChild(repeatBeatLabel);
-        repeatBeatHeader.appendChild(repeatBpmWrap);
-
-        var repeatBeatGrid = document.createElement('div');
-        repeatBeatGrid.className = 'alabaster-repeat-beat-grid';
-        var beatSizes = [8, 16, 32, 64];
-        var beatButtons = [];
-        for (var bIdx = 0; bIdx < beatSizes.length; bIdx++) {
-          (function(bVal) {
-            var bBtn = document.createElement('button');
-            bBtn.type = 'button';
-            bBtn.className = 'alabaster-repeat-btn alabaster-repeat-btn-dark alabaster-repeat-beat-btn';
-            bBtn.textContent = String(bVal);
-            bBtn.setAttribute('data-beats', String(bVal));
-            repeatBeatGrid.appendChild(bBtn);
-            beatButtons.push({ btn: bBtn, beats: bVal });
-          })(beatSizes[bIdx]);
-        }
-
-        repeatBeatSection.appendChild(repeatBeatHeader);
-        repeatBeatSection.appendChild(repeatBeatGrid);
-
-        var repeatAdvClearBtn = document.createElement('button');
-        repeatAdvClearBtn.type = 'button';
-        repeatAdvClearBtn.className = 'alabaster-repeat-btn alabaster-repeat-btn-dark';
-        repeatAdvClearBtn.style.setProperty('width', '100%', 'important');
-        repeatAdvClearBtn.textContent = 'Clear loop';
-        repeatAdvClearBtn.disabled = true;
-
-        repeatAdvBody.appendChild(repeatInOutSection);
-        repeatAdvBody.appendChild(repeatBeatSection);
-        repeatAdvBody.appendChild(repeatAdvClearBtn);
-
-        repeatAdvancedPanel.appendChild(repeatAdvHeader);
-        repeatAdvancedPanel.appendChild(repeatAdvBody);
 
         var repeatSeekOverlay = null;
         var repeatSeekRange = null;
@@ -6921,7 +6753,6 @@ window.SyncLevel = SyncLevel;
         var repeatSeekCapStart = null;
         var repeatSeekCapEnd = null;
         var repeatSeekDot = null;
-        var repeatBarDot = null;
         var repeatBarText = null;
 
         var ensureRepeatSeekOverlay = function() {
@@ -6972,9 +6803,6 @@ window.SyncLevel = SyncLevel;
             repeatBarBadge.setAttribute('aria-label', 'Repeat section');
             repeatBarBadge.setAttribute('title', 'Repeat section');
 
-            repeatBarDot = document.createElement('span');
-            repeatBarDot.className = 'alabaster-repeat-bar-dot';
-
             var iconWrap = document.createElement('span');
             iconWrap.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;pointer-events:none;';
             iconWrap.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>';
@@ -6982,7 +6810,6 @@ window.SyncLevel = SyncLevel;
             repeatBarText = document.createElement('span');
             repeatBarText.style.cssText = 'pointer-events:none;';
 
-            repeatBarBadge.appendChild(repeatBarDot);
             repeatBarBadge.appendChild(iconWrap);
             repeatBarBadge.appendChild(repeatBarText);
 
@@ -7038,7 +6865,6 @@ window.SyncLevel = SyncLevel;
             var rangeLabel = compat.formatClock(repeatState.start) + ' - ' + compat.formatClock(repeatState.end);
             if (repeatBarBadge) {
               repeatBarBadge.style.setProperty('display', 'inline-flex', 'important');
-              if (repeatBarDot) repeatBarDot.style.background = activeColor;
               if (repeatBarText) repeatBarText.textContent = rangeLabel;
               if (typeof positionRecOpenBtn === 'function') positionRecOpenBtn();
             }
@@ -7062,28 +6888,24 @@ window.SyncLevel = SyncLevel;
 
           repeatApplyBtn.textContent = repeatState.active ? 'Update' : 'Repeat';
           repeatOffBtn.disabled = !repeatState.active;
-          repeatAdvClearBtn.disabled = !repeatState.active && repeatState.inPoint === null;
 
-          repeatPinkBtn.classList.toggle('is-selected', repeatState.colorMode === 'pink');
-          repeatBlueBtn.classList.toggle('is-selected', repeatState.colorMode === 'blue');
-          repeatCustomBtn.classList.toggle('is-selected', repeatState.colorMode === 'custom');
+          var colorChoices = [
+            { btn: repeatPinkBtn, selected: repeatState.colorMode === 'pink' },
+            { btn: repeatBlueBtn, selected: repeatState.colorMode === 'blue' },
+            { btn: repeatCustomBtn, selected: repeatState.colorMode === 'custom' }
+          ];
+          for (var cIdx = 0; cIdx < colorChoices.length; cIdx++) {
+            var cItem = colorChoices[cIdx];
+            cItem.btn.classList.toggle('is-selected', cItem.selected);
+            cItem.btn.style.setProperty('color', cItem.selected ? '#000000' : '#ffffff', 'important');
+            var cSpans = cItem.btn.querySelectorAll('span:not(.alabaster-repeat-color-swatch)');
+            for (var sIdx = 0; sIdx < cSpans.length; sIdx++) {
+              cSpans[sIdx].style.setProperty('color', cItem.selected ? '#000000' : '#ffffff', 'important');
+            }
+          }
+
           repeatCustomSwatch.style.background = repeatState.customColor;
           repeatColorPicker.value = repeatState.customColor;
-
-          repeatLoopInBtn.classList.toggle('is-selected', repeatState.inPoint !== null || repeatState.active);
-          repeatLoopOutBtn.classList.toggle('is-selected', repeatState.active);
-
-          if (repeatState.active) {
-            repeatInOutStatus.textContent = compat.formatClock(repeatState.start) + ' - ' + compat.formatClock(repeatState.end);
-          } else if (repeatState.inPoint !== null) {
-            repeatInOutStatus.textContent = 'In: ' + compat.formatClock(repeatState.inPoint);
-          } else {
-            repeatInOutStatus.textContent = 'Off';
-          }
-
-          for (var i = 0; i < beatButtons.length; i++) {
-            beatButtons[i].btn.classList.toggle('is-selected', Boolean(repeatState.active && repeatState.beatSize === beatButtons[i].beats));
-          }
 
           syncRepeatIndicatorsUI();
         };
@@ -7098,7 +6920,7 @@ window.SyncLevel = SyncLevel;
           syncRepeatPanelUI();
         };
 
-        var activateRepeatRange = function(rawStartSec, rawEndSec, keepBeatSize) {
+        var activateRepeatRange = function(rawStartSec, rawEndSec) {
           var dur = getRepeatMediaDuration();
           var maxSec = dur > 0 ? Math.floor(dur) : 0;
           if (maxSec < 5) {
@@ -7124,10 +6946,6 @@ window.SyncLevel = SyncLevel;
           repeatState.active = true;
           repeatState.start = s;
           repeatState.end = e;
-          repeatState.inPoint = s;
-          if (!keepBeatSize) {
-            repeatState.beatSize = null;
-          }
           repeatState.lastJumpAt = compat.now();
 
           repeatFromInput.classList.remove('is-invalid');
@@ -7146,8 +6964,6 @@ window.SyncLevel = SyncLevel;
 
         var disableRepeatSection = function() {
           repeatState.active = false;
-          repeatState.inPoint = null;
-          repeatState.beatSize = null;
           repeatFromInput.classList.remove('is-invalid');
           repeatToInput.classList.remove('is-invalid');
           syncRepeatPanelUI();
@@ -7175,7 +6991,7 @@ window.SyncLevel = SyncLevel;
           if (fromBad || toBad) {
             return;
           }
-          activateRepeatRange(startSec, endSec, false);
+          activateRepeatRange(startSec, endSec);
         };
 
         repeatMenuRow.addEventListener('click', function(evt) {
@@ -7206,18 +7022,40 @@ window.SyncLevel = SyncLevel;
           showSettingsPanel(mainPanel);
         });
 
-        repeatAdvancedRow.addEventListener('click', function(evt) {
+        repeatFromNowBtn.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          syncRepeatPanelUI();
-          showSettingsPanel(repeatAdvancedPanel);
+          var dur = getRepeatMediaDuration();
+          var maxSec = dur > 0 ? Math.floor(dur) : 0;
+          var curWhole = Math.max(0, Math.floor(getRepeatCurrentTime()));
+          if (maxSec > 0) {
+            curWhole = Math.min(maxSec, curWhole);
+          }
+          repeatFromInput.value = compat.formatClock(curWhole);
+          repeatFromInput.classList.remove('is-invalid');
+          if (repeatState.active && repeatState.end - curWhole >= 5) {
+            activateRepeatRange(curWhole, repeatState.end);
+          }
         });
 
-        repeatAdvBackBtn.addEventListener('click', function(evt) {
+        repeatToNowBtn.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          syncRepeatPanelUI();
-          showSettingsPanel(repeatPanel);
+          var dur = getRepeatMediaDuration();
+          var maxSec = dur > 0 ? Math.floor(dur) : 0;
+          var curWhole = Math.max(0, Math.floor(getRepeatCurrentTime()));
+          if (maxSec > 0) {
+            curWhole = Math.min(maxSec, curWhole);
+          }
+          repeatToInput.value = compat.formatClock(curWhole);
+          repeatToInput.classList.remove('is-invalid');
+          if (repeatState.active) {
+            var parsedFrom = compat.parseWholeClockText(repeatFromInput.value);
+            var startAnchor = !isNaN(parsedFrom) ? parsedFrom : repeatState.start;
+            if (curWhole - startAnchor >= 5) {
+              activateRepeatRange(startAnchor, curWhole);
+            }
+          }
         });
 
         repeatApplyBtn.addEventListener('click', function(evt) {
@@ -7232,13 +7070,7 @@ window.SyncLevel = SyncLevel;
           disableRepeatSection();
         });
 
-        repeatAdvClearBtn.addEventListener('click', function(evt) {
-          evt.preventDefault();
-          evt.stopPropagation();
-          disableRepeatSection();
-        });
-
-        [repeatFromInput, repeatToInput, repeatBpmInput].forEach(function(inp) {
+        [repeatFromInput, repeatToInput].forEach(function(inp) {
           ['keydown', 'keyup', 'keypress'].forEach(function(evName) {
             inp.addEventListener(evName, function(evt) {
               if (evt.key !== 'Escape') {
@@ -7297,104 +7129,6 @@ window.SyncLevel = SyncLevel;
         repeatColorPicker.addEventListener('change', function(evt) {
           evt.stopPropagation();
           setRepeatColorMode('custom', repeatColorPicker.value);
-        });
-
-        repeatLoopInBtn.addEventListener('click', function(evt) {
-          evt.preventDefault();
-          evt.stopPropagation();
-          var dur = getRepeatMediaDuration();
-          var maxSec = dur > 0 ? Math.floor(dur) : 0;
-          if (maxSec < 5) return;
-          var curWhole = Math.min(Math.max(0, maxSec - 5), Math.floor(getRepeatCurrentTime()));
-          repeatState.inPoint = curWhole;
-          repeatState.beatSize = null;
-          repeatFromInput.value = compat.formatClock(curWhole);
-          if (repeatState.active && repeatState.end - curWhole >= 5) {
-            activateRepeatRange(curWhole, repeatState.end, false);
-          } else {
-            syncRepeatPanelUI();
-          }
-        });
-
-        repeatLoopOutBtn.addEventListener('click', function(evt) {
-          evt.preventDefault();
-          evt.stopPropagation();
-          var dur = getRepeatMediaDuration();
-          var maxSec = dur > 0 ? Math.floor(dur) : 0;
-          if (maxSec < 5) return;
-          var curWhole = Math.min(maxSec, Math.floor(getRepeatCurrentTime()));
-          var inSec = repeatState.inPoint !== null
-            ? repeatState.inPoint
-            : (repeatState.active ? repeatState.start : Math.max(0, curWhole - 5));
-          var outSec = curWhole;
-          if (outSec - inSec < 5) {
-            outSec = Math.min(maxSec, inSec + 5);
-          }
-          activateRepeatRange(inSec, outSec, false);
-        });
-
-        var applyBeatSizeSelection = function(beats) {
-          var dur = getRepeatMediaDuration();
-          var maxSec = dur > 0 ? Math.floor(dur) : 0;
-          if (maxSec < 5) return;
-          var bpmVal = Math.max(40, Math.min(240, Math.round(Number(repeatBpmInput.value) || repeatState.bpm || 120)));
-          repeatState.bpm = bpmVal;
-          repeatBpmInput.value = String(bpmVal);
-          var beatSeconds = Math.max(5, Math.round((beats * 60) / bpmVal));
-          var anchorStart = repeatState.inPoint !== null
-            ? repeatState.inPoint
-            : (repeatState.active ? repeatState.start : Math.floor(getRepeatCurrentTime()));
-          if (anchorStart + beatSeconds > maxSec) {
-            anchorStart = Math.max(0, maxSec - beatSeconds);
-          }
-          var endTarget = Math.min(maxSec, anchorStart + beatSeconds);
-          repeatState.beatSize = beats;
-          activateRepeatRange(anchorStart, endTarget, true);
-        };
-
-        for (var bb = 0; bb < beatButtons.length; bb++) {
-          (function(item) {
-            item.btn.addEventListener('click', function(evt) {
-              evt.preventDefault();
-              evt.stopPropagation();
-              applyBeatSizeSelection(item.beats);
-            });
-          })(beatButtons[bb]);
-        }
-
-        repeatBpmInput.addEventListener('change', function(evt) {
-          evt.stopPropagation();
-          var parsedBpm = Math.max(40, Math.min(240, Math.round(Number(repeatBpmInput.value) || 120)));
-          repeatState.bpm = parsedBpm;
-          repeatBpmInput.value = String(parsedBpm);
-          if (repeatState.active && repeatState.beatSize) {
-            applyBeatSizeSelection(repeatState.beatSize);
-          }
-        });
-
-        repeatTapBtn.addEventListener('click', function(evt) {
-          evt.preventDefault();
-          evt.stopPropagation();
-          var now = compat.now();
-          if (repeatState.tapTimes.length > 0 && (now - repeatState.tapTimes[repeatState.tapTimes.length - 1]) > 2200) {
-            repeatState.tapTimes.length = 0;
-          }
-          repeatState.tapTimes.push(now);
-          if (repeatState.tapTimes.length > 6) {
-            repeatState.tapTimes.shift();
-          }
-          if (repeatState.tapTimes.length >= 2) {
-            var spanMs = repeatState.tapTimes[repeatState.tapTimes.length - 1] - repeatState.tapTimes[0];
-            var avgMs = spanMs / (repeatState.tapTimes.length - 1);
-            if (avgMs > 180) {
-              var estBpm = Math.max(40, Math.min(240, Math.round(60000 / avgMs)));
-              repeatState.bpm = estBpm;
-              repeatBpmInput.value = String(estBpm);
-              if (repeatState.active && repeatState.beatSize) {
-                applyBeatSizeSelection(repeatState.beatSize);
-              }
-            }
-          }
         });
 
         var checkRepeatSectionTick = function() {
@@ -7961,7 +7695,6 @@ window.SyncLevel = SyncLevel;
         fsSettingsPopup.appendChild(mainPanel);
         fsSettingsPopup.appendChild(speedPanel);
         fsSettingsPopup.appendChild(repeatPanel);
-        fsSettingsPopup.appendChild(repeatAdvancedPanel);
         fsSettingsPopup.appendChild(audioPanel);
         fsSettingsPopup.appendChild(subtitlesPanel);
         fsSettingsPopup.appendChild(autoTranslatePanel);
@@ -10598,13 +10331,7 @@ window.SyncLevel = SyncLevel;
             if (tRect.width > 0) leftBoundary = Math.max(leftBoundary, tRect.right + 16);
           }
 
-          var repBadgeEl = bar.querySelector('.alabaster-repeat-bar-badge');
-          if (repBadgeEl) {
-            var rbBadgeRect = repBadgeEl.getBoundingClientRect();
-            if (rbBadgeRect.width > 0) leftBoundary = Math.max(leftBoundary, rbBadgeRect.right + 16);
-          }
-
-          var rightButtons = bar.querySelectorAll('.vjs-alabaster-autoplay-btn, .vjs-alabaster-theater-btn, .vjs-alabaster-comments-btn, .vjs-alabaster-settings-btn, .vjs-picture-in-picture-control, .vjs-fullscreen-control, .vjs-subs-caps-button, .vjs-playback-rate, .vjs-quality-selector');
+          var rightButtons = bar.querySelectorAll('.alabaster-repeat-bar-badge, .vjs-alabaster-autoplay-btn, .vjs-alabaster-theater-btn, .vjs-alabaster-comments-btn, .vjs-alabaster-settings-btn, .vjs-picture-in-picture-control, .vjs-fullscreen-control, .vjs-subs-caps-button, .vjs-playback-rate, .vjs-quality-selector');
           for (var i = 0; i < rightButtons.length; i++) {
             var rbRect = rightButtons[i].getBoundingClientRect();
             if (rbRect.width > 0 && rbRect.left > barRect.left + barRect.width * 0.45) {
@@ -12126,7 +11853,7 @@ window.SyncLevel = SyncLevel;
         document.removeEventListener('fullscreenchange', syncFullscreenTitleBarVisibility, false);
         document.removeEventListener('webkitfullscreenchange', syncFullscreenTitleBarVisibility, false);
         document.removeEventListener('mozfullscreenchange', syncFullscreenTitleBarVisibility, false);
-        window.removeEventListener('storage', syncFullscreenTitleBarVisibility, false);
+        window.addEventListener('storage', syncFullscreenTitleBarVisibility, false);
       });
     });
   }
