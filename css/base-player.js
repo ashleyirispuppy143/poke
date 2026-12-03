@@ -23,7 +23,7 @@
  * ///////////////////////////////////////////////////////////////////////////
  * "It takes a lot of hard work to make something simple." ~ Steve Jobs 
  */
- const SyncLevel = {
+const SyncLevel = {
   driftSeconds: 0,
   driftMs: 0,
   synced: true,
@@ -2862,8 +2862,12 @@ window.SyncLevel = SyncLevel;
       '  text-decoration: none !important;',
       '  transition: background 0.14s ease !important;',
       '}',
-      '.video-js .alabaster-settings-item:hover, .alabaster-settings-item:hover {',
+      '.video-js .alabaster-settings-item:not(.is-disabled):hover, .alabaster-settings-item:not(.is-disabled):hover {',
       '  background: rgba(255, 255, 255, 0.1) !important;',
+      '}',
+      '.video-js .alabaster-settings-item.is-disabled, .alabaster-settings-item.is-disabled {',
+      '  opacity: 0.42 !important;',
+      '  cursor: default !important;',
       '}',
       '.video-js .alabaster-settings-item-left, .alabaster-settings-item-left {',
       '  display: flex !important;',
@@ -6791,6 +6795,7 @@ window.SyncLevel = SyncLevel;
         repeatPanel.appendChild(repeatHeader);
         repeatPanel.appendChild(repeatBody);
 
+        var repeatOpenedFromBadge = false;
         var repeatSeekOverlay = null;
         var repeatSeekRange = null;
         var repeatSeekProgress = null;
@@ -6869,6 +6874,7 @@ window.SyncLevel = SyncLevel;
               if (!isFsSettingsOpen) {
                 setSettingsPopupState(true);
               }
+              repeatOpenedFromBadge = true;
               syncRepeatPanelUI();
               showSettingsPanel(repeatPanel);
             });
@@ -6961,6 +6967,11 @@ window.SyncLevel = SyncLevel;
             : 'Off';
           repeatValueLabel.textContent = rangeText;
           repeatValueLabel.title = rangeText;
+
+          var loopItemDisabled = Boolean(repeatState.active);
+          loopMenuRow.classList.toggle('is-disabled', loopItemDisabled);
+          loopMenuRow.setAttribute('aria-disabled', loopItemDisabled ? 'true' : 'false');
+          loopMenuRow.tabIndex = loopItemDisabled ? -1 : 0;
 
           repeatApplyBtn.textContent = repeatState.active ? 'Update' : 'Repeat';
           repeatOffBtn.disabled = !repeatState.active;
@@ -7087,6 +7098,7 @@ window.SyncLevel = SyncLevel;
         repeatMenuRow.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
+          repeatOpenedFromBadge = false;
           refreshRepeatInputsToCurrentTime();
           syncRepeatPanelUI();
           showSettingsPanel(repeatPanel);
@@ -7095,7 +7107,12 @@ window.SyncLevel = SyncLevel;
         repeatBackBtn.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          showSettingsPanel(loopPanel);
+          if (repeatOpenedFromBadge) {
+            repeatOpenedFromBadge = false;
+            setSettingsPopupState(false);
+          } else {
+            showSettingsPanel(loopPanel);
+          }
         });
 
         repeatFromNowBtn.addEventListener('click', function(evt) {
@@ -7850,6 +7867,7 @@ window.SyncLevel = SyncLevel;
         loopMenuRow.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
+          if (repeatState.active) return;
           var vNode = getVideoElementNode();
           var nextLoop = !isLoopCurrentlyEnabled();
           if (vNode) {
@@ -9931,6 +9949,7 @@ window.SyncLevel = SyncLevel;
         });
 
         setSettingsPopupState = function(open) {
+          repeatOpenedFromBadge = false;
           isFsSettingsOpen = Boolean(open);
           if (isFsSettingsOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
@@ -18087,7 +18106,6 @@ window.SyncLevel = SyncLevel;
     initAlabasterPlayer();
   }
 })();
-
 
 (function () {
   'use strict';
