@@ -5388,6 +5388,9 @@ window.SyncLevel = SyncLevel;
         var mainPanel = document.createElement('div');
         mainPanel.className = 'alabaster-settings-panel is-active';
 
+        var loopPanel = document.createElement('div');
+        loopPanel.className = 'alabaster-settings-panel';
+
         var speedPanel = document.createElement('div');
         speedPanel.className = 'alabaster-settings-panel';
 
@@ -5404,7 +5407,7 @@ window.SyncLevel = SyncLevel;
         autoTranslatePanel.className = 'alabaster-settings-panel';
 
         var showSettingsPanel = function(targetPanel) {
-          [mainPanel, speedPanel, repeatPanel, audioPanel, subtitlesPanel, autoTranslatePanel].forEach(function(p) {
+          [mainPanel, loopPanel, speedPanel, repeatPanel, audioPanel, subtitlesPanel, autoTranslatePanel].forEach(function(p) {
             if (p === targetPanel) p.classList.add('is-active');
             else p.classList.remove('is-active');
           });
@@ -6122,6 +6125,32 @@ window.SyncLevel = SyncLevel;
           return true;
         };
 
+        var loopSectionMenuRow = document.createElement('div');
+        loopSectionMenuRow.className = 'alabaster-settings-item';
+        loopSectionMenuRow.setAttribute('role', 'button');
+        loopSectionMenuRow.tabIndex = 0;
+        var loopSectionValueLabel = document.createElement('span');
+        loopSectionValueLabel.textContent = 'Off';
+        loopSectionValueLabel.style.cssText = 'max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        var loopSectionRightWrap = document.createElement('div');
+        loopSectionRightWrap.className = 'alabaster-settings-item-right';
+        loopSectionRightWrap.appendChild(loopSectionValueLabel);
+        loopSectionRightWrap.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>');
+        loopSectionMenuRow.innerHTML = [
+          '<div class="alabaster-settings-item-left">',
+          '  <span class="alabaster-settings-icon">',
+          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '      <polyline points="17 1 21 5 17 9"></polyline>',
+          '      <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>',
+          '      <polyline points="7 23 3 19 7 15"></polyline>',
+          '      <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>',
+          '    </svg>',
+          '  </span>',
+          '  <span class="alabaster-settings-label">Loop</span>',
+          '</div>'
+        ].join('');
+        loopSectionMenuRow.appendChild(loopSectionRightWrap);
+
         var loopMenuRow = document.createElement('div');
         loopMenuRow.className = 'alabaster-settings-item';
         loopMenuRow.setAttribute('role', 'button');
@@ -6169,6 +6198,22 @@ window.SyncLevel = SyncLevel;
           '</div>'
         ].join('');
         repeatMenuRow.appendChild(repeatRightWrap);
+
+        var loopHeader = document.createElement('div');
+        loopHeader.className = 'alabaster-settings-subheader';
+        var loopBackBtn = document.createElement('div');
+        loopBackBtn.className = 'alabaster-settings-back-btn';
+        loopBackBtn.setAttribute('role', 'button');
+        loopBackBtn.tabIndex = 0;
+        loopBackBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+        var loopSubTitle = document.createElement('span');
+        loopSubTitle.className = 'alabaster-settings-subtitle';
+        loopSubTitle.textContent = 'Loop';
+        loopHeader.appendChild(loopBackBtn);
+        loopHeader.appendChild(loopSubTitle);
+        loopPanel.appendChild(loopHeader);
+        loopPanel.appendChild(loopMenuRow);
+        loopPanel.appendChild(repeatMenuRow);
 
         var speedMenuRow = document.createElement('div');
         speedMenuRow.className = 'alabaster-settings-item';
@@ -6338,8 +6383,7 @@ window.SyncLevel = SyncLevel;
         ].join('');
         statsForNerdsRow.querySelector('.alabaster-settings-item-left').appendChild(statsMenuLabelEl);
 
-        mainPanel.appendChild(loopMenuRow);
-        mainPanel.appendChild(repeatMenuRow);
+        mainPanel.appendChild(loopSectionMenuRow);
         mainPanel.appendChild(speedMenuRow);
         mainPanel.appendChild(audioMenuRow);
         mainPanel.appendChild(subtitlesMenuRow);
@@ -6879,6 +6923,38 @@ window.SyncLevel = SyncLevel;
           }
         };
 
+        var syncLoopSectionRowUI = function() {
+          if (!loopSectionValueLabel) return;
+          var statusText = 'Off';
+          if (repeatState.active) {
+            statusText = compat.formatClock(repeatState.start) + ' - ' + compat.formatClock(repeatState.end);
+          } else if (typeof isLoopCurrentlyEnabled === 'function' && isLoopCurrentlyEnabled()) {
+            statusText = 'On';
+          }
+          loopSectionValueLabel.textContent = statusText;
+          loopSectionValueLabel.title = statusText;
+        };
+
+        var refreshRepeatInputsToCurrentTime = function() {
+          if (repeatState.active) {
+            repeatFromInput.value = compat.formatClock(repeatState.start);
+            repeatToInput.value = compat.formatClock(repeatState.end);
+          } else {
+            var curWhole = Math.floor(getRepeatCurrentTime());
+            var durWhole = Math.floor(getRepeatMediaDuration());
+            var defStart = durWhole >= 5 ? Math.min(curWhole, Math.max(0, durWhole - 5)) : 0;
+            var defEnd = durWhole >= 5 ? Math.min(durWhole, defStart + 10) : 5;
+            if (durWhole >= 5 && defEnd - defStart < 5) {
+              defEnd = durWhole;
+              defStart = Math.max(0, defEnd - 5);
+            }
+            repeatFromInput.classList.remove('is-invalid');
+            repeatToInput.classList.remove('is-invalid');
+            repeatFromInput.value = compat.formatClock(defStart);
+            repeatToInput.value = compat.formatClock(defEnd);
+          }
+        };
+
         var syncRepeatPanelUI = function() {
           var rangeText = repeatState.active
             ? (compat.formatClock(repeatState.start) + ' - ' + compat.formatClock(repeatState.end))
@@ -6907,6 +6983,7 @@ window.SyncLevel = SyncLevel;
           repeatCustomSwatch.style.background = repeatState.customColor;
           repeatColorPicker.value = repeatState.customColor;
 
+          syncLoopSectionRowUI();
           syncRepeatIndicatorsUI();
         };
 
@@ -6994,24 +7071,23 @@ window.SyncLevel = SyncLevel;
           activateRepeatRange(startSec, endSec);
         };
 
+        loopSectionMenuRow.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          refreshSettingsUI();
+          showSettingsPanel(loopPanel);
+        });
+
+        loopBackBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          showSettingsPanel(mainPanel);
+        });
+
         repeatMenuRow.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          if (repeatState.active) {
-            repeatFromInput.value = compat.formatClock(repeatState.start);
-            repeatToInput.value = compat.formatClock(repeatState.end);
-          } else {
-            var curWhole = Math.floor(getRepeatCurrentTime());
-            var durWhole = Math.floor(getRepeatMediaDuration());
-            var defStart = durWhole >= 5 ? Math.min(curWhole, Math.max(0, durWhole - 5)) : 0;
-            var defEnd = durWhole >= 5 ? Math.min(durWhole, defStart + 10) : 5;
-            if (durWhole >= 5 && defEnd - defStart < 5) {
-              defEnd = durWhole;
-              defStart = Math.max(0, defEnd - 5);
-            }
-            if (!repeatFromInput.value.trim()) repeatFromInput.value = compat.formatClock(defStart);
-            if (!repeatToInput.value.trim()) repeatToInput.value = compat.formatClock(defEnd);
-          }
+          refreshRepeatInputsToCurrentTime();
           syncRepeatPanelUI();
           showSettingsPanel(repeatPanel);
         });
@@ -7019,7 +7095,7 @@ window.SyncLevel = SyncLevel;
         repeatBackBtn.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          showSettingsPanel(mainPanel);
+          showSettingsPanel(loopPanel);
         });
 
         repeatFromNowBtn.addEventListener('click', function(evt) {
@@ -7693,6 +7769,7 @@ window.SyncLevel = SyncLevel;
         };
 
         fsSettingsPopup.appendChild(mainPanel);
+        fsSettingsPopup.appendChild(loopPanel);
         fsSettingsPopup.appendChild(speedPanel);
         fsSettingsPopup.appendChild(repeatPanel);
         fsSettingsPopup.appendChild(audioPanel);
@@ -7765,6 +7842,7 @@ window.SyncLevel = SyncLevel;
             else ab.btn.classList.remove('is-selected');
           }
 
+          if (typeof syncLoopSectionRowUI === 'function') syncLoopSectionRowUI();
           if (typeof syncRepeatPanelUI === 'function') syncRepeatPanelUI();
           if (typeof syncYoutubeCaptionsUI === 'function') syncYoutubeCaptionsUI();
         };
@@ -9865,6 +9943,7 @@ window.SyncLevel = SyncLevel;
           if (isFsSettingsOpen) {
             statsMenuLabelEl.textContent = Math.floor(Math.random() * 50) === 0 ? 'stats for puppies' : 'Stats for nerds';
             showSettingsPanel(mainPanel);
+            refreshRepeatInputsToCurrentTime();
             refreshSettingsUI();
             if (fsSettingsBtn) {
               fsSettingsBtn.classList.add('is-active');
@@ -9875,6 +9954,7 @@ window.SyncLevel = SyncLevel;
               fsSettingsPopup.classList.add('is-visible');
             });
           } else {
+            refreshRepeatInputsToCurrentTime();
             if (fsSettingsBtn) {
               fsSettingsBtn.classList.remove('is-active');
               fsSettingsBtn.setAttribute('aria-expanded', 'false');
