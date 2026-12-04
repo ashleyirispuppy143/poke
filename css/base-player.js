@@ -12548,7 +12548,7 @@ window.SyncLevel = SyncLevel;
         var origMuxSetAttr = Element.prototype.setAttribute.bind(videoEl);
         var origMuxRemoveAttr = Element.prototype.removeAttribute.bind(videoEl);
 
-        var MAX_MUX_VIDEO_RETRIES = 10;
+        var MAX_MUX_VIDEO_RETRIES = 5;
         var muxSourceSnapshot = {
           hasDirectSrc: false,
           directSrc: '',
@@ -13314,7 +13314,7 @@ window.SyncLevel = SyncLevel;
       compat.lockPitch(videoEl);
       compat.lockPitch(audioEl);
 
-      var MAX_AUDIO_RETRIES = 10;
+      var MAX_AUDIO_RETRIES = 5;
       var audioSourceSnapshot = {
         hasDirectSrc: false,
         directSrc: '',
@@ -13418,7 +13418,7 @@ window.SyncLevel = SyncLevel;
       var origHasAttr = Element.prototype.hasAttribute.bind(videoEl);
       var origGetAttr = Element.prototype.getAttribute.bind(videoEl);
 
-      var MAX_VIDEO_RETRIES = 10;
+      var MAX_VIDEO_RETRIES = 5;
       var videoSourceSnapshot = {
         hasDirectSrc: false,
         directSrc: '',
