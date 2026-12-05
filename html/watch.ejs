@@ -1189,6 +1189,13 @@ Offical Discord Server! :3
   const preferredAudioItag = availableItags.has('251') ? '251' : '140';
   const preferredAudioMime = preferredAudioItag === '251' ? 'audio/webm' : 'audio/mp4';
 
+  const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken : '';
+  function withCheck(streamUrl) {
+    if (!checkToken) return streamUrl;
+    const sep = streamUrl.includes('?') ? '&' : '?';
+    return `${streamUrl}${sep}check=${encodeURIComponent(checkToken)}`;
+  }
+
   function getAdaptiveFormat(targetItag) {
     return adaptiveFormats.find(f => String(f.itag) === String(targetItag));
   }
@@ -1327,7 +1334,7 @@ Offical Discord Server! :3
 
 <% if (itag && !isFallbackTo18 && itag !== '18') { %>
   <audio crossorigin="anonymous" id="aud" preload>
-    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=itag%>&local=true" type="<%=preferredAudioMime%>" />
+    <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${itag}&local=true`) %>" type="<%=preferredAudioMime%>" />
   </audio>
 <% } else { %>
   <audio id="aud"></audio>
@@ -1344,17 +1351,17 @@ Offical Discord Server! :3
 <video poster="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= VideoData.videoId %>/maxresdefault.jpg" class="video-js player video-ambient-container" id="video" crossorigin="anonymous" style="border-radius: 16px; box-sizing: border-box; min-width: 100%; display: block;" preload autoplay controls> 
   <% if (!normalizedQua) { %>
     <% if (hasHD) { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=defaultHdItag%>&local=true" type="<%=defaultHdMime%>" label="<%=defaultHdLabel%>" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${defaultHdItag}&local=true`) %>" type="<%=defaultHdMime%>" label="<%=defaultHdLabel%>" selected="true">
     <% } else { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=18&local=true`) %>" type="video/mp4" label="sd360" selected="true">
     <% } %>
   <% } %>
 
   <% if (normalizedQua === "force1080") { %>
     <% if (has1080) { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=hd1080Itag%>&local=true" type="<%=hd1080Mime%>" label="hd1080" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${hd1080Itag}&local=true`) %>" type="<%=hd1080Mime%>" label="hd1080" selected="true">
     <% } else { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=18&local=true`) %>" type="video/mp4" label="sd360" selected="true">
     <% } %>
   <% } %>
 
@@ -1362,26 +1369,26 @@ Offical Discord Server! :3
     const webmItags = ['242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
     let forcedMime = webmItags.includes(forcedItag) ? 'video/webm' : 'video/mp4';
   %>
-    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=forcedItag%>&local=true" type="<%=forcedMime%>" label="itag-<%=forcedItag%>" selected="true">
+    <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${forcedItag}&local=true`) %>" type="<%=forcedMime%>" label="itag-<%=forcedItag%>" selected="true">
   <% } %>
 
   <% if (normalizedQua === "medium") { %>
-    <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+    <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=18&local=true`) %>" type="video/mp4" label="sd360" selected="true">
   <% } %>
 
   <% if (normalizedQua === "ultrahigh") { %>
     <% if (hasUHD) { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=ultraItag%>&local=true" type="<%=ultraMime%>" label="ultrahigh" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${ultraItag}&local=true`) %>" type="<%=ultraMime%>" label="ultrahigh" selected="true">
     <% } else { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=18&local=true`) %>" type="video/mp4" label="sd360" selected="true">
     <% } %>
   <% } %>
 
   <% if (normalizedQua === "4k") { %>
     <% if (has4K) { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=<%=fourKItag%>&local=true" type="<%=fourKMime%>" label="4k" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${fourKItag}&local=true`) %>" type="<%=fourKMime%>" label="4k" selected="true">
     <% } else { %>
-      <source src="<%=u%>/companion/latest_version?id=<%=VideoData.videoId%>&itag=18&local=true" type="video/mp4" label="sd360" selected="true">
+      <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=18&local=true`) %>" type="video/mp4" label="sd360" selected="true">
     <% } %>
   <% } %>
 
@@ -1456,12 +1463,6 @@ Offical Discord Server! :3
 </label>
 </noscript>
  
-
- 
-                                                                        
-                                                                   
-                                                                           
-                                                     
 <!-- Stats for nerds -->
 <%
   let statsForNerdsQuality = null;
