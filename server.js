@@ -2424,6 +2424,248 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
       initlog("[FAILED] load robots.txt");
     }
 
+    const maintenanceConfig =
+      config.maintenance && typeof config.maintenance === "object"
+        ? config.maintenance
+        : { enabled: Boolean(config.maintenance), until: config.maintenance_until };
+
+    if (maintenanceConfig.enabled) {
+      const escapeMaintenanceHtml = (value) =>
+        String(value || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+
+      const rawMaintenanceUntil = maintenanceConfig.until || "2026-12-07T13:00:00Z";
+      const parsedMaintenanceDate = new Date(rawMaintenanceUntil);
+      const hasValidMaintenanceDate = !Number.isNaN(parsedMaintenanceDate.getTime());
+
+      const maintenanceUntilIso = hasValidMaintenanceDate
+        ? parsedMaintenanceDate.toISOString()
+        : "";
+
+      const maintenanceUntilFallback = hasValidMaintenanceDate
+        ? new Intl.DateTimeFormat("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone: "UTC",
+            timeZoneName: "short"
+          }).format(parsedMaintenanceDate)
+        : String(rawMaintenanceUntil);
+
+      const maintenanceAllowedAssets = new Set([
+        "/favicon.ico",
+        "/static/robotoflex.ttf",
+        "/static/poke-mascot-new.webp",
+        "/css/yt-ukraine.svg",
+        "/css/poke-logo-pride.svg",
+        "/css/logo-poke.svg"
+      ]);
+
+      const maintenanceHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>UNDER MAINTENANCE - poke</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/css/yt-ukraine.svg?v=3" />
+    <style>
+        @font-face {
+            font-family: "PokeTube Flex";
+            src: url("/static/robotoflex.ttf");
+            font-style: normal;
+            font-stretch: 1% 800%;
+            font-display: swap;
+        }
+
+        :root {
+            --bg-color: #0f0f0f;
+            --text-primary: #f1f1f1;
+            --text-secondary: #aaaaaa;
+            --border-color: #303030;
+            --accent-color: #ffabcc;
+            --font-family: "PokeTube Flex", "Roboto", Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-family);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        a {
+            text-decoration: none;
+            color: var(--accent-color);
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .error-container {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 900px;
+            width: 100%;
+            gap: 60px;
+        }
+
+        .error-content {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            flex: 1;
+        }
+
+        .brand-logo {
+            height: 48px;
+            margin-bottom: 24px;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        .error-title {
+            font-size: clamp(44px, 6vw, 72px);
+            font-weight: 1000;
+            line-height: 0.95;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            font-stretch: 300%;
+            font-variation-settings: "wdth" 300;
+            text-transform: uppercase;
+        }
+
+        .error-message {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .back-links {
+            display: flex;
+            gap: 16px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .error-mascot {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        .error-mascot img {
+            width: 100%;
+            max-width: 320px;
+            height: auto;
+            object-fit: contain;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        @media (max-width: 768px) {
+            .error-container {
+                flex-direction: column-reverse;
+                text-align: center;
+                gap: 40px;
+            }
+
+            .error-content {
+                align-items: center;
+            }
+
+            .error-title {
+                font-size: 48px;
+            }
+
+            .error-mascot {
+                justify-content: center;
+            }
+
+            .error-mascot img {
+                max-width: 240px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="error-container">
+        <div class="error-content">
+            <img src="/css/poke-logo-pride.svg?v=5" alt="poke logo" class="brand-logo" title="poke">
+
+            <h1 class="error-title">UNDER<br>MAINTENANCE</h1>
+
+            <p class="error-message">
+                we are sorry! but we want to make poke the best for you :&gt; so we are undergoing maintenance until <time id="maintenance-until" datetime="${escapeMaintenanceHtml(maintenanceUntilIso)}">${escapeMaintenanceHtml(maintenanceUntilFallback)}</time>
+            </p>
+
+            <div class="back-links">
+                <span>in the meantime, you can <a href="https://en.wikipedia.org/wiki/Grass" target="_blank" rel="noopener noreferrer">touch grass</a>!</span>
+            </div>
+        </div>
+
+        <div class="error-mascot">
+            <img src="/static/poke-mascot-new.webp?v=2" alt="Poke Mascot">
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const el = document.getElementById("maintenance-until");
+            if (!el) return;
+            const iso = el.getAttribute("datetime");
+            if (!iso) return;
+            const date = new Date(iso);
+            if (Number.isNaN(date.getTime())) return;
+            el.textContent = new Intl.DateTimeFormat(undefined, {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                timeZoneName: "short"
+            }).format(date);
+        })();
+    </script>
+</body>
+</html>`;
+
+      app.use(function pokeMaintenanceMode(req, res, next) {
+        const pathname = (req.path || "/").toLowerCase();
+
+        if (maintenanceAllowedAssets.has(pathname)) {
+          return next();
+        }
+
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Poke-Maintenance", "1");
+        return res.status(503).type("html").send(maintenanceHtml);
+      });
+
+      initlog(`[POKE-maintenance] Maintenance mode ACTIVE until: ${maintenanceUntilFallback}`);
+    }
+
     initPokeTube();
 
     app.use(function pokeErrorHandler(error, req, res, next) {
