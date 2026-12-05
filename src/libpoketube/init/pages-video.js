@@ -25,26 +25,34 @@ const path = require("node:path");
 const { convert: htmlToText } = require("html-to-text");
 const media_proxy = require("../libpoketube-video.js");
 const atmos = require("../../../pokeatmosurls.json");
-const config = require("../../../config.json");
+const defaultConfig = require("../../../config.json");
 
 const serverGeneration = Date.now().toString(36);
 let currentEpoch = Date.now();
 
-function getCheckSecret() {
-  const rawSecret = config.checkKey || config.check_key || config.secret_key || "";
-  if (!rawSecret) return null;
-  return crypto.createHash("sha256").update(String(rawSecret)).digest();
-}
+function createCheckToken(videoId, cfg = defaultConfig) {
+  if (!cfg?.enableCheck || !videoId) return "";
+  const rawSecret = cfg.checkKey || cfg.check_key || cfg.secret_key || "";
+  if (!rawSecret) return "";
 
-function createCheckToken(videoId) {
-  if (!config.enableCheck || !videoId) return "";
-  const key = getCheckSecret();
-  if (!key) return "";
+  const key = Buffer.from(String(rawSecret), "utf8");
+  const algByLen = {
+    16: "aes-128-ecb",
+    24: "aes-192-ecb",
+    32: "aes-256-ecb",
+  };
+  const algorithm = algByLen[key.length];
+  if (!algorithm) {
+    console.error(
+      `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret_key.`
+    );
+    return "";
+  }
 
   const timestampNow = Math.round(Date.now() / 1000);
   const payload = `${timestampNow}|${videoId}`;
 
-  const cipher = crypto.createCipheriv("aes-256-ecb", key, null);
+  const cipher = crypto.createCipheriv(algorithm, key, null);
   cipher.setAutoPadding(true);
   const encrypted = Buffer.concat([
     cipher.update(payload, "utf8"),
@@ -54,8 +62,7 @@ function createCheckToken(videoId) {
   return encrypted
     .toString("base64")
     .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+    .replace(/\//g, "_");
 }
 
 function linkify(text) {
@@ -793,7 +800,7 @@ module.exports = function (app, config, renderTemplate) {
           let shortsui;
           if (req.query.from === "short") shortsui = true;
 
-          const companionCheckToken = createCheckToken(inv_vid?.videoId || v);
+          const companionCheckToken = createCheckToken(inv_vid?.videoId || v, config);
 
           try {
             res.header("X-Robots-Tag", "noindex, nofollow");
