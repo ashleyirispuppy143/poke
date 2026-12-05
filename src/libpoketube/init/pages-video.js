@@ -289,6 +289,7 @@ module.exports = function (app, config, renderTemplate) {
         VideoError,
         media_proxy,
         vidurl,
+        companionCheckToken: "",
       });
     }
 
@@ -309,6 +310,7 @@ module.exports = function (app, config, renderTemplate) {
         VideoError,
         media_proxy,
         vidurl,
+        companionCheckToken: "",
       });
     }
 
@@ -333,6 +335,7 @@ module.exports = function (app, config, renderTemplate) {
           media_proxy,
           type,
           vidurl,
+          companionCheckToken: "",
         });
       }
 
@@ -371,6 +374,8 @@ module.exports = function (app, config, renderTemplate) {
       }
     }
 
+    const companionCheckToken = createCheckToken(invvid?.videoId || v, config);
+
     renderTemplate(res, req, "embed.ejs", {
       v,
       hostname,
@@ -381,6 +386,7 @@ module.exports = function (app, config, renderTemplate) {
       media_proxy,
       vidurl,
       type,
+      companionCheckToken,
     });
   });
 
