@@ -203,6 +203,7 @@
     }
 
     const rToken = Math.random().toString(36).substring(2, 15);
+const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken : '';
 
     const embedConfig = {
         mode: isShowHow ? 'showhow' : (isAudioType ? 'audio' : (isMobileType ? 'mobile' : 'video')),
@@ -213,6 +214,7 @@
         encodedVidUrl: encodedVidUrl,
         obfPath: pathArr,
         rToken: rToken,
+        checkToken: checkToken,
         forcequality: typeof forcequality !== 'undefined' ? forcequality : '',
         invMeta: {
             title: videoTitle,
@@ -3534,7 +3536,7 @@
         </main>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=1december2026v1"></script>
+        <script src="/static/player-embed-base.js?v=1december2026v2"></script>
     <% } else if (isAudioType) { %>
         <div class="audio-wrapper">
             <a href="#" class="audio-start-link player-link">
@@ -3547,7 +3549,7 @@
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=1december2026v1"></script>
+        <script src="/static/player-embed-base.js?v=1december2026v2"></script>
     <% } else { %>
         <div class="video-wrapper">
             <a href="/watch?v=<%- encodeURIComponent(v) %>" target="<%= isMobileType ? '_self' : '_blank' %>" rel="noopener noreferrer" class="player-link">
@@ -3605,7 +3607,7 @@
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=1december2026v1"></script>
+        <script src="/static/player-embed-base.js?v=1december2026v2"></script>
     <% } %>
 
 </body></html>
