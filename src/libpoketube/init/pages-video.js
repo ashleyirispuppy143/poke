@@ -19,6 +19,7 @@ const {
   escapeHtml,
   getRandomArbitrary,
 } = require("../ptutils/libpt-coreutils.js");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { convert: htmlToText } = require("html-to-text");
@@ -28,6 +29,34 @@ const config = require("../../../config.json");
 
 const serverGeneration = Date.now().toString(36);
 let currentEpoch = Date.now();
+
+function getCheckSecret() {
+  const rawSecret = config.checkKey || config.check_key || config.secret_key || "";
+  if (!rawSecret) return null;
+  return crypto.createHash("sha256").update(String(rawSecret)).digest();
+}
+
+function createCheckToken(videoId) {
+  if (!config.enableCheck || !videoId) return "";
+  const key = getCheckSecret();
+  if (!key) return "";
+
+  const timestampNow = Math.round(Date.now() / 1000);
+  const payload = `${timestampNow}|${videoId}`;
+
+  const cipher = crypto.createCipheriv("aes-256-ecb", key, null);
+  cipher.setAutoPadding(true);
+  const encrypted = Buffer.concat([
+    cipher.update(payload, "utf8"),
+    cipher.final(),
+  ]);
+
+  return encrypted
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
 
 function linkify(text) {
   // regular expression to match URLs
@@ -181,7 +210,7 @@ const STEAM_REGEX = /https:\/\/(?:www\.)?steamcommunity\.com\/(?:(?:id)|(?:profi
 /* meta software */
 const INSTAGRAM_REGEX = /https:\/\/(?:www\.)?instagram\.com\/(?<name>[\w\d_.-]+)/;
 const THREADS_BY_INSTAGRAM_REGEX = /https:\/\/(?:www\.)?threads\.net\/@(?<name>[\w\d_.-]+)/;
-const FACEBOOK_REGEX = /https:\/\/(?:www\.)?facebook\.com\/(?<name>[\w\d_.-]+)/;
+const FACEBOOK_REGEX = /https:\/\/(?:www\.)?facebook\.com\/(?<name>[\w\d_-]+)/;
 
 /* creator / media */
 const FLOATPLANE_REGEX = /https:\/\/(?:www\.)?floatplane\.com\/channel\/(?<name>[\w\d_-]+)/;
@@ -764,6 +793,8 @@ module.exports = function (app, config, renderTemplate) {
           let shortsui;
           if (req.query.from === "short") shortsui = true;
 
+          const companionCheckToken = createCheckToken(inv_vid?.videoId || v);
+
           try {
             res.header("X-Robots-Tag", "noindex, nofollow");
             renderTemplate(res, req, "watch.ejs", {
@@ -833,6 +864,7 @@ module.exports = function (app, config, renderTemplate) {
               n: nnn,
               inv_vid,
               lyrics: "",
+              companionCheckToken,
             });
           } catch (err) {
             res.status(500);
