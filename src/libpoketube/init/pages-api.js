@@ -479,7 +479,7 @@ const crypto = require("node:crypto");
       return "";
     }
 
-    const timestampNow = Math.round(Date.now() / 1000);
+    const timestampNow = Math.floor(Date.now() / 1000);
     const payload = `${timestampNow}|${videoId}`;
 
     const cipher = crypto.createCipheriv(algorithm, key, null);
