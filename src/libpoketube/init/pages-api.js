@@ -456,9 +456,44 @@ module.exports = function (app, config, renderTemplate) {
 
     res.send(page);
   });
-
+const crypto = require("node:crypto");
   const subtitleCache = new Map();
   const oneHourMs = 3600 * 1000;
+
+  function createCheckToken(videoId) {
+    if (!config.enableCheck || !videoId) return "";
+    const rawSecret = config.checkKey || config.check_key || config.secret_key || "";
+    if (!rawSecret) return "";
+
+    const key = Buffer.from(String(rawSecret), "utf8");
+    const algByLen = {
+      16: "aes-128-ecb",
+      24: "aes-192-ecb",
+      32: "aes-256-ecb",
+    };
+    const algorithm = algByLen[key.length];
+    if (!algorithm) {
+      console.error(
+        `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret_key.`
+      );
+      return "";
+    }
+
+    const timestampNow = Math.round(Date.now() / 1000);
+    const payload = `${timestampNow}|${videoId}`;
+
+    const cipher = crypto.createCipheriv(algorithm, key, null);
+    cipher.setAutoPadding(true);
+    const encrypted = Buffer.concat([
+      cipher.update(payload, "utf8"),
+      cipher.final(),
+    ]);
+
+    return encrypted
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_");
+  }
 
   function getCached(key) {
     const item = subtitleCache.get(key);
@@ -563,7 +598,9 @@ module.exports = function (app, config, renderTemplate) {
         contentType = cachedRaw.contentType;
       } else {
         const baseUrl = config.videourl.replace(/\/+$/, "");
-        const url = `${baseUrl}/companion/api/v1/captions/${encodeURIComponent(id)}?label=${encodeURIComponent(l)}`;
+        const checkToken = createCheckToken(id);
+        const checkParam = checkToken ? `&check=${encodeURIComponent(checkToken)}` : "";
+        const url = `${baseUrl}/companion/api/v1/captions/${encodeURIComponent(id)}?label=${encodeURIComponent(l)}${checkParam}`;
 
         const maxAttempts = 3;
         const retryDelayMs = 300;
@@ -623,6 +660,7 @@ module.exports = function (app, config, renderTemplate) {
       res.status(500).send(`Server error: ${err.message}`);
     }
   });
+  
 
   app.get("/api/weather", async (req, res) => {
     try {
