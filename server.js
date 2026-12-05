@@ -2576,7 +2576,6 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
         }
 
         .error-mascot img {
-            width: 100%;
             max-width: 320px;
             height: auto;
             object-fit: contain;
