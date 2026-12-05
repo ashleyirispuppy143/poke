@@ -207,7 +207,7 @@
         }
     }
 
-    function createUrlBuilder(cfg) {
+function createUrlBuilder(cfg) {
         const enc = String(cfg.encodedVidUrl || '');
         const vidBase = enc.split('-').filter(Boolean).map(c => String.fromCharCode(parseInt(c, 16))).join('');
         const pArr = Array.isArray(cfg.obfPath) ? cfg.obfPath : [];
@@ -227,13 +227,15 @@
             return a.join('');
         };
         const sig = decipher(cfg.rToken);
+        const checkToken = typeof cfg.checkToken === 'string' ? cfg.checkToken : '';
+        const checkParam = checkToken ? '&check=' + encodeURIComponent(checkToken) : '';
         return function getVideoUrl(itag, retryNonce) {
             const vp = vPathTemplate.replace('&itag=18', '&itag=' + (itag || 18));
-            const baseUrl = vidBase + vp + '&sig=' + sig;
+            const baseUrl = vidBase + vp + checkParam + '&sig=' + sig;
             return retryNonce ? baseUrl + '&retry=' + encodeURIComponent(retryNonce) : baseUrl;
         };
     }
-
+  
     function extractCodecName(typeStr) {
         const m = String(typeStr || '').match(/codecs="([^"]+)"/i);
         return m ? m[1] : (typeStr || 'unknown');
