@@ -1077,7 +1077,10 @@
       evt.preventDefault();
       evt.stopPropagation();
       selectTarget(embedTargetBtn);
-      window.location.href = '/embed/?showHow=true';
+      var vid = extractVideoId();
+      window.location.href = vid
+        ? '/embed/' + encodeURIComponent(vid) + '?showHow=true'
+        : '/embed/?showHow=true';
     });
 
     pokesocialBtn.addEventListener('click', function(evt) {
