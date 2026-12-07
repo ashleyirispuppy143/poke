@@ -44,7 +44,7 @@
 
 
 
-<img src="https://codeberg.org/ashleyirispuppy/pages/raw/branch/main/Untitled.webp">
+<img src="https://codeberg.org/ashleyirispuppy/poke-software-initiative/raw/branch/pages/images/poke-player-video-example.png">
 
 
 
