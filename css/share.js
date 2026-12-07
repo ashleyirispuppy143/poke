@@ -1,7 +1,7 @@
 (function() {
   'use strict';
 
-  var DISABLE_KEY = 'disable_share';
+  var DISABLE_KEY = 'disable_alabaster_share';
   var gmsgIdCounter = 0;
 
   function isShareDisabled() {
