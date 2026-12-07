@@ -20,11 +20,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Poke | Download <%= title %></title>
+  <title><%= (typeof noDownloads !== 'undefined' && noDownloads) ? 'Poke | Downloads Disabled' : `Poke | Download ${title}` %></title>
   <meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no,viewport-fit=cover" />
   <meta name="theme-color" content="<%= color %>"/>
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="PokeTube - Download <%= title %>" />
+  <meta property="og:title" content="<%= (typeof noDownloads !== 'undefined' && noDownloads) ? 'PokeTube - Downloads Disabled' : `PokeTube - Download ${title}` %>" />
   <meta property="og:image" content="https://i.ytimg.com/vi/<%= v %>/maxresdefault.jpg" />
   
   <link rel="icon" href="/css/yt-ukraine.svg?v=7" />
@@ -97,6 +97,31 @@
       transition: background 0.2s;
     }
     .icon-btn:hover { background: var(--bg-card); }
+
+    .disabled-state {
+      min-height: calc(100vh - 56px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: var(--pad-main);
+      gap: 20px;
+      animation: fadeIn 0.4s ease-out;
+    }
+    .disabled-state img {
+      max-width: 240px;
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .disabled-state p {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--text-primary);
+      max-width: 480px;
+    }
 
     .container {
       max-width: 1600px;
@@ -447,6 +472,12 @@
     </div>
   </header>
 
+  <% if (typeof noDownloads !== 'undefined' && noDownloads) { %>
+  <main class="disabled-state">
+    <img src="/static/nudgesad.webp" alt="Downloads disabled" />
+    <p>downloading videos are disabled on this instance by the instance owner</p>
+  </main>
+  <% } else { %>
   <main class="container">
     <div class="yt-primary">
       <a href="/watch?v=<%= v %>" class="player-wrap" aria-label="Play Video">
@@ -632,8 +663,10 @@ cd /sdcard/Download
       </section>
     </div>
   </main>
+  <% } %>
 
   <script src="/css/custom-css.js?v=54"></script>
+  <% if (!(typeof noDownloads !== 'undefined' && noDownloads)) { %>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const muxSection = document.getElementById('mux-content-section');
@@ -738,5 +771,6 @@ cd /sdcard/Download
       });
     });
   </script>
+  <% } %>
 </body>
 </html>
