@@ -3804,7 +3804,7 @@ font-size: 13px;margin:0;padding:0;white-space: nowrap;
                                  
 
   
-  <%  if (Array.isArray( inv.comments)) { %> 
+<% if (Array.isArray(inv?.comments) && inv.comments.length > 0 && inv.comments[0]) { %>
 <div style="padding: 0em;background: #0009;border-radius: 16px;align-self: center;align-items: center;margin-left: 8px;margin-right: 12px;padding-bottom: 0;padding-top:1em;margin-bottom: 13px;margin-top: -4px;">
             <div class="video-title" style="font-family:'PokeTube flex';font-weight:1000;white-space:yes;margin-top: -0.5em;margin-left: 0.4em;">Comments - <%- convertLegacy(inv.commentCount) %>
                     <a id="language-button" href="#comments-container" style="float: right;margin-right: 0.5em;" class="switch">
