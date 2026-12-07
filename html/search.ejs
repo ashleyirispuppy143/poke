@@ -3364,11 +3364,11 @@ const _invError = (_rawInv && typeof _rawInv.error === 'string' && _rawInv.error
   <div class="no-results-wrap">
     <div class="no-results-card">
       <img class="no-results-img" src="/static/nudgesad.webp" alt="">
-      <h2 class="no-results-title">no results found :&lt;</h2>
+      <h2 class="no-results-title">no results found for "<%=q%>" :&lt;</h2>
       <% if (_invError) { %>
         <p class="no-results-text"><%= _invError %></p>
       <% } else { %>
-        <p class="no-results-text">u can try <a href="https://youtube.com/results?search_query=<%= encodeURIComponent(q || '') %>">YouTube</a> to find the video ur wanting!!! ^_^</p>
+        <p class="no-results-text">u maybe can try <a href="https://youtube.com/results?search_query=<%= encodeURIComponent(q || '') %>">YouTube</a> to find the video ur wanting!!! ^_^</p>
       <% } %>
     </div>
   </div>
