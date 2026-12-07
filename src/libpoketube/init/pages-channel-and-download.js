@@ -110,12 +110,33 @@ function normalizeFormat(fmt) {
   };
 }
 
-app.get("/download", async (req, res) => {
+ app.get("/download", async (req, res) => {
   try {
     const v = req.query.v;
     if (!v) return res.redirect("/");
 
     const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`;
+
+    if (config.noDownloads === "true" || config.noDownloads === true) {
+      const colors = await modules.getColors(thumbnailUrl);
+      const color = colors[0].hex();
+
+      return renderTemplate(res, req, "download.ejs", {
+        v,
+        color,
+        noDownloads: true,
+        isMobile: req.useragent.isMobile,
+        oembed: null,
+        title: "Downloads Disabled",
+        author: "",
+        authorUrl: null,
+        formatStreams: [],
+        adaptiveFormats: [],
+        audioFormats: [],
+        videoFormats: [],
+      });
+    }
+
     const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
 
     const now = Date.now();
@@ -158,6 +179,7 @@ app.get("/download", async (req, res) => {
     renderTemplate(res, req, "download.ejs", {
       v,
       color,
+      noDownloads: false,
       isMobile: req.useragent.isMobile,
       oembed,
       title: oembed?.title || invData?.title || "Unknown Title",
@@ -171,8 +193,7 @@ app.get("/download", async (req, res) => {
   } catch {
     res.redirect("/");
   }
-});
-  
+});  
 
   app.get("/old/watch", async function (req, res) {
     const v = req.query.v;
