@@ -1464,9 +1464,6 @@ function extractQueryFromUpsellMessage(message) {
   <div class="answer-card">
     <div class="answer-card-header">
       <h2 class="answer-card-title">Answer to ur question</h2>
-      <span class="answer-card-sparkle" title="PokeIntellagance!">
-        <i class="fa-light fa-sparkles"></i>
-      </span>
     </div>
     <span id="answer-text" class="answer-card-value"><%= String(answer || '') %></span>
     <div class="answer-card-actions">
@@ -1584,7 +1581,6 @@ function extractQueryFromUpsellMessage(message) {
     transform: scale(0.98);
   }
 
-  /* Rainbow border keyframes */
   @keyframes rainbow-border {
     0%   { border-color: red; }
     16%  { border-color: orange; }
@@ -1598,7 +1594,7 @@ function extractQueryFromUpsellMessage(message) {
   #ask-btn {
     background: linear-gradient(45deg, #6a11cb, #2575fc);
     color: #fff;
-    border: 2px solid transparent;            /* base border */
+    border: 2px solid transparent;            
     border-radius: 999px;
     padding: 8px 18px;
     font-family: "PokeTube Flex", Roboto, Inter, Arial, sans-serif;
@@ -1611,7 +1607,7 @@ function extractQueryFromUpsellMessage(message) {
   #ask-btn:hover {
     transform: translateY(-2px);
     box-shadow: 0 6px 20px rgba(0,0,0,0.3);
-    animation: rainbow-border 2s linear infinite;  /* apply rainbow */
+    animation: rainbow-border 2s linear infinite; 
   }
   #ask-btn:active {
     transform: translateY(0);
@@ -1646,18 +1642,6 @@ function extractQueryFromUpsellMessage(message) {
 <% } else if (showUpsell) { %>
 <% } %>
 
- 
-<% if (q == "ai" || q == "aibot" || q == "chatbot") { %>  
-<div class="container">
-    <h2 style="font-family: 'PokeTube Flex'; font-size: large; text-align: center !important; font-stretch: ultra-expanded; font-weight: 1000; margin-bottom: -0.1em;">
-        No, POKE Will Never Have "AI".... Because It Doesn't Need It
-    </h2>
-    <span style="margin-bottom: 3em; text-align: left !important; margin-right: 7em; white-space: pre-wrap; word-break: break-word;">
-         POKE doesn’t need "AI." There’s no good reason for a YouTube front end to include some gimmicky AI assistant.
-        <br><br>
-     </span>
-</div>
-<% } %>
 <%
 // --- CONFIGURATION ---
 
