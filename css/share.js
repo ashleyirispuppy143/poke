@@ -2,7 +2,7 @@
   'use strict';
 
   var DISABLE_KEY = 'disable_share';
-  var gmsgSvgCounter = 0;
+  var gmsgIdCounter = 0;
 
   function isShareDisabled() {
     try {
@@ -54,6 +54,65 @@
     return '';
   }
 
+  function parseTimestampSeconds(raw) {
+    if (raw === null || raw === undefined) return NaN;
+    var str = String(raw).trim();
+    if (!str) return NaN;
+
+    if (/^\d+(?:\.\d+)?s?$/i.test(str)) {
+      return Math.floor(parseFloat(str));
+    }
+
+    var hmsMatch = str.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);
+    if (hmsMatch && (hmsMatch[1] || hmsMatch[2] || hmsMatch[3])) {
+      var hVal = parseInt(hmsMatch[1] || '0', 10);
+      var mVal = parseInt(hmsMatch[2] || '0', 10);
+      var sVal = parseInt(hmsMatch[3] || '0', 10);
+      return hVal * 3600 + mVal * 60 + sVal;
+    }
+
+    var parts = str.split(':');
+    if (parts.length >= 2 && parts.length <= 3) {
+      var total = 0;
+      for (var i = 0; i < parts.length; i++) {
+        var part = parts[i].trim();
+        if (!/^\d+$/.test(part)) return NaN;
+        var num = parseInt(part, 10);
+        if (i > 0 && num >= 60) return NaN;
+        total = total * 60 + num;
+      }
+      return isFinite(total) ? total : NaN;
+    }
+
+    return NaN;
+  }
+
+  function formatTimestampClock(seconds) {
+    if (isNaN(seconds) || seconds < 0 || !isFinite(seconds)) return '0:00';
+    var s = Math.floor(seconds);
+    var hrs = Math.floor(s / 3600);
+    var mins = Math.floor((s % 3600) / 60);
+    var secs = s % 60;
+    var padSecs = secs < 10 ? '0' + secs : String(secs);
+    if (hrs > 0) {
+      var padMins = mins < 10 ? '0' + mins : String(mins);
+      return hrs + ':' + padMins + ':' + padSecs;
+    }
+    return mins + ':' + padSecs;
+  }
+
+  function getStartTimeFromUrl() {
+    try {
+      var qs = new URLSearchParams(window.location.search);
+      var raw = qs.get('t') || qs.get('start') || '';
+      if (!raw) return NaN;
+      var secs = parseTimestampSeconds(raw);
+      return (!isNaN(secs) && isFinite(secs) && secs > 0) ? secs : NaN;
+    } catch (_) {
+      return NaN;
+    }
+  }
+
   function getVideoTitle(rootEl) {
     var selectors = [
       'meta[name="title"]',
@@ -87,29 +146,27 @@
     return '';
   }
 
-  function getShareUrl() {
+  function buildShareUrl(startAtSeconds) {
     var vid = extractVideoId();
+    var baseUrl = '';
     if (vid && window.location && window.location.origin && window.location.origin !== 'null') {
-      return window.location.origin + '/watch?v=' + encodeURIComponent(vid);
+      baseUrl = window.location.origin + '/watch?v=' + encodeURIComponent(vid);
+    } else {
+      try {
+        var u = new URL(window.location.href);
+        u.searchParams.delete('t');
+        u.searchParams.delete('start');
+        baseUrl = u.toString();
+      } catch (_) {
+        baseUrl = window.location.href;
+      }
     }
-    return window.location.href;
-  }
 
-  function escapeAttr(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-  }
-
-  function getEmbedHtml(rootEl) {
-    var vid = extractVideoId();
-    var embedUrl = (vid && window.location && window.location.origin && window.location.origin !== 'null')
-      ? (window.location.origin + '/embed/' + encodeURIComponent(vid))
-      : getShareUrl();
-    var title = getVideoTitle(rootEl) || 'Video player';
-    return '<iframe width="560" height="315" src="' + escapeAttr(embedUrl) + '" title="' + escapeAttr(title) + '" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>';
+    if (typeof startAtSeconds === 'number' && !isNaN(startAtSeconds) && isFinite(startAtSeconds) && startAtSeconds >= 0) {
+      var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
+      return baseUrl + sep + 't=' + Math.floor(startAtSeconds);
+    }
+    return baseUrl;
   }
 
   function copyTextToClipboard(text) {
@@ -210,12 +267,13 @@
       '  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72) !important;',
       '  color: #ffffff !important;',
       '  font-family: "poketube flex", "PokeTube Flex", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
-      '  padding: 18px 22px 22px 22px !important;',
+      '  padding: 18px 22px 18px 22px !important;',
       '  box-sizing: border-box !important;',
       '  display: flex !important;',
       '  flex-direction: column !important;',
-      '  gap: 18px !important;',
+      '  gap: 16px !important;',
       '  user-select: none !important;',
+      '  outline: none !important;',
       '  transform: scale(0.96);',
       '  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1) !important;',
       '}',
@@ -227,12 +285,6 @@
       '  align-items: center !important;',
       '  justify-content: space-between !important;',
       '  gap: 10px !important;',
-      '}',
-      '.alabaster-share-header-left {',
-      '  display: flex !important;',
-      '  align-items: center !important;',
-      '  gap: 8px !important;',
-      '  min-width: 0 !important;',
       '}',
       '.alabaster-share-title {',
       '  margin: 0 !important;',
@@ -258,27 +310,12 @@
       '  cursor: pointer !important;',
       '  box-shadow: none !important;',
       '  transform: none !important;',
+      '  transition: none !important;',
       '}',
-      '.alabaster-share-icon-btn:hover, .alabaster-share-icon-btn:focus-visible {',
+      '.alabaster-share-icon-btn:hover, .alabaster-share-icon-btn:focus-visible, .alabaster-share-icon-btn:active {',
       '  background: #333333 !important;',
       '  outline: none !important;',
       '  transform: none !important;',
-      '}',
-      '.alabaster-share-back-btn {',
-      '  display: none !important;',
-      '  margin-left: -6px !important;',
-      '}',
-      '.alabaster-share-back-btn.is-visible {',
-      '  display: inline-flex !important;',
-      '}',
-      '.alabaster-share-view {',
-      '  display: none !important;',
-      '  flex-direction: column !important;',
-      '  gap: 18px !important;',
-      '  width: 100% !important;',
-      '}',
-      '.alabaster-share-view.is-active {',
-      '  display: flex !important;',
       '}',
       '.alabaster-share-targets-wrap {',
       '  position: relative !important;',
@@ -303,7 +340,7 @@
       '  display: flex !important;',
       '  flex-direction: column !important;',
       '  align-items: center !important;',
-      '  gap: 7px !important;',
+      '  gap: 8px !important;',
       '  width: 74px !important;',
       '  flex: 0 0 auto !important;',
       '  padding: 8px 4px !important;',
@@ -320,7 +357,6 @@
       '  outline: none !important;',
       '  transform: none !important;',
       '  transition: none !important;',
-      '  filter: none !important;',
       '}',
       '.alabaster-share-target:hover,',
       '.alabaster-share-target:focus-visible,',
@@ -329,12 +365,11 @@
       '  background: #303030 !important;',
       '  text-decoration: none !important;',
       '  transform: none !important;',
-      '  filter: none !important;',
       '}',
       '.alabaster-share-circle,',
       '.alabaster-share-target:hover .alabaster-share-circle,',
-      '.alabaster-share-target:focus-visible .alabaster-share-circle,',
-      '.alabaster-share-target:active .alabaster-share-circle {',
+      '.alabaster-share-target:active .alabaster-share-circle,',
+      '.alabaster-share-target:focus-visible .alabaster-share-circle {',
       '  width: 58px !important;',
       '  height: 58px !important;',
       '  border-radius: 50% !important;',
@@ -345,25 +380,18 @@
       '  line-height: 1 !important;',
       '  box-sizing: border-box !important;',
       '  transform: none !important;',
-      '  transition: none !important;',
       '  filter: none !important;',
+      '  transition: none !important;',
       '}',
       '.alabaster-share-circle i,',
-      '.alabaster-share-target:hover .alabaster-share-circle i,',
-      '.alabaster-share-target:focus-visible .alabaster-share-circle i,',
-      '.alabaster-share-target:active .alabaster-share-circle i {',
+      '.alabaster-share-circle svg {',
+      '  transform: none !important;',
+      '  transition: none !important;',
+      '}',
+      '.alabaster-share-circle i {',
       '  font-size: 27px !important;',
       '  line-height: 1 !important;',
       '  color: #ffffff !important;',
-      '  transform: none !important;',
-      '  transition: none !important;',
-      '}',
-      '.alabaster-share-circle svg,',
-      '.alabaster-share-target:hover .alabaster-share-circle svg,',
-      '.alabaster-share-target:focus-visible .alabaster-share-circle svg,',
-      '.alabaster-share-target:active .alabaster-share-circle svg {',
-      '  transform: none !important;',
-      '  transition: none !important;',
       '}',
       '.alabaster-share-circle-embed {',
       '  background: #f1f1f1 !important;',
@@ -416,8 +444,7 @@
       '  background: #bd081c !important;',
       '  color: #ffffff !important;',
       '}',
-      '.alabaster-share-circle-pinterest i,',
-      '.alabaster-share-target:hover .alabaster-share-circle-pinterest i {',
+      '.alabaster-share-circle-pinterest i {',
       '  font-size: 31px !important;',
       '}',
       '.alabaster-share-circle-linkedin {',
@@ -465,11 +492,12 @@
       '  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55) !important;',
       '  z-index: 2 !important;',
       '  transform: none !important;',
+      '  transition: none !important;',
       '}',
       '.alabaster-share-scroll-btn.is-visible {',
       '  display: inline-flex !important;',
       '}',
-      '.alabaster-share-scroll-btn:hover, .alabaster-share-scroll-btn:focus-visible {',
+      '.alabaster-share-scroll-btn:hover, .alabaster-share-scroll-btn:focus-visible, .alabaster-share-scroll-btn:active {',
       '  background: #3a3a3a !important;',
       '  outline: none !important;',
       '  transform: none !important;',
@@ -529,6 +557,7 @@
       '  box-shadow: none !important;',
       '  outline: none !important;',
       '  transform: none !important;',
+      '  transition: none !important;',
       '}',
       '.alabaster-share-copy-btn:hover, .alabaster-share-copy-btn:focus-visible, .alabaster-share-copy-btn:active {',
       '  background: #f296bb !important;',
@@ -536,52 +565,78 @@
       '  color: #000000 !important;',
       '  transform: none !important;',
       '}',
-      '.alabaster-share-embed-textarea {',
-      '  width: 100% !important;',
-      '  min-height: 112px !important;',
-      '  padding: 12px 14px !important;',
-      '  box-sizing: border-box !important;',
-      '  border-radius: 12px !important;',
-      '  border: 1px solid rgba(255, 255, 255, 0.16) !important;',
-      '  background: #121212 !important;',
-      '  color: #f1f1f1 !important;',
-      '  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;',
-      '  font-size: 12.5px !important;',
-      '  line-height: 1.45 !important;',
-      '  resize: none !important;',
-      '  outline: none !important;',
-      '  user-select: text !important;',
-      '}',
-      '.alabaster-share-embed-actions {',
+      '.alabaster-share-start-row {',
       '  display: flex !important;',
       '  align-items: center !important;',
-      '  justify-content: flex-end !important;',
+      '  gap: 10px !important;',
+      '  padding-top: 14px !important;',
+      '  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;',
       '  width: 100% !important;',
+      '  box-sizing: border-box !important;',
+      '}',
+      '.alabaster-share-start-label {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  gap: 10px !important;',
+      '  cursor: pointer !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 400 !important;',
+      '  color: #f1f1f1 !important;',
+      '  margin: 0 !important;',
+      '}',
+      '.alabaster-share-start-checkbox {',
+      '  width: 18px !important;',
+      '  height: 18px !important;',
+      '  margin: 0 !important;',
+      '  cursor: pointer !important;',
+      '  accent-color: #ffabcc !important;',
+      '  flex-shrink: 0 !important;',
+      '}',
+      '.alabaster-share-start-input {',
+      '  width: 78px !important;',
+      '  height: 28px !important;',
+      '  padding: 0 6px !important;',
+      '  margin: 0 !important;',
+      '  border: none !important;',
+      '  border-bottom: 1px solid transparent !important;',
+      '  border-radius: 0 !important;',
+      '  background: transparent !important;',
+      '  color: #888888 !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, Arial, sans-serif !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 400 !important;',
+      '  outline: none !important;',
+      '  user-select: text !important;',
+      '  box-sizing: border-box !important;',
+      '}',
+      '.alabaster-share-start-input.is-enabled {',
+      '  color: #f1f1f1 !important;',
+      '  border-bottom-color: rgba(255, 255, 255, 0.35) !important;',
+      '}',
+      '.alabaster-share-start-input.is-enabled:focus {',
+      '  border-bottom-color: #ffabcc !important;',
       '}',
       '@media (max-width: 520px) {',
       '  .alabaster-share-modal {',
-      '    padding: 16px 16px 18px 16px !important;',
+      '    padding: 16px 16px 16px 16px !important;',
       '    gap: 14px !important;',
-      '  }',
-      '  .alabaster-share-targets {',
-      '    gap: 4px !important;',
       '  }',
       '  .alabaster-share-target {',
       '    width: 66px !important;',
       '    padding: 6px 2px !important;',
       '  }',
       '  .alabaster-share-circle,',
-      '  .alabaster-share-target:hover .alabaster-share-circle {',
+      '  .alabaster-share-target:hover .alabaster-share-circle,',
+      '  .alabaster-share-target:active .alabaster-share-circle,',
+      '  .alabaster-share-target:focus-visible .alabaster-share-circle {',
       '    width: 52px !important;',
       '    height: 52px !important;',
       '    font-size: 22px !important;',
       '  }',
-      '  .alabaster-share-circle i,',
-      '  .alabaster-share-target:hover .alabaster-share-circle i {',
+      '  .alabaster-share-circle i {',
       '    font-size: 23px !important;',
       '  }',
-      '  .alabaster-share-circle-pinterest i,',
-      '  .alabaster-share-target:hover .alabaster-share-circle-pinterest i {',
+      '  .alabaster-share-circle-pinterest i {',
       '    font-size: 27px !important;',
       '  }',
       '  .alabaster-share-url-input {',
@@ -633,12 +688,64 @@
     injectStyles();
 
     var isOpen = false;
-    var activeView = 'main';
     var copyResetTimer = 0;
-    var embedCopyResetTimer = 0;
     var isHoveringX = false;
     var isShiftDown = false;
     var isTwitterEggActive = false;
+    var startAtSeconds = 0;
+
+    var urlStartParam = getStartTimeFromUrl();
+    var appliedUrlStart = false;
+
+    function getVideoEl() {
+      return rootEl.querySelector('video') || document.querySelector('video.video-js, video');
+    }
+
+    function getCurrentVideoTime() {
+      var vEl = getVideoEl();
+      var t = Number(typeof player.currentTime === 'function' ? player.currentTime() : (vEl ? vEl.currentTime : 0));
+      return (isFinite(t) && t >= 0) ? t : 0;
+    }
+
+    function getCurrentVideoDuration() {
+      var vEl = getVideoEl();
+      var d = Number(typeof player.duration === 'function' ? player.duration() : (vEl ? vEl.duration : 0));
+      return (isFinite(d) && d > 0) ? d : 0;
+    }
+
+    function applyUrlStartTimeIfNeeded() {
+      if (appliedUrlStart || isNaN(urlStartParam) || urlStartParam <= 0) return;
+      var vEl = getVideoEl();
+      if (!vEl) return;
+      if (vEl.readyState < 1) return;
+
+      var dur = getCurrentVideoDuration();
+      var target = urlStartParam;
+      if (dur > 0 && target >= dur - 0.5) {
+        target = Math.max(0, dur - 0.5);
+      }
+
+      appliedUrlStart = true;
+      if (typeof player.currentTime === 'function') {
+        player.currentTime(target);
+      } else {
+        vEl.currentTime = target;
+      }
+    }
+
+    if (!isNaN(urlStartParam) && urlStartParam > 0) {
+      var onStartTimeReady = function() {
+        applyUrlStartTimeIfNeeded();
+      };
+      player.on('loadedmetadata', onStartTimeReady);
+      player.on('canplay', onStartTimeReady);
+      player.on('play', function() {
+        if (!appliedUrlStart) {
+          applyUrlStartTimeIfNeeded();
+        }
+      });
+      applyUrlStartTimeIfNeeded();
+    }
 
     var xSvgHtml = '<svg viewBox="0 0 24 24" width="25" height="25" fill="#ffffff" style="display:block;fill:#ffffff!important;stroke:none!important;pointer-events:none;" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" fill="#ffffff" style="fill:#ffffff!important;stroke:none!important;"></path></svg>';
     var twitterIconHtml = '<i class="fa-brands fab fa-twitter" aria-hidden="true"></i>';
@@ -651,17 +758,6 @@
         }
       }
     }
-
-    var theaterObserver = new MutationObserver(function() {
-      hideTheaterButton();
-    });
-    theaterObserver.observe(bar, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['style', 'class']
-    });
-    hideTheaterButton();
 
     var shareBtn = document.createElement('button');
     shareBtn.type = 'button';
@@ -684,17 +780,15 @@
       if (!bar || !shareBtn) return;
       hideTheaterButton();
       var curSettings = bar.querySelector('.vjs-alabaster-settings-btn');
-      var curComments = bar.querySelector('.vjs-alabaster-comments-btn');
-      var anchor = (curComments && curComments.parentNode === bar) ? curComments : curSettings;
-      if (anchor && anchor.parentNode === bar) {
-        if (shareBtn.nextSibling !== anchor) {
-          bar.insertBefore(shareBtn, anchor);
+      if (curSettings && curSettings.parentNode === bar) {
+        if (shareBtn.nextSibling !== curSettings) {
+          bar.insertBefore(shareBtn, curSettings);
         }
         if (window.getComputedStyle) {
-          var ord = window.getComputedStyle(anchor).order;
+          var ord = window.getComputedStyle(curSettings).order;
           if (ord && ord !== '0' && ord !== 'auto') {
-            shareBtn.style.order = ord;
-          } else {
+            if (shareBtn.style.order !== ord) shareBtn.style.order = ord;
+          } else if (shareBtn.style.order) {
             shareBtn.style.removeProperty('order');
           }
         }
@@ -703,6 +797,15 @@
       }
     }
 
+    var barObserver = new MutationObserver(function() {
+      positionShareButton();
+    });
+    barObserver.observe(bar, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class']
+    });
     positionShareButton();
 
     var backdrop = document.createElement('div');
@@ -710,6 +813,7 @@
 
     var modal = document.createElement('div');
     modal.className = 'alabaster-share-modal';
+    modal.tabIndex = -1;
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', 'Share');
@@ -717,21 +821,9 @@
     var header = document.createElement('div');
     header.className = 'alabaster-share-header';
 
-    var headerLeft = document.createElement('div');
-    headerLeft.className = 'alabaster-share-header-left';
-
-    var backBtn = document.createElement('button');
-    backBtn.type = 'button';
-    backBtn.className = 'alabaster-share-icon-btn alabaster-share-back-btn';
-    backBtn.setAttribute('aria-label', 'Back');
-    backBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
-
     var titleEl = document.createElement('h3');
     titleEl.className = 'alabaster-share-title';
     titleEl.textContent = 'Share';
-
-    headerLeft.appendChild(backBtn);
-    headerLeft.appendChild(titleEl);
 
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -739,11 +831,8 @@
     closeBtn.setAttribute('aria-label', 'Close share');
     closeBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
 
-    header.appendChild(headerLeft);
+    header.appendChild(titleEl);
     header.appendChild(closeBtn);
-
-    var mainView = document.createElement('div');
-    mainView.className = 'alabaster-share-view is-active';
 
     var targetsWrap = document.createElement('div');
     targetsWrap.className = 'alabaster-share-targets-wrap';
@@ -763,34 +852,34 @@
     scrollRightBtn.setAttribute('aria-label', 'Scroll right');
     scrollRightBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>';
 
-    var embedTargetBtn = document.createElement('button');
-    embedTargetBtn.type = 'button';
-    embedTargetBtn.className = 'alabaster-share-target';
-    embedTargetBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-embed">',
-      '  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#000000!important;stroke:#000000!important;fill:none!important;pointer-events:none;">',
-      '    <polyline points="8 7 3 12 8 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline>',
-      '    <polyline points="16 7 21 12 16 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline>',
-      '  </svg>',
-      '</span>',
-      '<span class="alabaster-share-target-label">Embed</span>'
-    ].join('');
+    function makeTargetButton(circleClass, iconHtml, labelText) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'alabaster-share-target';
+      btn.innerHTML = [
+        '<span class="alabaster-share-circle ' + circleClass + '">' + iconHtml + '</span>',
+        '<span class="alabaster-share-target-label">' + labelText + '</span>'
+      ].join('');
+      return btn;
+    }
 
-    var pokesocialBtn = document.createElement('button');
-    pokesocialBtn.type = 'button';
-    pokesocialBtn.className = 'alabaster-share-target';
-    pokesocialBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-pokesocial"><i class="fa-brands fab fa-mastodon" aria-hidden="true"></i></span>',
-      '<span class="alabaster-share-target-label">PokeSocial</span>'
-    ].join('');
+    var embedTargetBtn = makeTargetButton(
+      'alabaster-share-circle-embed',
+      '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#000000!important;stroke:#000000!important;fill:none!important;pointer-events:none;"><polyline points="8 7 3 12 8 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline><polyline points="16 7 21 12 16 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline></svg>',
+      'Embed'
+    );
 
-    var whatsappBtn = document.createElement('button');
-    whatsappBtn.type = 'button';
-    whatsappBtn.className = 'alabaster-share-target';
-    whatsappBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-whatsapp"><i class="fa-brands fab fa-whatsapp" aria-hidden="true"></i></span>',
-      '<span class="alabaster-share-target-label">WhatsApp</span>'
-    ].join('');
+    var pokesocialBtn = makeTargetButton(
+      'alabaster-share-circle-pokesocial',
+      '<i class="fa-brands fab fa-mastodon" aria-hidden="true"></i>',
+      'PokeSocial'
+    );
+
+    var whatsappBtn = makeTargetButton(
+      'alabaster-share-circle-whatsapp',
+      '<i class="fa-brands fab fa-whatsapp" aria-hidden="true"></i>',
+      'WhatsApp'
+    );
 
     var xBtn = document.createElement('button');
     xBtn.type = 'button';
@@ -807,170 +896,54 @@
     xBtn.appendChild(xCircle);
     xBtn.appendChild(xLabel);
 
-    var redditBtn = document.createElement('button');
-    redditBtn.type = 'button';
-    redditBtn.className = 'alabaster-share-target';
-    redditBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-reddit"><i class="fa-brands fab fa-reddit-alien" aria-hidden="true"></i></span>',
-      '<span class="alabaster-share-target-label">Reddit</span>'
-    ].join('');
+    var redditBtn = makeTargetButton(
+      'alabaster-share-circle-reddit',
+      '<i class="fa-brands fab fa-reddit-alien" aria-hidden="true"></i>',
+      'Reddit'
+    );
 
-    var facebookBtn = document.createElement('button');
-    facebookBtn.type = 'button';
-    facebookBtn.className = 'alabaster-share-target';
-    facebookBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-facebook"><i class="fa-brands fab fa-facebook-f" aria-hidden="true"></i></span>',
-      '<span class="alabaster-share-target-label">Facebook</span>'
-    ].join('');
+    var facebookBtn = makeTargetButton(
+      'alabaster-share-circle-facebook',
+      '<i class="fa-brands fab fa-facebook-f" aria-hidden="true"></i>',
+      'Facebook'
+    );
 
-    var gmsgId = ++gmsgSvgCounter;
-    var gmsgBackId = 'alabaster-gmsg-back-' + gmsgId;
-    var gmsgFrontId = 'alabaster-gmsg-front-' + gmsgId;
-    var gmsgGlowId = 'alabaster-gmsg-glow-' + gmsgId;
-    var messagesBtn = document.createElement('button');
-    messagesBtn.type = 'button';
-    messagesBtn.className = 'alabaster-share-target';
-    messagesBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-messages">',
-      '  <svg viewBox="0 0 48 48" width="40" height="40" style="display:block;pointer-events:none;stroke:none!important;" aria-hidden="true">',
-      '    <defs>',
-      '      <linearGradient id="' + gmsgBackId + '" x1="0%" y1="0%" x2="100%" y2="100%">',
-      '        <stop offset="0%" stop-color="#3170f7"></stop>',
-      '        <stop offset="100%" stop-color="#1d5be6"></stop>',
-      '      </linearGradient>',
-      '      <linearGradient id="' + gmsgFrontId + '" x1="50%" y1="0%" x2="50%" y2="100%">',
-      '        <stop offset="0%" stop-color="#9aa7ff"></stop>',
-      '        <stop offset="48%" stop-color="#3f8dff"></stop>',
-      '        <stop offset="100%" stop-color="#1f76ff"></stop>',
-      '      </linearGradient>',
-      '      <radialGradient id="' + gmsgGlowId + '" cx="58%" cy="10%" r="62%">',
-      '        <stop offset="0%" stop-color="#b8c0ff" stop-opacity="0.95"></stop>',
-      '        <stop offset="52%" stop-color="#7c96ff" stop-opacity="0.32"></stop>',
-      '        <stop offset="100%" stop-color="#2279ff" stop-opacity="0"></stop>',
-      '      </radialGradient>',
-      '    </defs>',
-      '    <rect x="3" y="5" width="35" height="26" rx="13" fill="url(#' + gmsgBackId + ')" style="stroke:none!important;"></rect>',
-      '    <path d="M20 11 H30 A13 13 0 0 1 30 37 H26.5 V42.4 A2.1 2.1 0 0 1 23.3 44.1 L11.47 33.81 A13 13 0 0 1 20 11 Z" fill="url(#' + gmsgFrontId + ')" style="stroke:none!important;"></path>',
-      '    <path d="M20 11 H30 A13 13 0 0 1 30 37 H26.5 V42.4 A2.1 2.1 0 0 1 23.3 44.1 L11.47 33.81 A13 13 0 0 1 20 11 Z" fill="url(#' + gmsgGlowId + ')" style="stroke:none!important;"></path>',
-      '  </svg>',
-      '</span>',
-      '<span class="alabaster-share-target-label">Messages</span>'
-    ].join('');
+    var gmsgGradId = 'alabaster-gmsg-grad-' + (++gmsgIdCounter);
+    var messagesBtn = makeTargetButton(
+      'alabaster-share-circle-messages',
+      [
+        '<svg viewBox="0 0 48 48" width="42" height="42" style="display:block;pointer-events:none;stroke:none!important;" aria-hidden="true">',
+        '  <defs>',
+        '    <linearGradient id="' + gmsgGradId + '" x1="0.45" y1="0" x2="0.55" y2="1">',
+        '      <stop offset="0%" stop-color="#a8b0ff"></stop>',
+        '      <stop offset="40%" stop-color="#568fff"></stop>',
+        '      <stop offset="100%" stop-color="#227bff"></stop>',
+        '    </linearGradient>',
+        '  </defs>',
+        '  <rect x="4.5" y="5.5" width="32" height="23.5" rx="11.75" fill="#2967f6" style="fill:#2967f6!important;stroke:none!important;"></rect>',
+        '  <path d="M 20 11 H 31 A 12 12 0 0 1 31 35 H 27.5 V 39.5 Q 27.5 42.5 24.8 40.9 L 13.12 32.83 A 12 12 0 0 1 20 11 Z" fill="url(#' + gmsgGradId + ')" style="stroke:none!important;"></path>',
+        '</svg>'
+      ].join(''),
+      'Messages'
+    );
 
-    var pinterestBtn = document.createElement('button');
-    pinterestBtn.type = 'button';
-    pinterestBtn.className = 'alabaster-share-target';
-    pinterestBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-pinterest"><i class="fa-brands fab fa-pinterest" aria-hidden="true"></i></span>',
-      '<span class="alabaster-share-target-label">Pinterest</span>'
-    ].join('');
+    var pinterestBtn = makeTargetButton(
+      'alabaster-share-circle-pinterest',
+      '<i class="fa-brands fab fa-pinterest" aria-hidden="true"></i>',
+      'Pinterest'
+    );
 
-    var linkedinBtn = document.createElement('button');
-    linkedinBtn.type = 'button';
-    linkedinBtn.className = 'alabaster-share-target';
-    linkedinBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-linkedin"><i class="fa-brands fab fa-linkedin-in" aria-hidden="true"></i></span>',
-      '<span class="alabaster-share-target-label">LinkedIn</span>'
-    ].join('');
+    var linkedinBtn = makeTargetButton(
+      'alabaster-share-circle-linkedin',
+      '<i class="fa-brands fab fa-linkedin-in" aria-hidden="true"></i>',
+      'LinkedIn'
+    );
 
-    var emailBtn = document.createElement('button');
-    emailBtn.type = 'button';
-    emailBtn.className = 'alabaster-share-target';
-    emailBtn.innerHTML = [
-      '<span class="alabaster-share-circle alabaster-share-circle-email">',
-      '  <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#ffffff!important;stroke:#ffffff!important;fill:none!important;pointer-events:none;">',
-      '    <rect x="2" y="4" width="20" height="16" rx="2" stroke="#ffffff" style="stroke:#ffffff!important;fill:none!important;"></rect>',
-      '    <polyline points="22 6 12 13 2 6" stroke="#ffffff" style="stroke:#ffffff!important;fill:none!important;"></polyline>',
-      '  </svg>',
-      '</span>',
-      '<span class="alabaster-share-target-label">Email</span>'
-    ].join('');
-
-    function openSharePopupUrl(url) {
-      if (!url) return;
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-
-    function getShareContext() {
-      var shareUrl = getShareUrl();
-      var title = getVideoTitle(rootEl);
-      var thumb = getVideoThumbnail();
-      var textWithUrl = (title ? title + ' ' : '') + shareUrl;
-      return {
-        url: shareUrl,
-        title: title,
-        thumb: thumb,
-        textWithUrl: textWithUrl
-      };
-    }
-
-    pokesocialBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      openSharePopupUrl('https://social.poketube.fun/share?text=' + encodeURIComponent(ctx.textWithUrl));
-    });
-
-    whatsappBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      openSharePopupUrl('https://api.whatsapp.com/send?text=' + encodeURIComponent(ctx.textWithUrl));
-    });
-
-    xBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      var xBase = isTwitterEggActive ? 'https://twitter.com/intent/tweet' : 'https://x.com/intent/tweet';
-      openSharePopupUrl(xBase + '?url=' + encodeURIComponent(ctx.url) + (ctx.title ? '&text=' + encodeURIComponent(ctx.title) : ''));
-    });
-
-    redditBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      openSharePopupUrl('https://www.reddit.com/submit?url=' + encodeURIComponent(ctx.url) + (ctx.title ? '&title=' + encodeURIComponent(ctx.title) : ''));
-    });
-
-    facebookBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      openSharePopupUrl('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(ctx.url));
-    });
-
-    messagesBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      openSharePopupUrl('https://messages.google.com/web/share?text=' + encodeURIComponent(ctx.textWithUrl));
-    });
-
-    pinterestBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      openSharePopupUrl(
-        'https://www.pinterest.com/pin/create/button/?url=' + encodeURIComponent(ctx.url) +
-        (ctx.thumb ? '&media=' + encodeURIComponent(ctx.thumb) : '') +
-        (ctx.title ? '&description=' + encodeURIComponent(ctx.title) : '')
-      );
-    });
-
-    linkedinBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      openSharePopupUrl('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(ctx.url));
-    });
-
-    emailBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var ctx = getShareContext();
-      window.location.href = 'mailto:?subject=' + encodeURIComponent(ctx.title || 'Watch this video') + '&body=' + encodeURIComponent((ctx.title ? ctx.title + '\n' : '') + ctx.url);
-    });
+    var emailBtn = makeTargetButton(
+      'alabaster-share-circle-email',
+      '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#ffffff!important;stroke:#ffffff!important;fill:none!important;pointer-events:none;"><rect x="2" y="4" width="20" height="16" rx="2" stroke="#ffffff" style="stroke:#ffffff!important;fill:none!important;"></rect><polyline points="22 6 12 13 2 6" stroke="#ffffff" style="stroke:#ffffff!important;fill:none!important;"></polyline></svg>',
+      'Email'
+    );
 
     var allTargets = [
       embedTargetBtn,
@@ -984,15 +957,21 @@
       linkedinBtn,
       emailBtn
     ];
+
+    function selectTarget(tEl) {
+      for (var i = 0; i < allTargets.length; i++) {
+        allTargets[i].classList.toggle('is-selected', allTargets[i] === tEl);
+      }
+    }
+
+    function clearSelectedTargets() {
+      for (var i = 0; i < allTargets.length; i++) {
+        allTargets[i].classList.remove('is-selected');
+      }
+    }
+
     for (var ti = 0; ti < allTargets.length; ti++) {
-      (function(tEl) {
-        targetsRow.appendChild(tEl);
-        tEl.addEventListener('click', function() {
-          for (var j = 0; j < allTargets.length; j++) {
-            allTargets[j].classList.toggle('is-selected', allTargets[j] === tEl);
-          }
-        }, false);
-      })(allTargets[ti]);
+      targetsRow.appendChild(allTargets[ti]);
     }
 
     targetsWrap.appendChild(scrollLeftBtn);
@@ -1018,44 +997,56 @@
     copyBox.appendChild(urlInput);
     copyBox.appendChild(copyBtn);
 
-    mainView.appendChild(targetsWrap);
-    mainView.appendChild(copyBox);
+    var startRow = document.createElement('div');
+    startRow.className = 'alabaster-share-start-row';
 
-    var embedView = document.createElement('div');
-    embedView.className = 'alabaster-share-view';
+    var startLabel = document.createElement('label');
+    startLabel.className = 'alabaster-share-start-label';
 
-    var embedTextarea = document.createElement('textarea');
-    embedTextarea.className = 'alabaster-share-embed-textarea';
-    embedTextarea.readOnly = true;
-    embedTextarea.setAttribute('aria-label', 'Embed code');
+    var startCheckbox = document.createElement('input');
+    startCheckbox.type = 'checkbox';
+    startCheckbox.className = 'alabaster-share-start-checkbox';
 
-    var embedActions = document.createElement('div');
-    embedActions.className = 'alabaster-share-embed-actions';
+    var startLabelText = document.createElement('span');
+    startLabelText.textContent = 'Start at';
 
-    var embedCopyBtn = document.createElement('button');
-    embedCopyBtn.type = 'button';
-    embedCopyBtn.className = 'alabaster-share-copy-btn';
-    embedCopyBtn.style.setProperty('background-color', '#ffabcc', 'important');
-    embedCopyBtn.style.setProperty('color', '#000000', 'important');
-    embedCopyBtn.textContent = 'Copy';
+    startLabel.appendChild(startCheckbox);
+    startLabel.appendChild(startLabelText);
 
-    embedActions.appendChild(embedCopyBtn);
-    embedView.appendChild(embedTextarea);
-    embedView.appendChild(embedActions);
+    var startTimeInput = document.createElement('input');
+    startTimeInput.type = 'text';
+    startTimeInput.className = 'alabaster-share-start-input';
+    startTimeInput.value = '0:00';
+    startTimeInput.setAttribute('aria-label', 'Start at timestamp');
+
+    startRow.appendChild(startLabel);
+    startRow.appendChild(startTimeInput);
 
     modal.appendChild(header);
-    modal.appendChild(mainView);
-    modal.appendChild(embedView);
+    modal.appendChild(targetsWrap);
+    modal.appendChild(copyBox);
+    modal.appendChild(startRow);
     backdrop.appendChild(modal);
 
-    function clearSelectedTargets() {
-      for (var i = 0; i < allTargets.length; i++) {
-        allTargets[i].classList.remove('is-selected');
+    function getActiveShareUrl() {
+      return startCheckbox.checked ? buildShareUrl(startAtSeconds) : buildShareUrl(NaN);
+    }
+
+    function updateDisplayedShareUrl() {
+      urlInput.value = getActiveShareUrl();
+      startTimeInput.classList.toggle('is-enabled', Boolean(startCheckbox.checked));
+    }
+
+    function openTargetWindow(url) {
+      try {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } catch (_) {
+        window.location.href = url;
       }
     }
 
     function switchtothebirdie() {
-      var nextTwitter = Boolean(isOpen && activeView === 'main' && isHoveringX && isShiftDown);
+      var nextTwitter = Boolean(isOpen && isHoveringX && isShiftDown);
       if (nextTwitter === isTwitterEggActive) return;
       isTwitterEggActive = nextTwitter;
       xCircle.classList.toggle('is-twitter', isTwitterEggActive);
@@ -1082,8 +1073,136 @@
       switchtothebirdie();
     }, false);
 
+    embedTargetBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(embedTargetBtn);
+      window.location.href = '/embed/?showHow=true';
+    });
+
+    pokesocialBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(pokesocialBtn);
+      var shareUrl = getActiveShareUrl();
+      var title = getVideoTitle(rootEl);
+      var textWithUrl = (title ? title + ' ' : '') + shareUrl;
+      openTargetWindow('https://social.poketube.fun/share?text=' + encodeURIComponent(textWithUrl));
+    });
+
+    whatsappBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(whatsappBtn);
+      var shareUrl = getActiveShareUrl();
+      var title = getVideoTitle(rootEl);
+      var textWithUrl = (title ? title + ' ' : '') + shareUrl;
+      openTargetWindow('https://api.whatsapp.com/send?text=' + encodeURIComponent(textWithUrl));
+    });
+
+    xBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(xBtn);
+      var shareUrl = getActiveShareUrl();
+      var title = getVideoTitle(rootEl);
+      var baseHost = isTwitterEggActive ? 'https://twitter.com/intent/tweet' : 'https://x.com/intent/tweet';
+      openTargetWindow(baseHost + '?url=' + encodeURIComponent(shareUrl) + (title ? '&text=' + encodeURIComponent(title) : ''));
+    });
+
+    redditBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(redditBtn);
+      var shareUrl = getActiveShareUrl();
+      var title = getVideoTitle(rootEl);
+      openTargetWindow('https://www.reddit.com/submit?url=' + encodeURIComponent(shareUrl) + (title ? '&title=' + encodeURIComponent(title) : ''));
+    });
+
+    facebookBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(facebookBtn);
+      var shareUrl = getActiveShareUrl();
+      openTargetWindow('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(shareUrl));
+    });
+
+    messagesBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(messagesBtn);
+      var shareUrl = getActiveShareUrl();
+      var title = getVideoTitle(rootEl);
+      var textWithUrl = (title ? title + ' ' : '') + shareUrl;
+      openTargetWindow('https://messages.google.com/web/share?text=' + encodeURIComponent(textWithUrl));
+    });
+
+    pinterestBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(pinterestBtn);
+      var shareUrl = getActiveShareUrl();
+      var title = getVideoTitle(rootEl);
+      var thumb = getVideoThumbnail();
+      openTargetWindow(
+        'https://www.pinterest.com/pin/create/button/?url=' + encodeURIComponent(shareUrl) +
+        (thumb ? '&media=' + encodeURIComponent(thumb) : '') +
+        (title ? '&description=' + encodeURIComponent(title) : '')
+      );
+    });
+
+    linkedinBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(linkedinBtn);
+      var shareUrl = getActiveShareUrl();
+      openTargetWindow('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(shareUrl));
+    });
+
+    emailBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      selectTarget(emailBtn);
+      var shareUrl = getActiveShareUrl();
+      var title = getVideoTitle(rootEl);
+      window.location.href = 'mailto:?subject=' + encodeURIComponent(title || 'Watch this video') + '&body=' + encodeURIComponent((title ? title + '\n' : '') + shareUrl);
+    });
+
+    startCheckbox.addEventListener('change', function(evt) {
+      evt.stopPropagation();
+      updateDisplayedShareUrl();
+    });
+
+    startTimeInput.addEventListener('input', function(evt) {
+      evt.stopPropagation();
+      var parsed = parseTimestampSeconds(startTimeInput.value);
+      if (!isNaN(parsed) && parsed >= 0) {
+        var dur = getCurrentVideoDuration();
+        startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
+        if (!startCheckbox.checked) startCheckbox.checked = true;
+        updateDisplayedShareUrl();
+      }
+    });
+
+    startTimeInput.addEventListener('blur', function() {
+      var parsed = parseTimestampSeconds(startTimeInput.value);
+      if (!isNaN(parsed) && parsed >= 0) {
+        var dur = getCurrentVideoDuration();
+        startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
+      }
+      startTimeInput.value = formatTimestampClock(startAtSeconds);
+      updateDisplayedShareUrl();
+    });
+
+    startTimeInput.addEventListener('keydown', function(evt) {
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        startTimeInput.blur();
+      }
+    });
+
     function syncScrollButtons() {
-      if (!isOpen || activeView !== 'main') {
+      if (!isOpen) {
         scrollLeftBtn.classList.remove('is-visible');
         scrollRightBtn.classList.remove('is-visible');
         return;
@@ -1096,30 +1215,6 @@
       }
       scrollLeftBtn.classList.toggle('is-visible', targetsRow.scrollLeft > 4);
       scrollRightBtn.classList.toggle('is-visible', targetsRow.scrollLeft < maxScroll - 4);
-    }
-
-    function updateShareFields() {
-      urlInput.value = getShareUrl();
-      embedTextarea.value = getEmbedHtml(rootEl);
-    }
-
-    function setModalView(viewName) {
-      activeView = viewName === 'embed' ? 'embed' : 'main';
-      if (activeView === 'embed') {
-        isHoveringX = false;
-        switchtothebirdie();
-        titleEl.textContent = 'Embed Video';
-        backBtn.classList.add('is-visible');
-        mainView.classList.remove('is-active');
-        embedView.classList.add('is-active');
-        embedTextarea.value = getEmbedHtml(rootEl);
-      } else {
-        titleEl.textContent = 'Share';
-        backBtn.classList.remove('is-visible');
-        embedView.classList.remove('is-active');
-        mainView.classList.add('is-active');
-        syncScrollButtons();
-      }
     }
 
     function isPlayerFullscreen() {
@@ -1141,13 +1236,25 @@
       }
     }
 
+    function focusShareModal() {
+      try {
+        modal.focus({ preventScroll: true });
+      } catch (_) {
+        try { modal.focus(); } catch (_) {}
+      }
+    }
+
     function openShareModal() {
       clearSelectedTargets();
       isHoveringX = false;
       isShiftDown = false;
       switchtothebirdie();
-      updateShareFields();
-      setModalView('main');
+
+      startAtSeconds = Math.max(0, Math.floor(getCurrentVideoTime()));
+      startCheckbox.checked = false;
+      startTimeInput.value = formatTimestampClock(startAtSeconds);
+      updateDisplayedShareUrl();
+
       mountBackdropInCurrentHost();
 
       isOpen = true;
@@ -1157,6 +1264,7 @@
         if (!isOpen) return;
         backdrop.classList.add('is-visible');
         syncScrollButtons();
+        focusShareModal();
       });
     }
 
@@ -1219,18 +1327,6 @@
       closeShareModal();
     });
 
-    backBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      setModalView('main');
-    });
-
-    embedTargetBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      setModalView('embed');
-    });
-
     scrollLeftBtn.addEventListener('click', function(evt) {
       evt.preventDefault();
       evt.stopPropagation();
@@ -1249,14 +1345,10 @@
       urlInput.select();
     });
 
-    embedTextarea.addEventListener('click', function() {
-      embedTextarea.select();
-    });
-
     copyBtn.addEventListener('click', function(evt) {
       evt.preventDefault();
       evt.stopPropagation();
-      var text = urlInput.value || getShareUrl();
+      var text = urlInput.value || getActiveShareUrl();
       urlInput.select();
       copyTextToClipboard(text).then(function() {
         if (copyResetTimer) clearTimeout(copyResetTimer);
@@ -1268,39 +1360,36 @@
       });
     });
 
-    embedCopyBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      var text = embedTextarea.value || getEmbedHtml(rootEl);
-      embedTextarea.select();
-      copyTextToClipboard(text).then(function() {
-        if (embedCopyResetTimer) clearTimeout(embedCopyResetTimer);
-        embedCopyBtn.textContent = 'Copied';
-        embedCopyResetTimer = setTimeout(function() {
-          embedCopyResetTimer = 0;
-          embedCopyBtn.textContent = 'Copy';
-        }, 2000);
-      });
-    });
-
     var onFullscreenOrResize = function() {
       positionShareButton();
       if (isOpen) {
         mountBackdropInCurrentHost();
         syncScrollButtons();
+        focusShareModal();
       }
     };
 
     var onWindowShiftKeyDown = function(evt) {
       if (!isOpen) return;
-      if (evt.key === 'Shift' || evt.shiftKey) {
+      if (evt.key === 'Shift') {
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
+        isShiftDown = true;
+        switchtothebirdie();
+      } else if (evt.shiftKey && !isShiftDown) {
         isShiftDown = true;
         switchtothebirdie();
       }
     };
 
     var onWindowShiftKeyUp = function(evt) {
-      if (evt.key === 'Shift' || !evt.shiftKey) {
+      if (!isOpen) return;
+      if (evt.key === 'Shift') {
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
+        isShiftDown = false;
+        switchtothebirdie();
+      } else if (!evt.shiftKey && isShiftDown) {
         isShiftDown = false;
         switchtothebirdie();
       }
@@ -1333,8 +1422,7 @@
 
     player.on('dispose', function() {
       if (copyResetTimer) clearTimeout(copyResetTimer);
-      if (embedCopyResetTimer) clearTimeout(embedCopyResetTimer);
-      theaterObserver.disconnect();
+      barObserver.disconnect();
       closeShareModal();
       document.removeEventListener('fullscreenchange', onFullscreenOrResize, false);
       document.removeEventListener('webkitfullscreenchange', onFullscreenOrResize, false);
