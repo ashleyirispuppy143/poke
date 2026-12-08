@@ -909,7 +909,12 @@
       if (!config.enabled || !seg) return false;
       var cCfg = getCategoryCfg(seg.category);
       if (!cCfg || cCfg.mode === 'off') return false;
-      if (seg.actionType === 'poi' || seg.actionType === 'full') return true;
+      if (seg.actionType === 'full') {
+        return getCategoryMeta(seg.category).kind === 'full' && cCfg.mode === 'badge';
+      }
+      if (seg.actionType === 'poi') {
+        return getCategoryMeta(seg.category).kind === 'poi';
+      }
       var len = Math.max(0, seg.end - seg.start);
       return len >= (Number(config.minDuration) || 0);
     }
@@ -917,8 +922,12 @@
     function getEffectiveMode(seg) {
       var cCfg = getCategoryCfg(seg.category);
       if (!cCfg || cCfg.mode === 'off') return 'off';
-      if (seg.actionType === 'full') return cCfg.mode === 'off' ? 'off' : 'badge';
-      if (seg.actionType === 'poi') return cCfg.mode;
+      if (seg.actionType === 'full') {
+        return getCategoryMeta(seg.category).kind === 'full' && cCfg.mode === 'badge' ? 'badge' : 'off';
+      }
+      if (seg.actionType === 'poi') {
+        return getCategoryMeta(seg.category).kind === 'poi' ? cCfg.mode : 'off';
+      }
       if (seg.actionType === 'mute') {
         if (cCfg.mode === 'skip' || cCfg.mode === 'skip_once' || cCfg.mode === 'mute') return 'mute';
         return cCfg.mode;
@@ -1422,7 +1431,16 @@
     }
 
     function buildQueryParams(cats) {
-      var actionTypes = ['skip', 'mute', 'full', 'poi'];
+      var actionTypes = ['skip', 'mute'];
+      var hasPoi = false;
+      var hasFull = false;
+      for (var i = 0; i < cats.length; i++) {
+        var meta = getCategoryMeta(cats[i]);
+        if (meta.kind === 'poi') hasPoi = true;
+        else if (meta.kind === 'full') hasFull = true;
+      }
+      if (hasFull) actionTypes.push('full');
+      if (hasPoi) actionTypes.push('poi');
       return 'categories=' + encodeURIComponent(JSON.stringify(cats)) +
              '&actionTypes=' + encodeURIComponent(JSON.stringify(actionTypes));
     }
