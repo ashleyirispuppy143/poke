@@ -391,15 +391,192 @@ module.exports = function (app, config, renderTemplate) {
   });
 
   const watchRateLimitCache = new Map();
-  const WATCH_LIMIT_WINDOW = 60000;
-  const WATCH_MAX_REQUESTS = 60;
+  const WATCH_MAX_CACHE_ENTRIES = 50000;
+  const WATCH_BURST_CAPACITY = 25;
+  const WATCH_BURST_REFILL_PER_MS = 0.6 / 1000;
+  const WATCH_SUSTAINED_CAPACITY = 180;
+  const WATCH_SUSTAINED_REFILL_PER_MS = 0.3 / 1000;
+  const WATCH_SAME_VIDEO_WINDOW_MS = 10000;
+  const WATCH_SAME_VIDEO_COST = 0.25;
+  const WATCH_MAX_INFLIGHT = 16;
+  const WATCH_STRIKE_RESET_MS = 10 * 60 * 1000;
+  const WATCH_IDLE_TTL_MS = 15 * 60 * 1000;
+  const WATCH_COOLDOWN_STEPS_MS = [10000, 30000, 120000, 300000, 900000];
+
+  function expandIpv6Prefix(ip) {
+    const cleaned = ip.split("%")[0].toLowerCase();
+    if (!cleaned.includes(":")) return cleaned;
+    const parts = cleaned.split("::");
+    if (parts.length > 2) return cleaned;
+    const left = parts[0] ? parts[0].split(":") : [];
+    const right = parts[1] ? parts[1].split(":") : [];
+    if (right.length > 0 && right[right.length - 1].includes(".")) {
+      const ipv4 = right.pop().split(".").map(Number);
+      if (ipv4.length === 4 && ipv4.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+        right.push(((ipv4[0] << 8) | ipv4[1]).toString(16));
+        right.push(((ipv4[2] << 8) | ipv4[3]).toString(16));
+      } else {
+        return cleaned;
+      }
+    }
+    const missing = 8 - (left.length + right.length);
+    if (missing < 0) return cleaned;
+    const full = [...left, ...Array(missing).fill("0"), ...right];
+    if (full.length !== 8) return cleaned;
+    return `${full.slice(0, 4).map((g) => g.padStart(4, "0")).join(":")}::/64`;
+  }
+
+  function getWatchClientKey(req) {
+    const cfIp = req.headers["cf-connecting-ip"];
+    const realIp = req.headers["x-real-ip"];
+    const xff = req.headers["x-forwarded-for"];
+    let raw = "";
+    if (typeof cfIp === "string" && cfIp.trim()) {
+      raw = cfIp.trim();
+    } else if (typeof realIp === "string" && realIp.trim()) {
+      raw = realIp.trim();
+    } else if (typeof xff === "string" && xff.trim()) {
+      raw = xff.split(",")[0].trim();
+    } else if (Array.isArray(xff) && xff.length > 0) {
+      raw = String(xff[0]).split(",")[0].trim();
+    } else {
+      raw = req.ip || req.socket?.remoteAddress || "unknown";
+    }
+    const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(raw);
+    if (bracketed) {
+      raw = bracketed[1];
+    } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(raw)) {
+      raw = raw.split(":")[0];
+    }
+    raw = raw.replace(/^::ffff:/i, "");
+    if (raw.includes(":")) {
+      return expandIpv6Prefix(raw);
+    }
+    return raw || "unknown";
+  }
+
+  function touchWatchEntry(key, entry) {
+    if (watchRateLimitCache.has(key)) {
+      watchRateLimitCache.delete(key);
+    } else if (watchRateLimitCache.size >= WATCH_MAX_CACHE_ENTRIES) {
+      const oldestKey = watchRateLimitCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        watchRateLimitCache.delete(oldestKey);
+      }
+    }
+    watchRateLimitCache.set(key, entry);
+  }
+
+  function checkWatchRateLimit(req, res) {
+    const now = Date.now();
+    const key = getWatchClientKey(req);
+    let entry = watchRateLimitCache.get(key);
+
+    if (!entry) {
+      entry = {
+        burstTokens: WATCH_BURST_CAPACITY,
+        sustainedTokens: WATCH_SUSTAINED_CAPACITY,
+        lastRefill: now,
+        lastSeen: now,
+        lastVideoId: "",
+        lastVideoAt: 0,
+        inFlight: 0,
+        strikes: 0,
+        lastStrikeAt: 0,
+        blockedUntil: 0,
+        blockedHits: 0,
+      };
+    } else {
+      const elapsed = Math.max(0, now - entry.lastRefill);
+      entry.burstTokens = Math.min(
+        WATCH_BURST_CAPACITY,
+        entry.burstTokens + elapsed * WATCH_BURST_REFILL_PER_MS
+      );
+      entry.sustainedTokens = Math.min(
+        WATCH_SUSTAINED_CAPACITY,
+        entry.sustainedTokens + elapsed * WATCH_SUSTAINED_REFILL_PER_MS
+      );
+      entry.lastRefill = now;
+      entry.lastSeen = now;
+      if (entry.strikes > 0 && now - entry.lastStrikeAt > WATCH_STRIKE_RESET_MS) {
+        entry.strikes = 0;
+        entry.blockedHits = 0;
+      }
+    }
+
+    touchWatchEntry(key, entry);
+
+    if (entry.blockedUntil > now) {
+      entry.blockedHits += 1;
+      if (entry.blockedHits % 15 === 0) {
+        entry.strikes = Math.min(entry.strikes + 1, WATCH_COOLDOWN_STEPS_MS.length);
+        entry.lastStrikeAt = now;
+        const extendedMs = WATCH_COOLDOWN_STEPS_MS[entry.strikes - 1];
+        entry.blockedUntil = Math.max(entry.blockedUntil, now + extendedMs);
+      }
+      const retryAfterSec = Math.max(1, Math.ceil((entry.blockedUntil - now) / 1000));
+      res.set("Retry-After", String(retryAfterSec));
+      res.status(429).send("Too Many Requests");
+      return false;
+    }
+
+    if (entry.inFlight >= WATCH_MAX_INFLIGHT) {
+      res.set("Retry-After", "2");
+      res.status(429).send("Too Many Requests");
+      return false;
+    }
+
+    const videoParam = typeof req.query.v === "string" ? req.query.v : "";
+    const isSameVideoReload =
+      videoParam !== "" &&
+      videoParam === entry.lastVideoId &&
+      now - entry.lastVideoAt <= WATCH_SAME_VIDEO_WINDOW_MS;
+    const cost = isSameVideoReload ? WATCH_SAME_VIDEO_COST : 1;
+
+    if (entry.burstTokens < cost || entry.sustainedTokens < cost) {
+      entry.strikes = Math.min(entry.strikes + 1, WATCH_COOLDOWN_STEPS_MS.length);
+      entry.lastStrikeAt = now;
+      entry.blockedHits = 1;
+      const cooldownMs = WATCH_COOLDOWN_STEPS_MS[entry.strikes - 1];
+      entry.blockedUntil = now + cooldownMs;
+      const retryAfterSec = Math.max(1, Math.ceil(cooldownMs / 1000));
+      res.set("Retry-After", String(retryAfterSec));
+      res.status(429).send("Too Many Requests");
+      return false;
+    }
+
+    entry.burstTokens -= cost;
+    entry.sustainedTokens -= cost;
+    if (videoParam !== "") {
+      entry.lastVideoId = videoParam;
+      entry.lastVideoAt = now;
+    }
+    entry.inFlight += 1;
+
+    let released = false;
+    const releaseInFlight = () => {
+      if (released) return;
+      released = true;
+      entry.inFlight = Math.max(0, entry.inFlight - 1);
+    };
+    res.once("finish", releaseInFlight);
+    res.once("close", releaseInFlight);
+
+    return true;
+  }
 
   setInterval(() => {
     const now = Date.now();
-    for (const [ip, data] of watchRateLimitCache.entries()) {
-      if (now - data.firstRequest > WATCH_LIMIT_WINDOW) watchRateLimitCache.delete(ip);
+    for (const [key, data] of watchRateLimitCache.entries()) {
+      if (
+        data.inFlight === 0 &&
+        data.blockedUntil <= now &&
+        now - data.lastSeen > WATCH_IDLE_TTL_MS
+      ) {
+        watchRateLimitCache.delete(key);
+      }
     }
-  }, 5 * 60 * 1000).unref();
+  }, 60 * 1000).unref();
 
   async function fetchOEmbed(videoId) {
     try {
@@ -413,20 +590,9 @@ module.exports = function (app, config, renderTemplate) {
 
   app.get("/watch", async (req, res) => {
     const requestEpoch = currentEpoch; // Lock request to current epoch
-    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
-    const nowTime = Date.now();
-    const userRateInfo = watchRateLimitCache.get(ip) || { count: 0, firstRequest: nowTime };
-
-    if (nowTime - userRateInfo.firstRequest > WATCH_LIMIT_WINDOW) {
-      userRateInfo.count = 1;
-      userRateInfo.firstRequest = nowTime;
-    } else {
-      userRateInfo.count++;
-      if (userRateInfo.count > WATCH_MAX_REQUESTS) {
-        return res.status(429).send("Too Many Requests");
-      }
+    if (!checkWatchRateLimit(req, res)) {
+      return;
     }
-    watchRateLimitCache.set(ip, userRateInfo);
 
     const { dm, region, hl, v, e, r, f, m, quality: q, a, universe, dyx } = req.query;
 
@@ -506,7 +672,7 @@ module.exports = function (app, config, renderTemplate) {
             --accent-on-primary: #062e6f;
           }
 
-          * {
+* {
             box-sizing: border-box;
           }
 
