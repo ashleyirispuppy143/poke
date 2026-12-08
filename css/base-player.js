@@ -5036,7 +5036,7 @@ window.SyncLevel = SyncLevel;
     injectAlabasterFsDescriptionStyles();
     disableVjsErrorOverlay(player);
 
-    var ensureAlabasterSpinner = function() {
+    var setUpAlabasterSpinner = function() {
       var pEl = player && player.el && player.el();
       if (!pEl) return;
       var spinnerEl = pEl.querySelector('.vjs-loading-spinner');
@@ -5061,7 +5061,7 @@ window.SyncLevel = SyncLevel;
       }
     };
 
-    ensureAlabasterSpinner();
+    setUpAlabasterSpinner();
 
     if (info.artworkUrl && typeof player.poster === 'function' && !player.poster()) {
       player.poster(info.artworkUrl);
@@ -5069,7 +5069,7 @@ window.SyncLevel = SyncLevel;
 
     player.ready(function() {
       disableVjsErrorOverlay(player);
-      ensureAlabasterSpinner();
+      setUpAlabasterSpinner();
       var existingTitleBar = player.getChild('TitleBar');
       if (!existingTitleBar && player.addChild) {
         existingTitleBar = player.addChild('TitleBar', {
