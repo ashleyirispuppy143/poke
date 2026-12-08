@@ -2349,6 +2349,119 @@ window.SyncLevel = SyncLevel;
       '.alabaster-fs-transcript-drawer {',
       '  overflow: hidden;',
       '}',
+      '.video-js:not(.vjs-fullscreen) .alabaster-fs-transcript-drawer {',
+      '  top: 12px;',
+      '  right: 14px;',
+      '  bottom: 62px;',
+      '  width: min(360px, calc(100% - 28px));',
+      '}',
+      '.video-js.alabaster-transcript-hide-subs .vjs-text-track-display,',
+      '.video-js.alabaster-transcript-hide-subs .vjs-text-track-cue {',
+      '  display: none !important;',
+      '  visibility: hidden !important;',
+      '  opacity: 0 !important;',
+      '}',
+      '.video-js.alabaster-transcript-hide-subs video::cue {',
+      '  opacity: 0 !important;',
+      '  color: transparent !important;',
+      '  background: transparent !important;',
+      '  text-shadow: none !important;',
+      '}',
+      '.alabaster-fs-transcript-drawer .alabaster-fs-desc-header {',
+      '  padding: 14px 14px 10px 18px;',
+      '  align-items: center;',
+      '  border-bottom: 1px solid rgba(255, 255, 255, 0.1);',
+      '}',
+      '.alabaster-fs-transcript-drawer .alabaster-fs-desc-header-info {',
+      '  gap: 2px;',
+      '}',
+      '.alabaster-fs-transcript-drawer .alabaster-fs-comments-sub {',
+      '  max-width: 100%;',
+      '  overflow: hidden;',
+      '  text-overflow: ellipsis;',
+      '  white-space: nowrap;',
+      '}',
+      '.alabaster-fs-transcript-drawer .alabaster-fs-desc-close {',
+      '  margin-top: 0;',
+      '}',
+      '.alabaster-fs-transcript-header-actions {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  gap: 6px;',
+      '  flex-shrink: 0;',
+      '}',
+      '.alabaster-fs-transcript-hide-subs {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  gap: 6px !important;',
+      '  padding: 4px 8px !important;',
+      '  margin: 0 !important;',
+      '  border-radius: 8px !important;',
+      '  cursor: pointer !important;',
+      '  color: #cccccc !important;',
+      '  font-size: 12px !important;',
+      '  font-weight: 500 !important;',
+      '  font-stretch: expanded !important;',
+      '  line-height: 1.2 !important;',
+      '  white-space: nowrap !important;',
+      '  user-select: none !important;',
+      '  transition: background 0.15s ease, color 0.15s ease !important;',
+      '}',
+      '.alabaster-fs-transcript-hide-subs:hover {',
+      '  background: rgba(255, 255, 255, 0.1) !important;',
+      '  color: #ffffff !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-hide-subs-check, .alabaster-fs-transcript-hide-subs-check {',
+      '  width: 14px !important;',
+      '  height: 14px !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  accent-color: #ff4d8d !important;',
+      '  cursor: pointer !important;',
+      '  flex-shrink: 0 !important;',
+      '}',
+      '.alabaster-fs-transcript-tabs {',
+      '  display: none;',
+      '  align-items: center;',
+      '  gap: 8px;',
+      '  padding: 10px 18px 4px 18px;',
+      '  flex-shrink: 0;',
+      '  box-sizing: border-box;',
+      '  width: 100%;',
+      '}',
+      '.alabaster-fs-transcript-tabs.is-visible {',
+      '  display: flex;',
+      '}',
+      '.video-js .alabaster-fs-transcript-tab, .alabaster-fs-transcript-tab {',
+      '  height: 30px !important;',
+      '  min-height: 30px !important;',
+      '  padding: 0 12px !important;',
+      '  margin: 0 !important;',
+      '  border-radius: 8px !important;',
+      '  border: none !important;',
+      '  background: rgba(255, 255, 255, 0.08) !important;',
+      '  background-image: none !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;',
+      '  font-size: 13px !important;',
+      '  font-weight: 600 !important;',
+      '  font-stretch: expanded !important;',
+      '  line-height: 1 !important;',
+      '  cursor: pointer !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  white-space: nowrap !important;',
+      '  box-shadow: none !important;',
+      '  transition: background 0.15s ease, color 0.15s ease !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-tab:hover, .alabaster-fs-transcript-tab:hover {',
+      '  background: rgba(255, 255, 255, 0.14) !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-tab.is-active, .alabaster-fs-transcript-tab.is-active {',
+      '  background: rgba(255, 255, 255, 0.12) !important;',
+      '  color: #ff4d8d !important;',
+      '}',
       '.alabaster-fs-desc-drawer::-webkit-scrollbar, .alabaster-fs-comments-drawer::-webkit-scrollbar, .alabaster-fs-transcript-drawer::-webkit-scrollbar, .alabaster-fs-transcript-body::-webkit-scrollbar {',
       '  width: 6px;',
       '}',
@@ -4823,6 +4936,7 @@ window.SyncLevel = SyncLevel;
       var isFsTranscriptOpen = false;
       var setTranscriptDrawerState = null;
       var syncTranscriptMenuVisibility = null;
+      var updateActiveTranscriptCue = null;
 
       var fsAutoplayBtn = null;
       var syncAutoplayNextBtnUI = null;
@@ -7809,9 +7923,6 @@ window.SyncLevel = SyncLevel;
           '    </svg>',
           '  </span>',
           '  <span class="alabaster-settings-label">Show transcript</span>',
-          '</div>',
-          '<div class="alabaster-settings-item-right">',
-          '  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>',
           '</div>'
         ].join('');
         subtitlesPanel.appendChild(showTranscriptRow);
@@ -7851,7 +7962,11 @@ window.SyncLevel = SyncLevel;
         var transcriptLoadToken = 0;
         var transcriptActiveTrack = null;
         var transcriptActiveTrackSrc = '';
+        var transcriptCanUseLyrics = false;
+        var transcriptViewMode = 'transcript';
         var transcriptIsLyricsMode = false;
+        var transcriptIsLoading = false;
+        var transcriptHideSubtitles = false;
         var transcriptSearchQuery = '';
         var transcriptUserScrollUntil = 0;
         var transcriptTempHiddenTracks = [];
@@ -7876,6 +7991,23 @@ window.SyncLevel = SyncLevel;
         fsTranscriptHeaderInfo.appendChild(fsTranscriptHeading);
         fsTranscriptHeaderInfo.appendChild(fsTranscriptSub);
 
+        var fsTranscriptHeaderActions = document.createElement('div');
+        fsTranscriptHeaderActions.className = 'alabaster-fs-transcript-header-actions';
+
+        var fsTranscriptHideSubsLabel = document.createElement('label');
+        fsTranscriptHideSubsLabel.className = 'alabaster-fs-transcript-hide-subs';
+
+        var fsTranscriptHideSubsCheck = document.createElement('input');
+        fsTranscriptHideSubsCheck.type = 'checkbox';
+        fsTranscriptHideSubsCheck.className = 'alabaster-fs-transcript-hide-subs-check';
+        fsTranscriptHideSubsCheck.checked = false;
+
+        var fsTranscriptHideSubsText = document.createElement('span');
+        fsTranscriptHideSubsText.textContent = 'Hide subtitles';
+
+        fsTranscriptHideSubsLabel.appendChild(fsTranscriptHideSubsCheck);
+        fsTranscriptHideSubsLabel.appendChild(fsTranscriptHideSubsText);
+
         var fsTranscriptClose = document.createElement('button');
         fsTranscriptClose.type = 'button';
         fsTranscriptClose.className = 'alabaster-fs-desc-close';
@@ -7896,8 +8028,32 @@ window.SyncLevel = SyncLevel;
           '</svg>'
         ].join('');
 
+        fsTranscriptHeaderActions.appendChild(fsTranscriptHideSubsLabel);
+        fsTranscriptHeaderActions.appendChild(fsTranscriptClose);
+
         fsTranscriptHeader.appendChild(fsTranscriptHeaderInfo);
-        fsTranscriptHeader.appendChild(fsTranscriptClose);
+        fsTranscriptHeader.appendChild(fsTranscriptHeaderActions);
+
+        var fsTranscriptTabsWrap = document.createElement('div');
+        fsTranscriptTabsWrap.className = 'alabaster-fs-transcript-tabs';
+        fsTranscriptTabsWrap.setAttribute('role', 'tablist');
+
+        var fsTranscriptLyricsTab = document.createElement('button');
+        fsTranscriptLyricsTab.type = 'button';
+        fsTranscriptLyricsTab.className = 'alabaster-fs-transcript-tab';
+        fsTranscriptLyricsTab.setAttribute('role', 'tab');
+        fsTranscriptLyricsTab.setAttribute('aria-selected', 'false');
+        fsTranscriptLyricsTab.textContent = 'Lyrics';
+
+        var fsTranscriptModeTab = document.createElement('button');
+        fsTranscriptModeTab.type = 'button';
+        fsTranscriptModeTab.className = 'alabaster-fs-transcript-tab';
+        fsTranscriptModeTab.setAttribute('role', 'tab');
+        fsTranscriptModeTab.setAttribute('aria-selected', 'false');
+        fsTranscriptModeTab.textContent = 'Transcript';
+
+        fsTranscriptTabsWrap.appendChild(fsTranscriptLyricsTab);
+        fsTranscriptTabsWrap.appendChild(fsTranscriptModeTab);
 
         var fsTranscriptSearchWrap = document.createElement('div');
         fsTranscriptSearchWrap.className = 'alabaster-fs-transcript-search-wrap';
@@ -7930,9 +8086,15 @@ window.SyncLevel = SyncLevel;
         fsTranscriptBody.className = 'alabaster-fs-transcript-body';
 
         fsTranscriptDrawer.appendChild(fsTranscriptHeader);
+        fsTranscriptDrawer.appendChild(fsTranscriptTabsWrap);
         fsTranscriptDrawer.appendChild(fsTranscriptSearchWrap);
         fsTranscriptDrawer.appendChild(fsTranscriptBody);
         rootEl.appendChild(fsTranscriptDrawer);
+
+        var syncTranscriptHideSubtitlesClass = function() {
+          if (!rootEl) return;
+          rootEl.classList.toggle('alabaster-transcript-hide-subs', Boolean(isFsTranscriptOpen && transcriptHideSubtitles));
+        };
 
         var cleanupTranscriptHiddenTracks = function() {
           if (!transcriptTempHiddenTracks.length) return;
@@ -8093,7 +8255,7 @@ window.SyncLevel = SyncLevel;
           }
         };
 
-        var updateActiveTranscriptCue = function(forceScroll) {
+        updateActiveTranscriptCue = function(forceScroll) {
           if (!isFsTranscriptOpen || !transcriptRenderedCues.length || !transcriptItemNodes.length) return;
           var vNode = getVideoElementNode();
           var curTime = Number(player.currentTime ? player.currentTime() : (vNode ? vNode.currentTime : 0)) || 0;
@@ -8217,18 +8379,44 @@ window.SyncLevel = SyncLevel;
           updateActiveTranscriptCue(Boolean(scrollToActive && !queryLower));
         };
 
-        var loadAndRenderTranscript = function(explicitTrack) {
-          var myToken = ++transcriptLoadToken;
-          transcriptIsLyricsMode = isMusicGenreVideo();
+        var applyTranscriptViewMode = function(mode, shouldRender) {
+          var nextMode = (transcriptCanUseLyrics && mode === 'lyrics') ? 'lyrics' : 'transcript';
+          transcriptViewMode = nextMode;
+          transcriptIsLyricsMode = nextMode === 'lyrics';
           fsTranscriptDrawer.classList.toggle('is-lyrics-mode', transcriptIsLyricsMode);
           fsTranscriptHeading.textContent = transcriptIsLyricsMode ? 'Lyrics' : 'Transcript';
           fsTranscriptClose.setAttribute('aria-label', transcriptIsLyricsMode ? 'Close lyrics' : 'Close transcript');
+          fsTranscriptTabsWrap.classList.toggle('is-visible', transcriptCanUseLyrics);
+          fsTranscriptLyricsTab.classList.toggle('is-active', transcriptIsLyricsMode);
+          fsTranscriptLyricsTab.setAttribute('aria-selected', transcriptIsLyricsMode ? 'true' : 'false');
+          fsTranscriptModeTab.classList.toggle('is-active', !transcriptIsLyricsMode);
+          fsTranscriptModeTab.setAttribute('aria-selected', !transcriptIsLyricsMode ? 'true' : 'false');
 
           if (transcriptIsLyricsMode) {
             transcriptSearchQuery = '';
             fsTranscriptSearchInput.value = '';
             fsTranscriptSearchClear.classList.remove('is-visible');
           }
+
+          if (shouldRender) {
+            transcriptUserScrollUntil = 0;
+            if (transcriptIsLoading) {
+              fsTranscriptBody.innerHTML = '';
+              var loadingNode = document.createElement('div');
+              loadingNode.className = 'alabaster-fs-transcript-status';
+              loadingNode.textContent = transcriptIsLyricsMode ? 'Loading lyrics...' : 'Loading transcript...';
+              fsTranscriptBody.appendChild(loadingNode);
+            } else {
+              renderTranscriptItems(true);
+            }
+          }
+        };
+
+        var loadAndRenderTranscript = function(explicitTrack, resetMode) {
+          var myToken = ++transcriptLoadToken;
+          transcriptCanUseLyrics = isMusicGenreVideo();
+          var targetMode = resetMode ? (transcriptCanUseLyrics ? 'lyrics' : 'transcript') : transcriptViewMode;
+          applyTranscriptViewMode(targetMode, false);
 
           var track = explicitTrack || getSelectedTranscriptTrack();
           transcriptActiveTrack = track || null;
@@ -8248,6 +8436,7 @@ window.SyncLevel = SyncLevel;
           }
 
           if (!track) {
+            transcriptIsLoading = false;
             fsTranscriptBody.innerHTML = '';
             var unavailNode = document.createElement('div');
             unavailNode.className = 'alabaster-fs-transcript-status';
@@ -8256,6 +8445,7 @@ window.SyncLevel = SyncLevel;
             return;
           }
 
+          transcriptIsLoading = true;
           fsTranscriptBody.innerHTML = '';
           var loadingNode = document.createElement('div');
           loadingNode.className = 'alabaster-fs-transcript-status';
@@ -8264,17 +8454,14 @@ window.SyncLevel = SyncLevel;
 
           loadTranscriptCues(track).then(function(cues) {
             if (myToken !== transcriptLoadToken || !isFsTranscriptOpen) return;
+            transcriptIsLoading = false;
             transcriptAllCues = cues || [];
             renderTranscriptItems(true);
           });
         };
 
         setTranscriptDrawerState = function(open, immediate) {
-          var nextOpen = Boolean(open);
-          if (nextOpen && !checkIsPlayerFullscreen()) {
-            nextOpen = false;
-          }
-          isFsTranscriptOpen = nextOpen;
+          isFsTranscriptOpen = Boolean(open);
           if (isFsTranscriptOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
           }
@@ -8286,6 +8473,7 @@ window.SyncLevel = SyncLevel;
           }
           var isFsNow = checkIsPlayerFullscreen();
           updateTitleBarDescVisibility(isFsNow);
+          syncTranscriptHideSubtitlesClass();
 
           if (!fsTranscriptDrawer) return;
           if (isFsTranscriptOpen) {
@@ -8293,9 +8481,10 @@ window.SyncLevel = SyncLevel;
             transcriptSearchQuery = '';
             fsTranscriptSearchInput.value = '';
             fsTranscriptSearchClear.classList.remove('is-visible');
+            fsTranscriptHideSubsCheck.checked = transcriptHideSubtitles;
             fsTranscriptDrawer.style.display = 'flex';
             fsTranscriptBody.scrollTop = 0;
-            loadAndRenderTranscript();
+            loadAndRenderTranscript(null, true);
             compat.raf(function() {
               if (isFsTranscriptOpen && fsTranscriptDrawer) {
                 fsTranscriptDrawer.classList.add('is-visible');
@@ -8303,6 +8492,7 @@ window.SyncLevel = SyncLevel;
             });
           } else {
             transcriptLoadToken++;
+            transcriptIsLoading = false;
             transcriptActiveTrack = null;
             transcriptActiveTrackSrc = '';
             transcriptAllCues = [];
@@ -8331,7 +8521,7 @@ window.SyncLevel = SyncLevel;
         syncTranscriptMenuVisibility = function() {
           if (!showTranscriptRow) return;
           var origTracks = getOriginalCaptionTracks();
-          if (checkIsPlayerFullscreen() && origTracks.length > 0) {
+          if (origTracks.length > 0) {
             showTranscriptRow.style.removeProperty('display');
           } else {
             showTranscriptRow.style.setProperty('display', 'none', 'important');
@@ -8348,6 +8538,34 @@ window.SyncLevel = SyncLevel;
           fsTranscriptBody.addEventListener(evName, function() {
             transcriptUserScrollUntil = compat.now() + 4500;
           }, { passive: true });
+        });
+
+        fsTranscriptHideSubsCheck.addEventListener('change', function(evt) {
+          evt.stopPropagation();
+          transcriptHideSubtitles = Boolean(fsTranscriptHideSubsCheck.checked);
+          syncTranscriptHideSubtitlesClass();
+        });
+
+        fsTranscriptHideSubsLabel.addEventListener('mouseup', function() {
+          setTimeout(function() {
+            if (document.activeElement === fsTranscriptHideSubsCheck) {
+              fsTranscriptHideSubsCheck.blur();
+            }
+          }, 0);
+        }, false);
+
+        fsTranscriptLyricsTab.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          if (!transcriptCanUseLyrics || transcriptIsLyricsMode) return;
+          applyTranscriptViewMode('lyrics', true);
+        });
+
+        fsTranscriptModeTab.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          if (!transcriptIsLyricsMode) return;
+          applyTranscriptViewMode('transcript', true);
         });
 
         fsTranscriptClose.addEventListener('click', function(evt) {
@@ -8386,7 +8604,6 @@ window.SyncLevel = SyncLevel;
         showTranscriptRow.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          if (!checkIsPlayerFullscreen()) return;
           setSettingsPopupState(false);
           setTranscriptDrawerState(true);
         });
@@ -8400,6 +8617,7 @@ window.SyncLevel = SyncLevel;
         player.on('dispose', function() {
           transcriptLoadToken++;
           cleanupTranscriptHiddenTracks();
+          if (rootEl) rootEl.classList.remove('alabaster-transcript-hide-subs');
         });
 
         var autoTranslateSticky = document.createElement('div');
@@ -8727,11 +8945,11 @@ window.SyncLevel = SyncLevel;
             }
           }
 
-          if (isFsTranscriptOpen && checkIsPlayerFullscreen()) {
+          if (isFsTranscriptOpen) {
             var nextTrTrack = getSelectedTranscriptTrack();
             var nextTrSrc = nextTrTrack ? findCaptionTrackSrcUrl(nextTrTrack) : '';
             if (nextTrTrack !== transcriptActiveTrack || nextTrSrc !== transcriptActiveTrackSrc) {
-              loadAndRenderTranscript(nextTrTrack);
+              loadAndRenderTranscript(nextTrTrack, false);
             }
           }
 
@@ -12326,16 +12544,12 @@ window.SyncLevel = SyncLevel;
         if (!isFs) {
           isFsDescOpen = false;
           isFsCommentsOpen = false;
-          if (isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') {
-            setTranscriptDrawerState(false, true);
-          } else {
-            isFsTranscriptOpen = false;
-            if (fsTranscriptDrawer) {
-              fsTranscriptDrawer.classList.remove('is-visible');
-              fsTranscriptDrawer.style.display = 'none';
-              if (fsTranscriptBody) fsTranscriptBody.innerHTML = '';
-            }
-          }
+        }
+
+        if (isFsTranscriptOpen && typeof updateActiveTranscriptCue === 'function') {
+          compat.raf(function() {
+            updateActiveTranscriptCue(true);
+          });
         }
 
         if (typeof syncTranscriptMenuVisibility === 'function') {
