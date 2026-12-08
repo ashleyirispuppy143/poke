@@ -21,14 +21,365 @@ const {
 } = require("../ptutils/libpt-coreutils.js");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
+const net = require("node:net");
 const path = require("node:path");
 const { convert: htmlToText } = require("html-to-text");
 const media_proxy = require("../libpoketube-video.js");
 const atmos = require("../../../pokeatmosurls.json");
 const defaultConfig = require("../../../config.json");
 
-const serverGeneration = Date.now().toString(36);
-let currentEpoch = Date.now();
+const systemStartedAt = Date.now();
+const serverGeneration = systemStartedAt.toString(36);
+let currentEpoch = systemStartedAt;
+
+const WATCH_MAX_REQUEST_AGE_MS = 20000;
+const PROXY_CLOCK_SKEW_MS = 1000;
+
+const WATCH_LIMIT = {
+  maxEntries: 50000,
+  burst: { capacity: 30, perSec: 0.75 },
+  sustained: { capacity: 200, perSec: 0.35 },
+  maxInFlight: 18,
+  sameVideoMs: 15000,
+  sameVideoCost: 0.2,
+  invalidIdCost: 2.5,
+  botMultiplier: 2.2,
+  distinctWindowMs: 60000,
+  distinctLimit: 15,
+  maxTrackedVideos: 64,
+  strikeResetMs: 10 * 60 * 1000,
+  idleTtlMs: 15 * 60 * 1000,
+  sweepMs: 60 * 1000,
+  cooldownsMs: [10000, 30000, 120000, 300000, 900000],
+  botUa:
+    /(?:curl\/|wget\/|python-requests|python-urllib|aiohttp|httpx|scrapy|go-http-client|axios\/|node-fetch|undici|libwww-perl|okhttp|headlesschrome|puppeteer|playwright|selenium|phantomjs)/i,
+  videoId: /^[a-zA-Z0-9_-]{11}$/,
+};
+
+function parseProxyStartMs(req) {
+  const raw = req.headers["x-request-start"] || req.headers["x-queue-start"];
+  if (typeof raw !== "string") return null;
+
+  const num = Number(raw.trim().replace(/^t=/i, ""));
+  if (!Number.isFinite(num) || num <= 0) return null;
+  if (num > 1e14) return num / 1000;
+  if (num > 1e11) return num;
+  if (num > 1e9) return num * 1000;
+  return null;
+}
+
+function dropAllOldWatchRequests() {
+  currentEpoch = Date.now();
+  if (typeof INNERTUBE?.dropAllPreviousRequests === "function") {
+    INNERTUBE.dropAllPreviousRequests();
+  }
+}
+
+function createRequestGuard(req, res, watchLimiter) {
+  const guard = {
+    epoch: currentEpoch,
+    innertubeEpoch: INNERTUBE?.currentEpoch ?? null,
+    startedAt: Date.now(),
+    proxyStartedAt: parseProxyStartMs(req),
+    disconnected: false,
+  };
+
+  res.once("close", () => {
+    if (!res.writableFinished) {
+      guard.disconnected = true;
+    }
+  });
+
+  guard.isStale = ({ checkBlocked = true } = {}) => {
+    const now = Date.now();
+    if (
+      guard.disconnected ||
+      res.destroyed ||
+      res.writableEnded ||
+      res.headersSent
+    ) {
+      return true;
+    }
+    if (
+      guard.proxyStartedAt !== null &&
+      guard.proxyStartedAt < systemStartedAt - PROXY_CLOCK_SKEW_MS
+    ) {
+      return true;
+    }
+    if (
+      guard.proxyStartedAt !== null &&
+      guard.proxyStartedAt < currentEpoch - PROXY_CLOCK_SKEW_MS
+    ) {
+      return true;
+    }
+    if (currentEpoch !== guard.epoch) {
+      return true;
+    }
+    if (
+      guard.innertubeEpoch !== null &&
+      INNERTUBE?.currentEpoch !== guard.innertubeEpoch
+    ) {
+      return true;
+    }
+    if (now - guard.startedAt > WATCH_MAX_REQUEST_AGE_MS) {
+      return true;
+    }
+    if (checkBlocked && watchLimiter && watchLimiter.isBlocked(req, now)) {
+      return true;
+    }
+    return false;
+  };
+
+  guard.dropIfStale = (options) => {
+    if (!guard.isStale(options)) return false;
+    if (!res.headersSent && !res.writableEnded && !res.destroyed) {
+      res.status(499).send("Request dropped by server.");
+    }
+    return true;
+  };
+
+  return guard;
+}
+
+class WatchRateLimiter {
+  constructor(cfg = WATCH_LIMIT) {
+    this.cfg = cfg;
+    this.clients = new Map();
+    this.middleware = this.handle.bind(this);
+    setInterval(() => this.sweep(), cfg.sweepMs).unref();
+  }
+
+  isBlocked(req, now = Date.now()) {
+    const state = this.clients.get(this.getClientKey(req));
+    return Boolean(state && state.blockedUntil > now);
+  }
+
+  handle(req, res, next) {
+    const now = Date.now();
+    const state = this.getState(this.getClientKey(req), now);
+
+    if (state.blockedUntil > now) {
+      if (++state.blockedHits % 10 === 0) this.applyCooldown(state, now);
+      return this.deny(res, state.blockedUntil - now);
+    }
+
+    if (state.inFlight >= this.cfg.maxInFlight) {
+      return this.deny(res, 2000);
+    }
+
+    const videoId = typeof req.query.v === "string" ? req.query.v.trim() : "";
+    const cost = this.getCost(req, state, videoId, now);
+
+    if (state.burst < cost || state.sustained < cost) {
+      state.blockedHits = 1;
+      return this.deny(res, this.applyCooldown(state, now));
+    }
+
+    state.burst -= cost;
+    state.sustained -= cost;
+    this.trackVideo(state, videoId, now);
+    this.trackInFlight(state, res);
+
+    return next();
+  }
+
+  getState(key, now) {
+    let state = this.clients.get(key);
+
+    if (!state) {
+      state = {
+        burst: this.cfg.burst.capacity,
+        sustained: this.cfg.sustained.capacity,
+        refilledAt: now,
+        lastSeen: now,
+        videos: new Map(),
+        inFlight: 0,
+        strikes: 0,
+        lastStrikeAt: 0,
+        blockedUntil: 0,
+        blockedHits: 0,
+      };
+      this.evictIfFull();
+    } else {
+      const elapsedSec = Math.max(0, now - state.refilledAt) / 1000;
+      state.burst = Math.min(
+        this.cfg.burst.capacity,
+        state.burst + elapsedSec * this.cfg.burst.perSec
+      );
+      state.sustained = Math.min(
+        this.cfg.sustained.capacity,
+        state.sustained + elapsedSec * this.cfg.sustained.perSec
+      );
+      state.refilledAt = now;
+      state.lastSeen = now;
+      if (state.strikes > 0 && now - state.lastStrikeAt > this.cfg.strikeResetMs) {
+        state.strikes = 0;
+        state.blockedHits = 0;
+      }
+      this.clients.delete(key);
+    }
+
+    this.clients.set(key, state);
+    return state;
+  }
+
+  getCost(req, state, videoId, now) {
+    for (const [id, seenAt] of state.videos) {
+      if (now - seenAt > this.cfg.distinctWindowMs) state.videos.delete(id);
+    }
+
+    let cost = 1;
+    if (videoId) {
+      const seenAt = state.videos.get(videoId);
+      if (seenAt !== undefined && now - seenAt <= this.cfg.sameVideoMs) {
+        cost = this.cfg.sameVideoCost;
+      } else if (!this.cfg.videoId.test(videoId)) {
+        cost = this.cfg.invalidIdCost;
+      } else if (state.videos.size >= this.cfg.distinctLimit) {
+        const extra = state.videos.size - this.cfg.distinctLimit + 1;
+        cost += Math.min(2.5, extra * 0.25);
+      }
+    }
+
+    return this.isAutomated(req) ? cost * this.cfg.botMultiplier : cost;
+  }
+
+  isAutomated(req) {
+    const ua = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : "";
+    if (!ua || this.cfg.botUa.test(ua)) return true;
+
+    const accept = typeof req.headers.accept === "string" ? req.headers.accept.toLowerCase() : "";
+    return (
+      !accept.includes("text/html") &&
+      !req.headers["accept-language"] &&
+      !req.headers["sec-fetch-mode"]
+    );
+  }
+
+  trackVideo(state, videoId, now) {
+    if (!videoId) return;
+    state.videos.delete(videoId);
+    if (state.videos.size >= this.cfg.maxTrackedVideos) {
+      state.videos.delete(state.videos.keys().next().value);
+    }
+    state.videos.set(videoId, now);
+  }
+
+  trackInFlight(state, res) {
+    state.inFlight += 1;
+    let done = false;
+    const release = () => {
+      if (done) return;
+      done = true;
+      state.inFlight = Math.max(0, state.inFlight - 1);
+    };
+    res.once("finish", release);
+    res.once("close", release);
+  }
+
+  applyCooldown(state, now) {
+    state.strikes = Math.min(state.strikes + 1, this.cfg.cooldownsMs.length);
+    state.lastStrikeAt = now;
+    const ms = this.cfg.cooldownsMs[state.strikes - 1];
+    state.blockedUntil = Math.max(state.blockedUntil, now + ms);
+    return state.blockedUntil - now;
+  }
+
+  deny(res, retryAfterMs) {
+    res.header("Retry-After", String(Math.max(1, Math.ceil(retryAfterMs / 1000))));
+    return res.status(429).send("Too Many Requests");
+  }
+
+  evictIfFull() {
+    if (this.clients.size < this.cfg.maxEntries) return;
+    let scanned = 0;
+    for (const [key, state] of this.clients) {
+      if (state.inFlight === 0) {
+        this.clients.delete(key);
+        return;
+      }
+      if (++scanned >= 64) break;
+    }
+    const oldest = this.clients.keys().next().value;
+    if (oldest !== undefined) this.clients.delete(oldest);
+  }
+
+  sweep() {
+    const now = Date.now();
+    for (const [key, state] of this.clients) {
+      if (
+        state.inFlight === 0 &&
+        state.blockedUntil <= now &&
+        now - state.lastSeen > this.cfg.idleTtlMs
+      ) {
+        this.clients.delete(key);
+      }
+    }
+  }
+
+  getClientKey(req) {
+    const xff = req.headers["x-forwarded-for"];
+    const forwarded = Array.isArray(xff)
+      ? xff.flatMap((v) => String(v).split(","))
+      : typeof xff === "string"
+        ? xff.split(",")
+        : [];
+
+    const candidates = [
+      req.headers["cf-connecting-ip"],
+      req.headers["x-real-ip"],
+      ...forwarded,
+      req.ip,
+      req.socket?.remoteAddress,
+    ];
+
+    for (const raw of candidates) {
+      const ip = this.normalizeIp(raw);
+      if (ip) return net.isIP(ip) === 6 ? this.toIpv6Prefix(ip) : ip;
+    }
+    return "unknown";
+  }
+
+  normalizeIp(value) {
+    if (typeof value !== "string") return "";
+    let raw = value.trim();
+    if (!raw) return "";
+
+    const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(raw);
+    if (bracketed) raw = bracketed[1];
+    else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(raw)) raw = raw.split(":")[0];
+
+    raw = raw.split("%")[0];
+    if (/^::ffff:/i.test(raw) && net.isIP(raw.slice(7)) === 4) {
+      return raw.slice(7);
+    }
+    return net.isIP(raw) !== 0 ? raw : "";
+  }
+
+  toIpv6Prefix(ip) {
+    const [leftPart, rightPart] = ip.toLowerCase().split("::");
+    const left = leftPart ? leftPart.split(":") : [];
+    const right = rightPart ? rightPart.split(":") : [];
+    const tail = rightPart !== undefined ? right : left;
+
+    if (tail.length && tail[tail.length - 1].includes(".")) {
+      const octets = tail.pop().split(".").map(Number);
+      if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+        return ip;
+      }
+      tail.push(((octets[0] << 8) | octets[1]).toString(16));
+      tail.push(((octets[2] << 8) | octets[3]).toString(16));
+    }
+
+    const missing = 8 - (left.length + right.length);
+    if (missing < 0) return ip;
+
+    const groups = [...left, ...Array(missing).fill("0"), ...right];
+    if (groups.length !== 8) return ip;
+
+    return `${groups.slice(0, 4).map((g) => g.padStart(4, "0")).join(":")}::/64`;
+  }
+}
 
 function createCheckToken(videoId, cfg = defaultConfig) {
   if (!cfg?.enableCheck || !videoId) return "";
@@ -227,6 +578,22 @@ const LNKTO_REGEX = /(?:https?:\/\/)?(?:(?<subdomain>[\w-]+)\.)?(?<domain>lnk\.t
 const SOUNDCLOUD_REGEX = /https:\/\/(?:www\.)?soundcloud\.com\/(?<name>[\w\d_-]+)/;
 
 module.exports = function (app, config, renderTemplate) {
+  const watchLimiter = new WatchRateLimiter();
+  const watchRateLimit = watchLimiter.middleware;
+
+  if (app && app.locals) {
+    app.locals.dropOldWatchRequests = dropAllOldWatchRequests;
+  }
+
+  function rejectOldRequests(req, res, next) {
+    const guard = createRequestGuard(req, res, watchLimiter);
+    req.requestGuard = guard;
+    if (guard.dropIfStale({ checkBlocked: false })) {
+      return;
+    }
+    return next();
+  }
+
   app.get("/old", function (req, res) {
     const v = req.query.v;
 
@@ -390,194 +757,6 @@ module.exports = function (app, config, renderTemplate) {
     });
   });
 
-  const watchRateLimitCache = new Map();
-  const WATCH_MAX_CACHE_ENTRIES = 50000;
-  const WATCH_BURST_CAPACITY = 25;
-  const WATCH_BURST_REFILL_PER_MS = 0.6 / 1000;
-  const WATCH_SUSTAINED_CAPACITY = 180;
-  const WATCH_SUSTAINED_REFILL_PER_MS = 0.3 / 1000;
-  const WATCH_SAME_VIDEO_WINDOW_MS = 10000;
-  const WATCH_SAME_VIDEO_COST = 0.25;
-  const WATCH_MAX_INFLIGHT = 16;
-  const WATCH_STRIKE_RESET_MS = 10 * 60 * 1000;
-  const WATCH_IDLE_TTL_MS = 15 * 60 * 1000;
-  const WATCH_COOLDOWN_STEPS_MS = [10000, 30000, 120000, 300000, 900000];
-
-  function expandIpv6Prefix(ip) {
-    const cleaned = ip.split("%")[0].toLowerCase();
-    if (!cleaned.includes(":")) return cleaned;
-    const parts = cleaned.split("::");
-    if (parts.length > 2) return cleaned;
-    const left = parts[0] ? parts[0].split(":") : [];
-    const right = parts[1] ? parts[1].split(":") : [];
-    if (right.length > 0 && right[right.length - 1].includes(".")) {
-      const ipv4 = right.pop().split(".").map(Number);
-      if (ipv4.length === 4 && ipv4.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
-        right.push(((ipv4[0] << 8) | ipv4[1]).toString(16));
-        right.push(((ipv4[2] << 8) | ipv4[3]).toString(16));
-      } else {
-        return cleaned;
-      }
-    }
-    const missing = 8 - (left.length + right.length);
-    if (missing < 0) return cleaned;
-    const full = [...left, ...Array(missing).fill("0"), ...right];
-    if (full.length !== 8) return cleaned;
-    return `${full.slice(0, 4).map((g) => g.padStart(4, "0")).join(":")}::/64`;
-  }
-
-  function getWatchClientKey(req) {
-    const cfIp = req.headers["cf-connecting-ip"];
-    const realIp = req.headers["x-real-ip"];
-    const xff = req.headers["x-forwarded-for"];
-    let raw = "";
-    if (typeof cfIp === "string" && cfIp.trim()) {
-      raw = cfIp.trim();
-    } else if (typeof realIp === "string" && realIp.trim()) {
-      raw = realIp.trim();
-    } else if (typeof xff === "string" && xff.trim()) {
-      raw = xff.split(",")[0].trim();
-    } else if (Array.isArray(xff) && xff.length > 0) {
-      raw = String(xff[0]).split(",")[0].trim();
-    } else {
-      raw = req.ip || req.socket?.remoteAddress || "unknown";
-    }
-    const bracketed = /^\[([^\]]+)\](?::\d+)?$/.exec(raw);
-    if (bracketed) {
-      raw = bracketed[1];
-    } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(raw)) {
-      raw = raw.split(":")[0];
-    }
-    raw = raw.replace(/^::ffff:/i, "");
-    if (raw.includes(":")) {
-      return expandIpv6Prefix(raw);
-    }
-    return raw || "unknown";
-  }
-
-  function touchWatchEntry(key, entry) {
-    if (watchRateLimitCache.has(key)) {
-      watchRateLimitCache.delete(key);
-    } else if (watchRateLimitCache.size >= WATCH_MAX_CACHE_ENTRIES) {
-      const oldestKey = watchRateLimitCache.keys().next().value;
-      if (oldestKey !== undefined) {
-        watchRateLimitCache.delete(oldestKey);
-      }
-    }
-    watchRateLimitCache.set(key, entry);
-  }
-
-  function checkWatchRateLimit(req, res) {
-    const now = Date.now();
-    const key = getWatchClientKey(req);
-    let entry = watchRateLimitCache.get(key);
-
-    if (!entry) {
-      entry = {
-        burstTokens: WATCH_BURST_CAPACITY,
-        sustainedTokens: WATCH_SUSTAINED_CAPACITY,
-        lastRefill: now,
-        lastSeen: now,
-        lastVideoId: "",
-        lastVideoAt: 0,
-        inFlight: 0,
-        strikes: 0,
-        lastStrikeAt: 0,
-        blockedUntil: 0,
-        blockedHits: 0,
-      };
-    } else {
-      const elapsed = Math.max(0, now - entry.lastRefill);
-      entry.burstTokens = Math.min(
-        WATCH_BURST_CAPACITY,
-        entry.burstTokens + elapsed * WATCH_BURST_REFILL_PER_MS
-      );
-      entry.sustainedTokens = Math.min(
-        WATCH_SUSTAINED_CAPACITY,
-        entry.sustainedTokens + elapsed * WATCH_SUSTAINED_REFILL_PER_MS
-      );
-      entry.lastRefill = now;
-      entry.lastSeen = now;
-      if (entry.strikes > 0 && now - entry.lastStrikeAt > WATCH_STRIKE_RESET_MS) {
-        entry.strikes = 0;
-        entry.blockedHits = 0;
-      }
-    }
-
-    touchWatchEntry(key, entry);
-
-    if (entry.blockedUntil > now) {
-      entry.blockedHits += 1;
-      if (entry.blockedHits % 15 === 0) {
-        entry.strikes = Math.min(entry.strikes + 1, WATCH_COOLDOWN_STEPS_MS.length);
-        entry.lastStrikeAt = now;
-        const extendedMs = WATCH_COOLDOWN_STEPS_MS[entry.strikes - 1];
-        entry.blockedUntil = Math.max(entry.blockedUntil, now + extendedMs);
-      }
-      const retryAfterSec = Math.max(1, Math.ceil((entry.blockedUntil - now) / 1000));
-      res.set("Retry-After", String(retryAfterSec));
-      res.status(429).send("Too Many Requests");
-      return false;
-    }
-
-    if (entry.inFlight >= WATCH_MAX_INFLIGHT) {
-      res.set("Retry-After", "2");
-      res.status(429).send("Too Many Requests");
-      return false;
-    }
-
-    const videoParam = typeof req.query.v === "string" ? req.query.v : "";
-    const isSameVideoReload =
-      videoParam !== "" &&
-      videoParam === entry.lastVideoId &&
-      now - entry.lastVideoAt <= WATCH_SAME_VIDEO_WINDOW_MS;
-    const cost = isSameVideoReload ? WATCH_SAME_VIDEO_COST : 1;
-
-    if (entry.burstTokens < cost || entry.sustainedTokens < cost) {
-      entry.strikes = Math.min(entry.strikes + 1, WATCH_COOLDOWN_STEPS_MS.length);
-      entry.lastStrikeAt = now;
-      entry.blockedHits = 1;
-      const cooldownMs = WATCH_COOLDOWN_STEPS_MS[entry.strikes - 1];
-      entry.blockedUntil = now + cooldownMs;
-      const retryAfterSec = Math.max(1, Math.ceil(cooldownMs / 1000));
-      res.set("Retry-After", String(retryAfterSec));
-      res.status(429).send("Too Many Requests");
-      return false;
-    }
-
-    entry.burstTokens -= cost;
-    entry.sustainedTokens -= cost;
-    if (videoParam !== "") {
-      entry.lastVideoId = videoParam;
-      entry.lastVideoAt = now;
-    }
-    entry.inFlight += 1;
-
-    let released = false;
-    const releaseInFlight = () => {
-      if (released) return;
-      released = true;
-      entry.inFlight = Math.max(0, entry.inFlight - 1);
-    };
-    res.once("finish", releaseInFlight);
-    res.once("close", releaseInFlight);
-
-    return true;
-  }
-
-  setInterval(() => {
-    const now = Date.now();
-    for (const [key, data] of watchRateLimitCache.entries()) {
-      if (
-        data.inFlight === 0 &&
-        data.blockedUntil <= now &&
-        now - data.lastSeen > WATCH_IDLE_TTL_MS
-      ) {
-        watchRateLimitCache.delete(key);
-      }
-    }
-  }, 60 * 1000).unref();
-
   async function fetchOEmbed(videoId) {
     try {
       const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
@@ -588,11 +767,8 @@ module.exports = function (app, config, renderTemplate) {
     }
   }
 
-  app.get("/watch", async (req, res) => {
-    const requestEpoch = currentEpoch; // Lock request to current epoch
-    if (!checkWatchRateLimit(req, res)) {
-      return;
-    }
+  app.get("/watch", rejectOldRequests, watchRateLimit, async (req, res) => {
+    const guard = req.requestGuard;
 
     const { dm, region, hl, v, e, r, f, m, quality: q, a, universe, dyx } = req.query;
 
@@ -621,8 +797,12 @@ module.exports = function (app, config, renderTemplate) {
     const contentregion = region || "US";
 
     const isVideoValid = await INNERTUBE.isvalidvideo(v);
+    if (guard.dropIfStale()) return;
+
     if (!isVideoValid) {
       const oembed = await fetchOEmbed(v);
+      if (guard.dropIfStale()) return;
+
       res.status(500);
       res.header("X-Robots-Tag", "noindex, nofollow");
       return renderTemplate(res, req, "invalid-video.ejs", {
@@ -634,11 +814,7 @@ module.exports = function (app, config, renderTemplate) {
     }
 
     const u = await media_proxy(v);
-
-    // Immediately drop the request if epoch changed during async fetch
-    if (currentEpoch !== requestEpoch) {
-      return res.status(499).send("Request dropped by server.");
-    }
+    if (guard.dropIfStale()) return;
 
     const secure = ["poketube.fun"].includes(req.hostname);
     const verify = req.hostname === "poketube.sudovanilla.com";
@@ -862,8 +1038,13 @@ module.exports = function (app, config, renderTemplate) {
 
     INNERTUBE.getYouTubePlayerInfo(f, v, contentlang, contentregion).then(
       async (data) => {
-        if (currentEpoch !== requestEpoch) {
-          return res.status(499).send("Request dropped by server.");
+        if (guard.dropIfStale()) return;
+
+        if (data?.reason === "REQUEST_DROPPED") {
+          if (!res.headersSent && !res.writableEnded && !res.destroyed) {
+            return res.status(499).send("Request dropped by server.");
+          }
+          return;
         }
 
         try {
@@ -876,6 +1057,8 @@ module.exports = function (app, config, renderTemplate) {
 
           if (data?.error) {
             const oembed = await fetchOEmbed(v);
+            if (guard.dropIfStale()) return;
+
             res.status(500);
             res.header("X-Robots-Tag", "noindex, nofollow");
             return renderTemplate(res, req, "invalid-video.ejs", {
@@ -974,6 +1157,8 @@ module.exports = function (app, config, renderTemplate) {
 
           const companionCheckToken = createCheckToken(inv_vid?.videoId || v, config);
 
+          if (guard.dropIfStale()) return;
+
           try {
             res.header("X-Robots-Tag", "noindex, nofollow");
             renderTemplate(res, req, "watch.ejs", {
@@ -1046,6 +1231,7 @@ module.exports = function (app, config, renderTemplate) {
               companionCheckToken,
             });
           } catch (err) {
+            if (guard.dropIfStale()) return;
             res.status(500);
             res.header("X-Robots-Tag", "noindex, nofollow");
             renderTemplate(res, req, "video-error.ejs", {
@@ -1055,14 +1241,13 @@ module.exports = function (app, config, renderTemplate) {
             console.log(err);
           }
         } catch (error) {
+          if (guard.dropIfStale()) return;
           console.error(error);
           return res.redirect(`/watch?v=${req.query.v}&fx=1&err=${error}`);
         }
       }
     ).catch((error) => {
-      if (currentEpoch !== requestEpoch) {
-        return res.status(499).send("Request dropped by server.");
-      }
+      if (guard.dropIfStale()) return;
       console.error(error);
       return res.redirect(`/watch?v=${req.query.v}&fx=1&err=${error}`);
     });
