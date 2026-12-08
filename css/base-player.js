@@ -2321,7 +2321,7 @@ window.SyncLevel = SyncLevel;
       '    background: rgba(255, 255, 255, 0.1) !important;',
       '  }',
       '}',
-      '.alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer {',
+      '.alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer, .alabaster-fs-transcript-drawer {',
       '  position: absolute;',
       '  top: 70px;',
       '  right: 34px;',
@@ -2346,27 +2346,220 @@ window.SyncLevel = SyncLevel;
       '  transform: translateY(-10px) scale(0.98);',
       '  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);',
       '}',
-      '.alabaster-fs-desc-drawer::-webkit-scrollbar, .alabaster-fs-comments-drawer::-webkit-scrollbar {',
+      '.alabaster-fs-transcript-drawer {',
+      '  overflow: hidden;',
+      '}',
+      '.alabaster-fs-desc-drawer::-webkit-scrollbar, .alabaster-fs-comments-drawer::-webkit-scrollbar, .alabaster-fs-transcript-drawer::-webkit-scrollbar, .alabaster-fs-transcript-body::-webkit-scrollbar {',
       '  width: 6px;',
       '}',
-      '.alabaster-fs-desc-drawer::-webkit-scrollbar-track, .alabaster-fs-comments-drawer::-webkit-scrollbar-track {',
+      '.alabaster-fs-desc-drawer::-webkit-scrollbar-track, .alabaster-fs-comments-drawer::-webkit-scrollbar-track, .alabaster-fs-transcript-drawer::-webkit-scrollbar-track, .alabaster-fs-transcript-body::-webkit-scrollbar-track {',
       '  background: transparent;',
       '}',
-      '.alabaster-fs-desc-drawer::-webkit-scrollbar-thumb, .alabaster-fs-comments-drawer::-webkit-scrollbar-thumb {',
+      '.alabaster-fs-desc-drawer::-webkit-scrollbar-thumb, .alabaster-fs-comments-drawer::-webkit-scrollbar-thumb, .alabaster-fs-transcript-drawer::-webkit-scrollbar-thumb, .alabaster-fs-transcript-body::-webkit-scrollbar-thumb {',
       '  background: rgba(255, 255, 255, 0.22);',
       '  border-radius: 999px;',
       '}',
-      '.alabaster-fs-desc-drawer::-webkit-scrollbar-thumb:hover, .alabaster-fs-comments-drawer::-webkit-scrollbar-thumb:hover {',
+      '.alabaster-fs-desc-drawer::-webkit-scrollbar-thumb:hover, .alabaster-fs-comments-drawer::-webkit-scrollbar-thumb:hover, .alabaster-fs-transcript-drawer::-webkit-scrollbar-thumb:hover, .alabaster-fs-transcript-body::-webkit-scrollbar-thumb:hover {',
       '  background: rgba(255, 255, 255, 0.38);',
       '}',
       '.alabaster-fs-desc-drawer.is-visible,',
       '.vjs-user-inactive.vjs-playing .alabaster-fs-desc-drawer.is-visible,',
       '.alabaster-fs-comments-drawer.is-visible,',
-      '.vjs-user-inactive.vjs-playing .alabaster-fs-comments-drawer.is-visible {',
+      '.vjs-user-inactive.vjs-playing .alabaster-fs-comments-drawer.is-visible,',
+      '.alabaster-fs-transcript-drawer.is-visible,',
+      '.vjs-user-inactive.vjs-playing .alabaster-fs-transcript-drawer.is-visible {',
       '  opacity: 1 !important;',
       '  visibility: visible !important;',
       '  pointer-events: auto !important;',
       '  transform: translateY(0) scale(1);',
+      '}',
+      '.alabaster-fs-transcript-search-wrap {',
+      '  padding: 10px 18px 8px 18px;',
+      '  flex-shrink: 0;',
+      '  box-sizing: border-box;',
+      '  width: 100%;',
+      '}',
+      '.alabaster-fs-transcript-drawer.is-lyrics-mode .alabaster-fs-transcript-search-wrap {',
+      '  display: none !important;',
+      '}',
+      '.alabaster-fs-transcript-search-box {',
+      '  position: relative;',
+      '  width: 100%;',
+      '  display: flex;',
+      '  align-items: center;',
+      '}',
+      '.video-js .alabaster-fs-transcript-search, .alabaster-fs-transcript-search {',
+      '  width: 100% !important;',
+      '  height: 36px !important;',
+      '  padding: 0 34px 0 14px !important;',
+      '  box-sizing: border-box !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.12) !important;',
+      '  background: rgba(255, 255, 255, 0.08) !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;',
+      '  font-size: 13.5px !important;',
+      '  font-weight: 500 !important;',
+      '  font-stretch: expanded !important;',
+      '  outline: none !important;',
+      '  user-select: text !important;',
+      '  box-shadow: none !important;',
+      '  transition: border-color 0.15s ease, background 0.15s ease !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-search:focus, .alabaster-fs-transcript-search:focus {',
+      '  border-color: rgba(255, 255, 255, 0.32) !important;',
+      '  background: rgba(255, 255, 255, 0.12) !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-search::placeholder, .alabaster-fs-transcript-search::placeholder {',
+      '  color: #9e9e9e !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-search-clear, .alabaster-fs-transcript-search-clear {',
+      '  position: absolute !important;',
+      '  right: 8px !important;',
+      '  top: 50% !important;',
+      '  transform: translateY(-50%) !important;',
+      '  width: 22px !important;',
+      '  height: 22px !important;',
+      '  min-width: 22px !important;',
+      '  border-radius: 50% !important;',
+      '  border: none !important;',
+      '  background: transparent !important;',
+      '  color: #aaaaaa !important;',
+      '  display: none;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  padding: 0 !important;',
+      '  margin: 0 !important;',
+      '  cursor: pointer !important;',
+      '  box-shadow: none !important;',
+      '  transition: background 0.15s ease, color 0.15s ease !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-search-clear.is-visible, .alabaster-fs-transcript-search-clear.is-visible {',
+      '  display: inline-flex !important;',
+      '}',
+      '.video-js .alabaster-fs-transcript-search-clear:hover, .alabaster-fs-transcript-search-clear:hover {',
+      '  background: rgba(255, 255, 255, 0.14) !important;',
+      '  color: #ffffff !important;',
+      '}',
+      '.alabaster-fs-transcript-body {',
+      '  flex: 1 1 auto;',
+      '  min-height: 0;',
+      '  overflow-y: auto;',
+      '  overflow-x: hidden;',
+      '  padding: 8px 14px 20px 14px;',
+      '  box-sizing: border-box;',
+      '  display: flex;',
+      '  flex-direction: column;',
+      '  gap: 4px;',
+      '  user-select: text;',
+      '  overscroll-behavior: contain;',
+      '}',
+      '.alabaster-fs-transcript-drawer.is-lyrics-mode .alabaster-fs-transcript-body {',
+      '  padding: 28px 22px 48px 22px;',
+      '  align-items: center;',
+      '  gap: 10px;',
+      '}',
+      '.alabaster-fs-transcript-item {',
+      '  display: block;',
+      '  width: 100%;',
+      '  box-sizing: border-box;',
+      '  padding: 9px 10px;',
+      '  border-radius: 12px;',
+      '  cursor: pointer;',
+      '  text-align: left;',
+      '  line-height: 1.5;',
+      '  font-size: 14px;',
+      '  font-weight: 600;',
+      '  font-stretch: expanded;',
+      '  color: #e6e6e6;',
+      '  background: transparent;',
+      '  border: 1px solid transparent;',
+      '  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;',
+      '  word-break: break-word;',
+      '}',
+      '.alabaster-fs-transcript-item:hover {',
+      '  background: rgba(255, 255, 255, 0.08);',
+      '  color: #ffffff;',
+      '}',
+      '.alabaster-fs-transcript-item.is-active {',
+      '  background: rgba(255, 255, 255, 0.08);',
+      '  border-color: rgba(255, 255, 255, 0.08);',
+      '  color: #ffffff;',
+      '}',
+      '.alabaster-fs-transcript-time {',
+      '  display: inline-flex;',
+      '  align-items: center;',
+      '  justify-content: center;',
+      '  padding: 2px 8px;',
+      '  margin-right: 8px;',
+      '  border-radius: 999px;',
+      '  background: rgba(255, 255, 255, 0.1);',
+      '  color: #b5b5b5;',
+      '  font-size: 12px;',
+      '  font-weight: 600;',
+      '  font-variant-numeric: tabular-nums;',
+      '  line-height: 1.3;',
+      '  vertical-align: baseline;',
+      '  transition: background 0.16s ease, color 0.16s ease;',
+      '  user-select: none;',
+      '}',
+      '.alabaster-fs-transcript-item.is-active .alabaster-fs-transcript-time {',
+      '  background: rgba(255, 42, 85, 0.22);',
+      '  color: #ff4d8d;',
+      '}',
+      '.alabaster-fs-transcript-text {',
+      '  display: inline;',
+      '  color: inherit;',
+      '  font-size: inherit;',
+      '  font-weight: inherit;',
+      '  line-height: inherit;',
+      '}',
+      '.alabaster-fs-transcript-match {',
+      '  background: rgba(255, 77, 141, 0.32);',
+      '  color: #ffffff;',
+      '  border-radius: 3px;',
+      '  padding: 0 2px;',
+      '}',
+      '.alabaster-fs-lyric-item {',
+      '  display: block;',
+      '  width: 100%;',
+      '  box-sizing: border-box;',
+      '  padding: 10px 14px;',
+      '  border-radius: 12px;',
+      '  cursor: pointer;',
+      '  text-align: center;',
+      '  font-size: 16.5px;',
+      '  font-weight: 600;',
+      '  font-stretch: expanded;',
+      '  line-height: 1.5;',
+      '  color: rgba(255, 255, 255, 0.48);',
+      '  white-space: pre-line;',
+      '  word-break: break-word;',
+      '  background: transparent;',
+      '  transform: scale(0.98);',
+      '  transform-origin: center center;',
+      '  transition: color 0.22s ease, background 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), text-shadow 0.22s ease;',
+      '}',
+      '.alabaster-fs-lyric-item:hover {',
+      '  color: rgba(255, 255, 255, 0.85);',
+      '  background: rgba(255, 255, 255, 0.06);',
+      '}',
+      '.alabaster-fs-lyric-item.is-active {',
+      '  color: #ffffff;',
+      '  font-weight: 700;',
+      '  transform: scale(1.04);',
+      '  text-shadow: 0 2px 16px rgba(255, 255, 255, 0.24);',
+      '}',
+      '.alabaster-fs-transcript-status {',
+      '  padding: 28px 18px;',
+      '  text-align: center;',
+      '  font-size: 13.5px;',
+      '  font-weight: 600;',
+      '  font-stretch: expanded;',
+      '  color: #aaaaaa;',
+      '  line-height: 1.45;',
+      '  width: 100%;',
+      '  box-sizing: border-box;',
       '}',
       '.alabaster-fs-desc-header {',
       '  display: flex;',
@@ -2729,6 +2922,10 @@ window.SyncLevel = SyncLevel;
       '  transform: translateY(0.08em) !important;',
       '}',
       '.video-js .alabaster-subtitles-settings-row, .alabaster-subtitles-settings-row {',
+      '  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;',
+      '  margin-bottom: 4px !important;',
+      '}',
+      '.video-js .alabaster-show-transcript-row, .alabaster-show-transcript-row {',
       '  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;',
       '  margin-bottom: 4px !important;',
       '}',
@@ -4407,6 +4604,11 @@ window.SyncLevel = SyncLevel;
     return true;
   }
 
+  function isMusicGenreVideo() {
+    var genre = compat.getMeta('meta[name="video-genre"]') || compat.getMeta('meta[property="video-genre"]');
+    return String(genre || '').trim().toLowerCase() === 'music';
+  }
+
   function SetAlabasterUI(player, onRetryCallback) {
     var info = metadataParser.read();
     injectAlabasterFsDescriptionStyles();
@@ -4616,6 +4818,12 @@ window.SyncLevel = SyncLevel;
       var isFsCommentsOpen = false;
       var setCommentsDrawerState = null;
 
+      var fsTranscriptDrawer = null;
+      var fsTranscriptBody = null;
+      var isFsTranscriptOpen = false;
+      var setTranscriptDrawerState = null;
+      var syncTranscriptMenuVisibility = null;
+
       var fsAutoplayBtn = null;
       var syncAutoplayNextBtnUI = null;
 
@@ -4702,7 +4910,7 @@ window.SyncLevel = SyncLevel;
         var descNodes = rootEl.querySelectorAll('.vjs-title-bar-description, [class*="vjs-title-bar-description"]');
         for (var i = 0; i < descNodes.length; i++) {
           var dNode = descNodes[i];
-          if (!isFs || isEndscreenVisible || !info.description || isFsDescOpen || isFsCommentsOpen) {
+          if (!isFs || isEndscreenVisible || !info.description || isFsDescOpen || isFsCommentsOpen || isFsTranscriptOpen) {
             dNode.style.setProperty('display', 'none', 'important');
             dNode.style.setProperty('visibility', 'hidden', 'important');
             dNode.style.setProperty('opacity', '0', 'important');
@@ -4989,6 +5197,9 @@ window.SyncLevel = SyncLevel;
           isFsDescOpen = Boolean(open);
           if (isFsDescOpen && isFsCommentsOpen && typeof setCommentsDrawerState === 'function') {
             setCommentsDrawerState(false);
+          }
+          if (isFsDescOpen && isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') {
+            setTranscriptDrawerState(false);
           }
           if (isFsDescOpen && isFsSettingsOpen && typeof setSettingsPopupState === 'function') {
             setSettingsPopupState(false);
@@ -5300,6 +5511,9 @@ window.SyncLevel = SyncLevel;
           if (isFsCommentsOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
           }
+          if (isFsCommentsOpen && isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') {
+            setTranscriptDrawerState(false);
+          }
           if (isFsCommentsOpen && isFsSettingsOpen && typeof setSettingsPopupState === 'function') {
             setSettingsPopupState(false);
           }
@@ -5462,6 +5676,7 @@ window.SyncLevel = SyncLevel;
         var autoTranslatedTrackEl = null;
         var autoTranslatedTrack = null;
         var isAddingAutoTranslateTrack = false;
+        var isLoadingTranscriptTrack = false;
 
         var ccToastEl = document.createElement('div');
         ccToastEl.className = 'alabaster-cc-toast';
@@ -5531,6 +5746,138 @@ window.SyncLevel = SyncLevel;
 
         var getVideoElementNode = function() {
           return (rootEl && rootEl.querySelector('video')) || document.querySelector('video.video-js, video');
+        };
+
+        var cleanCueText = function(rawText) {
+          if (!rawText) return '';
+          var stripped = String(rawText)
+            .replace(/<\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}>/g, '')
+            .replace(/<\/?[a-zA-Z][^>]*>/g, '');
+          var tmp = document.createElement('textarea');
+          tmp.innerHTML = stripped;
+          return tmp.value
+            .replace(/\r\n/g, '\n')
+            .replace(/\r/g, '\n')
+            .split('\n')
+            .map(function(line) { return line.replace(/\s+/g, ' ').trim(); })
+            .filter(function(line) { return line.length > 0; })
+            .join('\n');
+        };
+
+        var parseVttTimestamp = function(raw) {
+          var parts = String(raw || '').trim().replace(',', '.').split(':');
+          if (parts.length === 2) {
+            var m2 = parseFloat(parts[0]);
+            var s2 = parseFloat(parts[1]);
+            return (isNaN(m2) || isNaN(s2)) ? NaN : (m2 * 60 + s2);
+          }
+          if (parts.length === 3) {
+            var h3 = parseFloat(parts[0]);
+            var m3 = parseFloat(parts[1]);
+            var s3 = parseFloat(parts[2]);
+            return (isNaN(h3) || isNaN(m3) || isNaN(s3)) ? NaN : (h3 * 3600 + m3 * 60 + s3);
+          }
+          return NaN;
+        };
+
+        var parseVttTextToCues = function(vttText) {
+          var cues = [];
+          if (!vttText) return cues;
+          var lines = String(vttText).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+          var i = 0;
+          while (i < lines.length) {
+            var line = lines[i];
+            if (line.indexOf('-->') !== -1) {
+              var arrowParts = line.split('-->');
+              if (arrowParts.length >= 2) {
+                var startSec = parseVttTimestamp(arrowParts[0].trim());
+                var endToken = arrowParts[1].trim().split(/\s+/)[0];
+                var endSec = parseVttTimestamp(endToken);
+                i++;
+                var textLines = [];
+                while (i < lines.length && lines[i].trim() !== '') {
+                  if (lines[i].indexOf('-->') !== -1) {
+                    if (textLines.length > 0 && /^\d+$/.test(textLines[textLines.length - 1].trim())) {
+                      textLines.pop();
+                    }
+                    break;
+                  }
+                  textLines.push(lines[i]);
+                  i++;
+                }
+                if (!isNaN(startSec) && !isNaN(endSec) && endSec >= startSec) {
+                  var cleaned = cleanCueText(textLines.join('\n'));
+                  if (cleaned) {
+                    cues.push({ start: startSec, end: endSec, text: cleaned });
+                  }
+                }
+                continue;
+              }
+            }
+            i++;
+          }
+          return cues;
+        };
+
+        var extractCuesFromTrackObject = function(track) {
+          if (!track || !track.cues || !track.cues.length) return [];
+          var out = [];
+          for (var i = 0; i < track.cues.length; i++) {
+            var c = track.cues[i];
+            if (!c) continue;
+            var txt = cleanCueText(c.text);
+            if (txt && typeof c.startTime === 'number' && typeof c.endTime === 'number') {
+              out.push({ start: c.startTime, end: c.endTime, text: txt });
+            }
+          }
+          return out;
+        };
+
+        var normalizeTranscriptCues = function(rawCues) {
+          if (!rawCues || !rawCues.length) return [];
+          var sorted = rawCues.slice().sort(function(a, b) {
+            if (a.start !== b.start) return a.start - b.start;
+            return a.end - b.end;
+          });
+          var result = [];
+          for (var i = 0; i < sorted.length; i++) {
+            var item = sorted[i];
+            if (!item || !item.text) continue;
+            var text = String(item.text).trim();
+            if (!text) continue;
+            var start = Number(item.start) || 0;
+            var end = Number(item.end) || start;
+            if (end < start) end = start;
+            var dur = end - start;
+
+            if (result.length > 0) {
+              var prev = result[result.length - 1];
+              var prevLines = prev.text.split('\n');
+              var prevLastLine = prevLines[prevLines.length - 1];
+              var curLines = text.split('\n');
+
+              if (dur <= 0.05 && (text === prev.text || text === prevLastLine) && Math.abs(start - prev.end) <= 0.08) {
+                prev.end = Math.max(prev.end, end);
+                continue;
+              }
+
+              if (curLines.length > 1 && curLines[0] === prevLastLine && (start - prev.end) <= 0.08) {
+                curLines.shift();
+                text = curLines.join('\n').trim();
+                if (!text) continue;
+              } else if (text === prev.text && Math.abs(start - prev.start) <= 0.05) {
+                prev.end = Math.max(prev.end, end);
+                continue;
+              }
+            }
+
+            result.push({
+              start: start,
+              end: end,
+              text: text
+            });
+          }
+          return result;
         };
 
         var findCaptionTrackSrcUrl = function(track) {
@@ -6097,6 +6444,19 @@ window.SyncLevel = SyncLevel;
             if (!matchedTrack) matchedTrack = baseAny;
           }
           return matchedTrack;
+        };
+
+        var getSelectedTranscriptTrack = function() {
+          var active = getActiveCaptionTrack();
+          if (active) return active;
+          var tracks = getCaptionTracks();
+          if (lastSelectedCaptionTrack && tracks.indexOf(lastSelectedCaptionTrack) !== -1) {
+            return lastSelectedCaptionTrack;
+          }
+          var origTracks = getOriginalCaptionTracks();
+          if (!origTracks.length) return null;
+          var saveSubsOn = !isStorageFlagEnabled('disable_yt_captions') && !isStorageFlagEnabled('disable_save_subtitle');
+          return (saveSubsOn ? findSavedSourceTrack(origTracks) : null) || getDefaultCaptionTrack(origTracks) || origTracks[0];
         };
 
         toggleCaptionsByUser = function() {
@@ -7433,6 +7793,29 @@ window.SyncLevel = SyncLevel;
         ].join('');
         subtitlesPanel.appendChild(subtitlesSettingsRow);
 
+        var showTranscriptRow = document.createElement('div');
+        showTranscriptRow.className = 'alabaster-settings-item alabaster-show-transcript-row';
+        showTranscriptRow.setAttribute('role', 'button');
+        showTranscriptRow.tabIndex = 0;
+        showTranscriptRow.style.setProperty('display', 'none', 'important');
+        showTranscriptRow.innerHTML = [
+          '<div class="alabaster-settings-item-left">',
+          '  <span class="alabaster-settings-icon">',
+          '    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>',
+          '      <polyline points="14 2 14 8 20 8"></polyline>',
+          '      <line x1="8" y1="13" x2="16" y2="13"></line>',
+          '      <line x1="8" y1="17" x2="13" y2="17"></line>',
+          '    </svg>',
+          '  </span>',
+          '  <span class="alabaster-settings-label">Show transcript</span>',
+          '</div>',
+          '<div class="alabaster-settings-item-right">',
+          '  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>',
+          '</div>'
+        ].join('');
+        subtitlesPanel.appendChild(showTranscriptRow);
+
         var autoTranslateRow = document.createElement('div');
         autoTranslateRow.className = 'alabaster-settings-item alabaster-autotranslate-row';
         autoTranslateRow.setAttribute('role', 'button');
@@ -7460,6 +7843,564 @@ window.SyncLevel = SyncLevel;
 
         var subtitlesListWrap = document.createElement('div');
         subtitlesPanel.appendChild(subtitlesListWrap);
+
+        var transcriptAllCues = [];
+        var transcriptRenderedCues = [];
+        var transcriptItemNodes = [];
+        var transcriptActiveIndex = -1;
+        var transcriptLoadToken = 0;
+        var transcriptActiveTrack = null;
+        var transcriptActiveTrackSrc = '';
+        var transcriptIsLyricsMode = false;
+        var transcriptSearchQuery = '';
+        var transcriptUserScrollUntil = 0;
+        var transcriptTempHiddenTracks = [];
+
+        fsTranscriptDrawer = document.createElement('aside');
+        fsTranscriptDrawer.className = 'alabaster-fs-transcript-drawer';
+
+        var fsTranscriptHeader = document.createElement('div');
+        fsTranscriptHeader.className = 'alabaster-fs-desc-header';
+
+        var fsTranscriptHeaderInfo = document.createElement('div');
+        fsTranscriptHeaderInfo.className = 'alabaster-fs-desc-header-info';
+
+        var fsTranscriptHeading = document.createElement('h3');
+        fsTranscriptHeading.className = 'alabaster-fs-desc-heading';
+        fsTranscriptHeading.textContent = 'Transcript';
+
+        var fsTranscriptSub = document.createElement('p');
+        fsTranscriptSub.className = 'alabaster-fs-comments-sub';
+        fsTranscriptSub.style.display = 'none';
+
+        fsTranscriptHeaderInfo.appendChild(fsTranscriptHeading);
+        fsTranscriptHeaderInfo.appendChild(fsTranscriptSub);
+
+        var fsTranscriptClose = document.createElement('button');
+        fsTranscriptClose.type = 'button';
+        fsTranscriptClose.className = 'alabaster-fs-desc-close';
+        fsTranscriptClose.setAttribute('aria-label', 'Close transcript');
+        fsTranscriptClose.style.cssText = 'background:transparent;border:none;color:#aaaaaa;padding:0;border-radius:50%;cursor:pointer;transition:background 0.15s ease, color 0.15s ease;';
+        fsTranscriptClose.addEventListener('mouseenter', function() {
+          fsTranscriptClose.style.background = 'rgba(255, 255, 255, 0.12)';
+          fsTranscriptClose.style.color = '#ffffff';
+        });
+        fsTranscriptClose.addEventListener('mouseleave', function() {
+          fsTranscriptClose.style.background = 'transparent';
+          fsTranscriptClose.style.color = '#aaaaaa';
+        });
+        fsTranscriptClose.innerHTML = [
+          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '  <line x1="18" y1="6" x2="6" y2="18"></line>',
+          '  <line x1="6" y1="6" x2="18" y2="18"></line>',
+          '</svg>'
+        ].join('');
+
+        fsTranscriptHeader.appendChild(fsTranscriptHeaderInfo);
+        fsTranscriptHeader.appendChild(fsTranscriptClose);
+
+        var fsTranscriptSearchWrap = document.createElement('div');
+        fsTranscriptSearchWrap.className = 'alabaster-fs-transcript-search-wrap';
+
+        var fsTranscriptSearchBox = document.createElement('div');
+        fsTranscriptSearchBox.className = 'alabaster-fs-transcript-search-box';
+
+        var fsTranscriptSearchInput = document.createElement('input');
+        fsTranscriptSearchInput.type = 'text';
+        fsTranscriptSearchInput.className = 'alabaster-fs-transcript-search';
+        fsTranscriptSearchInput.placeholder = 'Search transcript';
+        fsTranscriptSearchInput.setAttribute('aria-label', 'Search transcript');
+
+        var fsTranscriptSearchClear = document.createElement('button');
+        fsTranscriptSearchClear.type = 'button';
+        fsTranscriptSearchClear.className = 'alabaster-fs-transcript-search-clear';
+        fsTranscriptSearchClear.setAttribute('aria-label', 'Clear search');
+        fsTranscriptSearchClear.innerHTML = [
+          '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">',
+          '  <line x1="18" y1="6" x2="6" y2="18"></line>',
+          '  <line x1="6" y1="6" x2="18" y2="18"></line>',
+          '</svg>'
+        ].join('');
+
+        fsTranscriptSearchBox.appendChild(fsTranscriptSearchInput);
+        fsTranscriptSearchBox.appendChild(fsTranscriptSearchClear);
+        fsTranscriptSearchWrap.appendChild(fsTranscriptSearchBox);
+
+        fsTranscriptBody = document.createElement('div');
+        fsTranscriptBody.className = 'alabaster-fs-transcript-body';
+
+        fsTranscriptDrawer.appendChild(fsTranscriptHeader);
+        fsTranscriptDrawer.appendChild(fsTranscriptSearchWrap);
+        fsTranscriptDrawer.appendChild(fsTranscriptBody);
+        rootEl.appendChild(fsTranscriptDrawer);
+
+        var cleanupTranscriptHiddenTracks = function() {
+          if (!transcriptTempHiddenTracks.length) return;
+          isLoadingTranscriptTrack = true;
+          try {
+            for (var i = 0; i < transcriptTempHiddenTracks.length; i++) {
+              var tr = transcriptTempHiddenTracks[i];
+              try {
+                if (tr && tr.mode === 'hidden') {
+                  tr.mode = 'disabled';
+                }
+              } catch (_) {}
+            }
+            transcriptTempHiddenTracks = [];
+          } finally {
+            isLoadingTranscriptTrack = false;
+          }
+        };
+
+        var loadTranscriptCues = function(track) {
+          if (!track) return Promise.resolve([]);
+          var immediate = normalizeTranscriptCues(extractCuesFromTrackObject(track));
+          if (immediate.length > 0) return Promise.resolve(immediate);
+
+          if (track.mode === 'disabled') {
+            if (transcriptTempHiddenTracks.indexOf(track) === -1) {
+              transcriptTempHiddenTracks.push(track);
+            }
+            isLoadingTranscriptTrack = true;
+            try { track.mode = 'hidden'; } catch (_) {}
+            isLoadingTranscriptTrack = false;
+            var afterMode = normalizeTranscriptCues(extractCuesFromTrackObject(track));
+            if (afterMode.length > 0) {
+              cleanupTranscriptHiddenTracks();
+              return Promise.resolve(afterMode);
+            }
+          }
+
+          var srcUrl = findCaptionTrackSrcUrl(track);
+          return new Promise(function(resolve) {
+            var done = false;
+            var pollTimer = 0;
+            var startedAt = compat.now();
+            var fetchDone = !srcUrl || typeof window.fetch !== 'function';
+            var fetchFinishedAt = 0;
+
+            var finish = function(result) {
+              if (done) return;
+              done = true;
+              if (pollTimer) clearTimeout(pollTimer);
+              cleanupTranscriptHiddenTracks();
+              resolve(normalizeTranscriptCues(result || []));
+            };
+
+            var pollTrack = function() {
+              pollTimer = 0;
+              if (done) return;
+              var loaded = extractCuesFromTrackObject(track);
+              if (loaded.length > 0) {
+                finish(loaded);
+                return;
+              }
+              var elapsed = compat.now() - startedAt;
+              if (elapsed >= 12000 || (fetchDone && fetchFinishedAt > 0 && (compat.now() - fetchFinishedAt) >= 2500)) {
+                finish([]);
+                return;
+              }
+              pollTimer = setTimeout(pollTrack, 120);
+            };
+
+            pollTimer = setTimeout(pollTrack, 80);
+
+            if (!fetchDone) {
+              window.fetch(srcUrl).then(function(resp) {
+                if (!resp || !resp.ok) return '';
+                return resp.text();
+              }).then(function(vttText) {
+                fetchDone = true;
+                fetchFinishedAt = compat.now();
+                var parsed = parseVttTextToCues(vttText);
+                if (parsed.length > 0) {
+                  finish(parsed);
+                } else {
+                  var fallbackCues = extractCuesFromTrackObject(track);
+                  if (fallbackCues.length > 0) finish(fallbackCues);
+                }
+              }).catch(function() {
+                fetchDone = true;
+                fetchFinishedAt = compat.now();
+                var fallbackCues = extractCuesFromTrackObject(track);
+                if (fallbackCues.length > 0) finish(fallbackCues);
+              });
+            }
+          });
+        };
+
+        var appendHighlightedText = function(parentEl, fullText, queryLower) {
+          if (!queryLower) {
+            parentEl.textContent = fullText;
+            return;
+          }
+          var lowerText = fullText.toLowerCase();
+          var qLen = queryLower.length;
+          var pos = 0;
+          var idx = lowerText.indexOf(queryLower, pos);
+          while (idx !== -1) {
+            if (idx > pos) {
+              parentEl.appendChild(document.createTextNode(fullText.slice(pos, idx)));
+            }
+            var markEl = document.createElement('mark');
+            markEl.className = 'alabaster-fs-transcript-match';
+            markEl.textContent = fullText.slice(idx, idx + qLen);
+            parentEl.appendChild(markEl);
+            pos = idx + qLen;
+            idx = lowerText.indexOf(queryLower, pos);
+          }
+          if (pos < fullText.length) {
+            parentEl.appendChild(document.createTextNode(fullText.slice(pos)));
+          }
+        };
+
+        var findActiveTranscriptIndex = function(cues, curTime, isLyrics) {
+          var exactIdx = -1;
+          var lastStartedIdx = -1;
+          for (var i = 0; i < cues.length; i++) {
+            var c = cues[i];
+            if (curTime >= c.start - 0.04 && curTime < c.end) {
+              exactIdx = i;
+            }
+            if (curTime >= c.start - 0.04) {
+              lastStartedIdx = i;
+            }
+          }
+          if (exactIdx !== -1) return exactIdx;
+          if (!isLyrics && lastStartedIdx !== -1) {
+            var nextCue = cues[lastStartedIdx + 1];
+            if (!nextCue || (nextCue.start - cues[lastStartedIdx].end) <= 2.5) {
+              return lastStartedIdx;
+            }
+          }
+          return -1;
+        };
+
+        var scrollTranscriptItemIntoView = function(itemEl, instant) {
+          if (!itemEl || !fsTranscriptBody) return;
+          var bodyRect = fsTranscriptBody.getBoundingClientRect();
+          var itemRect = itemEl.getBoundingClientRect();
+          if (!bodyRect.height || !itemRect.height) return;
+          var relativeTop = (itemRect.top - bodyRect.top) + fsTranscriptBody.scrollTop;
+          var desiredRatio = transcriptIsLyricsMode ? 0.5 : 0.35;
+          var targetTop = relativeTop - (fsTranscriptBody.clientHeight * desiredRatio) + (itemRect.height * 0.5);
+          var maxScroll = Math.max(0, fsTranscriptBody.scrollHeight - fsTranscriptBody.clientHeight);
+          var clampedTop = Math.max(0, Math.min(maxScroll, targetTop));
+          if (typeof fsTranscriptBody.scrollTo === 'function') {
+            fsTranscriptBody.scrollTo({ top: clampedTop, behavior: instant ? 'auto' : 'smooth' });
+          } else {
+            fsTranscriptBody.scrollTop = clampedTop;
+          }
+        };
+
+        var updateActiveTranscriptCue = function(forceScroll) {
+          if (!isFsTranscriptOpen || !transcriptRenderedCues.length || !transcriptItemNodes.length) return;
+          var vNode = getVideoElementNode();
+          var curTime = Number(player.currentTime ? player.currentTime() : (vNode ? vNode.currentTime : 0)) || 0;
+          var nextIdx = findActiveTranscriptIndex(transcriptRenderedCues, curTime, transcriptIsLyricsMode);
+          var changed = nextIdx !== transcriptActiveIndex;
+
+          if (changed) {
+            if (transcriptActiveIndex >= 0 && transcriptItemNodes[transcriptActiveIndex]) {
+              transcriptItemNodes[transcriptActiveIndex].classList.remove('is-active');
+            }
+            transcriptActiveIndex = nextIdx;
+            if (transcriptActiveIndex >= 0 && transcriptItemNodes[transcriptActiveIndex]) {
+              transcriptItemNodes[transcriptActiveIndex].classList.add('is-active');
+            }
+          }
+
+          if (transcriptActiveIndex >= 0 && transcriptItemNodes[transcriptActiveIndex]) {
+            var canAutoScroll = Boolean(
+              forceScroll ||
+              (changed && !transcriptSearchQuery && compat.now() >= transcriptUserScrollUntil)
+            );
+            if (canAutoScroll) {
+              scrollTranscriptItemIntoView(transcriptItemNodes[transcriptActiveIndex], Boolean(forceScroll));
+            }
+          }
+        };
+
+        var renderTranscriptItems = function(scrollToActive) {
+          if (!fsTranscriptBody) return;
+          fsTranscriptBody.innerHTML = '';
+          transcriptRenderedCues = [];
+          transcriptItemNodes = [];
+          transcriptActiveIndex = -1;
+
+          if (!transcriptAllCues.length) {
+            var emptyNode = document.createElement('div');
+            emptyNode.className = 'alabaster-fs-transcript-status';
+            emptyNode.textContent = transcriptIsLyricsMode ? 'Lyrics unavailable' : 'Transcript unavailable';
+            fsTranscriptBody.appendChild(emptyNode);
+            return;
+          }
+
+          var queryLower = transcriptIsLyricsMode ? '' : String(transcriptSearchQuery || '').trim().toLowerCase();
+          var frag = document.createDocumentFragment();
+
+          for (var i = 0; i < transcriptAllCues.length; i++) {
+            (function(cue) {
+              if (transcriptIsLyricsMode) {
+                var lyricRow = document.createElement('div');
+                lyricRow.className = 'alabaster-fs-lyric-item';
+                lyricRow.setAttribute('role', 'button');
+                lyricRow.tabIndex = 0;
+                lyricRow.textContent = cue.text;
+                lyricRow.addEventListener('click', function(evt) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  transcriptUserScrollUntil = 0;
+                  var targetSec = Math.max(0, cue.start);
+                  var vNode = getVideoElementNode();
+                  if (typeof player.currentTime === 'function') {
+                    player.currentTime(targetSec);
+                  } else if (vNode) {
+                    vNode.currentTime = targetSec;
+                  }
+                  updateActiveTranscriptCue(false);
+                });
+                transcriptRenderedCues.push(cue);
+                transcriptItemNodes.push(lyricRow);
+                frag.appendChild(lyricRow);
+              } else {
+                var timeStr = compat.formatClock(cue.start);
+                var singleLineText = cue.text.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
+                if (!singleLineText) return;
+                if (queryLower && singleLineText.toLowerCase().indexOf(queryLower) === -1 && timeStr.toLowerCase().indexOf(queryLower) === -1) {
+                  return;
+                }
+                var row = document.createElement('div');
+                row.className = 'alabaster-fs-transcript-item';
+                row.setAttribute('role', 'button');
+                row.tabIndex = 0;
+
+                var timeSpan = document.createElement('span');
+                timeSpan.className = 'alabaster-fs-transcript-time';
+                timeSpan.textContent = timeStr;
+
+                var textSpan = document.createElement('span');
+                textSpan.className = 'alabaster-fs-transcript-text';
+                appendHighlightedText(textSpan, singleLineText, queryLower);
+
+                row.appendChild(timeSpan);
+                row.appendChild(textSpan);
+                row.addEventListener('click', function(evt) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  transcriptUserScrollUntil = 0;
+                  var targetSec = Math.max(0, cue.start);
+                  var vNode = getVideoElementNode();
+                  if (typeof player.currentTime === 'function') {
+                    player.currentTime(targetSec);
+                  } else if (vNode) {
+                    vNode.currentTime = targetSec;
+                  }
+                  updateActiveTranscriptCue(false);
+                });
+                transcriptRenderedCues.push(cue);
+                transcriptItemNodes.push(row);
+                frag.appendChild(row);
+              }
+            })(transcriptAllCues[i]);
+          }
+
+          if (!transcriptRenderedCues.length) {
+            var noMatchEl = document.createElement('div');
+            noMatchEl.className = 'alabaster-fs-transcript-status';
+            noMatchEl.textContent = 'No matching results';
+            fsTranscriptBody.appendChild(noMatchEl);
+            return;
+          }
+
+          fsTranscriptBody.appendChild(frag);
+          updateActiveTranscriptCue(Boolean(scrollToActive && !queryLower));
+        };
+
+        var loadAndRenderTranscript = function(explicitTrack) {
+          var myToken = ++transcriptLoadToken;
+          transcriptIsLyricsMode = isMusicGenreVideo();
+          fsTranscriptDrawer.classList.toggle('is-lyrics-mode', transcriptIsLyricsMode);
+          fsTranscriptHeading.textContent = transcriptIsLyricsMode ? 'Lyrics' : 'Transcript';
+          fsTranscriptClose.setAttribute('aria-label', transcriptIsLyricsMode ? 'Close lyrics' : 'Close transcript');
+
+          if (transcriptIsLyricsMode) {
+            transcriptSearchQuery = '';
+            fsTranscriptSearchInput.value = '';
+            fsTranscriptSearchClear.classList.remove('is-visible');
+          }
+
+          var track = explicitTrack || getSelectedTranscriptTrack();
+          transcriptActiveTrack = track || null;
+          transcriptActiveTrackSrc = track ? findCaptionTrackSrcUrl(track) : '';
+          transcriptAllCues = [];
+          transcriptRenderedCues = [];
+          transcriptItemNodes = [];
+          transcriptActiveIndex = -1;
+
+          var trackLabel = track ? String(track.label || track.language || '').trim() : '';
+          if (trackLabel) {
+            fsTranscriptSub.textContent = trackLabel;
+            fsTranscriptSub.style.display = 'block';
+          } else {
+            fsTranscriptSub.textContent = '';
+            fsTranscriptSub.style.display = 'none';
+          }
+
+          if (!track) {
+            fsTranscriptBody.innerHTML = '';
+            var unavailNode = document.createElement('div');
+            unavailNode.className = 'alabaster-fs-transcript-status';
+            unavailNode.textContent = transcriptIsLyricsMode ? 'Lyrics unavailable' : 'Transcript unavailable';
+            fsTranscriptBody.appendChild(unavailNode);
+            return;
+          }
+
+          fsTranscriptBody.innerHTML = '';
+          var loadingNode = document.createElement('div');
+          loadingNode.className = 'alabaster-fs-transcript-status';
+          loadingNode.textContent = transcriptIsLyricsMode ? 'Loading lyrics...' : 'Loading transcript...';
+          fsTranscriptBody.appendChild(loadingNode);
+
+          loadTranscriptCues(track).then(function(cues) {
+            if (myToken !== transcriptLoadToken || !isFsTranscriptOpen) return;
+            transcriptAllCues = cues || [];
+            renderTranscriptItems(true);
+          });
+        };
+
+        setTranscriptDrawerState = function(open, immediate) {
+          var nextOpen = Boolean(open);
+          if (nextOpen && !checkIsPlayerFullscreen()) {
+            nextOpen = false;
+          }
+          isFsTranscriptOpen = nextOpen;
+          if (isFsTranscriptOpen && isFsDescOpen && typeof setDrawerState === 'function') {
+            setDrawerState(false);
+          }
+          if (isFsTranscriptOpen && isFsCommentsOpen && typeof setCommentsDrawerState === 'function') {
+            setCommentsDrawerState(false);
+          }
+          if (isFsTranscriptOpen && isFsSettingsOpen && typeof setSettingsPopupState === 'function') {
+            setSettingsPopupState(false);
+          }
+          var isFsNow = checkIsPlayerFullscreen();
+          updateTitleBarDescVisibility(isFsNow);
+
+          if (!fsTranscriptDrawer) return;
+          if (isFsTranscriptOpen) {
+            transcriptUserScrollUntil = 0;
+            transcriptSearchQuery = '';
+            fsTranscriptSearchInput.value = '';
+            fsTranscriptSearchClear.classList.remove('is-visible');
+            fsTranscriptDrawer.style.display = 'flex';
+            fsTranscriptBody.scrollTop = 0;
+            loadAndRenderTranscript();
+            compat.raf(function() {
+              if (isFsTranscriptOpen && fsTranscriptDrawer) {
+                fsTranscriptDrawer.classList.add('is-visible');
+              }
+            });
+          } else {
+            transcriptLoadToken++;
+            transcriptActiveTrack = null;
+            transcriptActiveTrackSrc = '';
+            transcriptAllCues = [];
+            transcriptRenderedCues = [];
+            transcriptItemNodes = [];
+            transcriptActiveIndex = -1;
+            transcriptSearchQuery = '';
+            fsTranscriptSearchInput.value = '';
+            fsTranscriptSearchClear.classList.remove('is-visible');
+            cleanupTranscriptHiddenTracks();
+            fsTranscriptDrawer.classList.remove('is-visible');
+            if (immediate) {
+              fsTranscriptDrawer.style.display = 'none';
+              if (fsTranscriptBody) fsTranscriptBody.innerHTML = '';
+            } else {
+              setTimeout(function() {
+                if (!isFsTranscriptOpen && fsTranscriptDrawer) {
+                  fsTranscriptDrawer.style.display = 'none';
+                  if (fsTranscriptBody) fsTranscriptBody.innerHTML = '';
+                }
+              }, 240);
+            }
+          }
+        };
+
+        syncTranscriptMenuVisibility = function() {
+          if (!showTranscriptRow) return;
+          var origTracks = getOriginalCaptionTracks();
+          if (checkIsPlayerFullscreen() && origTracks.length > 0) {
+            showTranscriptRow.style.removeProperty('display');
+          } else {
+            showTranscriptRow.style.setProperty('display', 'none', 'important');
+          }
+        };
+
+        ['click', 'mousedown', 'pointerdown', 'touchstart', 'touchend', 'wheel'].forEach(function(evName) {
+          fsTranscriptDrawer.addEventListener(evName, function(evt) {
+            evt.stopPropagation();
+          }, false);
+        });
+
+        ['wheel', 'touchmove', 'pointerdown'].forEach(function(evName) {
+          fsTranscriptBody.addEventListener(evName, function() {
+            transcriptUserScrollUntil = compat.now() + 4500;
+          }, { passive: true });
+        });
+
+        fsTranscriptClose.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          setTranscriptDrawerState(false);
+        });
+
+        fsTranscriptSearchInput.addEventListener('input', function(evt) {
+          evt.stopPropagation();
+          if (transcriptIsLyricsMode) return;
+          transcriptSearchQuery = fsTranscriptSearchInput.value || '';
+          fsTranscriptSearchClear.classList.toggle('is-visible', transcriptSearchQuery.length > 0);
+          renderTranscriptItems(!transcriptSearchQuery.trim());
+        });
+
+        fsTranscriptSearchClear.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          transcriptSearchQuery = '';
+          fsTranscriptSearchInput.value = '';
+          fsTranscriptSearchClear.classList.remove('is-visible');
+          transcriptUserScrollUntil = 0;
+          renderTranscriptItems(true);
+          fsTranscriptSearchInput.focus();
+        });
+
+        ['keydown', 'keyup', 'keypress'].forEach(function(evName) {
+          fsTranscriptSearchInput.addEventListener(evName, function(evt) {
+            if (evt.key !== 'Escape') {
+              evt.stopPropagation();
+            }
+          }, false);
+        });
+
+        showTranscriptRow.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          if (!checkIsPlayerFullscreen()) return;
+          setSettingsPopupState(false);
+          setTranscriptDrawerState(true);
+        });
+
+        player.on('timeupdate', function() {
+          updateActiveTranscriptCue(false);
+        });
+        player.on('seeked', function() {
+          updateActiveTranscriptCue(false);
+        });
+        player.on('dispose', function() {
+          transcriptLoadToken++;
+          cleanupTranscriptHiddenTracks();
+        });
 
         var autoTranslateSticky = document.createElement('div');
         autoTranslateSticky.className = 'alabaster-autotranslate-sticky';
@@ -7593,6 +8534,8 @@ window.SyncLevel = SyncLevel;
           var canAutoTranslate = Boolean(activeTrack && baseSourceTrack && !isAutoGeneratedCaptionTrack(baseSourceTrack));
           subtitlesListWrap.innerHTML = '';
 
+          syncTranscriptMenuVisibility();
+
           if (canAutoTranslate) {
             autoTranslateRow.style.removeProperty('display');
           } else {
@@ -7646,7 +8589,7 @@ window.SyncLevel = SyncLevel;
         };
 
         syncYoutubeCaptionsUI = function() {
-          if (isAddingAutoTranslateTrack) return;
+          if (isAddingAutoTranslateTrack || isLoadingTranscriptTrack) return;
           var ytCapsEnabled = !isStorageFlagEnabled('disable_yt_captions');
           if (rootEl) {
             rootEl.classList.toggle('alabaster-yt-captions', ytCapsEnabled);
@@ -7758,6 +8701,8 @@ window.SyncLevel = SyncLevel;
             }
           }
 
+          syncTranscriptMenuVisibility();
+
           var activeDisplayText = activeTrack ? (activeTrack.label || activeTrack.language || 'On') : 'Off';
           subtitlesValueLabel.textContent = activeDisplayText;
           subtitlesValueLabel.title = activeDisplayText;
@@ -7779,6 +8724,14 @@ window.SyncLevel = SyncLevel;
               showSettingsPanel(subtitlesPanel);
             } else {
               rebuildAutoTranslateList(autoTranslateSearchInput.value);
+            }
+          }
+
+          if (isFsTranscriptOpen && checkIsPlayerFullscreen()) {
+            var nextTrTrack = getSelectedTranscriptTrack();
+            var nextTrSrc = nextTrTrack ? findCaptionTrackSrcUrl(nextTrTrack) : '';
+            if (nextTrTrack !== transcriptActiveTrack || nextTrSrc !== transcriptActiveTrackSrc) {
+              loadAndRenderTranscript(nextTrTrack);
             }
           }
 
@@ -8484,75 +9437,6 @@ window.SyncLevel = SyncLevel;
                 }
               }
             }
-          }
-
-          function cleanCueText(rawText) {
-            if (!rawText) return '';
-            var stripped = String(rawText)
-              .replace(/<\d{1,2}:\d{2}(?::\d{2})?[.,]\d{3}>/g, '')
-              .replace(/<\/?[a-zA-Z][^>]*>/g, '');
-            var tmp = document.createElement('textarea');
-            tmp.innerHTML = stripped;
-            return tmp.value
-              .replace(/\r\n/g, '\n')
-              .replace(/\r/g, '\n')
-              .split('\n')
-              .map(function(line) { return line.replace(/\s+/g, ' ').trim(); })
-              .filter(function(line) { return line.length > 0; })
-              .join('\n');
-          }
-
-          function parseVttTimestamp(raw) {
-            var parts = String(raw || '').trim().replace(',', '.').split(':');
-            if (parts.length === 2) {
-              return (parseFloat(parts[0]) || 0) * 60 + (parseFloat(parts[1]) || 0);
-            }
-            if (parts.length === 3) {
-              return (parseFloat(parts[0]) || 0) * 3600 + (parseFloat(parts[1]) || 0) * 60 + (parseFloat(parts[2]) || 0);
-            }
-            return NaN;
-          }
-
-          function parseVttTextToCues(vttText) {
-            var cues = [];
-            if (!vttText) return cues;
-            var blocks = String(vttText).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split(/\n{2,}/);
-            for (var i = 0; i < blocks.length; i++) {
-              var lines = blocks[i].split('\n');
-              var timeIdx = -1;
-              for (var j = 0; j < lines.length; j++) {
-                if (lines[j].indexOf('-->') !== -1) {
-                  timeIdx = j;
-                  break;
-                }
-              }
-              if (timeIdx === -1) continue;
-              var arrowParts = lines[timeIdx].split('-->');
-              if (arrowParts.length < 2) continue;
-              var startSec = parseVttTimestamp(arrowParts[0].trim());
-              var endToken = arrowParts[1].trim().split(/\s+/)[0];
-              var endSec = parseVttTimestamp(endToken);
-              if (isNaN(startSec) || isNaN(endSec) || endSec <= startSec) continue;
-              var cleaned = cleanCueText(lines.slice(timeIdx + 1).join('\n'));
-              if (cleaned) {
-                cues.push({ start: startSec, end: endSec, text: cleaned });
-              }
-            }
-            return cues;
-          }
-
-          function extractCuesFromTrackObject(track) {
-            if (!track || !track.cues || !track.cues.length) return [];
-            var out = [];
-            for (var i = 0; i < track.cues.length; i++) {
-              var c = track.cues[i];
-              if (!c) continue;
-              var txt = cleanCueText(c.text);
-              if (txt && typeof c.startTime === 'number' && typeof c.endTime === 'number') {
-                out.push({ start: c.startTime, end: c.endTime, text: txt });
-              }
-            }
-            return out;
           }
 
           function loadCuesForTrack(track) {
@@ -9760,6 +10644,7 @@ window.SyncLevel = SyncLevel;
             setSettingsPopupState(false);
             if (isFsDescOpen && typeof setDrawerState === 'function') setDrawerState(false);
             if (isFsCommentsOpen && typeof setCommentsDrawerState === 'function') setCommentsDrawerState(false);
+            if (isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') setTranscriptDrawerState(false);
 
             var dur = getEffectiveDuration();
             if (!dur || dur <= 0) return;
@@ -9956,6 +10841,9 @@ window.SyncLevel = SyncLevel;
           }
           if (isFsSettingsOpen && isFsCommentsOpen && typeof setCommentsDrawerState === 'function') {
             setCommentsDrawerState(false);
+          }
+          if (isFsSettingsOpen && isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') {
+            setTranscriptDrawerState(false);
           }
 
           if (!fsSettingsPopup) return;
@@ -10653,6 +11541,13 @@ window.SyncLevel = SyncLevel;
             (!fsCommentsBtn || !fsCommentsBtn.contains(target))
           );
 
+          var clickedOutsideTranscript = Boolean(
+            isFsTranscriptOpen &&
+            !isInsideControlBar &&
+            fsTranscriptDrawer &&
+            !fsTranscriptDrawer.contains(target)
+          );
+
           var clickedOutsideSettings = Boolean(
             isFsSettingsOpen &&
             fsSettingsPopup &&
@@ -10661,7 +11556,7 @@ window.SyncLevel = SyncLevel;
             (!repeatBarBadge || !repeatBarBadge.contains(target))
           );
 
-          if (!clickedOutsideRec && !clickedOutsideDesc && !clickedOutsideComments && !clickedOutsideSettings) return;
+          if (!clickedOutsideRec && !clickedOutsideDesc && !clickedOutsideComments && !clickedOutsideTranscript && !clickedOutsideSettings) return;
 
           if (clickedOutsideRec && typeof applyRecStage === 'function') {
             applyRecStage(0);
@@ -10671,6 +11566,9 @@ window.SyncLevel = SyncLevel;
           }
           if (clickedOutsideComments && typeof setCommentsDrawerState === 'function') {
             setCommentsDrawerState(false);
+          }
+          if (clickedOutsideTranscript && typeof setTranscriptDrawerState === 'function') {
+            setTranscriptDrawerState(false);
           }
           if (clickedOutsideSettings && typeof setSettingsPopupState === 'function') {
             setSettingsPopupState(false);
@@ -10697,6 +11595,7 @@ window.SyncLevel = SyncLevel;
             }
             if (recStage !== 0) applyRecStage(0);
             if (isFsCommentsOpen && typeof setCommentsDrawerState === 'function') setCommentsDrawerState(false);
+            if (isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') setTranscriptDrawerState(false);
             if (isFsSettingsOpen && typeof setSettingsPopupState === 'function') setSettingsPopupState(false);
             return;
           }
@@ -11427,6 +12326,20 @@ window.SyncLevel = SyncLevel;
         if (!isFs) {
           isFsDescOpen = false;
           isFsCommentsOpen = false;
+          if (isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') {
+            setTranscriptDrawerState(false, true);
+          } else {
+            isFsTranscriptOpen = false;
+            if (fsTranscriptDrawer) {
+              fsTranscriptDrawer.classList.remove('is-visible');
+              fsTranscriptDrawer.style.display = 'none';
+              if (fsTranscriptBody) fsTranscriptBody.innerHTML = '';
+            }
+          }
+        }
+
+        if (typeof syncTranscriptMenuVisibility === 'function') {
+          syncTranscriptMenuVisibility();
         }
 
         if (typeof syncAutoplayNextBtnUI === 'function') {
@@ -11717,7 +12630,7 @@ window.SyncLevel = SyncLevel;
         var isInteractivePlayerUI = function(target) {
           if (!target || !target.closest) return false;
           return Boolean(target.closest(
-            '.vjs-control-bar, .alabaster-autoplay-overlay, .alabaster-endscreen-card, .alabaster-upnext-wrap, .alabaster-fs-settings-popup, .alabaster-stats-for-nerds, .alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer, .alabaster-rec-drawer, .alabaster-fs-desc-toggle, .alabaster-gif-backdrop, .vjs-title-bar-title, .vjs-big-play-button, button, a, input'
+            '.vjs-control-bar, .alabaster-autoplay-overlay, .alabaster-endscreen-card, .alabaster-upnext-wrap, .alabaster-fs-settings-popup, .alabaster-stats-for-nerds, .alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer, .alabaster-fs-transcript-drawer, .alabaster-rec-drawer, .alabaster-fs-desc-toggle, .alabaster-gif-backdrop, .vjs-title-bar-title, .vjs-big-play-button, button, a, input'
           ));
         };
 
@@ -11952,7 +12865,7 @@ window.SyncLevel = SyncLevel;
         document.removeEventListener('fullscreenchange', syncFullscreenTitleBarVisibility, false);
         document.removeEventListener('webkitfullscreenchange', syncFullscreenTitleBarVisibility, false);
         document.removeEventListener('mozfullscreenchange', syncFullscreenTitleBarVisibility, false);
-        window.addEventListener('storage', syncFullscreenTitleBarVisibility, false);
+        window.removeEventListener('storage', syncFullscreenTitleBarVisibility, false);
       });
     });
   }
