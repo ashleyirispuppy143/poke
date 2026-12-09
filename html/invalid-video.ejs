@@ -5,12 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Video Unavailable <%= (locals.v) ? '- ' + v : '' %></title>
     <style>
-        @import url('https://p.poketube.fun/https://fonts.bunny.net/css?family=roboto:400,500,700&display=swap');
+        @font-face {
+            font-family: "PokeTube Flex";
+            src: url("/static/robotoflex.ttf");
+            font-style: normal;
+            font-weight: 100 1000;
+            font-stretch: 1% 800%;
+            font-display: swap;
+        }
 
         body {
             margin: 0;
             padding: 32px 0;
-            font-family: 'Roboto', Arial, sans-serif;
+            font-family: "PokeTube Flex", Arial, sans-serif;
             background-color: #000000;
             color: #f1f1f1;
             display: flex;
@@ -27,21 +34,24 @@
         }
 
         .error-icon {
-            width: 64px;
-            height: 64px;
-            fill: #ffffff;
-            margin-bottom: 24px;
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            margin-bottom: 20px;
         }
 
         h1 {
-            font-size: 24px;
-            font-weight: 400;
+            font-size: 28px;
+            font-weight: 900;
+            font-stretch: 135%;
             margin: 0 0 12px 0;
             color: #ffffff;
         }
 
         .subtitle {
             font-size: 15px;
+            font-weight: 450;
+            font-stretch: 105%;
             color: #aaaaaa;
             margin-bottom: 20px;
             line-height: 1.5;
@@ -49,6 +59,8 @@
 
         .might-be {
             font-size: 15px;
+            font-weight: 700;
+            font-stretch: 120%;
             color: #f1f1f1;
             margin-bottom: 16px;
         }
@@ -72,7 +84,8 @@
 
         .reasons-list li.active-reason {
             color: #ff4e4e;
-            font-weight: 500;
+            font-weight: 700;
+            font-stretch: 110%;
         }
 
         .reasons-list li::before {
@@ -89,37 +102,37 @@
 
         .metadata-heading {
             font-size: 13px;
-            font-weight: 500;
+            font-weight: 700;
+            font-stretch: 120%;
             color: #aaaaaa;
             margin: 0 0 12px 0;
             letter-spacing: 0.2px;
         }
 
-        .yt-metadata-card {
-            background-color: #161616;
+        .metadata-card {
+            background: transparent;
             border: 1px solid #272727;
             border-radius: 16px;
             padding: 14px;
             text-align: center;
-            transition: border-color 0.2s ease, background-color 0.2s ease;
+            transition: border-color 0.2s ease;
         }
 
-        .yt-metadata-card:hover {
-            background-color: #1c1c1c;
+        .metadata-card:hover {
             border-color: #383838;
         }
 
-        .yt-thumb-wrap {
+        .meta-thumb-wrap {
             display: block;
             width: 100%;
             aspect-ratio: 16 / 9;
             border-radius: 12px;
             overflow: hidden;
-            background-color: #272727;
+            background: transparent;
             margin-bottom: 14px;
         }
 
-        .yt-thumb {
+        .meta-thumb {
             width: 100%;
             height: 100%;
             object-fit: cover;
@@ -127,30 +140,33 @@
             border-radius: 12px;
         }
 
-        .yt-meta-title {
-            font-size: 16px;
-            font-weight: 500;
+        .meta-title {
+            font-size: 18px;
+            font-weight: 800;
+            font-stretch: 125%;
             color: #f1f1f1;
             margin: 0 0 6px 0;
-            line-height: 1.4;
+            line-height: 1.35;
             word-break: break-word;
             text-align: center;
         }
 
-        .yt-meta-author {
+        .meta-author {
             font-size: 14px;
+            font-weight: 550;
+            font-stretch: 110%;
             color: #aaaaaa;
             margin: 0;
             text-align: center;
         }
 
-        .yt-meta-author a {
+        .meta-author a {
             color: #aaaaaa;
             text-decoration: none;
             transition: color 0.2s ease;
         }
 
-        .yt-meta-author a:hover {
+        .meta-author a:hover {
             color: #f1f1f1;
             text-decoration: underline;
         }
@@ -168,13 +184,14 @@
         .btn-youtube {
             border: none;
             min-height: 36px;
-            padding: 0 16px;
+            padding: 0 18px;
             font-size: 14px;
-            font-weight: 500;
+            font-weight: 750;
+            font-stretch: 120%;
             border-radius: 18px;
             cursor: pointer;
             transition: background-color 0.2s, opacity 0.2s;
-            font-family: 'Roboto', Arial, sans-serif;
+            font-family: "PokeTube Flex", Arial, sans-serif;
             text-decoration: none;
             display: inline-flex;
             align-items: center;
@@ -208,7 +225,8 @@
         }
 
         .report-issue a {
-            font-weight: 500;
+            font-weight: 650;
+            font-stretch: 110%;
             color: #aaaaaa;
             text-decoration: none;
         }
@@ -274,9 +292,21 @@
             locals.err_reason === "AGE_RESTRICTED" ||
             /sign in to confirm your age|this video is age-restricted/i.test(issueErrorMessage);
 
+        const isBackendBlocked = locals.error_message === "Video unavailable.";
+
+        let nudgeImage = "/static/nudgeshocked.webp";
+        let nudgeAlt = "Shocked Nudge";
+
+        if (isAgeRestricted) {
+            nudgeImage = "/static/nudgeblush.webp";
+            nudgeAlt = "Blushing Nudge";
+        } else if (isBackendBlocked) {
+            nudgeImage = "/static/nudgesad.webp";
+            nudgeAlt = "Sad Nudge";
+        }
+
         const metaTitle = (locals.oembed && locals.oembed.title) || locals.title || "";
         const metaAuthor = (locals.oembed && locals.oembed.author_name) || locals.author || "";
-        const metaAuthorUrl = (locals.oembed && locals.oembed.author_url) || locals.authorUrl || "";
         const rawThumbUrl =
             (locals.oembed && locals.oembed.thumbnail_url) ||
             locals.thumbnailUrl ||
@@ -341,17 +371,15 @@
 
     <div id="error-container">
 
-        <svg class="error-icon" viewBox="0 0 24 24">
-            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
-        </svg>
+        <img class="error-icon" src="<%= nudgeImage %>" alt="<%= nudgeAlt %>" />
 
         <h1>Video unavailable</h1>
 
         <p class="subtitle">
             <% if (isAgeRestricted) { %>
-                this video is age-restricted. please try to watch this on youtube
+                This video is age-restricted and cannot be played here.
             <% } else if (locals.error_message) { %>
-                <% if (error_message === "Video unavailable.") { %>
+                <% if (isBackendBlocked) { %>
                     Video unavailable - This Backend is blocked (╥﹏╥)
                 <% } else { %>
                     <%= issueErrorMessage %>
@@ -380,20 +408,20 @@
         <% if (hasMetadata) { %>
             <div class="metadata-wrapper">
                 <p class="metadata-heading">You can still view the metadata</p>
-                <div class="yt-metadata-card">
+                <div class="metadata-card">
                     <% if (proxiedThumbUrl) { %>
-                        <div class="yt-thumb-wrap">
-                            <img class="yt-thumb" src="<%= proxiedThumbUrl %>" alt="<%= metaTitle || 'Video thumbnail' %>" loading="lazy" />
+                        <div class="meta-thumb-wrap">
+                            <img class="meta-thumb" src="<%= proxiedThumbUrl %>" alt="<%= metaTitle || 'Video thumbnail' %>" loading="lazy" />
                         </div>
                     <% } %>
 
                     <% if (metaTitle) { %>
-                        <h2 class="yt-meta-title"><%= metaTitle %></h2>
+                        <h2 class="meta-title"><%= metaTitle %></h2>
                     <% } %>
 
                     <% if (metaAuthor) { %>
-                        <p class="yt-meta-author">
-                                <%= metaAuthor %>
+                        <p class="meta-author">
+                            <%= metaAuthor %>
                         </p>
                     <% } %>
                 </div>
