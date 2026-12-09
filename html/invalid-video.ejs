@@ -294,11 +294,11 @@
 
         const isBackendBlocked = locals.error_message === "Video unavailable.";
 
-        let nudgeImage = "/static/nudgeshocked.webp";
+        let nudgeImage = "/static/nudgeShocked.webp";
         let nudgeAlt = "Shocked Nudge";
 
         if (isAgeRestricted) {
-            nudgeImage = "/static/nudgeblush.webp";
+            nudgeImage = "/static/nudgeBlush.webp";
             nudgeAlt = "Blushing Nudge";
         } else if (isBackendBlocked) {
             nudgeImage = "/static/nudgesad.webp";
