@@ -14,6 +14,7 @@ const os = require("node:os");
 const cnf = require("../../../config.json");
 const ip2c = require("../../modules/ipapi");
 const innertube = require("../libpoketube-youtubei-objects.json");
+const getColors = require("get-image-colors");
 
 const { execSync } = require("node:child_process"); // DO NOT ABBRV THIS :SOB:
 const fs = require("node:fs");
@@ -157,9 +158,38 @@ module.exports = function (app, config, renderTemplate) {
   const avatarManagerCache = new MediaCache(avatarCacheTtl, maxCachedAvatars);
   const musicSearchCache = new MediaCache(1000 * 60 * 60, 5000);
   const musicArtworkCache = new MediaCache(imageCacheTtl, maxCachedImages);
+  const musicColorCache = new MediaCache(imageCacheTtl, maxCachedImages);
 
   const musicSearchLimiter = createRateLimiter(60 * 1000, 30);
   const musicArtworkLimiter = createRateLimiter(60 * 1000, 120);
+
+  async function getAlbumCoverColor(imageUrl) {
+    if (!imageUrl) return null;
+
+    try {
+      const cached = await musicColorCache.getOrFetch(imageUrl, async () => {
+        const response = await fetch(imageUrl, { headers });
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        const contentType = (response.headers.get("content-type") || "image/jpeg")
+          .split(";")[0]
+          .trim();
+
+        const colors = await getColors(buffer, contentType);
+        const color = colors[0]?.hex() || null;
+
+        return { color, timestamp: Date.now() };
+      });
+
+      return cached.color;
+    } catch {
+      return null;
+    }
+  }
 
   app.get("/vi/:v/:t", async function (req, res) {
     const { v, t } = req.params;
@@ -1580,19 +1610,28 @@ const crypto = require("node:crypto");
           throw err;
         }
 
-        const results = data.data.map((track) => {
-          const rawArtwork =
-            track.album?.cover_xl ||
-            track.album?.cover_big ||
-            track.album?.cover_medium ||
-            null;
+        const results = await Promise.all(
+          data.data.map(async (track) => {
+            const rawArtwork =
+              track.album?.cover_xl ||
+              track.album?.cover_big ||
+              track.album?.cover_medium ||
+              null;
+            const colorSourceUrl =
+              track.album?.cover_small ||
+              track.album?.cover_medium ||
+              rawArtwork;
 
-          return {
-            title: track.title,
-            artist: track.artist?.name || null,
-            artwork: rawArtwork ? `/api/music/artwork?url=${encodeURIComponent(rawArtwork)}` : null,
-          };
-        });
+            const albumcovercolor = await getAlbumCoverColor(colorSourceUrl);
+
+            return {
+              title: track.title,
+              artist: track.artist?.name || null,
+              artwork: rawArtwork ? `/api/music/artwork?url=${encodeURIComponent(rawArtwork)}` : null,
+              albumcovercolor,
+            };
+          })
+        );
 
         return {
           payload: limit === 1 ? results[0] : results,
