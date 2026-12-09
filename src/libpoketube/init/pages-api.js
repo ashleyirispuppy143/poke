@@ -104,6 +104,8 @@ module.exports = function (app, config, renderTemplate) {
 
   const thumbnailCache = new MediaCache(imageCacheTtl, maxCachedImages);
   const avatarManagerCache = new MediaCache(avatarCacheTtl, maxCachedAvatars);
+  const musicSearchCache = new MediaCache(1000 * 60 * 60, 5000);
+  const musicArtworkCache = new MediaCache(imageCacheTtl, maxCachedImages);
 
   app.get("/vi/:v/:t", async function (req, res) {
     const { v, t } = req.params;
@@ -812,7 +814,7 @@ const crypto = require("node:crypto");
               font-display: swap;
             }
             
-            * {
+* {
               box-sizing: border-box;
               margin: 0;
               padding: 0;
@@ -1485,6 +1487,115 @@ const crypto = require("node:crypto");
       res.json(f);
     } catch {
       res.json("error while fetching instances");
+    }
+  });
+
+  app.get("/api/music/search", async (req, res) => {
+    const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const parsedLimit = Number.parseInt(req.query.limit, 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 25) : 1;
+
+    if (!query) {
+      return res.status(400).json({ error: "Missing query parameter: ?q=song+name" });
+    }
+
+    const cacheKey = `${query.toLowerCase()}:${limit}`;
+
+    try {
+      const cached = await musicSearchCache.getOrFetch(cacheKey, async () => {
+        const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=${limit}`;
+        const response = await fetch(url, { headers });
+
+        if (!response.ok) {
+          const err = new Error("Upstream music API error");
+          err.status = 502;
+          throw err;
+        }
+
+        const data = await response.json();
+
+        if (data.error) {
+          const err = new Error("Upstream music API error");
+          err.status = 502;
+          throw err;
+        }
+
+        if (!data.data || data.data.length === 0) {
+          const err = new Error("No songs found");
+          err.status = 404;
+          throw err;
+        }
+
+        const results = data.data.map((track) => {
+          const rawArtwork =
+            track.album?.cover_xl ||
+            track.album?.cover_big ||
+            track.album?.cover_medium ||
+            null;
+
+          return {
+            title: track.title,
+            artwork: rawArtwork ? `/api/music/artwork?url=${encodeURIComponent(rawArtwork)}` : null,
+          };
+        });
+
+        return {
+          payload: limit === 1 ? results[0] : results,
+          timestamp: Date.now(),
+        };
+      });
+
+      return res.json(cached.payload);
+    } catch (err) {
+      return res.status(err.status || 500).json({ error: err.message || "Failed to fetch song data" });
+    }
+  });
+
+  app.get("/api/music/artwork", async (req, res) => {
+    const rawUrl = typeof req.query.url === "string" ? req.query.url : "";
+
+    if (!rawUrl) {
+      return res.status(400).send("Missing artwork URL");
+    }
+
+    let parsed;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return res.status(400).send("Invalid artwork URL");
+    }
+
+    const validHost =
+      parsed.hostname === "dzcdn.net" ||
+      parsed.hostname.endsWith(".dzcdn.net") ||
+      parsed.hostname.endsWith(".deezer.com");
+
+    if (parsed.protocol !== "https:" || !validHost) {
+      return res.status(400).send("Disallowed artwork host");
+    }
+
+    const artworkUrl = parsed.toString();
+    res.setHeader("Cache-Control", "public, max-age=2592000, immutable");
+
+    try {
+      const result = await musicArtworkCache.getOrFetch(artworkUrl, async () => {
+        const response = await fetch(artworkUrl, { headers });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const arrayBuffer = await response.arrayBuffer();
+        const buffer = Buffer.from(arrayBuffer);
+        const contentType = response.headers.get("content-type") || "image/jpeg";
+
+        return { buffer, contentType, timestamp: Date.now() };
+      });
+
+      res.setHeader("Content-Type", result.contentType);
+      return res.send(result.buffer);
+    } catch {
+      return res.status(404).send("Image not found");
     }
   });
 };
