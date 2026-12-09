@@ -97,6 +97,57 @@ module.exports = function (app, config, renderTemplate) {
     }
   }
 
+  function createRateLimiter(windowMs, maxRequests) {
+    const hits = new Map();
+
+    setInterval(() => {
+      const now = Date.now();
+      for (const [ip, entry] of hits.entries()) {
+        if (now >= entry.resetAt) {
+          hits.delete(ip);
+        }
+      }
+    }, windowMs).unref();
+
+    return (req, res, next) => {
+      let ip =
+        req.headers["x-forwarded-for"]?.split(",")[0].trim() ||
+        req.socket.remoteAddress ||
+        "unknown";
+
+      if (ip.startsWith("::ffff:")) {
+        ip = ip.slice(7);
+      }
+
+      const now = Date.now();
+      let entry = hits.get(ip);
+
+      if (!entry || now >= entry.resetAt) {
+        entry = { count: 1, resetAt: now + windowMs };
+        hits.set(ip, entry);
+      } else {
+        entry.count++;
+      }
+
+      const remaining = Math.max(0, maxRequests - entry.count);
+      const retryAfterSec = Math.ceil((entry.resetAt - now) / 1000);
+
+      res.setHeader("X-RateLimit-Limit", String(maxRequests));
+      res.setHeader("X-RateLimit-Remaining", String(remaining));
+      res.setHeader("X-RateLimit-Reset", String(Math.ceil(entry.resetAt / 1000)));
+
+      if (entry.count > maxRequests) {
+        res.setHeader("Retry-After", String(retryAfterSec));
+        return res.status(429).json({
+          error: "Too many requests",
+          retryAfter: retryAfterSec,
+        });
+      }
+
+      next();
+    };
+  }
+
   const imageCacheTtl = 1000 * 60 * 60 * 24;
   const maxCachedImages = 50000;
   const avatarCacheTtl = 1000 * 60 * 60 * 24;
@@ -106,6 +157,9 @@ module.exports = function (app, config, renderTemplate) {
   const avatarManagerCache = new MediaCache(avatarCacheTtl, maxCachedAvatars);
   const musicSearchCache = new MediaCache(1000 * 60 * 60, 5000);
   const musicArtworkCache = new MediaCache(imageCacheTtl, maxCachedImages);
+
+  const musicSearchLimiter = createRateLimiter(60 * 1000, 30);
+  const musicArtworkLimiter = createRateLimiter(60 * 1000, 120);
 
   app.get("/vi/:v/:t", async function (req, res) {
     const { v, t } = req.params;
@@ -814,7 +868,7 @@ const crypto = require("node:crypto");
               font-display: swap;
             }
             
-* {
+- {
               box-sizing: border-box;
               margin: 0;
               padding: 0;
@@ -1490,7 +1544,7 @@ const crypto = require("node:crypto");
     }
   });
 
-  app.get("/api/music/search", async (req, res) => {
+  app.get("/api/music/search", musicSearchLimiter, async (req, res) => {
     const query = typeof req.query.q === "string" ? req.query.q.trim() : "";
     const parsedLimit = Number.parseInt(req.query.limit, 10);
     const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 25) : 1;
@@ -1535,6 +1589,7 @@ const crypto = require("node:crypto");
 
           return {
             title: track.title,
+            artist: track.artist?.name || null,
             artwork: rawArtwork ? `/api/music/artwork?url=${encodeURIComponent(rawArtwork)}` : null,
           };
         });
@@ -1551,7 +1606,7 @@ const crypto = require("node:crypto");
     }
   });
 
-  app.get("/api/music/artwork", async (req, res) => {
+  app.get("/api/music/artwork", musicArtworkLimiter, async (req, res) => {
     const rawUrl = typeof req.query.url === "string" ? req.query.url : "";
 
     if (!rawUrl) {
