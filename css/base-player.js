@@ -6587,31 +6587,304 @@ window.SyncLevel = SyncLevel;
           return false;
         };
 
-        var formatLyricDisplayText = function(rawText) {
+        var ENGLISH_PROPER_NOUN_MAP = {
+          monday: 'Monday', mondays: 'Mondays',
+          tuesday: 'Tuesday', tuesdays: 'Tuesdays',
+          wednesday: 'Wednesday', wednesdays: 'Wednesdays',
+          thursday: 'Thursday', thursdays: 'Thursdays',
+          friday: 'Friday', fridays: 'Fridays',
+          saturday: 'Saturday', saturdays: 'Saturdays',
+          sunday: 'Sunday', sundays: 'Sundays',
+          january: 'January', february: 'February', april: 'April',
+          june: 'June', july: 'July', august: 'August',
+          september: 'September', october: 'October', november: 'November', december: 'December',
+          christmas: 'Christmas', easter: 'Easter', halloween: 'Halloween',
+          thanksgiving: 'Thanksgiving', hanukkah: 'Hanukkah', ramadan: 'Ramadan',
+          god: 'God', jesus: 'Jesus', christ: 'Christ', allah: 'Allah', buddha: 'Buddha', satan: 'Satan', bible: 'Bible',
+          english: 'English', america: 'America', american: 'American', americans: 'Americans',
+          britain: 'Britain', british: 'British', england: 'England', london: 'London',
+          scotland: 'Scotland', scottish: 'Scottish', ireland: 'Ireland', irish: 'Irish',
+          canada: 'Canada', canadian: 'Canadian', mexico: 'Mexico', mexican: 'Mexican',
+          france: 'France', french: 'French', paris: 'Paris',
+          germany: 'Germany', german: 'German', berlin: 'Berlin',
+          italy: 'Italy', italian: 'Italian', rome: 'Rome',
+          spain: 'Spain', spanish: 'Spanish', madrid: 'Madrid',
+          russia: 'Russia', russian: 'Russian', moscow: 'Moscow',
+          china: 'China', chinese: 'Chinese', beijing: 'Beijing',
+          japan: 'Japan', japanese: 'Japanese', tokyo: 'Tokyo',
+          korea: 'Korean', korean: 'Korean', seoul: 'Seoul',
+          india: 'India', indian: 'Indian',
+          australia: 'Australia', australian: 'Australian',
+          brazil: 'Brazil', brazilian: 'Brazilian',
+          africa: 'Africa', african: 'African',
+          europe: 'Europe', european: 'European',
+          asia: 'Asia', asian: 'Asian',
+          california: 'California', hollywood: 'Hollywood',
+          brooklyn: 'Brooklyn', manhattan: 'Manhattan', bronx: 'Bronx', harlem: 'Harlem', compton: 'Compton',
+          chicago: 'Chicago', miami: 'Miami', florida: 'Florida', texas: 'Texas',
+          houston: 'Houston', dallas: 'Dallas', atlanta: 'Atlanta', georgia: 'Georgia',
+          vegas: 'Vegas', nashville: 'Nashville', tennessee: 'Tennessee',
+          detroit: 'Detroit', michigan: 'Michigan', boston: 'Boston', seattle: 'Seattle',
+          washington: 'Washington', oregon: 'Oregon', colorado: 'Colorado',
+          arizona: 'Arizona', nevada: 'Nevada', hawaii: 'Hawaii', alaska: 'Alaska',
+          philadelphia: 'Philadelphia', memphis: 'Memphis', louisiana: 'Louisiana',
+          alabama: 'Alabama', mississippi: 'Mississippi', carolina: 'Carolina',
+          virginia: 'Virginia', ohio: 'Ohio', kentucky: 'Kentucky', indiana: 'Indiana',
+          illinois: 'Illinois', wisconsin: 'Wisconsin', minnesota: 'Minnesota', montana: 'Montana',
+          tv: 'TV', dj: 'DJ', vip: 'VIP', dna: 'DNA', fbi: 'FBI', cia: 'CIA',
+          nasa: 'NASA', ufo: 'UFO', gps: 'GPS', atm: 'ATM', ceo: 'CEO',
+          usa: 'USA', uk: 'UK', nyc: 'NYC', omg: 'OMG', lol: 'LOL', wtf: 'WTF',
+          idk: 'IDK', tbh: 'TBH', smh: 'SMH', bff: 'BFF', mvp: 'MVP',
+          ptsd: 'PTSD', adhd: 'ADHD', ocd: 'OCD', suv: 'SUV', bmw: 'BMW',
+          gta: 'GTA', vhs: 'VHS', dvd: 'DVD', mp3: 'MP3'
+        };
+
+        var NO_COMMA_AFTER_WORDS = {
+          a: 1, an: 1, the: 1, my: 1, your: 1, our: 1, their: 1, his: 1, its: 1, every: 1, each: 1, some: 1, any: 1,
+          to: 1, of: 1, into: 1, onto: 1, upon: 1, from: 1, with: 1, without: 1, within: 1,
+          between: 1, among: 1, through: 1, throughout: 1, against: 1, toward: 1, towards: 1,
+          during: 1, despite: 1, except: 1, besides: 1, than: 1, as: 1, at: 1, for: 1, by: 1,
+          about: 1, under: 1, above: 1, across: 1, behind: 1, beyond: 1, near: 1, until: 1, till: 1, "'til": 1,
+          and: 1, or: 1, but: 1, nor: 1, yet: 1, so: 1,
+          because: 1, "'cause": 1, cause: 1, cuz: 1, cos: 1,
+          since: 1, unless: 1, although: 1, though: 1, while: 1, whereas: 1,
+          if: 1, whether: 1, when: 1, whenever: 1, where: 1, wherever: 1,
+          i: 1, he: 1, she: 1, we: 1, they: 1, who: 1, whom: 1, whose: 1, which: 1,
+          is: 1, are: 1, was: 1, were: 1, be: 1, been: 1, being: 1,
+          have: 1, has: 1, had: 1, having: 1,
+          will: 1, would: 1, shall: 1, should: 1, can: 1, could: 1, may: 1, might: 1, must: 1,
+          do: 1, does: 1, did: 1,
+          "can't": 1, "won't": 1, "don't": 1, "doesn't": 1, "didn't": 1,
+          "isn't": 1, "aren't": 1, "wasn't": 1, "weren't": 1,
+          "haven't": 1, "hasn't": 1, "hadn't": 1,
+          "wouldn't": 1, "shouldn't": 1, "couldn't": 1, "mustn't": 1, "ain't": 1,
+          gonna: 1, wanna: 1, gotta: 1, hafta: 1, oughta: 1, tryna: 1, trynna: 1, finna: 1, lemme: 1, gimme: 1,
+          "i'm": 1, "you're": 1, "he's": 1, "she's": 1, "it's": 1, "we're": 1, "they're": 1,
+          "i've": 1, "you've": 1, "we've": 1, "they've": 1,
+          "i'll": 1, "you'll": 1, "he'll": 1, "she'll": 1, "it'll": 1, "we'll": 1, "they'll": 1,
+          "i'd": 1, "you'd": 1, "he'd": 1, "she'd": 1, "we'd": 1, "they'd": 1
+        };
+
+        var NO_COMMA_BEFORE_WORDS = {
+          than: 1, to: 1, of: 1, into: 1, onto: 1, upon: 1, from: 1, with: 1, without: 1, within: 1,
+          between: 1, among: 1, through: 1, throughout: 1, against: 1, toward: 1, towards: 1,
+          during: 1, despite: 1, except: 1, besides: 1, by: 1, about: 1, under: 1, above: 1,
+          across: 1, behind: 1, beyond: 1, until: 1, till: 1, "'til": 1
+        };
+
+        var THAT_CLAUSE_HEADS = {
+          know: 1, knew: 1, known: 1, think: 1, thought: 1, believe: 1, believed: 1,
+          feel: 1, felt: 1, hope: 1, hoped: 1, wish: 1, wished: 1,
+          say: 1, says: 1, said: 1, tell: 1, tells: 1, told: 1,
+          see: 1, saw: 1, seen: 1, hear: 1, heard: 1,
+          mean: 1, means: 1, meant: 1, show: 1, showed: 1, shown: 1,
+          prove: 1, proved: 1, promise: 1, promised: 1, swear: 1, swore: 1,
+          bet: 1, guess: 1, guessed: 1, realize: 1, realized: 1,
+          remember: 1, remembered: 1, forget: 1, forgot: 1,
+          understand: 1, understood: 1, pray: 1, prayed: 1,
+          fear: 1, feared: 1, doubt: 1, doubted: 1,
+          imagine: 1, imagined: 1, pretend: 1, pretended: 1,
+          notice: 1, noticed: 1, find: 1, found: 1, learn: 1, learned: 1,
+          dream: 1, dreamed: 1, dreamt: 1,
+          sure: 1, glad: 1, happy: 1, sad: 1, sorry: 1, afraid: 1, scared: 1,
+          proud: 1, aware: 1, certain: 1, confident: 1, convinced: 1,
+          grateful: 1, thankful: 1, lucky: 1, blessed: 1,
+          mad: 1, angry: 1, upset: 1, surprised: 1, shocked: 1, amazed: 1,
+          worried: 1, concerned: 1, so: 1, such: 1, now: 1
+        };
+
+        var isEnglishSubtitleTrack = function(track) {
+          var tr = track || transcriptActiveTrack || getSelectedTranscriptTrack();
+          if (!tr) return true;
+          if (tr._alabasterAutoTranslated) {
+            var tCode = String(tr._alabasterTargetCode || '').trim().toLowerCase().replace(/_/g, '-');
+            var tName = String(tr._alabasterTargetName || '').trim().toLowerCase();
+            if (tCode) return tCode === 'en' || tCode.indexOf('en-') === 0;
+            if (tName) return tName === 'english' || tName.indexOf('english ') === 0 || tName.indexOf('english (') === 0;
+          }
+          var lang = String(tr.language || '').trim().toLowerCase().replace(/_/g, '-');
+          if (lang) {
+            return lang === 'en' || lang.indexOf('en-') === 0;
+          }
+          var label = cleanCaptionDisplayName(tr.label).toLowerCase();
+          if (label) {
+            return label === 'english' || label.indexOf('english ') === 0 || label.indexOf('english (') === 0 || label.indexOf('english -') === 0;
+          }
+          var meta = extractCaptionTrackMeta(tr);
+          var hClean = cleanCaptionDisplayName(meta.h).toLowerCase();
+          if (hClean) {
+            return hClean === 'english' || hClean.indexOf('english ') === 0 || hClean.indexOf('english (') === 0 || hClean.indexOf('english -') === 0;
+          }
+          return true;
+        };
+
+        var capitalizeFirstLetterOfSegment = function(str) {
+          return String(str || '').replace(/^([^a-zA-Z\u00C0-\u024F\u0370-\u1FFF]*)([a-zA-Z\u00C0-\u024F\u0370-\u1FFF])/, function(_, prefix, ch) {
+            return prefix + ch.toUpperCase();
+          });
+        };
+
+        var adjustMidSentenceLineStart = function(lineStr, isEnglish) {
+          var str = String(lineStr || '');
+          var m = str.match(/^([^a-zA-Z\u00C0-\u024F\u0370-\u1FFF]*)([a-zA-Z\u00C0-\u024F\u0370-\u1FFF'’]+)([\s\S]*)$/);
+          if (!m) return str;
+          var prefix = m[1];
+          var word = m[2];
+          var rest = m[3];
+          var normWord = word.replace(/’/g, "'");
+          var lowerWord = normWord.toLowerCase();
+          var baseWord = lowerWord.replace(/'s$/, '');
+
+          if (isEnglish && /^i(?:'(?:m|ll|ve|d|ma|mma))*$/i.test(normWord)) {
+            var fixedI = 'I' + word.slice(1).toLowerCase();
+            return prefix + fixedI + rest;
+          }
+
+          var upperLetters = word.match(/[A-Z\u00C0-\u00DE]/g);
+          if (upperLetters && upperLetters.length >= 2) {
+            return str;
+          }
+
+          if (isEnglish && ENGLISH_PROPER_NOUN_MAP[baseWord]) {
+            var mappedProper = ENGLISH_PROPER_NOUN_MAP[baseWord];
+            if (lowerWord.slice(-2) === "'s" && baseWord !== lowerWord) {
+              var apos = word.charAt(word.length - 2);
+              return prefix + mappedProper + apos + 's' + rest;
+            }
+            return prefix + mappedProper + rest;
+          }
+
+          return prefix + word.charAt(0).toLowerCase() + word.slice(1) + rest;
+        };
+
+        var shouldInsertCommaBetweenLines = function(prevLine, nextLine, hadTrailingComma) {
+          if (hadTrailingComma) return true;
+          var lastWordMatch = prevLine.match(/([a-zA-Z\u00C0-\u024F\u0370-\u1FFF'’]+)[)\]"”’]*$/);
+          var lastWord = lastWordMatch ? lastWordMatch[1].toLowerCase().replace(/’/g, "'") : '';
+          var firstWordMatch = nextLine.match(/^[^a-zA-Z\u00C0-\u024F\u0370-\u1FFF'’]*([a-zA-Z\u00C0-\u024F\u0370-\u1FFF'’]+)/);
+          var firstWord = firstWordMatch ? firstWordMatch[1].toLowerCase().replace(/’/g, "'") : '';
+
+          if (!lastWord || !firstWord) return false;
+          if (NO_COMMA_AFTER_WORDS[lastWord]) return false;
+          if (NO_COMMA_BEFORE_WORDS[firstWord]) return false;
+          if (firstWord === 'that' && THAT_CLAUSE_HEADS[lastWord]) return false;
+          return true;
+        };
+
+        var applyEnglishGrammarCapitalization = function(str, fromAllCaps) {
+          var out = capitalizeFirstLetterOfSegment(str);
+
+          out = out.replace(/([.?!‽⁉‼؟！？]\s+[^a-zA-Z\u00C0-\u024F\u0370-\u1FFF\s]*)([a-zA-Z\u00C0-\u024F\u0370-\u1FFF])/g, function(_, prefix, ch) {
+            return prefix + ch.toUpperCase();
+          });
+
+          out = out.replace(/\bi((?:['’](?:m|ll|ve|d|ma|mma))+)?\b/gi, function(_, suffix) {
+            return 'I' + (suffix ? suffix.toLowerCase() : '');
+          });
+
+          if (fromAllCaps) {
+            out = out.replace(/\b([a-zA-Z]+)(['’]s)?\b/g, function(full, wordPart, possPart) {
+              var lower = wordPart.toLowerCase();
+              var mapped = ENGLISH_PROPER_NOUN_MAP[lower];
+              if (mapped) {
+                return mapped + (possPart ? possPart.toLowerCase() : '');
+              }
+              return full;
+            });
+            out = out.replace(/\bnew\s+york\b/gi, 'New York')
+                     .replace(/\blos\s+angeles\b/gi, 'Los Angeles')
+                     .replace(/\bnew\s+orleans\b/gi, 'New Orleans')
+                     .replace(/\blord\s+jesus\b/gi, 'Lord Jesus')
+                     .replace(/\boh\s+lord\b/gi, 'oh Lord');
+            out = capitalizeFirstLetterOfSegment(out);
+          }
+
+          return out;
+        };
+
+        var formatLyricDisplayText = function(rawText, track) {
           var text = String(rawText || '').trim();
           if (!text) return '';
-          var lines = text.split('\n');
-          var lineWrapRe = /^\s*[♪♫♬♩]+\s*(.*?)\s*[♪♫♬♩]+\s*$/;
-          var strippedAny = false;
-          var outLines = [];
-          for (var i = 0; i < lines.length; i++) {
-            var ln = lines[i].trim();
-            var m = ln.match(lineWrapRe);
-            if (m && m[1] && m[1].trim()) {
-              outLines.push(m[1].trim());
-              strippedAny = true;
-            } else {
-              outLines.push(ln);
+
+          var isEnglish = isEnglishSubtitleTrack(track);
+          var rawLines = text.split(/\r?\n/);
+          var cleanedLines = [];
+          var totalUpper = 0;
+          var totalLower = 0;
+
+          for (var i = 0; i < rawLines.length; i++) {
+            var ln = rawLines[i]
+              .replace(/[♪♫♬♩♭♮♯]+/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .replace(/^[\s,.;:\-–—…~*/\\|•·>]+/, '')
+              .replace(/[\s♪♫♬♩♭♮♯]+$/, '')
+              .trim();
+            if (!ln) continue;
+
+            var uMatches = ln.match(/[A-Z\u00C0-\u00DE]/g);
+            var lMatches = ln.match(/[a-z\u00DF-\u00FF]/g);
+            var uCount = uMatches ? uMatches.length : 0;
+            var lCount = lMatches ? lMatches.length : 0;
+            totalUpper += uCount;
+            totalLower += lCount;
+            cleanedLines.push(ln);
+          }
+
+          if (!cleanedLines.length) return '';
+
+          var isAllCapsCue = totalUpper >= 2 && totalLower === 0;
+          var anyLineAllCaps = isAllCapsCue;
+
+          if (isEnglish) {
+            for (var c = 0; c < cleanedLines.length; c++) {
+              var lineStr = cleanedLines[c];
+              var lu = (lineStr.match(/[A-Z\u00C0-\u00DE]/g) || []).length;
+              var ll = (lineStr.match(/[a-z\u00DF-\u00FF]/g) || []).length;
+              if (isAllCapsCue || (lu >= 2 && ll === 0)) {
+                anyLineAllCaps = true;
+                cleanedLines[c] = lineStr.toLowerCase();
+              }
             }
           }
-          if (strippedAny) {
-            return outLines.join('\n');
+
+          var combined = cleanedLines[0];
+          for (var j = 1; j < cleanedLines.length; j++) {
+            var prev = combined;
+            var next = cleanedLines[j];
+
+            if (/[?!‽⁉‼؟！？]+["”’)\]]*$/.test(prev)) {
+              combined = prev + ' ' + capitalizeFirstLetterOfSegment(next);
+            } else {
+              var hadComma = /,\s*$/.test(prev);
+              prev = prev.replace(/[\s♪♫♬♩♭♮♯,.;:\-–—…~*/\\|•·]+$/, '').trim();
+              if (!prev) {
+                combined = next;
+                continue;
+              }
+              var useComma = shouldInsertCommaBetweenLines(prev, next, hadComma);
+              var adjustedNext = adjustMidSentenceLineStart(next, isEnglish);
+              combined = prev + (useComma ? ', ' : ' ') + adjustedNext;
+            }
           }
-          var wholeMatch = text.match(/^\s*[♪♫♬♩]+\s*([\s\S]*?)\s*[♪♫♬♩]+\s*$/);
-          if (wholeMatch && wholeMatch[1] && wholeMatch[1].trim()) {
-            return wholeMatch[1].trim();
+
+          combined = combined
+            .replace(/[\s♪♫♬♩♭♮♯,.;:\-–—…~*/\\|•·]+$/, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+          if (!combined) return '';
+
+          if (isEnglish) {
+            combined = applyEnglishGrammarCapitalization(combined, anyLineAllCaps);
+          } else {
+            combined = capitalizeFirstLetterOfSegment(combined);
+            combined = combined.replace(/([.?!‽⁉‼؟！？]\s+[^a-zA-Z\u00C0-\u024F\u0370-\u1FFF\s]*)([a-zA-Z\u00C0-\u024F\u0370-\u1FFF])/g, function(_, prefix, ch) {
+              return prefix + ch.toUpperCase();
+            });
           }
-          return text;
+
+          return combined;
         };
 
         var findAutoTranslateLang = function(code, fallbackName) {
@@ -7795,7 +8068,7 @@ window.SyncLevel = SyncLevel;
         var repeatSeekDot = null;
         var repeatBarText = null;
 
-        var ensureRepeatSeekOverlay = function() {
+        var setupRepeatSeekOverlay = function() {
           var barElNode = player.controlBar && player.controlBar.el && player.controlBar.el();
           if (!barElNode) return null;
           var holder = barElNode.querySelector('.vjs-progress-holder');
@@ -7833,7 +8106,7 @@ window.SyncLevel = SyncLevel;
           return repeatSeekOverlay;
         };
 
-        var ensureRepeatBarBadge = function() {
+        var setupRepeatBarBadge = function() {
           var barElNode = player.controlBar && player.controlBar.el && player.controlBar.el();
           if (!barElNode) return null;
           if (!repeatBarBadge) {
@@ -7878,8 +8151,8 @@ window.SyncLevel = SyncLevel;
           var activeColor = getActiveRepeatColor();
           var dur = getRepeatMediaDuration();
           var cur = getRepeatCurrentTime();
-          var overlay = ensureRepeatSeekOverlay();
-          ensureRepeatBarBadge();
+          var overlay = setupRepeatSeekOverlay();
+          setupRepeatBarBadge();
 
           if (repeatState.active && dur > 0 && repeatState.end > repeatState.start) {
             var startPct = Math.max(0, Math.min(100, (repeatState.start / dur) * 100));
@@ -8545,11 +8818,8 @@ window.SyncLevel = SyncLevel;
           var reqTitle = queryTitle;
           var searchUrl = '/api/music/search?' + new URLSearchParams({ q: reqTitle }).toString();
           var p = window.fetch(searchUrl).then(function(resp) {
-            if (!resp) return null;
-            return resp.json().catch(function() { return null; }).then(function(json) {
-              if (!resp.ok && (!json || !json.error)) return null;
-              return json;
-            });
+            if (!resp || resp.status === 404 || !resp.ok) return null;
+            return resp.json().catch(function() { return null; });
           }).then(function(json) {
             if (musicSearchState.query !== reqTitle) return null;
             if (!json || typeof json !== 'object' || json.error || (!json.title && !json.artist)) {
@@ -8561,7 +8831,8 @@ window.SyncLevel = SyncLevel;
             var songData = {
               title: String(json.title || '').trim(),
               artist: String(json.artist || '').trim(),
-              artwork: String(json.artwork || '').trim()
+              artwork: String(json.artwork || '').trim(),
+              albumcovercolor: String(json.albumcovercolor || '').trim()
             };
             musicSearchState.status = 'found';
             musicSearchState.data = songData;
@@ -9260,7 +9531,9 @@ window.SyncLevel = SyncLevel;
           var cardAuthor = String(songData.artist || '').trim();
           var cleanFileTitle = cardTitle.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'Lyrics';
 
-          var rawTheme = readThemeColorFromMeta();
+          var rawTheme = (songData && typeof songData.albumcovercolor === 'string' && songData.albumcovercolor.trim())
+            ? songData.albumcovercolor.trim()
+            : readThemeColorFromMeta();
           var themeRgb = parseCssColorToRgb(rawTheme);
           var darkBg = isColorDark(themeRgb);
           var primaryTextColor = darkBg ? '#ffffff' : '#000000';
@@ -9666,7 +9939,7 @@ window.SyncLevel = SyncLevel;
           for (var i = 0; i < ordered.length; i++) {
             var cueObj = transcriptRenderedCues[ordered[i]];
             if (!cueObj) continue;
-            var txt = formatLyricDisplayText(cueObj.text);
+            var txt = formatLyricDisplayText(cueObj.text, transcriptActiveTrack);
             if (txt) lines.push(txt);
           }
           if (!lines.length) return;
@@ -9887,7 +10160,7 @@ window.SyncLevel = SyncLevel;
           for (var i = 0; i < transcriptAllCues.length; i++) {
             (function(cue) {
               if (transcriptIsLyricsMode) {
-                var displayLyric = formatLyricDisplayText(cue.text);
+                var displayLyric = formatLyricDisplayText(cue.text, transcriptActiveTrack);
                 if (!displayLyric) return;
                 var renderedIdx = transcriptRenderedCues.length;
                 var lyricRow = document.createElement('div');
