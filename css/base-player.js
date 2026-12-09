@@ -1335,7 +1335,7 @@ window.SyncLevel = SyncLevel;
     }
 
     function create(width, height) {
-     // https://www.w3.org/Graphics/GIF/spec-gif89a.txt
+    // https://www.w3.org/Graphics/GIF/spec-gif89a.txt
       var header = new Uint8Array([
         0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
         width & 0xFF, (width >> 8) & 0xFF,
@@ -5178,193 +5178,6 @@ window.SyncLevel = SyncLevel;
     return true;
   }
 
-  function evaluateLyricsLikelihood(durationSec, cues) {
-    var genre = String(
-      compat.getMeta('meta[name="video-genre"]') ||
-      compat.getMeta('meta[property="video-genre"]') ||
-      ''
-    ).trim().toLowerCase();
-
-    var metaInfo = metadataParser.read();
-    var rawTitle = String(metaInfo.title || document.title || '').trim();
-    var title = rawTitle.replace(/\s*[\-–—\|]\s*poke(?:tube)?\s*$/i, '').trim();
-    var channel = String(
-      (typeof window.authorchannelname === 'string' && window.authorchannelname.trim())
-        ? window.authorchannelname.trim()
-        : (metaInfo.author || '')
-    ).trim();
-    if (!channel) {
-      var chEl = document.querySelector('.video-chnl-info-pill a, #video-chnl-info-pill a, [class*="video-chnl-info-pill"] a');
-      if (chEl && chEl.textContent) {
-        channel = chEl.textContent.replace(/\s+/g, ' ').trim();
-      }
-    }
-
-    var descNode = document.querySelector('.descriptionHtml');
-    var descText = descNode ? String(descNode.textContent || '').slice(0, 1500) : '';
-
-    var hardDisqualifiers = [
-      /\bbehind[\s\-]+the[\s\-]+(?:scenes?|music\s+video|m\/?v|video|song|album|track|lyrics?|making)\b/i,
-      /\b(?:the\s+)?making[\s\-]+(?:of|the\s+(?:video|music\s+video|m\/?v|song|album|beat|track))\b/i,
-      /\b(?:mv|m\/v|music\s+video|offici?al\s+video|video)\s+(?:bts|shoot|behind|sketch)\b/i,
-      /\bbts\s+(?:footage|vlog|clip|video|documentary|reel|special|episode|film|shoot|making)\b/i,
-      /\b(?:shoot\s+sketch|photo\s*shoot|video\s+shoot|on[\s\-]+(?:the[\s\-]+)?set\s+(?:of|with|vlog|tour|interview)|bloopers?|outtakes?|deleted\s+scenes?)\b/i,
-      /\b(?:reacts?|reacting)\s+to\b/i,
-      /\b(?:first\s+time\s+(?:hearing|listening|reacting)|first\s+listen)\b/i,
-      /\b(?:mv|m\/v|music\s+video|offici?al\s+video|song|album|track|live|vocal|musician|producer|composer|rapper|singer|coach)\s+reaction\b/i,
-      /\breaction\s+(?:video|to|&|and)\b/i,
-      /(?:[\(\[\|\-–—:]\s*|\b(?:offici?al\s+)?(?:music\s+video|mv|m\/v|audio|lyrics?)[\)\]]?\s+)reaction\b/i,
-      /\b(?:director'?s?\s+commentary|audio\s+commentary|video\s+commentary|track[\s\-]+by[\s\-]+track)\b/i,
-      /\b(?:(?:music\s+video|mv|m\/v|song|track|album|beat|production|lyrics?|vocal|guitar|drum|chord)\s+breakdown|breakdown\s+of)\b/i,
-      /\b(?:(?:lyrics?|song|music\s+video|mv|m\/v|album|meaning)\s+(?:explained|meaning|analysis|analyzed|dissected|deconstructed)|lyrics?\s*(?:&|and)\s*meaning|song\s+exploder|how\s+(?:i|we)\s+(?:made|wrote|produced|filmed|shot|created)|story\s+behind)\b/i,
-      /\b(?:album|song|track|music|single|mv|music\s+video)\s+review\b/i,
-      /\b(?:tier\s+list|ranking\s+(?:every|all))\b/i,
-      /\b(?:interview|q\s*&\s*a|podcast|documentary|mini[\s\-]?doc|docuseries|vlog|tour\s+(?:diary|recap)|studio\s+(?:tour|diary)|day\s+in\s+the\s+life|press\s+conference|red\s+carpet|acceptance\s+speech|award\s+speech|meet\s*(?:&|and)\s*greet|unboxing|gear\s+rundown|rig\s+rundown|soundcheck)\b/i,
-      /\b(?:lyrics?\s+prank|prank\s+call|prank\s+on)\b/i,
-      /(?:\bfull\s+episode\b|\bepisode\s*#?\d+\b|[\[\(]\s*episode\s*[\]\)])/i,
-      /(?:\b(?:offici?al|mv|m\/v|music\s+video|video|album|tour|single|song)\s+teaser\b|\bteaser\s*(?:#?\d+|video|clip|trailer)\b|[\(\[]\s*teaser(?:\s*#?\d+)?\s*[\)\]])/i,
-      /\b(?:offici?al\s+|final\s+|teaser\s+|album\s+|tour\s+|movie\s+|film\s+|game\s+|launch\s+)?trailer\b/i,
-      /\b(?:how\s+to\s+(?:play|sing|produce|mix|master|make\s+a\s+beat)|(?:guitar|piano|drum|bass|ukulele|violin|vocal|singing|music|song|chord|chords|tab|tabs|fl\s+studio|ableton|logic\s+pro)\s+(?:tutorial|lesson|lessons)|tutorial)\b/i
-    ];
-
-    for (var i = 0; i < hardDisqualifiers.length; i++) {
-      if (hardDisqualifiers[i].test(title)) {
-        return { disqualified: true, score: -10, likely: false };
-      }
-    }
-
-    var hasExplicitLyricsOrKaraoke = /\b(?:with\s+lyrics?|w\/\s*lyrics?|lyrics?\s*video|karaoke)\b/i.test(title) ||
-      /[\(\[\|\-–—:]\s*lyrics?\s*(?:[\)\]]|$|\s)/i.test(title);
-
-    if (!hasExplicitLyricsOrKaraoke && /\b(?:instrumental(?:\s+version|\s+mix|\s+only)?|no\s+vocals?|minus\s+one|type\s+beat|beats?\s+to\s+(?:study|sleep|relax|chill)|study\s+music|sleep\s+music|meditation\s+music|relaxing\s+music|ambient\s+music)\b/i.test(title)) {
-      return { disqualified: true, score: -8, likely: false };
-    }
-
-    var score = 0;
-
-    if (genre === 'music') {
-      score += 4;
-    } else if (genre === 'entertainment') {
-      score += 1;
-    }
-
-    var channelLower = channel.toLowerCase();
-    if (channelLower) {
-      if (channelLower.indexOf('vevo') !== -1) {
-        score += 4;
-      } else if (/\s-\s*topic$/i.test(channel)) {
-        score += 4;
-      } else if (/\b(?:records|recordings|offici?al\s+music|music\s+video)\b/i.test(channel) || /\bmusic$/i.test(channel)) {
-        score += 2;
-      }
-    }
-
-    var strongTitleMatched = false;
-    if (
-      /\b(?:offici?al\s+)?lyrics?\s*video\b/i.test(title) ||
-      /\b(?:with|w\/)\s*lyrics?\b/i.test(title) ||
-      /[\(\[\|\-–—:]\s*(?:lyrics?|color\s+coded\s+lyrics?|han\/rom\/eng|rom\/eng|kan\/rom\/eng)\s*(?:[\)\]]|$|\s)/i.test(title) ||
-      /\bkaraoke(?:\s+version)?\b/i.test(title)
-    ) {
-      score += 5;
-      strongTitleMatched = true;
-    } else if (
-      /\b(?:offici?al\s+)?(?:(?:hd|4k|uhd|full|special|performance|animated|lyric|original)\s+)?(?:music\s+video|m\/v)\b/i.test(title) ||
-      /(?:\b(?:offici?al|hd|4k|uhd|full|special|performance|animated|lyric|original)\s+mv\b|[\(\[]\s*(?:offici?al\s+)?mv\s*[\)\]])/i.test(title) ||
-      /\boffici?al\s+(?:(?:hd|4k|uhd)\s+)?(?:audio|visualizer|visualiser|track|single|song|performance\s+video|dance\s+performance(?:\s+video)?|live\s+(?:performance|video)|music)\b/i.test(title) ||
-      /\baudio\s+only\b/i.test(title)
-    ) {
-      score += 4;
-      strongTitleMatched = true;
-    }
-
-    if (!strongTitleMatched) {
-      if (
-        /\b(?:live\s+performance|performance\s+video|tiny\s+desk\s+concert|a\s+colors\s+show|live\s+lounge|vevo\s+live)\b/i.test(title) ||
-        /[\(\[]\s*(?:visualizer|visualiser)\s*[\)\]]/i.test(title)
-      ) {
-        score += 3;
-      } else if (
-        /\b(?:offici?al\s+(?:(?:hd|4k|uhd|remastered|animated)\s+)?video|full\s+song|full\s+audio|audio\s+track|acoustic\s+version|live\s+session|unplugged|vocal\s+cover|song\s+cover|slowed\s*(?:\+|&|and)\s*reverb|nightcore|opening\s+theme|ending\s+theme|theme\s+song)\b/i.test(title) ||
-        /[\(\[]\s*(?:audio|live(?:\s+at\s+[^)\]]+)?|acoustic(?:\s+version)?|unplugged|remix|remastered(?:\s+\d{4})?|radio\s+edit|extended\s+mix|slowed(?:\s*(?:\+|&|and)\s*reverb)?|sped\s+up|nightcore|cover)\s*[\)\]]/i.test(title)
-      ) {
-        score += 2;
-      }
-    }
-
-    if (/\b(?:feat\.?|ft\.?|featuring)\s+\S+/i.test(title)) {
-      score += 1;
-    }
-
-    if (/^[^\-–—]{2,55}\s+[\-–—]\s+[^\-–—]{2,80}$/.test(title) || /^.{2,45}\s+['"‘’“”「『].{2,60}['"‘’“”」』]/.test(title)) {
-      score += 1;
-    }
-
-    var descBonus = 0;
-    if (descText) {
-      if (/\bmusic\s+video\s+by\b.{1,80}\bperforming\b/i.test(descText)) {
-        descBonus += 3;
-      }
-      if (/\u2117\s*(?:19|20)\d{2}\b/.test(descText)) {
-        descBonus += 2;
-      }
-      if (/\b(?:lyrics|chorus|verse\s*1)\s*:/i.test(descText)) {
-        descBonus += 1;
-      }
-      if (descBonus > 3) descBonus = 3;
-      score += descBonus;
-    }
-
-    var dur = Number(durationSec) || 0;
-    if (isFinite(dur) && dur > 0) {
-      if (dur < 30) {
-        score -= 2;
-      } else if (genre !== 'music') {
-        if (dur > 2700) {
-          score -= 3;
-        } else if (dur > 1200) {
-          score -= 2;
-        }
-      }
-    }
-
-    if (Array.isArray(cues) && cues.length >= 4) {
-      var noteCueCount = 0;
-      var wrappedNoteCueCount = 0;
-      var noteWithWordsRe = /[♪♫♬♩].*[a-zA-Z\u00C0-\u024F\u0400-\u04FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]{2,}|[a-zA-Z\u00C0-\u024F\u0400-\u04FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]{2,}.*[♪♫♬♩]/;
-      var edgeWrappedNoteRe = /^\s*[♪♫♬♩]+\s*[\s\S]*[a-zA-Z\u00C0-\u024F\u0400-\u04FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF0-9][\s\S]*\s*[♪♫♬♩]+\s*$/;
-      for (var c = 0; c < cues.length; c++) {
-        if (cues[c] && cues[c].text) {
-          if (edgeWrappedNoteRe.test(cues[c].text)) {
-            wrappedNoteCueCount++;
-            noteCueCount++;
-          } else if (noteWithWordsRe.test(cues[c].text)) {
-            noteCueCount++;
-          }
-        }
-      }
-      var wrappedRatio = wrappedNoteCueCount / cues.length;
-      var noteRatio = noteCueCount / cues.length;
-      if (wrappedNoteCueCount >= 4 && wrappedRatio >= 0.35) {
-        score += 4;
-      } else if (cues.length >= 6 && noteCueCount >= 8 && noteRatio >= 0.5) {
-        score += 4;
-      } else if (cues.length >= 6 && noteCueCount >= 6 && noteRatio >= 0.35) {
-        score += 3;
-      }
-    }
-
-    return {
-      disqualified: false,
-      score: score,
-      likely: score >= 4
-    };
-  }
-
-  function isMusicGenreVideo(durationSec, cues) {
-    return evaluateLyricsLikelihood(durationSec, cues).likely;
-  }
-
   function SetAlabasterUI(player, onRetryCallback) {
     var info = metadataParser.read();
     injectAlabasterFsDescriptionStyles();
@@ -5609,6 +5422,7 @@ window.SyncLevel = SyncLevel;
       var syncTranscriptMenuVisibility = null;
       var updateActiveTranscriptCue = null;
       var closeLyricShareModal = null;
+      var updateLyricCardStageBounds = null;
 
       var fsAutoplayBtn = null;
       var syncAutoplayNextBtnUI = null;
@@ -6771,17 +6585,6 @@ window.SyncLevel = SyncLevel;
             return true;
           }
           return false;
-        };
-
-        var hasOnlyAutoGeneratedCaptions = function() {
-          var origTracks = getOriginalCaptionTracks();
-          if (!origTracks.length) return true;
-          for (var i = 0; i < origTracks.length; i++) {
-            if (!isAutoGeneratedCaptionTrack(origTracks[i])) {
-              return false;
-            }
-          }
-          return true;
         };
 
         var formatLyricDisplayText = function(rawText) {
@@ -8679,6 +8482,7 @@ window.SyncLevel = SyncLevel;
         var transcriptCanUseLyrics = false;
         var transcriptViewMode = 'transcript';
         var transcriptIsLyricsMode = false;
+        var transcriptUserChoseMode = false;
         var transcriptIsLoading = false;
         var transcriptHideSubtitles = false;
         var transcriptSearchQuery = '';
@@ -8693,6 +8497,100 @@ window.SyncLevel = SyncLevel;
         var lyricCardExportIsObjUrl = false;
         var lyricCardExportName = 'lyrics.png';
         var cachedBrandLogoSvgText = null;
+
+        var musicSearchState = {
+          query: '',
+          status: 'idle',
+          data: null,
+          promise: null
+        };
+
+        var getMusicSearchQueryTitle = function() {
+          var freshMeta = metadataParser.read();
+          var metaTitle = String(freshMeta.title || info.title || '').trim();
+          if (metaTitle) return metaTitle;
+          return String(document.title || '').replace(/\s*[\-–—\|]\s*poke(?:tube)?\s*$/i, '').trim();
+        };
+
+        var fetchMusicSearchInfo = function() {
+          var queryTitle = getMusicSearchQueryTitle();
+          if (!queryTitle) {
+            musicSearchState.query = '';
+            musicSearchState.status = 'not_found';
+            musicSearchState.data = null;
+            musicSearchState.promise = null;
+            return Promise.resolve(null);
+          }
+          if (musicSearchState.query === queryTitle) {
+            if (musicSearchState.status === 'found') {
+              return Promise.resolve(musicSearchState.data);
+            }
+            if (musicSearchState.status === 'not_found') {
+              return Promise.resolve(null);
+            }
+            if (musicSearchState.status === 'loading' && musicSearchState.promise) {
+              return musicSearchState.promise;
+            }
+          }
+          if (typeof window.fetch !== 'function') {
+            musicSearchState.query = queryTitle;
+            musicSearchState.status = 'not_found';
+            musicSearchState.data = null;
+            musicSearchState.promise = null;
+            return Promise.resolve(null);
+          }
+          musicSearchState.query = queryTitle;
+          musicSearchState.status = 'loading';
+          musicSearchState.data = null;
+          var reqTitle = queryTitle;
+          var searchUrl = '/api/music/search?' + new URLSearchParams({ q: reqTitle }).toString();
+          var p = window.fetch(searchUrl).then(function(resp) {
+            if (!resp) return null;
+            return resp.json().catch(function() { return null; }).then(function(json) {
+              if (!resp.ok && (!json || !json.error)) return null;
+              return json;
+            });
+          }).then(function(json) {
+            if (musicSearchState.query !== reqTitle) return null;
+            if (!json || typeof json !== 'object' || json.error || (!json.title && !json.artist)) {
+              musicSearchState.status = 'not_found';
+              musicSearchState.data = null;
+              musicSearchState.promise = null;
+              return null;
+            }
+            var songData = {
+              title: String(json.title || '').trim(),
+              artist: String(json.artist || '').trim(),
+              artwork: String(json.artwork || '').trim()
+            };
+            musicSearchState.status = 'found';
+            musicSearchState.data = songData;
+            musicSearchState.promise = null;
+            return songData;
+          }).catch(function() {
+            if (musicSearchState.query === reqTitle) {
+              musicSearchState.status = 'not_found';
+              musicSearchState.data = null;
+              musicSearchState.promise = null;
+            }
+            return null;
+          });
+          musicSearchState.promise = p;
+          return p;
+        };
+
+        var getActiveVerifiedSongData = function() {
+          var queryTitle = getMusicSearchQueryTitle();
+          if (
+            musicSearchState.query === queryTitle &&
+            musicSearchState.status === 'found' &&
+            musicSearchState.data &&
+            !musicSearchState.data.error
+          ) {
+            return musicSearchState.data;
+          }
+          return null;
+        };
 
         fsTranscriptDrawer = document.createElement('aside');
         fsTranscriptDrawer.className = 'alabaster-fs-transcript-drawer';
@@ -8909,6 +8807,14 @@ window.SyncLevel = SyncLevel;
         lyricCardBackdrop.appendChild(lyricCardModal);
         rootEl.appendChild(lyricCardBackdrop);
 
+        updateLyricCardStageBounds = function() {
+          if (!rootEl || !lyricCardStage || !lyricCardPreviewImg) return;
+          var pH = rootEl.clientHeight || 420;
+          var maxStageH = Math.max(110, pH - 134);
+          lyricCardStage.style.maxHeight = maxStageH + 'px';
+          lyricCardPreviewImg.style.maxHeight = maxStageH + 'px';
+        };
+
         var revokeLyricCardExportUrl = function() {
           if (lyricCardExportIsObjUrl && lyricCardExportUrl) {
             try { URL.revokeObjectURL(lyricCardExportUrl); } catch (_) {}
@@ -9118,12 +9024,23 @@ window.SyncLevel = SyncLevel;
           return { sx: sx, sy: sy, sSize: sSize };
         };
 
+        var isSameOriginUrl = function(url) {
+          try {
+            var parsed = new URL(url, window.location.href);
+            return parsed.origin === window.location.origin;
+          } catch (_) {
+            return String(url || '').indexOf('/') === 0;
+          }
+        };
+
         var loadSafeImageFromUrl = function(url, rejectTinyPlaceholder) {
           return new Promise(function(resolve) {
             if (!url) return resolve(null);
+            var sameOrigin = isSameOriginUrl(url);
             var tryFetchBlobFallback = function() {
               if (typeof window.fetch !== 'function') return resolve(null);
-              window.fetch(url, { mode: 'cors' }).then(function(resp) {
+              var fetchOpts = sameOrigin ? { credentials: 'same-origin' } : { mode: 'cors' };
+              window.fetch(url, fetchOpts).then(function(resp) {
                 if (!resp || !resp.ok) return null;
                 return resp.blob();
               }).then(function(blob) {
@@ -9152,7 +9069,9 @@ window.SyncLevel = SyncLevel;
             };
 
             var img = new Image();
-            img.crossOrigin = 'anonymous';
+            if (!sameOrigin) {
+              img.crossOrigin = 'anonymous';
+            }
             img.onload = function() {
               if (rejectTinyPlaceholder && img.naturalWidth === 120 && img.naturalHeight === 90) {
                 return resolve(null);
@@ -9170,77 +9089,22 @@ window.SyncLevel = SyncLevel;
           });
         };
 
-        var loadVideoThumbnailForCard = function() {
-          var freshMeta = metadataParser.read();
-          var vNode = getVideoElementNode();
-          var rawList = [
-            freshMeta.artworkUrl,
-            typeof player.poster === 'function' ? player.poster() : '',
-            vNode ? (vNode.getAttribute('poster') || vNode.poster || '') : '',
-            info.artworkUrl
-          ];
-          var candidates = [];
-          var pushUnique = function(u) {
-            var trimmed = String(u || '').trim();
-            if (trimmed && candidates.indexOf(trimmed) === -1) {
-              candidates.push(trimmed);
+        var loadCardArtwork = function(artworkUrl) {
+          var artUrl = String(artworkUrl || '').trim();
+          if (!artUrl) return Promise.resolve(null);
+          return loadSafeImageFromUrl(artUrl, false).then(function(img) {
+            if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+              var crop = computeThumbnailSquareCrop(img, img.naturalWidth, img.naturalHeight);
+              return {
+                img: img,
+                sx: crop.sx,
+                sy: crop.sy,
+                sSize: crop.sSize,
+                tempCanvas: null
+              };
             }
-          };
-          for (var i = 0; i < rawList.length; i++) {
-            var item = String(rawList[i] || '').trim();
-            if (!item) continue;
-            var proxied = compat.proxyThumbnailUrl(item);
-            pushUnique(proxied);
-            pushUnique(item);
-            if (/(\/|%2F)(maxresdefault|maxres)\.jpg/i.test(proxied)) {
-              pushUnique(proxied.replace(/(\/|%2F)(maxresdefault|maxres)\.jpg/i, '$1hqdefault.jpg'));
-            }
-            if (/(\/|%2F)(maxresdefault|maxres)\.jpg/i.test(item)) {
-              pushUnique(item.replace(/(\/|%2F)(maxresdefault|maxres)\.jpg/i, '$1hqdefault.jpg'));
-            }
-          }
-
-          var idx = 0;
-          var tryNext = function() {
-            if (idx >= candidates.length) {
-              if (vNode && vNode.videoWidth > 0 && vNode.videoHeight > 0) {
-                try {
-                  var fc = document.createElement('canvas');
-                  fc.width = vNode.videoWidth;
-                  fc.height = vNode.videoHeight;
-                  var fctx = fc.getContext('2d');
-                  fctx.drawImage(vNode, 0, 0, fc.width, fc.height);
-                  fctx.getImageData(0, 0, 1, 1);
-                  var crop = computeThumbnailSquareCrop(fc, fc.width, fc.height);
-                  return Promise.resolve({
-                    img: fc,
-                    sx: crop.sx,
-                    sy: crop.sy,
-                    sSize: crop.sSize,
-                    tempCanvas: fc
-                  });
-                } catch (_) {}
-              }
-              return Promise.resolve(null);
-            }
-            var curUrl = candidates[idx++];
-            var isMaxRes = /(maxresdefault|maxres)\.jpg/i.test(curUrl);
-            return loadSafeImageFromUrl(curUrl, isMaxRes).then(function(img) {
-              if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
-                var crop = computeThumbnailSquareCrop(img, img.naturalWidth, img.naturalHeight);
-                return {
-                  img: img,
-                  sx: crop.sx,
-                  sy: crop.sy,
-                  sSize: crop.sSize,
-                  tempCanvas: null
-                };
-              }
-              return tryNext();
-            });
-          };
-
-          return tryNext();
+            return null;
+          });
         };
 
         var prepareBrandLogoSvg = function(svgText) {
@@ -9388,15 +9252,12 @@ window.SyncLevel = SyncLevel;
           });
         };
 
-        var renderLyricShareCardPng = function(selectedLines) {
-          var freshMeta = metadataParser.read();
-          var rawTitle = String(freshMeta.title || info.title || document.title || '').trim();
-          var cardTitle = rawTitle.replace(/\s*[\-–—\|]\s*poke(?:tube)?\s*$/i, '').trim() || 'Lyrics';
-          var cardAuthor = String(
-            (typeof window.authorchannelname === 'string' && window.authorchannelname.trim())
-              ? window.authorchannelname.trim()
-              : (freshMeta.author || info.author || '')
-          ).trim();
+        var renderLyricShareCardPng = function(selectedLines, songData) {
+          if (!songData || songData.error) {
+            return Promise.resolve(null);
+          }
+          var cardTitle = String(songData.title || '').trim() || 'Lyrics';
+          var cardAuthor = String(songData.artist || '').trim();
           var cleanFileTitle = cardTitle.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'Lyrics';
 
           var rawTheme = readThemeColorFromMeta();
@@ -9410,25 +9271,25 @@ window.SyncLevel = SyncLevel;
           var waitFontPromise = (document.fonts && typeof document.fonts.load === 'function')
             ? Promise.race([
                 Promise.all([
-                  document.fonts.load('700 64px "poketube flex"').catch(function() {}),
-                  document.fonts.load('600 44px "poketube flex"').catch(function() {}),
+                  document.fonts.load('700 68px "poketube flex"').catch(function() {}),
+                  document.fonts.load('600 42px "poketube flex"').catch(function() {}),
                   document.fonts.load('500 38px "poketube flex"').catch(function() {})
                 ]),
                 new Promise(function(resolve) { setTimeout(resolve, 450); })
               ])
             : Promise.resolve();
 
-          return Promise.all([waitFontPromise, loadVideoThumbnailForCard(), loadBrandLogoForCard()]).then(function(assets) {
+          return Promise.all([waitFontPromise, loadCardArtwork(songData.artwork), loadBrandLogoForCard()]).then(function(assets) {
             var thumbObj = assets[1];
             var logoObj = assets[2];
 
             var W = 1080;
             var padX = 56;
             var padTop = 44;
-            var padBottom = 52;
-            var thumbSize = 180;
-            var thumbRadius = 18;
-            var headerGap = 46;
+            var padBottom = 46;
+            var thumbSize = 172;
+            var thumbRadius = 16;
+            var headerGap = 40;
             var headerTextX = padX + thumbSize + headerGap;
             var headerTextMaxW = W - padX - headerTextX;
             var fontStack = '"poketube flex", "PokeTube Flex", Roboto, Arial, sans-serif';
@@ -9448,8 +9309,8 @@ window.SyncLevel = SyncLevel;
             mCtx.font = '500 ' + authorFontSize + 'px ' + fontStack;
             var authorLine = cardAuthor ? truncateCardLine(mCtx, cardAuthor, headerTextMaxW) : '';
 
-            var dividerY = padTop + thumbSize + 44;
-            var lyricsStartY = dividerY + 66;
+            var dividerY = padTop + thumbSize + 38;
+            var lyricsStartY = dividerY + 52;
             var lyricsMaxW = W - padX * 2;
 
             var computeWrappedBlocks = function(fontSize) {
@@ -9466,7 +9327,7 @@ window.SyncLevel = SyncLevel;
               return { blocks: blocks, totalLines: totalLines };
             };
 
-            var lyricFontSize = 64;
+            var lyricFontSize = 68;
             var wrappedRes = computeWrappedBlocks(lyricFontSize);
             if (wrappedRes.totalLines > 16) {
               lyricFontSize = 44;
@@ -9474,8 +9335,8 @@ window.SyncLevel = SyncLevel;
             } else if (wrappedRes.totalLines > 12) {
               lyricFontSize = 50;
               wrappedRes = computeWrappedBlocks(lyricFontSize);
-            } else if (wrappedRes.totalLines > 9) {
-              lyricFontSize = 56;
+            } else if (wrappedRes.totalLines > 8) {
+              lyricFontSize = 58;
               wrappedRes = computeWrappedBlocks(lyricFontSize);
             }
 
@@ -9483,7 +9344,7 @@ window.SyncLevel = SyncLevel;
             measureCanvas.height = 0;
 
             var lyricLineH = Math.round(lyricFontSize * 1.24);
-            var lyricBlockGap = Math.round(lyricFontSize * 0.65);
+            var lyricBlockGap = Math.round(lyricFontSize * 0.56);
             var lyricsTotalH = 0;
             for (var b = 0; b < wrappedRes.blocks.length; b++) {
               lyricsTotalH += wrappedRes.blocks[b].length * lyricLineH;
@@ -9495,18 +9356,17 @@ window.SyncLevel = SyncLevel;
             var logoDrawH = 0;
             var logoDrawW = 0;
             if (logoObj && logoObj.natW > 0 && logoObj.natH > 0) {
-              logoDrawH = 56;
+              logoDrawH = 52;
               logoDrawW = Math.round(logoDrawH * (logoObj.natW / logoObj.natH));
-              if (logoDrawW > 380) {
-                logoDrawW = 380;
+              if (logoDrawW > 360) {
+                logoDrawW = 360;
                 logoDrawH = Math.max(24, Math.round(logoDrawW * (logoObj.natH / logoObj.natW)));
               }
             }
 
             var lyricsBottomY = lyricsStartY + lyricsTotalH;
-            var minCardH = 780;
-            var neededH = lyricsBottomY + 72 + logoDrawH + padBottom;
-            var H = Math.max(minCardH, neededH);
+            var logoGap = logoDrawH > 0 ? Math.round(Math.max(46, Math.min(64, lyricFontSize * 0.85))) : 0;
+            var H = Math.round(lyricsBottomY + logoGap + logoDrawH + padBottom);
             var logoY = H - padBottom - logoDrawH;
 
             var cardCanvas = document.createElement('canvas');
@@ -9534,7 +9394,7 @@ window.SyncLevel = SyncLevel;
               thumbObj.tempCanvas.height = 0;
             }
 
-            var headerBlockH = titleLines.length * titleLineH + (authorLine ? (14 + authorLineH) : 0);
+            var headerBlockH = titleLines.length * titleLineH + (authorLine ? (12 + authorLineH) : 0);
             var headerTextY = Math.max(padTop + 4, padTop + Math.round((thumbSize - headerBlockH) * 0.5));
 
             ctx.textAlign = 'left';
@@ -9548,7 +9408,7 @@ window.SyncLevel = SyncLevel;
             if (authorLine) {
               ctx.font = '500 ' + authorFontSize + 'px ' + fontStack;
               ctx.fillStyle = secondaryTextColor;
-              ctx.fillText(authorLine, headerTextX, headerTextY + titleLines.length * titleLineH + 14);
+              ctx.fillText(authorLine, headerTextX, headerTextY + titleLines.length * titleLineH + 12);
             }
 
             ctx.fillStyle = dividerColor;
@@ -9622,7 +9482,10 @@ window.SyncLevel = SyncLevel;
         };
 
         var syncLyricShareUI = function() {
+          var activeSong = getActiveVerifiedSongData();
           var canShareLyrics = Boolean(
+            transcriptCanUseLyrics &&
+            activeSong &&
             transcriptIsLyricsMode &&
             !transcriptIsLoading &&
             transcriptRenderedCues.length > 0
@@ -9643,7 +9506,7 @@ window.SyncLevel = SyncLevel;
           } else {
             fsTranscriptShareCount.textContent = selCount + ' / ' + MAX_LYRIC_SHARE_PARTS + ' selected';
           }
-          fsTranscriptShareSubmitBtn.disabled = selCount === 0;
+          fsTranscriptShareSubmitBtn.disabled = selCount === 0 || !activeSong;
 
           if (transcriptIsLyricsMode) {
             for (var i = 0; i < transcriptItemNodes.length; i++) {
@@ -9657,8 +9520,11 @@ window.SyncLevel = SyncLevel;
         };
 
         var setLyricSelectMode = function(active) {
+          var activeSong = getActiveVerifiedSongData();
           var enable = Boolean(
             active &&
+            transcriptCanUseLyrics &&
+            activeSong &&
             transcriptIsLyricsMode &&
             !transcriptIsLoading &&
             transcriptRenderedCues.length > 0
@@ -9669,7 +9535,7 @@ window.SyncLevel = SyncLevel;
         };
 
         var toggleLyricSelection = function(cueIdx) {
-          if (!transcriptShareSelectMode) return;
+          if (!transcriptShareSelectMode || !getActiveVerifiedSongData()) return;
           var pos = transcriptSelectedIndices.indexOf(cueIdx);
           if (pos !== -1) {
             transcriptSelectedIndices.splice(pos, 1);
@@ -9697,11 +9563,13 @@ window.SyncLevel = SyncLevel;
         };
 
         var openLyricShareModal = function(selectedLines) {
-          if (!selectedLines || !selectedLines.length) return;
+          var activeSong = getActiveVerifiedSongData();
+          if (!selectedLines || !selectedLines.length || !transcriptCanUseLyrics || !activeSong) return;
           var myToken = ++lyricCardRenderToken;
           revokeLyricCardExportUrl();
           lyricCardModalOpen = true;
           window.Alabaster._lyricShareOpen = true;
+          updateLyricCardStageBounds();
           lyricCardPreviewImg.style.display = 'none';
           lyricCardPreviewImg.removeAttribute('src');
           lyricCardStatusEl.style.display = 'block';
@@ -9710,7 +9578,7 @@ window.SyncLevel = SyncLevel;
           lyricCardDownloadBtn.textContent = 'Download PNG';
           lyricCardBackdrop.classList.add('is-visible');
 
-          renderLyricShareCardPng(selectedLines).then(function(result) {
+          renderLyricShareCardPng(selectedLines, activeSong).then(function(result) {
             if (myToken !== lyricCardRenderToken || !lyricCardModalOpen) {
               if (result && result.isObjectUrl && result.url) {
                 try { URL.revokeObjectURL(result.url); } catch (_) {}
@@ -9724,6 +9592,7 @@ window.SyncLevel = SyncLevel;
             lyricCardExportUrl = result.url;
             lyricCardExportIsObjUrl = Boolean(result.isObjectUrl);
             lyricCardExportName = result.fileName || 'lyrics.png';
+            updateLyricCardStageBounds();
             lyricCardPreviewImg.src = lyricCardExportUrl;
             lyricCardPreviewImg.style.display = 'block';
             lyricCardStatusEl.style.display = 'none';
@@ -9735,7 +9604,7 @@ window.SyncLevel = SyncLevel;
         };
 
         var downloadLyricShareCardPng = function() {
-          if (!lyricCardExportUrl) return;
+          if (!lyricCardExportUrl || !getActiveVerifiedSongData()) return;
           var link = document.createElement('a');
           link.href = lyricCardExportUrl;
           link.download = lyricCardExportName || 'lyrics.png';
@@ -9778,6 +9647,7 @@ window.SyncLevel = SyncLevel;
         fsTranscriptShareBtn.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
+          if (!transcriptCanUseLyrics || !getActiveVerifiedSongData()) return;
           setLyricSelectMode(true);
         });
 
@@ -9790,7 +9660,7 @@ window.SyncLevel = SyncLevel;
         fsTranscriptShareSubmitBtn.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          if (!transcriptSelectedIndices.length) return;
+          if (!transcriptCanUseLyrics || !getActiveVerifiedSongData() || !transcriptSelectedIndices.length) return;
           var ordered = transcriptSelectedIndices.slice().sort(function(a, b) { return a - b; });
           var lines = [];
           for (var i = 0; i < ordered.length; i++) {
@@ -10102,7 +9972,8 @@ window.SyncLevel = SyncLevel;
         };
 
         var applyTranscriptViewMode = function(mode, shouldRender) {
-          var nextMode = (transcriptCanUseLyrics && mode === 'lyrics') ? 'lyrics' : 'transcript';
+          var canLyrics = Boolean(transcriptCanUseLyrics && getActiveVerifiedSongData());
+          var nextMode = (canLyrics && mode === 'lyrics') ? 'lyrics' : 'transcript';
           transcriptViewMode = nextMode;
           transcriptIsLyricsMode = nextMode === 'lyrics';
           if (!transcriptIsLyricsMode) {
@@ -10113,7 +9984,8 @@ window.SyncLevel = SyncLevel;
           fsTranscriptDrawer.classList.toggle('is-lyrics-mode', transcriptIsLyricsMode);
           fsTranscriptHeading.textContent = transcriptIsLyricsMode ? 'Lyrics' : 'Transcript';
           fsTranscriptClose.setAttribute('aria-label', transcriptIsLyricsMode ? 'Close lyrics' : 'Close transcript');
-          fsTranscriptTabsWrap.classList.toggle('is-visible', transcriptCanUseLyrics);
+          fsTranscriptTabsWrap.classList.toggle('is-visible', canLyrics);
+          fsTranscriptLyricsTab.style.setProperty('display', canLyrics ? 'inline-flex' : 'none', 'important');
           fsTranscriptLyricsTab.classList.toggle('is-active', transcriptIsLyricsMode);
           fsTranscriptLyricsTab.setAttribute('aria-selected', transcriptIsLyricsMode ? 'true' : 'false');
           fsTranscriptModeTab.classList.toggle('is-active', !transcriptIsLyricsMode);
@@ -10147,15 +10019,24 @@ window.SyncLevel = SyncLevel;
           if (lyricCardModalOpen) closeLyricShareModal(true);
           transcriptShareSelectMode = false;
           transcriptSelectedIndices = [];
+          if (resetMode) {
+            transcriptUserChoseMode = false;
+          }
 
-          var vNodeForDur = getVideoElementNode();
-          var curDur = Number(player.duration ? player.duration() : (vNodeForDur ? vNodeForDur.duration : 0)) || 0;
           var track = explicitTrack || getSelectedTranscriptTrack();
-          var onlyAutoCaptions = hasOnlyAutoGeneratedCaptions();
-          var lyricsEval = onlyAutoCaptions
-            ? { disqualified: true, score: -10, likely: false }
-            : evaluateLyricsLikelihood(curDur, extractCuesFromTrackObject(track));
-          transcriptCanUseLyrics = Boolean(!onlyAutoCaptions && lyricsEval.likely);
+          var queryTitleNow = getMusicSearchQueryTitle();
+          var hasResolvedMusic = Boolean(
+            musicSearchState.query === queryTitleNow &&
+            (musicSearchState.status === 'found' || musicSearchState.status === 'not_found')
+          );
+          var musicPromise = fetchMusicSearchInfo();
+
+          transcriptCanUseLyrics = Boolean(
+            hasResolvedMusic &&
+            musicSearchState.status === 'found' &&
+            musicSearchState.data &&
+            !musicSearchState.data.error
+          );
           var targetMode = resetMode ? (transcriptCanUseLyrics ? 'lyrics' : 'transcript') : transcriptViewMode;
           applyTranscriptViewMode(targetMode, false);
 
@@ -10194,19 +10075,48 @@ window.SyncLevel = SyncLevel;
           loadingNode.textContent = transcriptIsLyricsMode ? 'Loading lyrics...' : 'Loading transcript...';
           fsTranscriptBody.appendChild(loadingNode);
 
-          loadTranscriptCues(track).then(function(cues) {
+          var musicSearchWithTimeout = hasResolvedMusic
+            ? musicPromise
+            : Promise.race([
+                musicPromise,
+                new Promise(function(resolve) { setTimeout(function() { resolve(undefined); }, 2000); })
+              ]);
+
+          Promise.all([loadTranscriptCues(track), musicSearchWithTimeout]).then(function(results) {
             if (myToken !== transcriptLoadToken || !isFsTranscriptOpen) return;
+            var cues = results[0];
+            var musicOutcome = results[1];
             transcriptIsLoading = false;
             transcriptAllCues = cues || [];
-            if (!onlyAutoCaptions && !lyricsEval.disqualified && !transcriptCanUseLyrics && transcriptAllCues.length >= 4) {
-              var reEval = evaluateLyricsLikelihood(curDur, transcriptAllCues);
-              if (reEval.likely) {
-                transcriptCanUseLyrics = true;
-                applyTranscriptViewMode(resetMode ? 'lyrics' : transcriptViewMode, false);
+
+            if (musicOutcome !== undefined) {
+              var hasSong = Boolean(musicOutcome && !musicOutcome.error);
+              transcriptCanUseLyrics = hasSong;
+              if (hasSong && resetMode && !transcriptUserChoseMode) {
+                applyTranscriptViewMode('lyrics', false);
+              } else if (!hasSong) {
+                applyTranscriptViewMode('transcript', false);
               }
             }
+
             renderTranscriptItems(true);
           });
+
+          if (!hasResolvedMusic) {
+            musicPromise.then(function(musicData) {
+              if (myToken !== transcriptLoadToken || !isFsTranscriptOpen) return;
+              var hasSong = Boolean(musicData && !musicData.error);
+              if (hasSong === transcriptCanUseLyrics) return;
+              transcriptCanUseLyrics = hasSong;
+              if (!hasSong) {
+                applyTranscriptViewMode('transcript', !transcriptIsLoading);
+              } else if (resetMode && !transcriptUserChoseMode) {
+                applyTranscriptViewMode('lyrics', !transcriptIsLoading);
+              } else {
+                applyTranscriptViewMode(transcriptViewMode, !transcriptIsLoading);
+              }
+            });
+          }
         };
 
         setTranscriptDrawerState = function(open, immediate) {
@@ -10311,7 +10221,8 @@ window.SyncLevel = SyncLevel;
         fsTranscriptLyricsTab.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          if (!transcriptCanUseLyrics || transcriptIsLyricsMode) return;
+          if (!transcriptCanUseLyrics || !getActiveVerifiedSongData() || transcriptIsLyricsMode) return;
+          transcriptUserChoseMode = true;
           applyTranscriptViewMode('lyrics', true);
         });
 
@@ -10319,6 +10230,7 @@ window.SyncLevel = SyncLevel;
           evt.preventDefault();
           evt.stopPropagation();
           if (!transcriptIsLyricsMode) return;
+          transcriptUserChoseMode = true;
           applyTranscriptViewMode('transcript', true);
         });
 
@@ -10824,6 +10736,9 @@ window.SyncLevel = SyncLevel;
         subtitlesMenuRow.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
+          if (getOriginalCaptionTracks().length > 0) {
+            fetchMusicSearchInfo();
+          }
           rebuildSubtitlesList();
           showSettingsPanel(subtitlesPanel);
         });
@@ -14302,6 +14217,10 @@ window.SyncLevel = SyncLevel;
         var isFs = checkIsPlayerFullscreen();
         syncFullscreenBorderRadius(isFs);
 
+        if (lyricCardModalOpen && typeof updateLyricCardStageBounds === 'function') {
+          updateLyricCardStageBounds();
+        }
+
         if (!isFs) {
           isFsDescOpen = false;
           isFsCommentsOpen = false;
@@ -14827,6 +14746,7 @@ window.SyncLevel = SyncLevel;
       document.addEventListener('webkitfullscreenchange', syncFullscreenTitleBarVisibility, false);
       document.addEventListener('mozfullscreenchange', syncFullscreenTitleBarVisibility, false);
       window.addEventListener('storage', syncFullscreenTitleBarVisibility, false);
+      window.addEventListener('resize', syncFullscreenTitleBarVisibility, false);
 
       player.on('dispose', function() {
         syncFullscreenBorderRadius(false);
@@ -14841,6 +14761,7 @@ window.SyncLevel = SyncLevel;
         document.removeEventListener('webkitfullscreenchange', syncFullscreenTitleBarVisibility, false);
         document.removeEventListener('mozfullscreenchange', syncFullscreenTitleBarVisibility, false);
         window.removeEventListener('storage', syncFullscreenTitleBarVisibility, false);
+        window.removeEventListener('resize', syncFullscreenTitleBarVisibility, false);
       });
     });
   }
