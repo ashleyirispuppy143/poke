@@ -10,8 +10,6 @@
 </h1>
 
 <div align="center">
-  <p> <a href="https://twitter.com/PeylsX/status/2025285418330058882"> Certified trans-aids-Libtard-Ukraine software!</a> by a user from x, the everything app owned by elon musket! whatever that means...
-</p>
   <p>Be anonymous while watching  videos, gaming, and listening to music on Poke - the free privacy front-end!</p>
 </div>
 
@@ -69,36 +67,39 @@ Poke uses Free Software codecs! No non-free components included :3
 ### NodeJS
 
 1. **Install Packages**
-   - Fedora/RHEL GNU/linux: `$ sudo dnf install git make gcc libcurl nodejs python libcurl g++ curl-config`
-   - Debian/Ubuntu GNU/linux: `$ sudo apt install git make gcc libcurl4-openssl-dev nodejs npm python g++`
-   - Alpine Linux (non-gnu): `$ apk add git nodejs npm python make gcc g++ libcurl curl-dev`
+  - Fedora/RHEL GNU/linux: `$ sudo dnf install git make gcc libcurl nodejs python libcurl g++ curl-config`
+  - Debian/Ubuntu GNU/linux: `$ sudo apt install git make gcc libcurl4-openssl-dev nodejs npm python g++`
+  - Alpine Linux (non-gnu): `$ apk add git nodejs npm python make gcc g++ libcurl curl-dev`
      
  
 2. **Clone Repo**
-   - Codeberg: `$ git clone https://codeberg.org/ashleyirispuppy/poke.git`
-   - GitHub: `$ git clone https://github.com/ashley0143/poke.git`
+- Codeberg: `$ git clone https://codeberg.org/ashleyirispuppy/poke.git`
+  - GitHub: `$ git clone https://github.com/ashley0143/poke.git`
     
    reccomended unoffical mirrors:
-   - git.lgbt: `$ git clone https://git.lgbt/mirror/poke.git` [sync every 10mins]
-   - Mopgit :`$ git clone https://git.mopigames.dev/mopi/poke` [sync every ?]
-   - mschae23  `$ git clone https://code.mschae23.de/mirror/poke` [sync every ?]
-   - g: `$ git clone http://g.ggt.bz/m/p` [sync every 15mins]
+- git.lgbt: `$ git clone https://git.lgbt/mirror/poke.git` [sync every 10mins]
+- Mopgit :`$ git clone https://git.mopigames.dev/mopi/poke` [sync every ?]
+- mschae23  `$ git clone https://code.mschae23.de/mirror/poke` [sync every ?]
+- g: `$ git clone http://g.ggt.bz/m/p` [sync every 15mins]
 
     not reccomended, unstable
-    - none!!! yippee
+- none!!! yippee
 
 
 3. **Install Dependencies**
-   - `$ cd poke`
-   - `$ npm install`
+- `$ cd poke`
+  - `$ npm install`
 
-4. **Start Server**
-   - `$ node server.js`
+4. **Backend Services**
+  - You cant run Poke without setting up your own Invidious backend, companion, and January!
+  - **Invidious**: Install your own Invidious instance (see https://docs.invidious.io/installation) and use [poke-companion-sturdy](https://codeberg.org/ashleyirispuppy/poke-companion-sturdy/) as your companion (video proxy) so YouTube doesnt block your instance!
+  - **January (Image/Media Proxy)**: You also need to set up [January](https://codeberg.org/ashleyirispuppy/poke/src/branch/main/january) for proxying thumbnails and images! Check the README inside the `january` folder to get it running.
+  - **`config.json`**: Once everything is running, edit `config.json` and put in your own Invidious API URL (`invapi`), video/companion URLs (`videourl`), and January  (`media_proxy`) proxy URLs instead of the default Poke ones!
+
+5. **Start Server**
+- `$ node server.js`
 
    Congrats! Poke should now be running on `localhost:6003`! 🎉
-
-Whats next?
-Setup invidious and set companion (proxy) and the invidious api url. see https://docs.invidious.io/installation
 
 
 ## Poke Community
@@ -137,4 +138,3 @@ TL;DR: we dont collect or share your personal info that's it lol
 <p align="center"> <a href="https://www.amd.com/en/products/processors/server/epyc/7003-series/amd-epyc-7543.html"> <img width="65" height="65" src="https://codeberg.org/ashleyirispuppy/pages/raw/branch/main/amd.jpeg" alt="AMD EPYC"> </a> <a href="https://ubuntu.com/server"> <img width="65" height="65" src="https://res.cloudinary.com/canonical/image/fetch/f_auto,q_auto,fl_sanitize,w_317/https%3A%2F%2Fassets.ubuntu.com%2Fv1%2Ff76dd871-ubuntu-certified.png" alt="Ubuntu Certified"> </a> </p> <p align="center"> <small>Poke is proudly powered by AMD + Ubuntu servers!!!!!!!!!! (via Skrime Hosting). Parts of Poke ran on Glitch.com from <i>2021–2023</i>.</small> </p> <p align="center"> <a href="https://glitch.com/"> <img src="https://blog.glitch.com/apple-touch-icon.png" alt="Glitch logo"> </a> </p>
   <p align="center"> 
  Poke may or may not contain some LLM-assisted code. Please look  <a href="https://codeberg.org/ashleyirispuppy/poke/src/branch/main/LICENSE-LLMS">here</a>  for more information. We do not have 100% knowledge on and don't require knowledge of whether someone used a LLM while making a pull-request or LLM assistance unless they specify. </p>
- 
