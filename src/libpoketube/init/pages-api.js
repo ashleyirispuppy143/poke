@@ -163,6 +163,205 @@ module.exports = function (app, config, renderTemplate) {
   const musicSearchLimiter = createRateLimiter(60 * 1000, 30);
   const musicArtworkLimiter = createRateLimiter(60 * 1000, 120);
 
+  const NOISE_KEYWORDS_RE =
+    /(?:^|[^\p{L}\p{N}])(?:(?:prod|feat|ft)\.|w\/|(?:official|music\s*video|lyric(?:s)?|audio|video|visuali[sz]er|m\/v|mv|hd|4k|8k|uhd|hq|60\s*fps|explicit|clean|performance|dance\s*practice|color\s*coded|eng\s*sub|sub\s*esp|prod|feat|ft|featuring|with(?=\s+[\p{L}\p{N}])|topic|vevo|clip|teaser|trailer|premiere|live\s+at|live\s+from|out\s+now|full\s+song|full\s+ver|soundtrack|ost|animated|behind\s+the\s+scenes|8d\s+audio|bass\s+boosted)(?=$|[^\p{L}\p{N}]))/iu;
+
+  function stripBalancedBrackets(str, shouldRemove) {
+    const pairs = { "(": ")", "[": "]", "{": "}", "【": "】" };
+    const stack = [];
+    const ranges = [];
+
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (pairs[ch]) {
+        stack.push({ close: pairs[ch], start: i });
+      } else if (stack.length > 0 && ch === stack[stack.length - 1].close) {
+        const top = stack.pop();
+        const inner = str.slice(top.start + 1, i);
+        if (shouldRemove(inner)) {
+          ranges.push([top.start, i + 1]);
+        }
+      }
+    }
+
+    if (ranges.length === 0) return str;
+
+    ranges.sort((a, b) => a[0] - b[0]);
+    const merged = [];
+    for (const [start, end] of ranges) {
+      if (merged.length === 0 || start > merged[merged.length - 1][1]) {
+        merged.push([start, end]);
+      } else if (end > merged[merged.length - 1][1]) {
+        merged[merged.length - 1][1] = end;
+      }
+    }
+
+    let out = "";
+    let cursor = 0;
+    for (const [start, end] of merged) {
+      out += str.slice(cursor, start) + " ";
+      cursor = end;
+    }
+    out += str.slice(cursor);
+    return out.replace(/\s+/g, " ").trim();
+  }
+
+  function stripNoiseBrackets(str) {
+    return stripBalancedBrackets(str, (inner) => NOISE_KEYWORDS_RE.test(inner));
+  }
+
+  function stripAllBrackets(str) {
+    return stripBalancedBrackets(str, () => true);
+  }
+
+  function stripFeaturing(str) {
+    return str
+      .replace(/[\s,]+(?:(?:ft|feat|prod)\.(?:\s*by\b)?\s*|(?:ft|feat|featuring|prod(?:\s+by)?|produced\s+by)\s+).*$/iu, "")
+      .trim();
+  }
+
+  function stripTrailingNoise(str) {
+    let current = str.trim();
+    const trailingPatterns = [
+      /\s*[-–—―|]\s*(?:official\s*(?:music\s*|lyric(?:s)?\s*|audio\s*|hd\s*|4k\s*|performance\s*|dance\s*|live\s*)?(?:video|audio|mv|m\/v|visuali[sz]er|track|clip|stream)|music\s*video|lyric(?:s)?\s*video|m\/v|mv|topic|vevo|lyrics|audio|visuali[sz]er|4k|hd|hq|remastered(?:\s+\d{4})?)\s*$/iu,
+      /\s+(?:official\s+(?:music\s+|lyric(?:s)?\s+|audio\s+|hd\s+|4k\s+|performance\s+|dance\s+|live\s+)?(?:video|audio|mv|m\/v|visuali[sz]er|track|clip|stream)|music\s+video|lyric(?:s)?\s+video|official\s+mv|official\s+m\/v|full\s+mv|dance\s+practice|color\s+coded\s+lyrics|m\/v|mv|visuali[sz]er|4k\s+remastered|hd\s+remastered|remastered\s+\d{4}|4k|8k|uhd|hq|hd)\s*$/iu,
+    ];
+
+    for (let i = 0; i < 4; i++) {
+      let changed = false;
+      for (const pattern of trailingPatterns) {
+        const next = current.replace(pattern, "").trim();
+        if (next && next !== current) {
+          current = next;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+    }
+
+    return current;
+  }
+
+  function normalizeQueryText(str) {
+    return str
+      .replace(/\p{Extended_Pictographic}/gu, " ")
+      .replace(/[「」『』《》〈〉【】“”„"«»]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function buildSearchCandidates(rawQuery) {
+    const candidates = [];
+    const seen = new Set();
+
+    const addCandidate = (value) => {
+      const cleaned = normalizeQueryText(String(value || ""))
+        .replace(/^[-–—―:,|/\s]+|[-–—―:,|/\s]+$/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!cleaned) return;
+      const key = cleaned.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        candidates.push(cleaned);
+      }
+    };
+
+    const withoutTrailingTags = rawQuery.replace(/(?:\s+#[\p{L}\p{N}_]+)+$/gu, "").trim();
+    const pipeSegments = withoutTrailingTags.split(/\s*(?:\||\/\/)\s*/);
+
+    let working = withoutTrailingTags;
+    if (pipeSegments.length > 1) {
+      const meaningful = pipeSegments.find((seg) => {
+        const s = stripTrailingNoise(stripNoiseBrackets(seg));
+        return normalizeQueryText(s).length > 0;
+      });
+      if (meaningful) {
+        working = meaningful;
+      }
+    }
+
+    const cleanedBase = stripTrailingNoise(stripNoiseBrackets(working));
+    const dashParts = cleanedBase
+      .split(/\s+[-–—―~]\s+|\s*[—―]\s*/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    if (dashParts.length >= 2) {
+      const rawArtist = dashParts[0];
+      const rawTrackFull = dashParts.slice(1).join(" ");
+      const rawTrackFirst = dashParts[1];
+
+      const cleanArtist = stripTrailingNoise(stripFeaturing(rawArtist));
+      const cleanTrackFull = stripTrailingNoise(stripFeaturing(rawTrackFull));
+      const cleanTrackFirst = stripTrailingNoise(stripFeaturing(rawTrackFirst));
+
+      const primaryArtist =
+        cleanArtist.split(/\s*(?:,|&|\+|×)\s*|\s+(?:x|and)\s+/iu)[0]?.trim() || cleanArtist;
+
+      const bareTrackFirst = stripAllBrackets(cleanTrackFirst);
+      const bareArtist = stripAllBrackets(primaryArtist);
+
+      if (cleanArtist && cleanTrackFull) {
+        addCandidate(`${cleanArtist} ${cleanTrackFull}`);
+      }
+      if (dashParts.length > 2 && cleanArtist && cleanTrackFirst) {
+        addCandidate(`${cleanArtist} ${cleanTrackFirst}`);
+      }
+      if (cleanArtist && bareTrackFirst) {
+        addCandidate(`${cleanArtist} ${bareTrackFirst}`);
+      }
+      if (primaryArtist && cleanTrackFirst) {
+        addCandidate(`${primaryArtist} ${cleanTrackFirst}`);
+      }
+      if (bareArtist && bareTrackFirst) {
+        addCandidate(`${bareArtist} ${bareTrackFirst}`);
+      }
+
+      const slashlessArtist = bareArtist.replace(/[:/\\]/g, " ").trim();
+      const slashlessTrack = bareTrackFirst.replace(/[:/\\]/g, " ").trim();
+      if (slashlessArtist && slashlessTrack) {
+        addCandidate(`${slashlessArtist} ${slashlessTrack}`);
+      }
+      if (bareTrackFirst) {
+        addCandidate(bareTrackFirst);
+      }
+    } else {
+      const noFeat = stripTrailingNoise(stripFeaturing(cleanedBase));
+      const bare = stripAllBrackets(noFeat);
+
+      addCandidate(noFeat);
+      addCandidate(bare);
+      addCandidate(bare.replace(/[:/\\]/g, " "));
+    }
+
+    addCandidate(cleanedBase);
+    addCandidate(rawQuery);
+
+    return candidates.slice(0, 6);
+  }
+
+  async function fetchDeezerTracks(searchQuery, limit) {
+    const url = `https://api.deezer.com/search?q=${encodeURIComponent(searchQuery)}&limit=${limit}`;
+    const response = await fetch(url, { headers });
+
+    if (!response.ok) {
+      const err = new Error("Upstream music API error");
+      err.status = 502;
+      throw err;
+    }
+
+    const data = await response.json();
+
+    if (data.error) {
+      const err = new Error("Upstream music API error");
+      err.status = 502;
+      throw err;
+    }
+
+    return Array.isArray(data.data) ? data.data : [];
+  }
+
   async function getAlbumCoverColor(imageUrl) {
     if (!imageUrl) return null;
 
@@ -1587,31 +1786,24 @@ const crypto = require("node:crypto");
 
     try {
       const cached = await musicSearchCache.getOrFetch(cacheKey, async () => {
-        const url = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=${limit}`;
-        const response = await fetch(url, { headers });
+        const candidates = buildSearchCandidates(query);
+        let tracks = [];
 
-        if (!response.ok) {
-          const err = new Error("Upstream music API error");
-          err.status = 502;
-          throw err;
+        for (const candidate of candidates) {
+          tracks = await fetchDeezerTracks(candidate, limit);
+          if (tracks.length > 0) {
+            break;
+          }
         }
 
-        const data = await response.json();
-
-        if (data.error) {
-          const err = new Error("Upstream music API error");
-          err.status = 502;
-          throw err;
-        }
-
-        if (!data.data || data.data.length === 0) {
+        if (tracks.length === 0) {
           const err = new Error("No songs found");
           err.status = 404;
           throw err;
         }
 
         const results = await Promise.all(
-          data.data.map(async (track) => {
+          tracks.map(async (track) => {
             const rawArtwork =
               track.album?.cover_xl ||
               track.album?.cover_big ||
