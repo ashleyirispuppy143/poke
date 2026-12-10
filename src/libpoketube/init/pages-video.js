@@ -720,7 +720,7 @@ module.exports = function (app, config, renderTemplate) {
       invvid = cachedData.data;
     } else {
       try {
-        const urlParams = `h=${toBase64(now)}&g=${serverGeneration}`;
+        const urlParams = `h=${toBase64(now)}&g=${serverGeneration}&hl=en-US`;
         const videoUrl = `${config.invapi}/videos/${v}?${urlParams}`;
 
         const invResponse = await fetch(videoUrl, {
