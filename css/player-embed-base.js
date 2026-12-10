@@ -420,8 +420,8 @@
                         tsSeconds = parseInt(tParamMatch[1], 10);
                     } else if (timeTextMatch && (href === '#' || href.startsWith('javascript:') || href.includes(videoId))) {
                         const h = timeTextMatch[1] ? parseInt(timeTextMatch[1], 10) : 0;
-                        const m = parseInt(timeTextMatch[2], 10) : 0;
-                        const s = parseInt(timeTextMatch[3], 10);
+                            const m = parseInt(timeTextMatch[2], 10);
+                      const s = parseInt(timeTextMatch[3], 10);
                         tsSeconds = h * 3600 + m * 60 + s;
                     }
 
