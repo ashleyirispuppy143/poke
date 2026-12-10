@@ -3297,56 +3297,361 @@ window.SyncLevel = SyncLevel;
       '.alabaster-fs-desc-body a:hover, .alabaster-fs-comments-body a:hover {',
       '  text-decoration: underline;',
       '}',
-      '.alabaster-fs-comments-body {',
-      '  padding: 10px 14px 20px 14px;',
+      '.alabaster-fs-comments-drawer {',
+      '  overflow: hidden !important;',
+      '  background: rgba(15, 15, 15, 0.9) !important;',
+      '  background-image: none !important;',
+      '  background-clip: padding-box !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.12) !important;',
+      '  border-radius: 16px !important;',
+      '  box-sizing: border-box !important;',
+      '  outline: none !important;',
+      '  isolation: isolate;',
+      '  mask-image: none !important;',
+      '  -webkit-mask-image: none !important;',
+      '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-stretch: normal !important;',
+      '  font-weight: 400 !important;',
       '}',
-      '.alabaster-fs-comments-drawer .comment-list,',
-      '.alabaster-fs-comments-drawer .comment-list.left-padding,',
-      '.alabaster-fs-comments-drawer .comment-list.left-padding:hover {',
-      '  background: rgba(255, 255, 255, 0.06) !important;',
-      '  border: 1px solid rgba(255, 255, 255, 0.08) !important;',
-      '  border-radius: 18px !important;',
-      '  padding: 12px 14px !important;',
-      '  margin-bottom: 4px !important;',
+      '.alabaster-fs-comments-drawer.is-visible,',
+      '.vjs-user-inactive.vjs-playing .alabaster-fs-comments-drawer.is-visible {',
+      '  transform: none !important;',
+      '}',
+      '.alabaster-fs-comments-drawer:focus,',
+      '.alabaster-fs-comments-body:focus {',
+      '  outline: none !important;',
+      '}',
+      '.alabaster-fs-comments-drawer::before,',
+      '.alabaster-fs-comments-drawer::after,',
+      '.alabaster-fs-comments-body::before,',
+      '.alabaster-fs-comments-body::after {',
+      '  content: none !important;',
+      '  display: none !important;',
+      '}',
+      '.alabaster-fs-comments-header {',
+      '  display: flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: space-between !important;',
+      '  gap: 12px !important;',
+      '  padding: 14px 12px 12px 18px !important;',
+      '  margin: 0 !important;',
+      '  flex-shrink: 0 !important;',
+      '  box-sizing: border-box !important;',
+      '  background: transparent !important;',
+      '  background-image: none !important;',
+      '  border: none !important;',
+      '  box-shadow: none !important;',
+      '}',
+      '.alabaster-fs-comments-title-row {',
+      '  display: flex !important;',
+      '  align-items: baseline !important;',
+      '  gap: 8px !important;',
+      '  min-width: 0 !important;',
+      '  flex: 1 1 auto !important;',
+      '}',
+      '.alabaster-fs-comments-heading {',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  font-size: 20px !important;',
+      '  font-weight: 700 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1.25 !important;',
+      '  letter-spacing: -0.2px !important;',
+      '  color: #f1f1f1 !important;',
+      '  white-space: nowrap !important;',
+      '}',
+      '.alabaster-fs-comments-count {',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 400 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1.25 !important;',
+      '  color: #aaaaaa !important;',
+      '  white-space: nowrap !important;',
+      '}',
+      '.video-js .alabaster-fs-comments-close, .alabaster-fs-comments-close {',
+      '  width: 36px !important;',
+      '  height: 36px !important;',
+      '  min-width: 36px !important;',
+      '  padding: 0 !important;',
+      '  margin: 0 !important;',
+      '  border: none !important;',
+      '  border-radius: 50% !important;',
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '  background-image: none !important;',
+      '  box-shadow: none !important;',
+      '  color: #f1f1f1 !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  cursor: pointer !important;',
+      '  flex-shrink: 0 !important;',
+      '  transition: background-color 0.15s ease, color 0.15s ease !important;',
+      '}',
+      '.video-js .alabaster-fs-comments-close:hover, .alabaster-fs-comments-close:hover {',
+      '  background: rgba(255, 255, 255, 0.12) !important;',
+      '  background-color: rgba(255, 255, 255, 0.12) !important;',
+      '  color: #ffffff !important;',
+      '}',
+      '.alabaster-fs-comments-body {',
+      '  flex: 1 1 auto !important;',
+      '  min-height: 0 !important;',
+      '  padding: 6px 16px 20px 18px !important;',
+      '  margin: 0 !important;',
+      '  display: flex !important;',
+      '  flex-direction: column !important;',
+      '  gap: 20px !important;',
+      '  overflow-y: auto !important;',
+      '  overflow-x: hidden !important;',
+      '  overscroll-behavior: contain !important;',
+      '  -webkit-overflow-scrolling: touch;',
+      '  box-sizing: border-box !important;',
+      '  background: transparent !important;',
+      '  background-image: none !important;',
+      '  border: none !important;',
+      '  box-shadow: none !important;',
+      '  outline: none !important;',
+      '  mask-image: none !important;',
+      '  -webkit-mask-image: none !important;',
+      '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 400 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1.42 !important;',
+      '  color: #f1f1f1 !important;',
+      '  user-select: text !important;',
+      '  scrollbar-width: thin;',
+      '  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;',
+      '}',
+      '.alabaster-fs-comments-body::-webkit-scrollbar {',
+      '  width: 6px !important;',
+      '  height: 0 !important;',
+      '  background: transparent !important;',
+      '}',
+      '.alabaster-fs-comments-body::-webkit-scrollbar-track {',
+      '  background: transparent !important;',
+      '  border: none !important;',
+      '  box-shadow: none !important;',
+      '}',
+      '.alabaster-fs-comments-body::-webkit-scrollbar-thumb {',
+      '  background: rgba(255, 255, 255, 0.22) !important;',
+      '  border-radius: 999px !important;',
+      '  border: none !important;',
+      '}',
+      '.alabaster-fs-comments-body::-webkit-scrollbar-thumb:hover {',
+      '  background: rgba(255, 255, 255, 0.38) !important;',
+      '}',
+      '.alabaster-fs-comments-body::-webkit-scrollbar-button {',
+      '  display: none !important;',
+      '  width: 0 !important;',
+      '  height: 0 !important;',
+      '}',
+      '.alabaster-fs-comments-body::-webkit-scrollbar-corner {',
+      '  background: transparent !important;',
+      '}',
+      '.alabaster-fs-comment-item {',
+      '  display: flex !important;',
+      '  flex-direction: row !important;',
+      '  align-items: flex-start !important;',
+      '  gap: 14px !important;',
+      '  width: 100% !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  box-sizing: border-box !important;',
+      '  background: transparent !important;',
+      '  border: none !important;',
+      '  box-shadow: none !important;',
       '  filter: none !important;',
       '  -webkit-filter: none !important;',
       '}',
-      '.alabaster-fs-comments-body .thumb .avatar img {',
+      '.alabaster-fs-comments-body .alabaster-fs-comment-avatar-wrap,',
+      '.alabaster-fs-comments-body a.alabaster-fs-comment-avatar-wrap {',
+      '  flex: 0 0 36px !important;',
+      '  width: 36px !important;',
+      '  height: 36px !important;',
+      '  margin: 2px 0 0 0 !important;',
+      '  padding: 0 !important;',
+      '  border-radius: 50% !important;',
+      '  overflow: hidden !important;',
+      '  background: rgba(255, 255, 255, 0.1) !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  color: #cccccc !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 600 !important;',
+      '  font-stretch: normal !important;',
+      '  text-decoration: none !important;',
+      '  user-select: none !important;',
+      '}',
+      '.alabaster-fs-comments-body a.alabaster-fs-comment-avatar-wrap:hover {',
+      '  text-decoration: none !important;',
+      '}',
+      '.alabaster-fs-comment-avatar {',
       '  width: 36px !important;',
       '  height: 36px !important;',
       '  border-radius: 50% !important;',
       '  object-fit: cover !important;',
-      '  margin-right: 10px !important;',
+      '  display: block !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  border: none !important;',
       '}',
-      '.alabaster-fs-comments-body .desc h5 {',
+      '.alabaster-fs-comment-main {',
+      '  flex: 1 1 auto !important;',
+      '  min-width: 0 !important;',
+      '  display: flex !important;',
+      '  flex-direction: column !important;',
+      '  align-items: flex-start !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '}',
+      '.alabaster-fs-comment-header {',
+      '  display: flex !important;',
+      '  align-items: baseline !important;',
+      '  flex-wrap: wrap !important;',
+      '  column-gap: 6px !important;',
+      '  row-gap: 2px !important;',
+      '  width: 100% !important;',
+      '  margin: 0 0 4px 0 !important;',
+      '  padding: 0 !important;',
+      '  line-height: 1.3 !important;',
+      '}',
+      '.alabaster-fs-comments-body .alabaster-fs-comment-author,',
+      '.alabaster-fs-comments-body a.alabaster-fs-comment-author {',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  font-size: 13px !important;',
+      '  font-weight: 600 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1.35 !important;',
+      '  color: #f1f1f1 !important;',
+      '  text-decoration: none !important;',
+      '  max-width: 100% !important;',
+      '  overflow: hidden !important;',
+      '  text-overflow: ellipsis !important;',
+      '  white-space: nowrap !important;',
+      '}',
+      '.alabaster-fs-comments-body a.alabaster-fs-comment-author:hover {',
+      '  text-decoration: none !important;',
+      '  color: #ffffff !important;',
+      '}',
+      '.alabaster-fs-comments-body .alabaster-fs-comment-author.is-owner,',
+      '.alabaster-fs-comments-body a.alabaster-fs-comment-author.is-owner {',
+      '  background: rgba(255, 255, 255, 0.18) !important;',
+      '  color: #ffffff !important;',
+      '  padding: 1px 7px !important;',
+      '  border-radius: 999px !important;',
+      '}',
+      '.alabaster-fs-comments-body .alabaster-fs-comment-date,',
+      '.alabaster-fs-comments-body a.alabaster-fs-comment-date {',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  font-size: 12px !important;',
+      '  font-weight: 400 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1.35 !important;',
+      '  color: #aaaaaa !important;',
+      '  white-space: nowrap !important;',
+      '  text-decoration: none !important;',
+      '}',
+      '.alabaster-fs-comments-body a.alabaster-fs-comment-date:hover {',
+      '  text-decoration: none !important;',
+      '  color: #cccccc !important;',
+      '}',
+      '.alabaster-fs-comment-text {',
+      '  width: 100% !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  background: transparent !important;',
+      '  border: none !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 400 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1.42 !important;',
+      '  color: #f1f1f1 !important;',
+      '  word-break: break-word !important;',
+      '  overflow-wrap: anywhere !important;',
+      '  white-space: normal !important;',
+      '}',
+      '.alabaster-fs-comment-text p {',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  background: transparent !important;',
+      '  border: none !important;',
+      '}',
+      '.alabaster-fs-comments-body .alabaster-fs-comment-text a {',
+      '  color: #3ea6ff !important;',
+      '  font-weight: 400 !important;',
+      '  font-stretch: normal !important;',
+      '  text-decoration: none !important;',
+      '}',
+      '.alabaster-fs-comments-body .alabaster-fs-comment-text a:hover {',
+      '  text-decoration: underline !important;',
+      '}',
+      '.alabaster-fs-comment-text img {',
+      '  height: 1.15em !important;',
+      '  width: auto !important;',
+      '  max-width: 100% !important;',
+      '  vertical-align: -0.2em !important;',
+      '  display: inline !important;',
+      '  border-radius: 0 !important;',
+      '  margin: 0 1px !important;',
+      '}',
+      '.alabaster-fs-comment-actions {',
       '  display: flex !important;',
       '  align-items: center !important;',
       '  flex-wrap: wrap !important;',
-      '  gap: 6px !important;',
-      '  margin: 0 0 6px 0 !important;',
+      '  gap: 18px !important;',
+      '  margin: 8px 0 0 0 !important;',
       '  padding: 0 !important;',
+      '  min-height: 20px !important;',
+      '  user-select: none !important;',
       '}',
-      '.alabaster-fs-comments-body .comments-author {',
+      '.alabaster-fs-comment-likes {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  gap: 6px !important;',
       '  margin: 0 !important;',
-      '  font-size: 13px !important;',
-      '  font-weight: 700 !important;',
-      '}',
-      '.alabaster-fs-comments-body .comments-author a {',
-      '  color: #ffffff !important;',
-      '}',
-      '.alabaster-fs-comments-body .date-publish {',
-      '  margin: 0 !important;',
-      '  font-size: 11.5px !important;',
-      '  opacity: 0.68 !important;',
-      '}',
-      '.alabaster-fs-comments-body .date-publish a {',
-      '  color: #cccccc !important;',
-      '}',
-      '.alabaster-fs-comments-body p.comment {',
-      '  margin: 4px 0 0 0 !important;',
-      '  font-size: 13.5px !important;',
-      '  line-height: 1.48 !important;',
+      '  padding: 0 !important;',
       '  color: #f1f1f1 !important;',
+      '  line-height: 1 !important;',
+      '}',
+      '.alabaster-fs-comment-like-icon {',
+      '  width: 17px !important;',
+      '  height: 17px !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  color: #f1f1f1 !important;',
+      '  flex-shrink: 0 !important;',
+      '}',
+      '.alabaster-fs-comment-like-count {',
+      '  font-size: 12px !important;',
+      '  font-weight: 400 !important;',
+      '  font-stretch: normal !important;',
+      '  color: #aaaaaa !important;',
+      '  line-height: 1 !important;',
+      '  font-variant-numeric: tabular-nums !important;',
+      '}',
+      '.alabaster-fs-comment-reply-count {',
+      '  font-size: 12.5px !important;',
+      '  font-weight: 600 !important;',
+      '  font-stretch: normal !important;',
+      '  color: #f1f1f1 !important;',
+      '  line-height: 1.2 !important;',
+      '  white-space: nowrap !important;',
+      '}',
+      '.alabaster-fs-comments-empty {',
+      '  padding: 28px 16px !important;',
+      '  text-align: center !important;',
+      '  font-size: 13.5px !important;',
+      '  font-weight: 400 !important;',
+      '  font-stretch: normal !important;',
+      '  color: #aaaaaa !important;',
+      '  line-height: 1.45 !important;',
       '}',
       '.video-js .vjs-alabaster-comments-btn, .vjs-alabaster-comments-btn {',
       '  width:var(--poke-custom-player-button-size)!important;',
@@ -5999,43 +6304,34 @@ window.SyncLevel = SyncLevel;
         fsCommentsDrawer.className = 'alabaster-fs-comments-drawer';
 
         var fsCommentsHeader = document.createElement('div');
-        fsCommentsHeader.className = 'alabaster-fs-desc-header';
+        fsCommentsHeader.className = 'alabaster-fs-comments-header';
 
-        var fsCommentsHeaderInfo = document.createElement('div');
-        fsCommentsHeaderInfo.className = 'alabaster-fs-desc-header-info';
+        var fsCommentsTitleRow = document.createElement('div');
+        fsCommentsTitleRow.className = 'alabaster-fs-comments-title-row';
 
         var fsCommentsHeading = document.createElement('h3');
-        fsCommentsHeading.className = 'alabaster-fs-desc-heading';
+        fsCommentsHeading.className = 'alabaster-fs-comments-heading';
         fsCommentsHeading.textContent = 'Comments';
 
-        var fsCommentsSub = document.createElement('p');
-        fsCommentsSub.className = 'alabaster-fs-comments-sub';
-        fsCommentsSub.style.display = 'none';
+        var fsCommentsCount = document.createElement('span');
+        fsCommentsCount.className = 'alabaster-fs-comments-count';
+        fsCommentsCount.style.display = 'none';
 
-        fsCommentsHeaderInfo.appendChild(fsCommentsHeading);
-        fsCommentsHeaderInfo.appendChild(fsCommentsSub);
+        fsCommentsTitleRow.appendChild(fsCommentsHeading);
+        fsCommentsTitleRow.appendChild(fsCommentsCount);
 
         var fsCommentsClose = document.createElement('button');
         fsCommentsClose.type = 'button';
-        fsCommentsClose.className = 'alabaster-fs-desc-close';
+        fsCommentsClose.className = 'alabaster-fs-comments-close';
         fsCommentsClose.setAttribute('aria-label', 'Close comments');
-        fsCommentsClose.style.cssText = 'background:transparent;border:none;color:#aaaaaa;padding:0;border-radius:50%;cursor:pointer;transition:background 0.15s ease, color 0.15s ease;';
-        fsCommentsClose.addEventListener('mouseenter', function() {
-          fsCommentsClose.style.background = 'rgba(255, 255, 255, 0.12)';
-          fsCommentsClose.style.color = '#ffffff';
-        });
-        fsCommentsClose.addEventListener('mouseleave', function() {
-          fsCommentsClose.style.background = 'transparent';
-          fsCommentsClose.style.color = '#aaaaaa';
-        });
         fsCommentsClose.innerHTML = [
-          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;">',
           '  <line x1="18" y1="6" x2="6" y2="18"></line>',
           '  <line x1="6" y1="6" x2="18" y2="18"></line>',
           '</svg>'
         ].join('');
 
-        fsCommentsHeader.appendChild(fsCommentsHeaderInfo);
+        fsCommentsHeader.appendChild(fsCommentsTitleRow);
         fsCommentsHeader.appendChild(fsCommentsClose);
 
         fsCommentsBody = document.createElement('div');
@@ -6043,6 +6339,548 @@ window.SyncLevel = SyncLevel;
 
         fsCommentsDrawer.appendChild(fsCommentsHeader);
         fsCommentsDrawer.appendChild(fsCommentsBody);
+
+        var THUMBS_UP_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" style="pointer-events:none;"><path fill-rule="evenodd" d="M18.77,11h-4.23l1.52-4.94C16.38,5.03,15.54,4,14.38,4c-0.58,0-1.14,0.24-1.52,0.65L7,11H3v10h4h1h9.43c1.06,0,1.98-0.67,2.19-1.61l1.34-6C21.23,12.15,20.18,11,18.77,11z M7,20H4v-8h3V20z M19.98,13.17l-1.34,6C18.54,19.65,18.03,20,17.43,20H8v-8.61l5.6-6.06C13.79,5.12,14.08,5,14.38,5c0.26,0,0.5,0.11,0.63,0.3c0.07,0.1,0.15,0.26,0.09,0.47l-1.52,4.94L13.18,12h1.35h4.23c0.41,0,0.8,0.17,1.03,0.46C19.92,12.61,20.05,12.86,19.98,13.17z"></path></svg>';
+
+        var normalizeCountToken = function(raw) {
+          var s = String(raw || '').replace(/\s+/g, '').replace(/[.,]+$/, '').trim();
+          if (!s) return '';
+          if (/[kmbt]$/.test(s)) {
+            s = s.slice(0, -1) + s.slice(-1).toUpperCase();
+          }
+          return s;
+        };
+
+        var isZeroCountToken = function(token) {
+          return !token || /^[0.,]+$/.test(token);
+        };
+
+        var formatReplyCountLabel = function(token) {
+          var clean = normalizeCountToken(token);
+          if (!clean || isZeroCountToken(clean)) return '';
+          if (clean === '1') return '1 reply';
+          return clean + ' replies';
+        };
+
+        var extractCountFromText = function(text) {
+          var m = String(text || '').match(/(\d[\d.,]*\s*[KMBTkmbt]?)/);
+          return m && m[1] ? normalizeCountToken(m[1]) : '';
+        };
+
+        var matchReplyCountInText = function(text) {
+          var s = String(text || '').replace(/\s+/g, ' ').trim();
+          if (!s) return '';
+          var m = s.match(/(\d[\d.,]*\s*[KMBTkmbt]?)\s*repl(?:y|ies)\b/i) ||
+                  s.match(/\brepl(?:y|ies)\s*[:(\[]?\s*(\d[\d.,]*\s*[KMBTkmbt]?)\b/i) ||
+                  s.match(/(?:\uD83D\uDCAC|\uD83D\uDDE8|\u21A9)\uFE0F?\s*(\d[\d.,]*\s*[KMBTkmbt]?)/);
+          return m && m[1] ? normalizeCountToken(m[1]) : '';
+        };
+
+        var matchLikeCountInText = function(text) {
+          var s = String(text || '').replace(/\s+/g, ' ').trim();
+          if (!s) return '';
+          var m = s.match(/\uD83D\uDC4D(?:\uFE0F|\uD83C[\uDFFB-\uDFFF])*\s*(\d[\d.,]*\s*[KMBTkmbt]?)/) ||
+                  s.match(/(\d[\d.,]*\s*[KMBTkmbt]?)\s*\uD83D\uDC4D/) ||
+                  s.match(/(\d[\d.,]*\s*[KMBTkmbt]?)\s*likes?\b/i) ||
+                  s.match(/\blikes?\s*[:\-]?\s*(\d[\d.,]*\s*[KMBTkmbt]?)\b/i);
+          return m && m[1] ? normalizeCountToken(m[1]) : '';
+        };
+
+        var isSafeNavHref = function(href) {
+          var h = String(href || '').trim();
+          if (!h || h === '#' || h.indexOf('#') === 0) return false;
+          if (/^\s*javascript:/i.test(h)) return false;
+          return true;
+        };
+
+        var isInsideNestedReply = function(node, boundaryEl) {
+          var curr = node ? node.parentNode : null;
+          while (curr && curr !== boundaryEl) {
+            if (curr.nodeType === 1) {
+              var tag = curr.tagName ? curr.tagName.toLowerCase() : '';
+              var cls = typeof curr.className === 'string' ? curr.className.toLowerCase() : '';
+              if (
+                tag === 'details' ||
+                cls.indexOf('comment-list') !== -1 ||
+                cls.indexOf('single-comment') !== -1 ||
+                cls.indexOf('replies') !== -1 ||
+                cls.indexOf('reply-list') !== -1 ||
+                cls.indexOf('comment-reply') !== -1
+              ) {
+                return true;
+              }
+            }
+            curr = curr.parentNode;
+          }
+          return false;
+        };
+
+        var countDirectNestedReplies = function(containerEl) {
+          if (!containerEl) return 0;
+          var listNodes = containerEl.querySelectorAll('.comment-list');
+          var topLists = [];
+          for (var i = 0; i < listNodes.length; i++) {
+            if (!isInsideNestedReply(listNodes[i], containerEl)) {
+              topLists.push(listNodes[i]);
+            }
+          }
+          if (topLists.length > 0) return topLists.length;
+
+          var singleNodes = containerEl.querySelectorAll('.single-comment, .reply, .comment-reply');
+          var count = 0;
+          for (var j = 0; j < singleNodes.length; j++) {
+            if (!isInsideNestedReply(singleNodes[j], containerEl)) {
+              count++;
+            }
+          }
+          return count;
+        };
+
+        var extractCountNearIcon = function(iconEl, stripReplyPattern) {
+          if (!iconEl) return '';
+          var next = iconEl.nextSibling;
+          while (next) {
+            if (next.nodeType === 3) {
+              var txt = (next.nodeValue || '').trim();
+              if (txt) {
+                var c = extractCountFromText(txt);
+                if (c) return c;
+                break;
+              }
+            } else if (next.nodeType === 1) {
+              var nCls = typeof next.className === 'string' ? next.className.toLowerCase() : '';
+              if (nCls.indexOf('fa') === -1 && next.tagName.toLowerCase() !== 'svg' && next.tagName.toLowerCase() !== 'i') {
+                var elCount = extractCountFromText(next.textContent || '');
+                if (elCount) return elCount;
+              }
+              break;
+            }
+            next = next.nextSibling;
+          }
+          if (iconEl.parentNode) {
+            var pTxt = String(iconEl.parentNode.textContent || '').replace(/\s+/g, ' ').trim();
+            if (stripReplyPattern) {
+              pTxt = pTxt.replace(/\d[\d.,]*\s*[KMBTkmbt]?\s*repl(?:y|ies)\b/gi, '');
+            }
+            return extractCountFromText(pTxt);
+          }
+          return '';
+        };
+
+        var extractReplyCountFromUnit = function(unitEl) {
+          var directAttr = unitEl.getAttribute('data-replies') || unitEl.getAttribute('data-reply-count') || '';
+          if (directAttr) {
+            var dCount = normalizeCountToken(directAttr);
+            if (dCount) return dCount;
+          }
+
+          var dataNodes = unitEl.querySelectorAll('[data-replies], [data-reply-count]');
+          for (var d = 0; d < dataNodes.length; d++) {
+            if (isInsideNestedReply(dataNodes[d], unitEl)) continue;
+            var attrVal = dataNodes[d].getAttribute('data-replies') || dataNodes[d].getAttribute('data-reply-count') || '';
+            var parsedAttr = normalizeCountToken(attrVal);
+            if (parsedAttr) return parsedAttr;
+          }
+
+          var detailsNodes = unitEl.querySelectorAll('details');
+          for (var dt = 0; dt < detailsNodes.length; dt++) {
+            if (isInsideNestedReply(detailsNodes[dt], unitEl)) continue;
+            var summaryEl = detailsNodes[dt].querySelector('summary');
+            if (summaryEl) {
+              var sumTxt = (summaryEl.textContent || '').replace(/\s+/g, ' ').trim();
+              var fromSum = matchReplyCountInText(sumTxt);
+              if (fromSum) return fromSum;
+              if (/repl/i.test(sumTxt)) {
+                var sumNum = extractCountFromText(sumTxt);
+                if (sumNum) return sumNum;
+              }
+            }
+            var nestedInDetails = countDirectNestedReplies(detailsNodes[dt]);
+            if (nestedInDetails > 0) return String(nestedInDetails);
+          }
+
+          var replyEls = unitEl.querySelectorAll('.replies, .reply-count, .replies-count, .comment-replies, .reply-btn, [class*="repl"]');
+          for (var r = 0; r < replyEls.length; r++) {
+            var rEl = replyEls[r];
+            if (rEl.closest && rEl.closest('p.comment, .comments-author, .date-publish')) continue;
+            if (isInsideNestedReply(rEl, unitEl)) continue;
+            var rClone = rEl.cloneNode(true);
+            var nestedInClone = rClone.querySelectorAll('.comment-list, .single-comment, p.comment, .reply, .comment-reply');
+            for (var nc = 0; nc < nestedInClone.length; nc++) {
+              if (nestedInClone[nc].parentNode) nestedInClone[nc].parentNode.removeChild(nestedInClone[nc]);
+            }
+            var ownText = (rClone.textContent || '').replace(/\s+/g, ' ').trim();
+            var labelText = (rEl.getAttribute('aria-label') || rEl.getAttribute('title') || '').trim();
+            var fromOwn = matchReplyCountInText(ownText) || matchReplyCountInText(labelText);
+            if (fromOwn) return fromOwn;
+            var ownNum = extractCountFromText(ownText) || extractCountFromText(labelText);
+            if (ownNum) return ownNum;
+            var nestedCount = countDirectNestedReplies(rEl);
+            if (nestedCount > 0) return String(nestedCount);
+          }
+
+          return '';
+        };
+
+        var buildCleanCommentBody = function(bodyEl) {
+          var container = document.createElement('div');
+          container.className = 'alabaster-fs-comment-text';
+          if (!bodyEl) return container;
+
+          var clone = bodyEl.cloneNode(true);
+          var junk = clone.querySelectorAll('script, style, iframe, object, embed, hr');
+          for (var i = 0; i < junk.length; i++) {
+            if (junk[i].parentNode) junk[i].parentNode.removeChild(junk[i]);
+          }
+
+          var allEls = clone.querySelectorAll('*');
+          for (var j = 0; j < allEls.length; j++) {
+            if (allEls[j].hasAttribute('style')) {
+              allEls[j].removeAttribute('style');
+            }
+          }
+
+          if (!clone.querySelector('br, p, div') && (clone.textContent || '').indexOf('\n') !== -1) {
+            var walkTextNodes = function(parent) {
+              var children = Array.prototype.slice.call(parent.childNodes);
+              for (var c = 0; c < children.length; c++) {
+                var child = children[c];
+                if (child.nodeType === 3) {
+                  var val = child.nodeValue || '';
+                  if (val.indexOf('\n') !== -1) {
+                    var parts = val.split(/\r?\n/);
+                    var frag = document.createDocumentFragment();
+                    for (var p = 0; p < parts.length; p++) {
+                      if (p > 0) frag.appendChild(document.createElement('br'));
+                      if (parts[p]) frag.appendChild(document.createTextNode(parts[p]));
+                    }
+                    parent.replaceChild(frag, child);
+                  }
+                } else if (child.nodeType === 1) {
+                  walkTextNodes(child);
+                }
+              }
+            };
+            walkTextNodes(clone);
+          }
+
+          while (clone.firstChild) {
+            var fc = clone.firstChild;
+            if (fc.nodeType === 3 && !fc.nodeValue.trim()) {
+              clone.removeChild(fc);
+            } else if (fc.nodeType === 1 && fc.tagName.toLowerCase() === 'br') {
+              clone.removeChild(fc);
+            } else {
+              break;
+            }
+          }
+
+          while (clone.lastChild) {
+            var lc = clone.lastChild;
+            if (lc.nodeType === 3 && !lc.nodeValue.trim()) {
+              clone.removeChild(lc);
+            } else if (lc.nodeType === 1 && lc.tagName.toLowerCase() === 'br') {
+              clone.removeChild(lc);
+            } else {
+              break;
+            }
+          }
+
+          if (clone.firstChild && clone.firstChild.nodeType === 3) {
+            clone.firstChild.nodeValue = clone.firstChild.nodeValue.replace(/^\s+/, '');
+          }
+          if (clone.lastChild && clone.lastChild.nodeType === 3) {
+            clone.lastChild.nodeValue = clone.lastChild.nodeValue.replace(/\s+$/, '');
+          }
+
+          while (clone.firstChild) {
+            container.appendChild(clone.firstChild);
+          }
+          return container;
+        };
+
+        var parseCommentUnit = function(unitEl) {
+          var replyCount = extractReplyCountFromUnit(unitEl);
+
+          var workClone = unitEl.cloneNode(true);
+          var nestedReplyContainers = workClone.querySelectorAll('details, .replies, .comment-replies, .reply-list, .comment-reply');
+          for (var nr = 0; nr < nestedReplyContainers.length; nr++) {
+            if (nestedReplyContainers[nr].parentNode) {
+              nestedReplyContainers[nr].parentNode.removeChild(nestedReplyContainers[nr]);
+            }
+          }
+          var nestedSubComments = workClone.querySelectorAll('.comment-list, .single-comment');
+          for (var ns = 0; ns < nestedSubComments.length; ns++) {
+            if (ns > 0 && nestedSubComments[ns].parentNode) {
+              var nsc = nestedSubComments[ns];
+              if (nsc.parentNode !== workClone || workClone.querySelector('.single-comment') !== nsc) {
+                nsc.parentNode.removeChild(nsc);
+              }
+            }
+          }
+
+          var avatarUrl = '';
+          var avatarHref = '';
+          var avatarLinkEl = workClone.querySelector('.thumb a, .avatar a, a.avatar');
+          if (avatarLinkEl && isSafeNavHref(avatarLinkEl.getAttribute('href'))) {
+            avatarHref = avatarLinkEl.getAttribute('href').trim();
+          }
+          var avatarImgEl = workClone.querySelector('.thumb .avatar img, .thumb img, .avatar img, img.avatar, img[class*="avatar"], img[class*="thumb"]');
+          if (avatarImgEl) {
+            avatarUrl = (avatarImgEl.getAttribute('src') || avatarImgEl.getAttribute('data-src') || avatarImgEl.currentSrc || avatarImgEl.src || '').trim();
+          }
+          if (!avatarUrl) {
+            var avatarHolder = workClone.querySelector('.thumb .avatar, .avatar, .thumb');
+            if (avatarHolder) {
+              var rawBgStyle = avatarHolder.getAttribute('style') || '';
+              var bgM = rawBgStyle.match(/background-image\s*:\s*url\(\s*['"]?([^'")]+)['"]?\s*\)/i);
+              if (bgM && bgM[1]) avatarUrl = bgM[1].trim();
+            }
+          }
+
+          var authorName = '';
+          var authorHref = '';
+          var isOwner = false;
+          var authorNode = workClone.querySelector('.comments-author, [class*="comment-author"], [class*="author"]');
+          if (authorNode && authorNode.closest && authorNode.closest('p.comment')) {
+            authorNode = null;
+          }
+          if (authorNode) {
+            var authorCls = typeof authorNode.className === 'string' ? authorNode.className.toLowerCase() : '';
+            if (authorCls.indexOf('owner') !== -1 || authorCls.indexOf('creator') !== -1 || authorNode.querySelector('[class*="owner"], [class*="creator"]')) {
+              isOwner = true;
+            }
+            var authorAnchor = authorNode.tagName.toLowerCase() === 'a' ? authorNode : authorNode.querySelector('a');
+            if (authorAnchor && isSafeNavHref(authorAnchor.getAttribute('href'))) {
+              authorHref = authorAnchor.getAttribute('href').trim();
+            }
+            authorName = (authorNode.textContent || '').replace(/\s+/g, ' ').trim();
+          } else {
+            var fallbackAuthorLink = workClone.querySelector('.desc h5 a, h5 a');
+            if (fallbackAuthorLink) {
+              if (isSafeNavHref(fallbackAuthorLink.getAttribute('href'))) {
+                authorHref = fallbackAuthorLink.getAttribute('href').trim();
+              }
+              authorName = (fallbackAuthorLink.textContent || '').replace(/\s+/g, ' ').trim();
+            }
+          }
+          if (!authorHref && avatarHref) {
+            authorHref = avatarHref;
+          }
+
+          var dateText = '';
+          var dateHref = '';
+          var dateNode = workClone.querySelector('.date-publish, [class*="date-publish"], [class*="published"], [class*="comment-date"], [class*="comment-time"], time');
+          if (dateNode && dateNode.closest && dateNode.closest('p.comment')) {
+            dateNode = null;
+          }
+          if (dateNode) {
+            var dateAnchor = dateNode.tagName.toLowerCase() === 'a' ? dateNode : dateNode.querySelector('a');
+            if (dateAnchor && isSafeNavHref(dateAnchor.getAttribute('href'))) {
+              dateHref = dateAnchor.getAttribute('href').trim();
+            }
+            dateText = (dateNode.textContent || '').replace(/\s+/g, ' ').replace(/^[\s\u2022\u00B7|\-–—]+/, '').trim();
+          }
+
+          var bodySourceEl = workClone.querySelector('p.comment, .comment-text, .comment-content, .comment-body');
+          if (!bodySourceEl) {
+            var descPs = workClone.querySelectorAll('.desc p, p');
+            for (var dp = 0; dp < descPs.length; dp++) {
+              var pEl = descPs[dp];
+              var pCls = typeof pEl.className === 'string' ? pEl.className.toLowerCase() : '';
+              if (pCls.indexOf('like') !== -1 || pCls.indexOf('repl') !== -1 || pCls.indexOf('date') !== -1 || pCls.indexOf('author') !== -1) {
+                continue;
+              }
+              if ((pEl.textContent || '').trim()) {
+                bodySourceEl = pEl;
+                break;
+              }
+            }
+          }
+          var cleanBodyEl = buildCleanCommentBody(bodySourceEl);
+
+          var metaClone = workClone.cloneNode(true);
+          var stripSelectors = ['.thumb', '.avatar', '.comments-author', '.date-publish', 'p.comment', '.comment-text', '.comment-content', '.comment-body'];
+          for (var st = 0; st < stripSelectors.length; st++) {
+            var toStrip = metaClone.querySelectorAll(stripSelectors[st]);
+            for (var ts = 0; ts < toStrip.length; ts++) {
+              if (toStrip[ts].parentNode) toStrip[ts].parentNode.removeChild(toStrip[ts]);
+            }
+          }
+          if (bodySourceEl && !bodySourceEl.matches('p.comment, .comment-text, .comment-content, .comment-body')) {
+            var bodyTxtTarget = (bodySourceEl.textContent || '').trim();
+            var mPs = metaClone.querySelectorAll('p');
+            for (var mp = 0; mp < mPs.length; mp++) {
+              if ((mPs[mp].textContent || '').trim() === bodyTxtTarget && mPs[mp].parentNode) {
+                mPs[mp].parentNode.removeChild(mPs[mp]);
+                break;
+              }
+            }
+          }
+
+          var likeCount = normalizeCountToken(unitEl.getAttribute('data-likes') || unitEl.getAttribute('data-like-count') || '');
+          if (!likeCount) {
+            var likeDataEl = metaClone.querySelector('[data-likes], [data-like-count]');
+            if (likeDataEl) {
+              likeCount = normalizeCountToken(likeDataEl.getAttribute('data-likes') || likeDataEl.getAttribute('data-like-count') || '');
+            }
+          }
+          if (!likeCount) {
+            var likeEls = metaClone.querySelectorAll('[class*="like"]:not([class*="dislike"]), [aria-label*="like" i]:not([aria-label*="dislike" i]), [title*="like" i]:not([title*="dislike" i])');
+            for (var lk = 0; lk < likeEls.length; lk++) {
+              var lEl = likeEls[lk];
+              var lTxt = (lEl.textContent || '').replace(/\s+/g, ' ').trim();
+              var lAria = (lEl.getAttribute('aria-label') || lEl.getAttribute('title') || '').trim();
+              var lFound = matchLikeCountInText(lTxt) || extractCountFromText(lTxt) || matchLikeCountInText(lAria) || extractCountFromText(lAria);
+              if (lFound) {
+                likeCount = lFound;
+                break;
+              }
+            }
+          }
+          if (!likeCount) {
+            var thumbIcons = metaClone.querySelectorAll('i[class*="thumbs-up"], i[class*="thumb-up"], svg[class*="like"], svg[class*="thumb"]');
+            for (var ti = 0; ti < thumbIcons.length; ti++) {
+              var iconLike = extractCountNearIcon(thumbIcons[ti], true);
+              if (iconLike) {
+                likeCount = iconLike;
+                break;
+              }
+            }
+          }
+          var metaTextAll = (metaClone.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!likeCount) {
+            likeCount = matchLikeCountInText(metaTextAll);
+          }
+          if (!likeCount) {
+            var voteEl = metaClone.querySelector('[class*="vote"]:not([class*="downvote"])');
+            if (voteEl) {
+              likeCount = extractCountFromText(voteEl.textContent || '');
+            }
+          }
+
+          if (!replyCount) {
+            replyCount = matchReplyCountInText(metaTextAll);
+          }
+          if (!replyCount) {
+            var replyIcons = metaClone.querySelectorAll('i[class*="reply"], i[class*="comment"]');
+            for (var ri = 0; ri < replyIcons.length; ri++) {
+              var iconReply = extractCountNearIcon(replyIcons[ri], false);
+              if (iconReply) {
+                replyCount = iconReply;
+                break;
+              }
+            }
+          }
+
+          var hasBodyContent = Boolean(cleanBodyEl.childNodes.length > 0 && ((cleanBodyEl.textContent || '').trim() || cleanBodyEl.querySelector('img')));
+          if (!authorName && !hasBodyContent) {
+            return null;
+          }
+
+          return {
+            avatarUrl: avatarUrl,
+            authorName: authorName,
+            authorHref: authorHref,
+            isOwner: isOwner,
+            dateText: dateText,
+            dateHref: dateHref,
+            bodyEl: cleanBodyEl,
+            likeCount: likeCount,
+            replyLabel: formatReplyCountLabel(replyCount)
+          };
+        };
+
+        var buildCommentRow = function(data) {
+          var itemEl = document.createElement('div');
+          itemEl.className = 'alabaster-fs-comment-item';
+
+          var cleanInitialSource = String(data.authorName || '').replace(/^@+/, '').trim();
+          var fallbackInitial = cleanInitialSource ? cleanInitialSource.charAt(0).toUpperCase() : '?';
+
+          var avatarWrap = document.createElement(data.authorHref ? 'a' : 'div');
+          avatarWrap.className = 'alabaster-fs-comment-avatar-wrap';
+          if (data.authorHref) {
+            avatarWrap.href = data.authorHref;
+            avatarWrap.setAttribute('aria-label', data.authorName || 'Author');
+          }
+
+          if (data.avatarUrl) {
+            var avatarImg = document.createElement('img');
+            avatarImg.className = 'alabaster-fs-comment-avatar';
+            avatarImg.loading = 'lazy';
+            avatarImg.alt = '';
+            avatarImg.onerror = function() {
+              if (avatarImg.parentNode) avatarImg.parentNode.removeChild(avatarImg);
+              avatarWrap.textContent = fallbackInitial;
+            };
+            avatarImg.src = data.avatarUrl;
+            avatarWrap.appendChild(avatarImg);
+          } else {
+            avatarWrap.textContent = fallbackInitial;
+          }
+
+          var mainCol = document.createElement('div');
+          mainCol.className = 'alabaster-fs-comment-main';
+
+          if (data.authorName || data.dateText) {
+            var headerRow = document.createElement('div');
+            headerRow.className = 'alabaster-fs-comment-header';
+
+            if (data.authorName) {
+              var authorEl = document.createElement(data.authorHref ? 'a' : 'span');
+              authorEl.className = 'alabaster-fs-comment-author' + (data.isOwner ? ' is-owner' : '');
+              if (data.authorHref) authorEl.href = data.authorHref;
+              authorEl.textContent = data.authorName;
+              headerRow.appendChild(authorEl);
+            }
+
+            if (data.dateText) {
+              var dateEl = document.createElement(data.dateHref ? 'a' : 'span');
+              dateEl.className = 'alabaster-fs-comment-date';
+              if (data.dateHref) dateEl.href = data.dateHref;
+              dateEl.textContent = data.dateText;
+              headerRow.appendChild(dateEl);
+            }
+
+            mainCol.appendChild(headerRow);
+          }
+
+          mainCol.appendChild(data.bodyEl);
+
+          var actionsRow = document.createElement('div');
+          actionsRow.className = 'alabaster-fs-comment-actions';
+
+          var likesWrap = document.createElement('span');
+          likesWrap.className = 'alabaster-fs-comment-likes';
+
+          var likeIconSpan = document.createElement('span');
+          likeIconSpan.className = 'alabaster-fs-comment-like-icon';
+          likeIconSpan.innerHTML = THUMBS_UP_SVG;
+          likesWrap.appendChild(likeIconSpan);
+
+          if (data.likeCount && !isZeroCountToken(data.likeCount)) {
+            var likeCountSpan = document.createElement('span');
+            likeCountSpan.className = 'alabaster-fs-comment-like-count';
+            likeCountSpan.textContent = data.likeCount;
+            likesWrap.appendChild(likeCountSpan);
+          }
+
+          actionsRow.appendChild(likesWrap);
+
+          if (data.replyLabel) {
+            var replyCountSpan = document.createElement('span');
+            replyCountSpan.className = 'alabaster-fs-comment-reply-count';
+            replyCountSpan.textContent = data.replyLabel;
+            actionsRow.appendChild(replyCountSpan);
+          }
+
+          mainCol.appendChild(actionsRow);
+
+          itemEl.appendChild(avatarWrap);
+          itemEl.appendChild(mainCol);
+          return itemEl;
+        };
 
         var populateCommentsContent = function() {
           if (!hasValidCommentsOnPage()) return false;
@@ -6052,6 +6890,7 @@ window.SyncLevel = SyncLevel;
           var tempClone = document.createElement('div');
           tempClone.innerHTML = sourceComments.innerHTML;
 
+          var headerCountText = '';
           var headerBox = null;
           var h5List = tempClone.querySelectorAll('h5');
           for (var i = 0; i < h5List.length; i++) {
@@ -6064,28 +6903,31 @@ window.SyncLevel = SyncLevel;
 
           if (headerBox) {
             var headingText = (headerBox.textContent || '').replace(/\s+/g, ' ').trim();
-            fsCommentsHeading.textContent = headingText || 'Comments';
+            headerCountText = extractCountFromText(headingText);
             var parentHeaderWrap = headerBox.parentNode;
             var subP = parentHeaderWrap ? parentHeaderWrap.querySelector('p.loaded, p') : null;
-            if (subP && !subP.closest('.single-comment, .comment-list')) {
+            if (!headerCountText && subP && !subP.closest('.single-comment, .comment-list')) {
               var subTxt = (subP.textContent || '').replace(/\s+/g, ' ').trim();
-              if (subTxt) {
-                fsCommentsSub.textContent = subTxt;
-                fsCommentsSub.style.display = 'block';
-              } else {
-                fsCommentsSub.style.display = 'none';
-              }
-            } else {
-              fsCommentsSub.style.display = 'none';
+              headerCountText = extractCountFromText(subTxt);
             }
             if (parentHeaderWrap && parentHeaderWrap !== tempClone && !parentHeaderWrap.querySelector('.single-comment, .comment-list')) {
               if (parentHeaderWrap.parentNode) parentHeaderWrap.parentNode.removeChild(parentHeaderWrap);
             } else if (headerBox.parentNode) {
               headerBox.parentNode.removeChild(headerBox);
             }
-          } else {
-            fsCommentsHeading.textContent = 'Comments';
-            fsCommentsSub.style.display = 'none';
+          }
+
+          if (!headerCountText) {
+            var countCandidates = tempClone.querySelectorAll('.comments-count, .comment-count, p.loaded, [class*="comment-count"]');
+            for (var cc = 0; cc < countCandidates.length; cc++) {
+              if (!countCandidates[cc].closest('.single-comment, .comment-list')) {
+                var cVal = extractCountFromText(countCandidates[cc].textContent || '');
+                if (cVal) {
+                  headerCountText = cVal;
+                  break;
+                }
+              }
+            }
           }
 
           var anchorMarkers = tempClone.querySelectorAll('#comments-container, a[href="#top"]');
@@ -6099,7 +6941,78 @@ window.SyncLevel = SyncLevel;
             }
           }
 
-          fsCommentsBody.innerHTML = tempClone.innerHTML;
+          var unitNodes = [];
+          var allCommentLists = tempClone.querySelectorAll('.comment-list');
+          for (var clIdx = 0; clIdx < allCommentLists.length; clIdx++) {
+            var clEl = allCommentLists[clIdx];
+            if (isInsideNestedReply(clEl, tempClone)) continue;
+            var innerSingles = clEl.querySelectorAll('.single-comment');
+            var directSingles = [];
+            for (var sIdx = 0; sIdx < innerSingles.length; sIdx++) {
+              if (!isInsideNestedReply(innerSingles[sIdx], clEl)) {
+                directSingles.push(innerSingles[sIdx]);
+              }
+            }
+            if (directSingles.length > 1) {
+              for (var ds = 0; ds < directSingles.length; ds++) {
+                unitNodes.push(directSingles[ds]);
+              }
+            } else {
+              unitNodes.push(clEl);
+            }
+          }
+
+          if (unitNodes.length === 0) {
+            var allSingles = tempClone.querySelectorAll('.single-comment');
+            for (var asIdx = 0; asIdx < allSingles.length; asIdx++) {
+              if (!isInsideNestedReply(allSingles[asIdx], tempClone)) {
+                unitNodes.push(allSingles[asIdx]);
+              }
+            }
+          }
+
+          if (unitNodes.length === 0) {
+            var allPComments = tempClone.querySelectorAll('p.comment');
+            for (var pcIdx = 0; pcIdx < allPComments.length; pcIdx++) {
+              var pcEl = allPComments[pcIdx];
+              if (isInsideNestedReply(pcEl, tempClone)) continue;
+              var wrapUnit = (pcEl.closest && pcEl.closest('.single-comment, .comment-list, li, article')) || pcEl.parentNode;
+              if (wrapUnit && wrapUnit !== tempClone && unitNodes.indexOf(wrapUnit) === -1) {
+                unitNodes.push(wrapUnit);
+              }
+            }
+          }
+
+          var frag = document.createDocumentFragment();
+          var renderedCount = 0;
+          for (var u = 0; u < unitNodes.length; u++) {
+            var parsed = parseCommentUnit(unitNodes[u]);
+            if (!parsed) continue;
+            frag.appendChild(buildCommentRow(parsed));
+            renderedCount++;
+          }
+
+          fsCommentsHeading.textContent = 'Comments';
+          var finalCountStr = headerCountText || (renderedCount > 0 ? String(renderedCount) : '');
+          if (finalCountStr) {
+            fsCommentsCount.textContent = finalCountStr;
+            fsCommentsCount.style.display = 'inline';
+          } else {
+            fsCommentsCount.textContent = '';
+            fsCommentsCount.style.display = 'none';
+          }
+
+          fsCommentsBody.innerHTML = '';
+          if (renderedCount > 0) {
+            fsCommentsBody.appendChild(frag);
+          } else {
+            var fallbackMsg = (tempClone.textContent || '').replace(/\s+/g, ' ').trim();
+            var emptyNode = document.createElement('div');
+            emptyNode.className = 'alabaster-fs-comments-empty';
+            emptyNode.textContent = fallbackMsg || 'No comments available';
+            fsCommentsBody.appendChild(emptyNode);
+          }
+
           return true;
         };
 
@@ -6132,8 +7045,11 @@ window.SyncLevel = SyncLevel;
             }
             fsCommentsDrawer.style.display = 'flex';
             fsCommentsDrawer.scrollTop = 0;
+            if (fsCommentsBody) fsCommentsBody.scrollTop = 0;
             compat.raf(function() {
-              fsCommentsDrawer.classList.add('is-visible');
+              if (isFsCommentsOpen && fsCommentsDrawer) {
+                fsCommentsDrawer.classList.add('is-visible');
+              }
             });
           } else {
             if (fsCommentsBtn) {
