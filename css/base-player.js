@@ -3402,7 +3402,7 @@ window.SyncLevel = SyncLevel;
       '  margin: 0 !important;',
       '  display: flex !important;',
       '  flex-direction: column !important;',
-      '  gap: 20px !important;',
+      '  gap: 14px !important;',
       '  overflow-y: auto !important;',
       '  overflow-x: hidden !important;',
       '  overscroll-behavior: contain !important;',
@@ -3605,36 +3605,10 @@ window.SyncLevel = SyncLevel;
       '  align-items: center !important;',
       '  flex-wrap: wrap !important;',
       '  gap: 18px !important;',
-      '  margin: 8px 0 0 0 !important;',
+      '  margin: 6px 0 0 0 !important;',
       '  padding: 0 !important;',
-      '  min-height: 20px !important;',
+      '  min-height: 0 !important;',
       '  user-select: none !important;',
-      '}',
-      '.alabaster-fs-comment-likes {',
-      '  display: inline-flex !important;',
-      '  align-items: center !important;',
-      '  gap: 6px !important;',
-      '  margin: 0 !important;',
-      '  padding: 0 !important;',
-      '  color: #f1f1f1 !important;',
-      '  line-height: 1 !important;',
-      '}',
-      '.alabaster-fs-comment-like-icon {',
-      '  width: 17px !important;',
-      '  height: 17px !important;',
-      '  display: inline-flex !important;',
-      '  align-items: center !important;',
-      '  justify-content: center !important;',
-      '  color: #f1f1f1 !important;',
-      '  flex-shrink: 0 !important;',
-      '}',
-      '.alabaster-fs-comment-like-count {',
-      '  font-size: 12px !important;',
-      '  font-weight: 400 !important;',
-      '  font-stretch: normal !important;',
-      '  color: #aaaaaa !important;',
-      '  line-height: 1 !important;',
-      '  font-variant-numeric: tabular-nums !important;',
       '}',
       '.alabaster-fs-comment-reply-count {',
       '  font-size: 12.5px !important;',
@@ -6340,8 +6314,6 @@ window.SyncLevel = SyncLevel;
         fsCommentsDrawer.appendChild(fsCommentsHeader);
         fsCommentsDrawer.appendChild(fsCommentsBody);
 
-        var THUMBS_UP_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true" style="pointer-events:none;"><path fill-rule="evenodd" d="M18.77,11h-4.23l1.52-4.94C16.38,5.03,15.54,4,14.38,4c-0.58,0-1.14,0.24-1.52,0.65L7,11H3v10h4h1h9.43c1.06,0,1.98-0.67,2.19-1.61l1.34-6C21.23,12.15,20.18,11,18.77,11z M7,20H4v-8h3V20z M19.98,13.17l-1.34,6C18.54,19.65,18.03,20,17.43,20H8v-8.61l5.6-6.06C13.79,5.12,14.08,5,14.38,5c0.26,0,0.5,0.11,0.63,0.3c0.07,0.1,0.15,0.26,0.09,0.47l-1.52,4.94L13.18,12h1.35h4.23c0.41,0,0.8,0.17,1.03,0.46C19.92,12.61,20.05,12.86,19.98,13.17z"></path></svg>';
-
         var normalizeCountToken = function(raw) {
           var s = String(raw || '').replace(/\s+/g, '').replace(/[.,]+$/, '').trim();
           if (!s) return '';
@@ -6373,16 +6345,6 @@ window.SyncLevel = SyncLevel;
           var m = s.match(/(\d[\d.,]*\s*[KMBTkmbt]?)\s*repl(?:y|ies)\b/i) ||
                   s.match(/\brepl(?:y|ies)\s*[:(\[]?\s*(\d[\d.,]*\s*[KMBTkmbt]?)\b/i) ||
                   s.match(/(?:\uD83D\uDCAC|\uD83D\uDDE8|\u21A9)\uFE0F?\s*(\d[\d.,]*\s*[KMBTkmbt]?)/);
-          return m && m[1] ? normalizeCountToken(m[1]) : '';
-        };
-
-        var matchLikeCountInText = function(text) {
-          var s = String(text || '').replace(/\s+/g, ' ').trim();
-          if (!s) return '';
-          var m = s.match(/\uD83D\uDC4D(?:\uFE0F|\uD83C[\uDFFB-\uDFFF])*\s*(\d[\d.,]*\s*[KMBTkmbt]?)/) ||
-                  s.match(/(\d[\d.,]*\s*[KMBTkmbt]?)\s*\uD83D\uDC4D/) ||
-                  s.match(/(\d[\d.,]*\s*[KMBTkmbt]?)\s*likes?\b/i) ||
-                  s.match(/\blikes?\s*[:\-]?\s*(\d[\d.,]*\s*[KMBTkmbt]?)\b/i);
           return m && m[1] ? normalizeCountToken(m[1]) : '';
         };
 
@@ -6436,7 +6398,7 @@ window.SyncLevel = SyncLevel;
           return count;
         };
 
-        var extractCountNearIcon = function(iconEl, stripReplyPattern) {
+        var extractCountNearIcon = function(iconEl) {
           if (!iconEl) return '';
           var next = iconEl.nextSibling;
           while (next) {
@@ -6459,9 +6421,6 @@ window.SyncLevel = SyncLevel;
           }
           if (iconEl.parentNode) {
             var pTxt = String(iconEl.parentNode.textContent || '').replace(/\s+/g, ' ').trim();
-            if (stripReplyPattern) {
-              pTxt = pTxt.replace(/\d[\d.,]*\s*[KMBTkmbt]?\s*repl(?:y|ies)\b/gi, '');
-            }
             return extractCountFromText(pTxt);
           }
           return '';
@@ -6562,6 +6521,37 @@ window.SyncLevel = SyncLevel;
               }
             };
             walkTextNodes(clone);
+          }
+
+          var metaIcon = clone.querySelector('i[class*="thumbs-up"], i[class*="thumb-up"], i[class*="thumbs-down"], i[class*="thumb-down"], i[class*="reply"]');
+          if (metaIcon && metaIcon.parentNode) {
+            var brGroup = [];
+            var anchorNode = metaIcon;
+            var cursor = anchorNode.previousSibling;
+            while (true) {
+              while (cursor) {
+                if (cursor.nodeType === 3 && !cursor.nodeValue.trim()) {
+                  cursor = cursor.previousSibling;
+                } else if (cursor.nodeType === 1 && cursor.tagName.toLowerCase() === 'br') {
+                  brGroup.push(cursor);
+                  cursor = cursor.previousSibling;
+                } else {
+                  break;
+                }
+              }
+              if (cursor || brGroup.length > 0 || !anchorNode.parentNode || anchorNode.parentNode === clone) {
+                break;
+              }
+              anchorNode = anchorNode.parentNode;
+              cursor = anchorNode.previousSibling;
+            }
+            if (brGroup.length > 1) {
+              for (var b = 0; b < brGroup.length - 1; b++) {
+                if (brGroup[b].parentNode) {
+                  brGroup[b].parentNode.removeChild(brGroup[b]);
+                }
+              }
+            }
           }
 
           while (clone.firstChild) {
@@ -6699,76 +6689,36 @@ window.SyncLevel = SyncLevel;
           }
           var cleanBodyEl = buildCleanCommentBody(bodySourceEl);
 
-          var metaClone = workClone.cloneNode(true);
-          var stripSelectors = ['.thumb', '.avatar', '.comments-author', '.date-publish', 'p.comment', '.comment-text', '.comment-content', '.comment-body'];
-          for (var st = 0; st < stripSelectors.length; st++) {
-            var toStrip = metaClone.querySelectorAll(stripSelectors[st]);
-            for (var ts = 0; ts < toStrip.length; ts++) {
-              if (toStrip[ts].parentNode) toStrip[ts].parentNode.removeChild(toStrip[ts]);
-            }
-          }
-          if (bodySourceEl && !bodySourceEl.matches('p.comment, .comment-text, .comment-content, .comment-body')) {
-            var bodyTxtTarget = (bodySourceEl.textContent || '').trim();
-            var mPs = metaClone.querySelectorAll('p');
-            for (var mp = 0; mp < mPs.length; mp++) {
-              if ((mPs[mp].textContent || '').trim() === bodyTxtTarget && mPs[mp].parentNode) {
-                mPs[mp].parentNode.removeChild(mPs[mp]);
-                break;
-              }
-            }
-          }
-
-          var likeCount = normalizeCountToken(unitEl.getAttribute('data-likes') || unitEl.getAttribute('data-like-count') || '');
-          if (!likeCount) {
-            var likeDataEl = metaClone.querySelector('[data-likes], [data-like-count]');
-            if (likeDataEl) {
-              likeCount = normalizeCountToken(likeDataEl.getAttribute('data-likes') || likeDataEl.getAttribute('data-like-count') || '');
-            }
-          }
-          if (!likeCount) {
-            var likeEls = metaClone.querySelectorAll('[class*="like"]:not([class*="dislike"]), [aria-label*="like" i]:not([aria-label*="dislike" i]), [title*="like" i]:not([title*="dislike" i])');
-            for (var lk = 0; lk < likeEls.length; lk++) {
-              var lEl = likeEls[lk];
-              var lTxt = (lEl.textContent || '').replace(/\s+/g, ' ').trim();
-              var lAria = (lEl.getAttribute('aria-label') || lEl.getAttribute('title') || '').trim();
-              var lFound = matchLikeCountInText(lTxt) || extractCountFromText(lTxt) || matchLikeCountInText(lAria) || extractCountFromText(lAria);
-              if (lFound) {
-                likeCount = lFound;
-                break;
-              }
-            }
-          }
-          if (!likeCount) {
-            var thumbIcons = metaClone.querySelectorAll('i[class*="thumbs-up"], i[class*="thumb-up"], svg[class*="like"], svg[class*="thumb"]');
-            for (var ti = 0; ti < thumbIcons.length; ti++) {
-              var iconLike = extractCountNearIcon(thumbIcons[ti], true);
-              if (iconLike) {
-                likeCount = iconLike;
-                break;
-              }
-            }
-          }
-          var metaTextAll = (metaClone.textContent || '').replace(/\s+/g, ' ').trim();
-          if (!likeCount) {
-            likeCount = matchLikeCountInText(metaTextAll);
-          }
-          if (!likeCount) {
-            var voteEl = metaClone.querySelector('[class*="vote"]:not([class*="downvote"])');
-            if (voteEl) {
-              likeCount = extractCountFromText(voteEl.textContent || '');
-            }
-          }
-
           if (!replyCount) {
+            var metaClone = workClone.cloneNode(true);
+            var stripSelectors = ['.thumb', '.avatar', '.comments-author', '.date-publish', 'p.comment', '.comment-text', '.comment-content', '.comment-body'];
+            for (var st = 0; st < stripSelectors.length; st++) {
+              var toStrip = metaClone.querySelectorAll(stripSelectors[st]);
+              for (var ts = 0; ts < toStrip.length; ts++) {
+                if (toStrip[ts].parentNode) toStrip[ts].parentNode.removeChild(toStrip[ts]);
+              }
+            }
+            if (bodySourceEl && !bodySourceEl.matches('p.comment, .comment-text, .comment-content, .comment-body')) {
+              var bodyTxtTarget = (bodySourceEl.textContent || '').trim();
+              var mPs = metaClone.querySelectorAll('p');
+              for (var mp = 0; mp < mPs.length; mp++) {
+                if ((mPs[mp].textContent || '').trim() === bodyTxtTarget && mPs[mp].parentNode) {
+                  mPs[mp].parentNode.removeChild(mPs[mp]);
+                  break;
+                }
+              }
+            }
+
+            var metaTextAll = (metaClone.textContent || '').replace(/\s+/g, ' ').trim();
             replyCount = matchReplyCountInText(metaTextAll);
-          }
-          if (!replyCount) {
-            var replyIcons = metaClone.querySelectorAll('i[class*="reply"], i[class*="comment"]');
-            for (var ri = 0; ri < replyIcons.length; ri++) {
-              var iconReply = extractCountNearIcon(replyIcons[ri], false);
-              if (iconReply) {
-                replyCount = iconReply;
-                break;
+            if (!replyCount) {
+              var replyIcons = metaClone.querySelectorAll('i[class*="reply"], i[class*="comment"]');
+              for (var ri = 0; ri < replyIcons.length; ri++) {
+                var iconReply = extractCountNearIcon(replyIcons[ri]);
+                if (iconReply) {
+                  replyCount = iconReply;
+                  break;
+                }
               }
             }
           }
@@ -6786,7 +6736,6 @@ window.SyncLevel = SyncLevel;
             dateText: dateText,
             dateHref: dateHref,
             bodyEl: cleanBodyEl,
-            likeCount: likeCount,
             replyLabel: formatReplyCountLabel(replyCount)
           };
         };
@@ -6848,34 +6797,17 @@ window.SyncLevel = SyncLevel;
 
           mainCol.appendChild(data.bodyEl);
 
-          var actionsRow = document.createElement('div');
-          actionsRow.className = 'alabaster-fs-comment-actions';
-
-          var likesWrap = document.createElement('span');
-          likesWrap.className = 'alabaster-fs-comment-likes';
-
-          var likeIconSpan = document.createElement('span');
-          likeIconSpan.className = 'alabaster-fs-comment-like-icon';
-          likeIconSpan.innerHTML = THUMBS_UP_SVG;
-          likesWrap.appendChild(likeIconSpan);
-
-          if (data.likeCount && !isZeroCountToken(data.likeCount)) {
-            var likeCountSpan = document.createElement('span');
-            likeCountSpan.className = 'alabaster-fs-comment-like-count';
-            likeCountSpan.textContent = data.likeCount;
-            likesWrap.appendChild(likeCountSpan);
-          }
-
-          actionsRow.appendChild(likesWrap);
-
           if (data.replyLabel) {
+            var actionsRow = document.createElement('div');
+            actionsRow.className = 'alabaster-fs-comment-actions';
+
             var replyCountSpan = document.createElement('span');
             replyCountSpan.className = 'alabaster-fs-comment-reply-count';
             replyCountSpan.textContent = data.replyLabel;
             actionsRow.appendChild(replyCountSpan);
-          }
 
-          mainCol.appendChild(actionsRow);
+            mainCol.appendChild(actionsRow);
+          }
 
           itemEl.appendChild(avatarWrap);
           itemEl.appendChild(mainCol);
@@ -16710,7 +16642,7 @@ window.SyncLevel = SyncLevel;
           SyncLevel.error = 'VIDEO_BUFFER_FAILED';
           SyncLevel.status = 'video-failed';
           showCustomErrorUI(
-            reasonMsg || 'Video failed to buffer after 10 retries. Please refresh the page to fix this issue.',
+            reasonMsg || 'Video failed to buffer after ' + MAX_MUX_VIDEO_RETRIES + ' retries. Please refresh the page to fix this issue.',
             'Video unavailable',
             false,
             true
@@ -17960,7 +17892,7 @@ window.SyncLevel = SyncLevel;
         SyncLevel.error = 'AUDIO_BUFFER_FAILED';
         SyncLevel.status = 'audio-failed';
         showCustomErrorUI(
-          'Audio failed to buffer after 10 retries. Please refresh the page to fix this issue.',
+          'Audio failed to buffer after ' + MAX_AUDIO_RETRIES + ' retries. Please refresh the page to fix this issue.',
           'Audio unavailable',
           false,
           true
@@ -17995,7 +17927,7 @@ window.SyncLevel = SyncLevel;
         SyncLevel.error = 'VIDEO_BUFFER_FAILED';
         SyncLevel.status = 'video-failed';
         showCustomErrorUI(
-          reasonMsg || 'Video failed to buffer after 10 retries. Please refresh the page to fix this issue.',
+          reasonMsg || 'Video failed to buffer after ' + MAX_VIDEO_RETRIES + ' retries. Please refresh the page to fix this issue.',
           'Video unavailable',
           false,
           true
