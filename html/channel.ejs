@@ -31,7 +31,7 @@
 <meta name="darkreader-lock">
 
 <% 
-  const titleSuffix = (cinv?.pronouns && cinv.pronouns.trim() !== "") 
+  const titleSuffix = (cinv?.pronouns && String(cinv.pronouns).trim() !== "" && String(cinv.pronouns).trim().toLowerCase() !== "null") 
     ? ` (${cinv.pronouns}) - ${subs} subs - Poke` 
     : ` - ${subs} subs - Poke`;
     
@@ -450,10 +450,21 @@ padding-bottom: 32px;
     </style>
     </noscript>
     <style>
+      .channel-info {
+  min-width: 0;
+}
+
       .channel-info > .avatar > img {
   width: auto;
   height: auto;
   max-height: 150px;
+}
+
+      .channel-info > .name {
+  min-width: 0;
+  flex: 1 1 0%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
       
       @media screen and (max-width: 1230px) {
@@ -494,14 +505,18 @@ padding-bottom: 32px;
 
 .channel-desc-preview-wrap {
   margin: 22px 0 12px 0;
-  max-width: 620px;
+  width: 100%;
+  max-width: min(620px, 100%);
+  min-width: 0;
 }
 
 .channel-desc-preview,
 .channel-desc-preview:visited {
-  display: inline-block;
+  display: inline-flex;
+  align-items: baseline;
   max-width: 100%;
-  color: #aaaaaa;
+  min-width: 0;
+  color: #ffffff;
   text-decoration: none;
   font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
@@ -512,17 +527,25 @@ padding-bottom: 32px;
 
 .channel-desc-preview:hover {
   text-decoration: none;
-  color: #cccccc;
+  color: #ffffff;
 }
 
 .channel-desc-text {
-  color: inherit;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 .channel-desc-more {
-  color: #f1f1f1;
+  color: #aaaaaa;
   font-weight: 600;
   white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 6px;
+  transition: color 0.15s ease;
 }
 
 .channel-desc-preview:hover .channel-desc-more {
@@ -798,6 +821,38 @@ color:#ea9999 !important;
 
   .channel-info{
     text-align:center;
+  }
+
+  .mobile-desc-preview-wrap {
+    display: flex;
+    align-items: baseline;
+    max-width: calc(100% - 2em);
+    margin: 0.4em 1em 0.8em 1em;
+    text-align: left;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.4;
+    min-width: 0;
+  }
+
+  .mobile-desc-preview-wrap .channel-desc-text {
+    color: #ffffff;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .mobile-desc-preview-wrap .channel-desc-more,
+  .mobile-desc-preview-wrap .channel-desc-more:visited {
+    color: #aaaaaa;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-left: 6px;
   }
   
   .channel-tabs-bar {
@@ -1104,22 +1159,61 @@ height: 100%;
   const hasPlaylists = channelTabs.includes("playlists") || channelTabs.includes("playlist");
   const hasReleases = channelTabs.includes("releases");
 
+  function isValidValue(val) {
+    if (val === null || val === undefined) return false;
+    const str = String(val).trim();
+    return str !== "" && str.toLowerCase() !== "null" && str.toLowerCase() !== "undefined";
+  }
+
+  const cleanHandle = isValidValue(cinv?.channelHandle) ? String(cinv.channelHandle).trim() : "";
+  const hasHandle = Boolean(cleanHandle);
+
+  const cleanSubs = (typeof subs !== "undefined" && isValidValue(subs)) ? String(subs).trim() : "";
+  const hasSubs = Boolean(cleanSubs);
+
+  const cleanPronouns = isValidValue(cinv?.pronouns) ? String(cinv.pronouns).trim() : "";
+  const hasPronouns = Boolean(cleanPronouns);
+
+  const rawJoinedDate = (typeof createdAccountGetDate !== "undefined" && isValidValue(createdAccountGetDate?.published))
+    ? String(createdAccountGetDate.published).trim()
+    : "";
+  const hasJoinedDate = Boolean(rawJoinedDate);
+
+  const rawRegion = (typeof region !== "undefined" && isValidValue(region))
+    ? region
+    : (isValidValue(cinv?.region) ? cinv.region : null);
+  const cleanRegion = isValidValue(rawRegion) ? String(rawRegion).trim() : "";
+  const hasRegion = Boolean(cleanRegion);
+
+  const rawVideoCount = (typeof video_count !== "undefined" && isValidValue(video_count))
+    ? video_count
+    : (isValidValue(cinv?.video_count) ? cinv.video_count : null);
+  const numericVideoCount = isValidValue(rawVideoCount) ? Number(rawVideoCount) : NaN;
+  const hasVideoCount = !Number.isNaN(numericVideoCount) && numericVideoCount > 0;
+  const videoCountDisplay = hasVideoCount
+    ? `${numericVideoCount.toLocaleString()} ${numericVideoCount === 1 ? 'video' : 'videos'}`
+    : "";
+
+  const numericTotalViews = isValidValue(cinv?.totalViews)
+    ? Number(String(cinv.totalViews).replace(/,/g, ""))
+    : NaN;
+  const hasTotalViews = !Number.isNaN(numericTotalViews) && numericTotalViews > 0;
+
   function formatDescriptionPreview(desc, maxLen) {
     try {
       const raw = String(desc || "").replace(/\r\n/g, "\n").trim();
       if (!raw) return { text: "", truncated: false };
-      const firstLineRaw = typeof getFirstLine === "function" ? getFirstLine(raw) : raw.split("\n")[0];
-      const firstLine = String(firstLineRaw || "").replace(/\s+/g, " ").trim();
-      if (!firstLine) return { text: "", truncated: false };
-      if (firstLine.length > maxLen) {
-        let cut = firstLine.slice(0, maxLen);
+      const normalized = raw.replace(/\s+/g, " ").trim();
+      if (!normalized) return { text: "", truncated: false };
+      if (normalized.length > maxLen) {
+        let cut = normalized.slice(0, maxLen);
         const lastSpace = cut.lastIndexOf(" ");
-        if (lastSpace > Math.floor(maxLen * 0.55)) {
+        if (lastSpace > Math.floor(maxLen * 0.6)) {
           cut = cut.slice(0, lastSpace);
         }
         return { text: cut.replace(/[,.;:!?…\-\s]+$/, "").trim(), truncated: true };
       }
-      return { text: firstLine, truncated: raw.length > firstLine.length };
+      return { text: normalized, truncated: false };
     } catch (e) {
       return { text: "", truncated: false };
     }
@@ -1211,20 +1305,18 @@ function authorVerifiedChecker3000() {
 
 </p>           
 <p style="margin-bottom: -17px;color:gray;font-size: 10px;margin-top: -2em;" class="subs">
-  <% if (cinv && cinv.channelHandle) { %>
-  <span style="font-size: 10px;color: white;">
-    <%- cinv.channelHandle %> •
-  </span>
-<% } %>  <%= subs %> subscribers <%- cinv.pronouns ? ` • ${cinv.pronouns} <a href="https://support.google.com/youtube/answer/13871472" target="_blank" title="Learn more" style="text-decoration: none; font-size: 0.9em;">ⓘ</a>` : '' %>
+  <% if (hasHandle) { %>
+    <span style="font-size: 10px;color: white;"><%- cleanHandle %></span><% if (hasSubs || hasVideoCount || hasPronouns) { %> <span style="font-size: 10px;color: white;">•</span> <% } %>
+  <% } %><% if (hasSubs) { %><%= cleanSubs %> subscribers<% } %><% if (hasVideoCount) { %><% if (hasSubs) { %> • <% } %><%= videoCountDisplay %><% } %><% if (hasPronouns) { %><% if (hasSubs || hasVideoCount) { %> • <% } %><%- cleanPronouns %> <a href="https://support.google.com/youtube/answer/13871472" target="_blank" title="Learn more" style="text-decoration: none; font-size: 0.9em;">ⓘ</a><% } %>
 </p>
 
-<% const desktopDescPreview = formatDescriptionPreview(cinv?.description, 72); %>
+<% const desktopDescPreview = formatDescriptionPreview(cinv?.description, 180); %>
 <div class="channel-desc-preview-wrap">
   <a href="/channel?id=<%=ID%>&tab=about&legacy=true" id="popup-trigger" class="channel-desc-preview">
     <% if (desktopDescPreview.text) { %>
-      <span class="channel-desc-text"><%= desktopDescPreview.text %></span><%= desktopDescPreview.truncated ? '' : ' ' %><span class="channel-desc-more">...more</span>
+      <span class="channel-desc-text"><%= desktopDescPreview.text %></span><span class="channel-desc-more">...more</span>
     <% } else { %>
-      <span class="channel-desc-text">More about this channel</span> <span class="channel-desc-more">...more</span>
+      <span class="channel-desc-text">More about this channel</span><span class="channel-desc-more">...more</span>
     <% } %>
   </a>
 </div>
@@ -1376,19 +1468,18 @@ function authorVerifiedChecker4000() {
     </a>
 <% } %> </p>
           <p style="margin: -9px;margin-left: 2em;margin-top:-1em">
-            			<%= subs %> subscribers <%- cinv.pronouns ? ` - ${cinv.pronouns} <a href="https://support.google.com/youtube/answer/13871472" target="_blank" title="Learn more" style="text-decoration: none; font-size: 0.9em;">ⓘ</a>` : '' %>
-
+            <% if (hasSubs) { %><%= cleanSubs %> subscribers<% } %><% if (hasVideoCount) { %><% if (hasSubs) { %> • <% } %><%= videoCountDisplay %><% } %><% if (hasPronouns) { %><% if (hasSubs || hasVideoCount) { %> • <% } %><%- cleanPronouns %> <a href="https://support.google.com/youtube/answer/13871472" target="_blank" title="Learn more" style="text-decoration: none; font-size: 0.9em;">ⓘ</a><% } %>
         </p>
         <p style="margin-left: 2em;margin-bottom: -3em;font-size: 0.8em;color: gray;">@<%=ID%></p>
  			</div>
-      <% const mobileDescPreview = formatDescriptionPreview(cinv?.description, 46); %>
-      <p style="padding:0;font-weight:400;text-align:left;margin-left: 1em;margin-right: 1em;margin-top: 0.2em;color:#aaaaaa;font-size:14px;line-height:1.4;"> 
+      <% const mobileDescPreview = formatDescriptionPreview(cinv?.description, 120); %>
+      <div class="mobile-desc-preview-wrap">
         <% if (mobileDescPreview.text) { %>
-          <%= mobileDescPreview.text %><%= mobileDescPreview.truncated ? '' : ' ' %><a style="color:#f1f1f1;font-weight:600;text-decoration:none;" href="/channel?id=<%=ID%>&tab=about">...more</a>
+          <span class="channel-desc-text"><%= mobileDescPreview.text %></span><a class="channel-desc-more" href="/channel?id=<%=ID%>&tab=about">...more</a>
         <% } else { %>
-          More about this channel <a style="color:#f1f1f1;font-weight:600;text-decoration:none;" href="/channel?id=<%=ID%>&tab=about">...more</a>
+          <span class="channel-desc-text">More about this channel</span><a class="channel-desc-more" href="/channel?id=<%=ID%>&tab=about">...more</a>
         <% } %>
-      </p>
+      </div>
          <a href="/feeds/videos.xml?channel_id=<%=ID%>"><button class="subscribe-button">RSS feed</button>
 </a> 
 
@@ -2164,12 +2255,21 @@ function authorVerifiedChecker4000() {
 <div style="display: flex;flex-direction: row;">
   
  
-  <div style="background: #333;display: flex;flex-direction: column;margin-top: 1em;margin-left: 1em;border-radius: 1em;margin-bottom: 1em;box-sizing: border-box;width: 100%;margin-right: 20px;min-height: 19em;">   
+  <div style="background: #333;display: flex;flex-direction: column;margin-top: 1em;margin-left: 1em;border-radius: 1em;margin-bottom: 1em;box-sizing: border-box;width: 100%;margin-right: 20px;min-height: 19em;padding: 12px;">   
      <h3 style="color:#fff;font-family:PokeTube flex,sans-serif;font-weight:1000;font-stretch:ultra-expanded;padding: 0px;margin: 0;margin-top: 7px;margin-left: 10px;">About</h3>
 
      <% if (cinv.descriptionHtml) { %>
 
  <p style="color:#fff;margin-left: 10px;font-weight: bold;"><%-cinv.descriptionHtml%></p>
+  <% } %>
+  <% if (hasVideoCount) { %>
+  <p style="color:#fff;margin-left: 10px;"><i class="fa-light fa-film"></i> <%= videoCountDisplay %></p>
+  <% } %>
+  <% if (hasJoinedDate) { %>
+  <p style="color:#fff;margin-left: 10px;"><i class="fa-light fa-circle-info"></i> Joined <%= rawJoinedDate %></p>
+  <% } %>
+  <% if (hasRegion) { %>
+  <p style="color:#fff;margin-left: 10px;"><i class="fa-light fa-globe"></i> <%= cleanRegion %></p>
   <% } %>
          </div>
 
@@ -2187,8 +2287,14 @@ function authorVerifiedChecker4000() {
 
  <p style="color:#fff;margin-left: 10px;font-weight: bold;"><%-cinv.descriptionHtml%></p>
   <% } %>
-  <% if (createdAccountGetDate?.published) { %>
-  <p style="text-align: left;margin-left: 13px;">  <i class="fa-light fa-circle-info"></i> Joined <%= createdAccountGetDate.published %> </p>
+  <% if (hasVideoCount) { %>
+  <p style="text-align: left;margin-left: 13px;">  <i class="fa-light fa-film"></i> <%= videoCountDisplay %> </p>
+  <% } %>
+  <% if (hasJoinedDate) { %>
+  <p style="text-align: left;margin-left: 13px;">  <i class="fa-light fa-circle-info"></i> Joined <%= rawJoinedDate %> </p>
+  <% } %>
+  <% if (hasRegion) { %>
+  <p style="text-align: left;margin-left: 13px;">  <i class="fa-light fa-globe"></i> <%= cleanRegion %> </p>
   <% } %>
 
       <%  if (Array.isArray(cinv?.tags)) { %> 
@@ -2207,18 +2313,14 @@ function authorVerifiedChecker4000() {
    <% } %>
            <% if (!isMobile) { %>  
     <%
-      const channelPathDisplay = cinv?.channelHandle
-        ? `www.youtube.com/${String(cinv.channelHandle).trim()}`
+      const channelPathDisplay = hasHandle
+        ? `www.youtube.com/${cleanHandle}`
         : `www.youtube.com/channel/${ID}`;
-      const channelExternalUrl = cinv?.channelHandle
-        ? `https://www.youtube.com/${String(cinv.channelHandle).trim()}`
+      const channelExternalUrl = hasHandle
+        ? `https://www.youtube.com/${cleanHandle}`
         : `https://www.youtube.com/channel/${ID}`;
-      const hasDescriptionHtml = Boolean(cinv?.descriptionHtml && String(cinv.descriptionHtml).trim());
-      const hasPlainDescription = Boolean(cinv?.description && String(cinv.description).trim());
-      const numericTotalViews = (cinv?.totalViews !== undefined && cinv?.totalViews !== null && cinv?.totalViews !== '')
-        ? Number(cinv.totalViews)
-        : NaN;
-      const hasTotalViews = !Number.isNaN(numericTotalViews) && numericTotalViews > 0;
+      const hasDescriptionHtml = isValidValue(cinv?.descriptionHtml);
+      const hasPlainDescription = isValidValue(cinv?.description);
     %>
     <div id="popup-container" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
       <div class="about-modal-header">
@@ -2257,7 +2359,7 @@ function authorVerifiedChecker4000() {
               </span>
             </li>
 
-            <% if (subs) { %>
+            <% if (hasSubs) { %>
               <li class="about-modal-info-item">
                 <span class="about-modal-info-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -2265,7 +2367,20 @@ function authorVerifiedChecker4000() {
                     <path d="M5 19.5c0-3.2 3.1-5.5 7-5.5s7 2.3 7 5.5"/>
                   </svg>
                 </span>
-                <span class="about-modal-info-text"><%= subs %> subscribers</span>
+                <span class="about-modal-info-text"><%= cleanSubs %> subscribers</span>
+              </li>
+            <% } %>
+
+            <% if (hasVideoCount) { %>
+              <li class="about-modal-info-item">
+                <span class="about-modal-info-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="6" width="16" height="14" rx="2.5"/>
+                    <path d="M7.5 3h9"/>
+                    <polygon points="10,10 15,13 10,16" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+                <span class="about-modal-info-text"><%= videoCountDisplay %></span>
               </li>
             <% } %>
 
@@ -2281,7 +2396,7 @@ function authorVerifiedChecker4000() {
               </li>
             <% } %>
 
-            <% if (createdAccountGetDate?.published) { %>
+            <% if (hasJoinedDate) { %>
               <li class="about-modal-info-item">
                 <span class="about-modal-info-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -2290,11 +2405,25 @@ function authorVerifiedChecker4000() {
                     <circle cx="12" cy="8" r="0.7" fill="currentColor" stroke="none"/>
                   </svg>
                 </span>
-                <span class="about-modal-info-text">Joined <%= createdAccountGetDate.published %></span>
+                <span class="about-modal-info-text">Joined <%= rawJoinedDate %></span>
               </li>
             <% } %>
 
-            <% if (cinv?.pronouns && cinv.pronouns.trim() !== "") { %>
+            <% if (hasRegion) { %>
+              <li class="about-modal-info-item">
+                <span class="about-modal-info-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <ellipse cx="12" cy="12" rx="4" ry="9"/>
+                    <line x1="3.5" y1="9" x2="20.5" y2="9"/>
+                    <line x1="3.5" y1="15" x2="20.5" y2="15"/>
+                  </svg>
+                </span>
+                <span class="about-modal-info-text"><%= cleanRegion %></span>
+              </li>
+            <% } %>
+
+            <% if (hasPronouns) { %>
               <li class="about-modal-info-item">
                 <span class="about-modal-info-icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -2305,7 +2434,7 @@ function authorVerifiedChecker4000() {
                     <line x1="14" y1="13.5" x2="17" y2="13.5"/>
                   </svg>
                 </span>
-                <span class="about-modal-info-text"><%= cinv.pronouns %></span>
+                <span class="about-modal-info-text"><%= cleanPronouns %></span>
               </li>
             <% } %>
           </ul>
@@ -2397,6 +2526,18 @@ if (searchInput) {
     });
   });
 }
+
+var descPreviewText = document.querySelector('#popup-trigger .channel-desc-text');
+var descPreviewMore = document.querySelector('#popup-trigger .channel-desc-more');
+
+function updateDescPreviewMoreLabel() {
+  if (!descPreviewText || !descPreviewMore) return;
+  var isClipped = descPreviewText.scrollWidth > descPreviewText.clientWidth + 1;
+  descPreviewMore.textContent = isClipped ? 'more' : '...more';
+}
+
+updateDescPreviewMoreLabel();
+window.addEventListener('resize', updateDescPreviewMoreLabel);
 
 var isPopupOpen = false;
 var popupContainer = document.getElementById('popup-container');
