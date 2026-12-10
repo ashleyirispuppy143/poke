@@ -1087,6 +1087,196 @@ color:#ea9999 !important;
 	background: #d9d9d9 !important;
 	cursor: pointer;
 }
+
+  .tags.rec {
+    margin: 10px 0 2px 0 !important;
+    padding: 0 14px !important;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    justify-content: flex-start !important;
+    font-stretch: normal !important;
+    overflow-x: auto !important;
+  }
+
+  .tags.rec > .tag {
+    background: #272727 !important;
+    color: #f1f1f1 !important;
+    padding: 6px 12px !important;
+    border-radius: 8px !important;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 18px !important;
+    text-decoration: none !important;
+  }
+
+  .tags.rec > .tag:not([href]) {
+    background: #f1f1f1 !important;
+    color: #0f0f0f !important;
+  }
+
+  .channel-page .video-grid.longform-video,
+  .channel-page .video-grid.streams,
+  .channel-page .video-grid.releases,
+  .channel-page .video-grid.playlists {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px !important;
+    padding: 12px 14px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+
+  .video-grid.longform-video > .media-card,
+  .video-grid.streams > .media-card,
+  .video-grid.releases > .media-card,
+  .video-grid.playlists > .media-card {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-start !important;
+    gap: 12px !important;
+    width: 100% !important;
+  }
+
+  .video-grid.longform-video .media-thumb-link,
+  .video-grid.streams .media-thumb-link,
+  .video-grid.releases .media-thumb-link,
+  .video-grid.playlists .media-thumb-link {
+    width: 45% !important;
+    max-width: 176px !important;
+    min-width: 144px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .video-grid.playlists .media-thumb-link::before,
+  .video-grid.releases .media-thumb-link::before {
+    content: '';
+    display: block;
+    height: 4px;
+    margin: 0 8px 2px 8px;
+    background: rgba(255, 255, 255, 0.32);
+    border-radius: 6px 6px 0 0;
+  }
+
+  .video-grid.longform-video .media-thumb,
+  .video-grid.streams .media-thumb,
+  .video-grid.releases .media-thumb,
+  .video-grid.playlists .media-thumb {
+    border-radius: 8px !important;
+    aspect-ratio: 16 / 9 !important;
+  }
+
+  .video-grid.longform-video .media-duration,
+  .video-grid.streams .media-duration,
+  .video-grid.releases .media-duration,
+  .video-grid.playlists .media-duration {
+    right: 6px !important;
+    bottom: 6px !important;
+    background: rgba(0, 0, 0, 0.84) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    padding: 3px 6px !important;
+    border-radius: 4px !important;
+  }
+
+  .video-grid.playlists .media-duration,
+  .video-grid.releases .media-duration {
+    border-radius: 8px !important;
+    padding: 3px 7px !important;
+    gap: 5px !important;
+  }
+
+  .video-grid.longform-video .media-info,
+  .video-grid.streams .media-info,
+  .video-grid.releases .media-info,
+  .video-grid.playlists .media-info {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    margin-top: 0 !important;
+    padding-top: 1px !important;
+    gap: 4px !important;
+  }
+
+  .video-grid.longform-video .media-title,
+  .video-grid.streams .media-title,
+  .video-grid.releases .media-title,
+  .video-grid.playlists .media-title {
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    line-height: 1.3 !important;
+    font-stretch: normal !important;
+    color: #f1f1f1 !important;
+    -webkit-line-clamp: 3 !important;
+  }
+
+  .video-grid.longform-video .media-meta,
+  .video-grid.streams .media-meta,
+  .video-grid.releases .media-meta,
+  .video-grid.playlists .media-meta {
+    font-size: 12px !important;
+    font-weight: 400 !important;
+    color: #aaaaaa !important;
+    gap: 4px !important;
+    line-height: 1.3 !important;
+  }
+
+  .video-grid.longform-video .media-views i,
+  .video-grid.streams .media-views i {
+    display: none !important;
+  }
+
+  .shorts-video-grid {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    grid-gap: 1.5px !important;
+  }
+
+  .shorts-video {
+    position: relative !important;
+    overflow: hidden !important;
+  }
+
+  .shorts-video::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 48px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 100%);
+    pointer-events: none;
+  }
+
+  .shorts-video img {
+    border-radius: 0 !important;
+    aspect-ratio: 9 / 16 !important;
+    object-fit: cover !important;
+    width: 100% !important;
+    display: block !important;
+  }
+
+  .shorts-title {
+    display: none !important;
+  }
+
+  .shorts-viewcount {
+    position: absolute !important;
+    left: 8px !important;
+    right: 8px !important;
+    bottom: 6px !important;
+    z-index: 2 !important;
+    margin: 0 !important;
+    color: #ffffff !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8) !important;
+  }
   </style>
                  <% } %>
 
@@ -1302,15 +1492,29 @@ color:#ea9999 !important;
 
 	   
                          <% if (isMobile) { %>  
-      <nav style="background-color:#0f0f0f; display:flex; align-items:center; justify-content:space-between; padding: 8px 12px; box-sizing:border-box;">
+      <nav id="mobile-top-nav" style="background-color:#0f0f0f; display:flex; align-items:center; justify-content:space-between; padding: 8px 12px; box-sizing:border-box;">
       <div class="left" style="display:flex; align-items:center; gap:8px;">
   <i onclick="window.history.back()" style="color:#fff;padding: 8px; font-size: 18px; cursor:pointer;" class="fa-light fa-arrow-left"></i>
         </div>                                    
      
         <div class="right" style="display:flex; align-items:center; gap:16px;">
-       <a href="/app?tab=search" style="color:#fff; text-decoration:none; padding:8px; font-size:18px;"><i class="fa-light fa-search"></i></a> 
+       <a href="/app?tab=search" id="mobile-search-open" style="color:#fff; text-decoration:none; padding:8px; font-size:18px;"><i class="fa-light fa-search"></i></a> 
             </div>
     </nav>
+
+    <div id="mobile-search-overlay" style="display:none; position:fixed; inset:0; width:100vw; height:100vh; background-color:#0f0f0f; z-index:999999; flex-direction:column; box-sizing:border-box;">
+      <div style="display:flex; align-items:center; gap:8px; padding:8px 12px; box-sizing:border-box; width:100%;">
+        <button type="button" id="mobile-search-close" aria-label="Back" style="background:transparent; border:none; color:#fff; padding:8px; font-size:18px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+          <i class="fa-light fa-arrow-left"></i>
+        </button>
+        <form id="mobile-search-form" action="/app" method="get" style="display:flex; align-items:center; flex:1; gap:8px; margin:0;">
+          <input type="text" id="mobile-search-input" name="mobilesearch" placeholder="Search" autocomplete="on" style="flex:1; width:100%; height:36px; padding:0 14px; border:none; border-radius:18px; background-color:#272727; color:#f1f1f1; font-family:'PokeTube Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size:15px; outline:none; box-sizing:border-box;">
+          <button type="submit" aria-label="Search" style="background:transparent; border:none; color:#fff; padding:8px; font-size:18px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+            <i class="fa-light fa-search"></i>
+          </button>
+        </form>
+      </div>
+    </div>
 
                                                                                      <% } %>
                          <% if (cinv?.error) { %>  
@@ -1849,10 +2053,7 @@ function authorVerifiedChecker4000() {
 
     <% if (isMobile) { %>  
    
-      <details style="color:#fff;background:#0f0f0f">
-                        <summary style="color:#fff;text-align: left;margin-left: 5px;">Sort by</summary>
-
-            <div class="tags rec" style="background:#0f0f0f;margin-left: auto;">
+            <div class="tags rec" style="background:#0f0f0f;">
                 <% if (sort == "newest") { %>  
 
               <a class="tag" style="background:var(--chip-background-hover)">
@@ -1910,9 +2111,6 @@ function authorVerifiedChecker4000() {
                    <% } %>
                      
                    <% } %>
-
-              
-                                                          </details>
 
                                        </div>
  <% } %>
@@ -2212,12 +2410,19 @@ function authorVerifiedChecker4000() {
 					<div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=<%- x.playlistThumbnail %>?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');">
 						<span class="media-duration">
 							<i class="fa-light fa-music-note"></i>
-							<%- x.videoCount %> <%- x.videoCount == 1 ? 'Song' : 'Songs' %>
+							<%- x.videoCount %><% if (!isMobile) { %> <%- x.videoCount == 1 ? 'Song' : 'Songs' %><% } %>
 						</span>
 					</div>
 				</a>
 				<div class="media-info">
 					<a href="/playlist?list=<%- x.playlistId %>" class="media-title" draggable="false"><%- x.title %></a>
+					<% if (isMobile) { %>
+					<div class="media-meta">
+						<span><%= cinv?.author %></span>
+						<span class="media-dot">•</span>
+						<span>Release</span>
+					</div>
+					<% } %>
 				</div>
 			</div>	
  		 	               <% }) %>   
@@ -2304,12 +2509,19 @@ function authorVerifiedChecker4000() {
             <div class="media-thumb" style="background-image: url('<%- media_proxy_url %>/proxy?url=<%- x.playlistThumbnail %>?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw');">
                 <span class="media-duration">
                     <i class="fa-light <%- iconClass %>"></i>
-                    <%- displayCount %> <%- displayCount == 1 ? unitText : unitText + 's' %>
+                    <%- displayCount %><% if (!isMobile) { %> <%- displayCount == 1 ? unitText : unitText + 's' %><% } %>
                 </span>
             </div>
         </a>
         <div class="media-info">
             <a href="/playlist?list=<%- x.playlistId %>" class="media-title" draggable="false"><%- x.title %></a>
+            <% if (isMobile) { %>
+            <div class="media-meta">
+                <span><%= cinv?.author %></span>
+                <span class="media-dot">•</span>
+                <span>Playlist</span>
+            </div>
+            <% } %>
         </div>
     </div>     
 <% }) %>
@@ -2898,6 +3110,47 @@ function authorVerifiedChecker4000() {
                                                                                            <% } %>
 
 <script src="/css/custom-css.js?v=884"> </script>
+                                               <% if (isMobile) { %>
+  <script>
+    (function () {
+      var openBtn = document.getElementById('mobile-search-open');
+      var closeBtn = document.getElementById('mobile-search-close');
+      var overlay = document.getElementById('mobile-search-overlay');
+      var searchForm = document.getElementById('mobile-search-form');
+      var searchInput = document.getElementById('mobile-search-input');
+      var topNav = document.getElementById('mobile-top-nav');
+      var mainSection = document.querySelector('section.youtube-video');
+
+      if (openBtn && overlay) {
+        openBtn.addEventListener('click', function (e) {
+          e.preventDefault();
+          overlay.style.display = 'flex';
+          if (topNav) topNav.style.display = 'none';
+          if (mainSection) mainSection.style.display = 'none';
+          document.body.style.overflow = 'hidden';
+          if (searchInput) searchInput.focus();
+        });
+      }
+
+      if (closeBtn && overlay) {
+        closeBtn.addEventListener('click', function () {
+          overlay.style.display = 'none';
+          if (topNav) topNav.style.display = 'flex';
+          if (mainSection) mainSection.style.display = '';
+          document.body.style.overflow = '';
+        });
+      }
+
+      if (searchForm) {
+        searchForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var query = searchInput ? searchInput.value.trim() : '';
+          window.location.href = '/app?mobilesearch=' + encodeURIComponent(query);
+        });
+      }
+    })();
+  </script>
+                                               <% } %>
                                                <% if (!isMobile) { %>  
 
   <script>
