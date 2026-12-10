@@ -1185,9 +1185,9 @@ height: 100%;
   const cleanRegion = isValidValue(rawRegion) ? String(rawRegion).trim() : "";
   const hasRegion = Boolean(cleanRegion);
 
-  const rawVideoCount = (typeof video_count !== "undefined" && isValidValue(video_count))
+  const rawVideoCount = (typeof videoCount !== "undefined" && isValidValue(videoCount))
     ? video_count
-    : (isValidValue(cinv?.video_count) ? cinv.video_count : null);
+    : (isValidValue(cinv?.videoCount) ? cinv.videoCount : null);
   const numericVideoCount = isValidValue(rawVideoCount) ? Number(rawVideoCount) : NaN;
   const hasVideoCount = !Number.isNaN(numericVideoCount) && numericVideoCount > 0;
   const videoCountDisplay = hasVideoCount
