@@ -490,6 +490,66 @@ padding-bottom: 32px;
 .about-modal-info-text a:hover {
   text-decoration: underline;
 }
+
+.about-modal-section + .about-modal-section {
+  margin-top: 24px;
+}
+
+.about-modal-section-title {
+  margin: 0 0 14px 0;
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+
+.about-modal-description {
+  margin: 0;
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.about-modal-description a,
+.about-modal-description a:visited {
+  color: #3ea6ff;
+  text-decoration: none;
+}
+
+.about-modal-description a:hover {
+  text-decoration: underline;
+}
+
+.about-modal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.about-modal-tag,
+.about-modal-tag:visited {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.about-modal-tag:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  text-decoration: none;
+}
                      </style>
                      
   <% if(!isMobile) { %>
@@ -781,65 +841,6 @@ padding-bottom: 32px;
   border-radius: 999px;
 }
 
-.about-modal-section + .about-modal-section {
-  margin-top: 24px;
-}
-
-.about-modal-section-title {
-  margin: 0 0 14px 0;
-  color: #f1f1f1;
-  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 28px;
-}
-
-.about-modal-description {
-  margin: 0;
-  color: #f1f1f1;
-  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.55;
-  word-break: break-word;
-  overflow-wrap: anywhere;
-}
-
-.about-modal-description a,
-.about-modal-description a:visited {
-  color: #3ea6ff;
-  text-decoration: none;
-}
-
-.about-modal-description a:hover {
-  text-decoration: underline;
-}
-
-.about-modal-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.about-modal-tag,
-.about-modal-tag:visited {
-  display: inline-block;
-  padding: 5px 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f1f1f1;
-  font-size: 13px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: background-color 0.15s ease;
-}
-
-.about-modal-tag:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  text-decoration: none;
-}
-
           .video-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1096,7 +1097,8 @@ color:#ea9999 !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
     justify-content: flex-start !important;
-    font-stretch: normal !important;
+    font-weight: 600 !important;
+    font-stretch: expanded !important;
     overflow-x: auto !important;
   }
 
@@ -1107,7 +1109,8 @@ color:#ea9999 !important;
     border-radius: 8px !important;
     font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
     font-size: 13px !important;
-    font-weight: 500 !important;
+    font-weight: 600 !important;
+    font-stretch: expanded !important;
     line-height: 18px !important;
     text-decoration: none !important;
   }
@@ -1176,8 +1179,10 @@ color:#ea9999 !important;
     right: 6px !important;
     bottom: 6px !important;
     background: rgba(0, 0, 0, 0.84) !important;
+    font-family: "PokeTube Flex", sans-serif !important;
     font-size: 12px !important;
     font-weight: 600 !important;
+    line-height: 1 !important;
     padding: 3px 6px !important;
     border-radius: 4px !important;
   }
@@ -1197,29 +1202,31 @@ color:#ea9999 !important;
     min-width: 0 !important;
     margin-top: 0 !important;
     padding-top: 1px !important;
-    gap: 4px !important;
+    gap: 6px !important;
   }
 
   .video-grid.longform-video .media-title,
   .video-grid.streams .media-title,
   .video-grid.releases .media-title,
   .video-grid.playlists .media-title {
-    font-size: 14px !important;
-    font-weight: 500 !important;
-    line-height: 1.3 !important;
-    font-stretch: normal !important;
+    font-family: "PokeTube Flex", sans-serif !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    line-height: 1.35 !important;
+    font-stretch: expanded !important;
     color: #f1f1f1 !important;
-    -webkit-line-clamp: 3 !important;
+    -webkit-line-clamp: 2 !important;
   }
 
   .video-grid.longform-video .media-meta,
   .video-grid.streams .media-meta,
   .video-grid.releases .media-meta,
   .video-grid.playlists .media-meta {
-    font-size: 12px !important;
-    font-weight: 400 !important;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
     color: #aaaaaa !important;
-    gap: 4px !important;
+    gap: 5px !important;
     line-height: 1.3 !important;
   }
 
@@ -1273,9 +1280,16 @@ color:#ea9999 !important;
     z-index: 2 !important;
     margin: 0 !important;
     color: #ffffff !important;
-    font-size: 12px !important;
-    font-weight: 600 !important;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8) !important;
+  }
+
+  .mobile-about-page .about-modal-info-text a,
+  .mobile-about-page .about-modal-info-text a:visited {
+    color: #3ea6ff;
   }
   </style>
                  <% } %>
@@ -1493,11 +1507,14 @@ color:#ea9999 !important;
 	   
                          <% if (isMobile) { %>  
       <nav id="mobile-top-nav" style="background-color:#0f0f0f; display:flex; align-items:center; justify-content:space-between; padding: 8px 12px; box-sizing:border-box;">
-      <div class="left" style="display:flex; align-items:center; gap:8px;">
-  <i onclick="window.history.back()" style="color:#fff;padding: 8px; font-size: 18px; cursor:pointer;" class="fa-light fa-arrow-left"></i>
+      <div class="left" style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+  <i onclick="window.history.back()" style="color:#fff;padding: 8px; font-size: 18px; cursor:pointer; flex-shrink:0;" class="fa-light fa-arrow-left"></i>
+  <% if (cinv?.author) { %>
+    <span style="color:#f1f1f1; font-family:'PokeTube Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size:20px; font-weight:700; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><%= cinv.author %></span>
+  <% } %>
         </div>                                    
      
-        <div class="right" style="display:flex; align-items:center; gap:16px;">
+        <div class="right" style="display:flex; align-items:center; gap:16px; flex-shrink:0;">
        <a href="/app?tab=search" id="mobile-search-open" style="color:#fff; text-decoration:none; padding:8px; font-size:18px;"><i class="fa-light fa-search"></i></a> 
             </div>
     </nav>
@@ -1839,7 +1856,7 @@ function authorVerifiedChecker3000() {
            
 	</div> 
                                            <% } %>
-                                               <% if (isMobile) { %>  
+                                               <% if (isMobile && tab !== "about") { %>  
                    <div class="channel-info-container">
 <% if (cinv?.authorBanners) { %>
     <% let mobileBannerUrl = cinv.authorBanners[3]?.url; %>
@@ -1979,8 +1996,9 @@ function authorVerifiedChecker4000() {
                                
                                            <% } %>
    
-     
+     <% if (!isMobile || tab !== "about") { %>
      <hr style="clear: both;display: block;border: none;border-bottom: 0.5px solid #2f2f2f;margin: 0 0;/*! width: 4.5em; */height: 0;">   
+     <% } %>
                                              <% if (!tab) { %>  
                                                
                              
@@ -2855,120 +2873,123 @@ function authorVerifiedChecker4000() {
        <% } %>
 
     <% if (isMobile) { %>  
-    <div style="text-align: left; padding: 14px 16px;">   
+    <div class="mobile-about-page" style="text-align: left; padding: 14px 16px 32px 16px; box-sizing: border-box;">   
      <% if (hasDescription) { %>
-       <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:18px;padding: 0px;margin: 0 0 10px 0;">Description</h3>
-
-       <% if (hasDescriptionHtml) { %>
-         <p style="color:#f1f1f1;margin: 0 0 20px 0;font-weight: 400;font-size: 14px;line-height: 1.5;"><%-cinv.descriptionHtml%></p>
-       <% } else { %>
-         <p style="color:#f1f1f1;margin: 0 0 20px 0;font-weight: 400;font-size: 14px;line-height: 1.5;white-space: pre-line;"><%=cinv.description%></p>
-       <% } %>
+       <div class="about-modal-section">
+         <h3 class="about-modal-section-title">Description</h3>
+         <% if (hasDescriptionHtml) { %>
+           <div class="about-modal-description"><%-cinv.descriptionHtml%></div>
+         <% } else { %>
+           <div class="about-modal-description" style="white-space: pre-line;"><%=cinv.description%></div>
+         <% } %>
+       </div>
      <% } %>
 
-     <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:18px;padding: 0px;margin: 0 0 14px 0;">More info</h3>
-     <ul class="about-modal-info-list">
-       <li class="about-modal-info-item">
-         <span class="about-modal-info-icon" aria-hidden="true">
-           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
-             <rect x="2.5" y="5" width="19" height="14" rx="2.5"/>
-             <polygon points="10,9 15.5,12 10,15" fill="currentColor" stroke="none"/>
-           </svg>
-         </span>
-         <span class="about-modal-info-text">
-           <a href="<%= channelExternalUrl %>" target="_blank" rel="noopener noreferrer"><%= channelPathDisplay %></a>
-         </span>
-       </li>
-
-       <% if (hasRegion) { %>
+     <div class="about-modal-section">
+       <h3 class="about-modal-section-title">More info</h3>
+       <ul class="about-modal-info-list">
          <li class="about-modal-info-item">
            <span class="about-modal-info-icon" aria-hidden="true">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-               <circle cx="12" cy="12" r="9"/>
-               <ellipse cx="12" cy="12" rx="4.2" ry="9"/>
-               <line x1="3.6" y1="9" x2="20.4" y2="9"/>
-               <line x1="3.6" y1="15" x2="20.4" y2="15"/>
+             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+               <rect x="2.5" y="5" width="19" height="14" rx="2.5"/>
+               <polygon points="10,9 15.5,12 10,15" fill="currentColor" stroke="none"/>
              </svg>
            </span>
-           <span class="about-modal-info-text"><%= cleanRegion %></span>
+           <span class="about-modal-info-text">
+             <a href="<%= channelExternalUrl %>" target="_blank" rel="noopener noreferrer"><%= channelPathDisplay %></a>
+           </span>
          </li>
-       <% } %>
 
-       <% if (hasJoinedDate) { %>
-         <li class="about-modal-info-item">
-           <span class="about-modal-info-icon" aria-hidden="true">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-               <circle cx="12" cy="12" r="9"/>
-               <line x1="12" y1="11" x2="12" y2="16.5"/>
-               <circle cx="12" cy="7.8" r="0.9" fill="currentColor" stroke="none"/>
-             </svg>
-           </span>
-           <span class="about-modal-info-text">Joined <%= rawJoinedDate %></span>
-         </li>
-       <% } %>
+         <% if (hasRegion) { %>
+           <li class="about-modal-info-item">
+             <span class="about-modal-info-icon" aria-hidden="true">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <circle cx="12" cy="12" r="9"/>
+                 <ellipse cx="12" cy="12" rx="4.2" ry="9"/>
+                 <line x1="3.6" y1="9" x2="20.4" y2="9"/>
+                 <line x1="3.6" y1="15" x2="20.4" y2="15"/>
+               </svg>
+             </span>
+             <span class="about-modal-info-text"><%= cleanRegion %></span>
+           </li>
+         <% } %>
 
-       <% if (hasSubs) { %>
-         <li class="about-modal-info-item">
-           <span class="about-modal-info-icon" aria-hidden="true">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-               <circle cx="9.5" cy="8.5" r="3.2"/>
-               <path d="M3.5 19c0-3.2 2.8-5.3 6-5.3s6 2.1 6 5.3"/>
-               <path d="M15.8 6.1a3.6 3.6 0 0 1 0 4.8"/>
-               <path d="M18.2 4a6.4 6.4 0 0 1 0 9"/>
-             </svg>
-           </span>
-           <span class="about-modal-info-text"><%= cleanSubs %> subscribers</span>
-         </li>
-       <% } %>
+         <% if (hasJoinedDate) { %>
+           <li class="about-modal-info-item">
+             <span class="about-modal-info-icon" aria-hidden="true">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <circle cx="12" cy="12" r="9"/>
+                 <line x1="12" y1="11" x2="12" y2="16.5"/>
+                 <circle cx="12" cy="7.8" r="0.9" fill="currentColor" stroke="none"/>
+               </svg>
+             </span>
+             <span class="about-modal-info-text">Joined <%= rawJoinedDate %></span>
+           </li>
+         <% } %>
 
-       <% if (hasVideoCount) { %>
-         <li class="about-modal-info-item">
-           <span class="about-modal-info-icon" aria-hidden="true">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-               <rect x="3" y="5" width="18" height="14" rx="1.5"/>
-               <polygon points="10,9 15,12 10,15" fill="currentColor" stroke="none"/>
-             </svg>
-           </span>
-           <span class="about-modal-info-text"><%= videoCountDisplay %></span>
-         </li>
-       <% } %>
+         <% if (hasSubs) { %>
+           <li class="about-modal-info-item">
+             <span class="about-modal-info-icon" aria-hidden="true">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <circle cx="9.5" cy="8.5" r="3.2"/>
+                 <path d="M3.5 19c0-3.2 2.8-5.3 6-5.3s6 2.1 6 5.3"/>
+                 <path d="M15.8 6.1a3.6 3.6 0 0 1 0 4.8"/>
+                 <path d="M18.2 4a6.4 6.4 0 0 1 0 9"/>
+               </svg>
+             </span>
+             <span class="about-modal-info-text"><%= cleanSubs %> subscribers</span>
+           </li>
+         <% } %>
 
-       <% if (hasTotalViews) { %>
-         <li class="about-modal-info-item">
-           <span class="about-modal-info-icon" aria-hidden="true">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-               <path d="M3 17l6-6 4 4 8-8"/>
-               <path d="M15 7h6v6"/>
-             </svg>
-           </span>
-           <span class="about-modal-info-text"><%= numericTotalViews.toLocaleString() %> views</span>
-         </li>
-       <% } %>
+         <% if (hasVideoCount) { %>
+           <li class="about-modal-info-item">
+             <span class="about-modal-info-icon" aria-hidden="true">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <rect x="3" y="5" width="18" height="14" rx="1.5"/>
+                 <polygon points="10,9 15,12 10,15" fill="currentColor" stroke="none"/>
+               </svg>
+             </span>
+             <span class="about-modal-info-text"><%= videoCountDisplay %></span>
+           </li>
+         <% } %>
 
-       <% if (hasPronouns) { %>
-         <li class="about-modal-info-item">
-           <span class="about-modal-info-icon" aria-hidden="true">
-             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-               <rect x="3" y="5" width="18" height="14" rx="2.5"/>
-               <circle cx="9" cy="11" r="2"/>
-               <path d="M6.5 16c.5-1.5 1.5-2.2 2.5-2.2s2 .7 2.5 2.2"/>
-               <line x1="14" y1="10" x2="18" y2="10"/>
-               <line x1="14" y1="13.5" x2="17" y2="13.5"/>
-             </svg>
-           </span>
-           <span class="about-modal-info-text"><%= cleanPronouns %></span>
-         </li>
-       <% } %>
-     </ul>
+         <% if (hasTotalViews) { %>
+           <li class="about-modal-info-item">
+             <span class="about-modal-info-icon" aria-hidden="true">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <path d="M3 17l6-6 4 4 8-8"/>
+                 <path d="M15 7h6v6"/>
+               </svg>
+             </span>
+             <span class="about-modal-info-text"><%= numericTotalViews.toLocaleString() %> views</span>
+           </li>
+         <% } %>
+
+         <% if (hasPronouns) { %>
+           <li class="about-modal-info-item">
+             <span class="about-modal-info-icon" aria-hidden="true">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                 <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                 <circle cx="9" cy="11" r="2"/>
+                 <path d="M6.5 16c.5-1.5 1.5-2.2 2.5-2.2s2 .7 2.5 2.2"/>
+                 <line x1="14" y1="10" x2="18" y2="10"/>
+                 <line x1="14" y1="13.5" x2="17" y2="13.5"/>
+               </svg>
+             </span>
+             <span class="about-modal-info-text"><%= cleanPronouns %></span>
+           </li>
+         <% } %>
+       </ul>
+     </div>
 
       <% if (Array.isArray(cinv?.tags) && cinv.tags.length > 0) { %> 
-        <div class="video-title" style="font-stretch: normal;margin-top: 20px;margin-bottom: 8px;padding: 0;font-family: 'PokeTube Flex', sans-serif;font-weight: 700;font-size: 18px;text-align: left;">Tags</div>	    
-        <div class="tags-channel" style="padding: 0;margin-top: 4px;border-radius: 11px;">
-          <% cinv.tags.forEach(x => { %>
-            <div class="tag-channel">
-              <a href="/hashtag/<%=x %>" style="color:var(--text-color)"><%=x %></a>
-            </div>
-          <% }) %>
+        <div class="about-modal-section">
+          <h3 class="about-modal-section-title">Tags</h3>
+          <div class="about-modal-tags">
+            <% cinv.tags.forEach(x => { %>
+              <a href="/hashtag/<%= x %>" class="about-modal-tag"><%= x %></a>
+            <% }) %>
+          </div>
         </div>
       <% } %>
     </div>
