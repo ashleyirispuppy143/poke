@@ -17,7 +17,10 @@
  * works amazing :3
  * code has not been llm-generated. used sources: 
  * stackoverflow :p
+ * w3c
+ * in some part ish, i have used MDN. also thank you other devs!.
  * this works, 100%! no issues..at all!!
+ * its so many lines because, it...does ALOT... like alot. basically the center of poke is ...this! yeah
  * UNDER GPL 3-OR-LATER license, but i think video.js istelf is Apache 2.0, so basically this code, the players code is gpl3, u get wha we mean :3
  * gay!
  * ///////////////////////////////////////////////////////////////////////////
@@ -3600,6 +3603,47 @@ window.SyncLevel = SyncLevel;
       '  border-radius: 0 !important;',
       '  margin: 0 1px !important;',
       '}',
+      '.alabaster-fs-comment-meta-row {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  flex-wrap: wrap !important;',
+      '  margin-top: 8px !important;',
+      '  font-size: 12.5px !important;',
+      '  font-weight: 500 !important;',
+      '  line-height: 1.3 !important;',
+      '  color: #b5b5b5 !important;',
+      '}',
+      '.alabaster-fs-comment-meta-val {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  color: #cccccc !important;',
+      '}',
+      '.alabaster-fs-comment-meta-sep {',
+      '  display: inline-block !important;',
+      '  margin: 0 10px !important;',
+      '  color: rgba(255, 255, 255, 0.28) !important;',
+      '  user-select: none !important;',
+      '}',
+      '.alabaster-fs-comment-text i[class*="fa-"] {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  font-size: 13px !important;',
+      '  color: #cccccc !important;',
+      '  vertical-align: middle !important;',
+      '}',
+      '.alabaster-fs-comment-text i[class*="thumbs-up"],',
+      '.alabaster-fs-comment-text i[class*="thumb-up"] {',
+      '  margin-right: 5px !important;',
+      '}',
+      '.alabaster-fs-comment-text i[class*="thumbs-down"],',
+      '.alabaster-fs-comment-text i[class*="thumb-down"] {',
+      '  margin-right: 4px !important;',
+      '}',
+      '.alabaster-fs-comment-text i[class*="reply"] {',
+      '  margin-left: 14px !important;',
+      '  margin-right: 5px !important;',
+      '}',
       '.alabaster-fs-comment-actions {',
       '  display: flex !important;',
       '  align-items: center !important;',
@@ -6550,6 +6594,45 @@ window.SyncLevel = SyncLevel;
                 if (brGroup[b].parentNode) {
                   brGroup[b].parentNode.removeChild(brGroup[b]);
                 }
+              }
+            }
+            var metaParent = anchorNode.parentNode;
+            if (metaParent) {
+              var prevWs = anchorNode.previousSibling;
+              while (prevWs && prevWs.nodeType === 3 && !prevWs.nodeValue.trim()) {
+                var rmWs = prevWs;
+                prevWs = prevWs.previousSibling;
+                metaParent.removeChild(rmWs);
+              }
+              var metaRow = document.createElement('span');
+              metaRow.className = 'alabaster-fs-comment-meta-row';
+              metaParent.insertBefore(metaRow, anchorNode);
+              var metaCursor = anchorNode;
+              while (metaCursor) {
+                var nextMeta = metaCursor.nextSibling;
+                if (metaCursor.nodeType === 3) {
+                  var rawMetaText = metaCursor.nodeValue || '';
+                  metaParent.removeChild(metaCursor);
+                  var pipeParts = rawMetaText.split('|');
+                  for (var mp = 0; mp < pipeParts.length; mp++) {
+                    var partTrim = pipeParts[mp].replace(/\s+/g, ' ').trim();
+                    if (partTrim) {
+                      var valSpan = document.createElement('span');
+                      valSpan.className = 'alabaster-fs-comment-meta-val';
+                      valSpan.textContent = partTrim;
+                      metaRow.appendChild(valSpan);
+                    }
+                    if (mp < pipeParts.length - 1) {
+                      var sepSpan = document.createElement('span');
+                      sepSpan.className = 'alabaster-fs-comment-meta-sep';
+                      sepSpan.textContent = '|';
+                      metaRow.appendChild(sepSpan);
+                    }
+                  }
+                } else {
+                  metaRow.appendChild(metaCursor);
+                }
+                metaCursor = nextMeta;
               }
             }
           }
