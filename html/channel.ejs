@@ -31,9 +31,12 @@
 <meta name="darkreader-lock">
 
 <% 
-  const titleSuffix = (cinv?.pronouns && String(cinv.pronouns).trim() !== "" && String(cinv.pronouns).trim().toLowerCase() !== "null") 
-    ? ` (${cinv.pronouns}) - ${subs} subs - Poke` 
-    : ` - ${subs} subs - Poke`;
+  const isVevoChannel = /VEVO$/i.test(String(cinv?.author || "").trim());
+  const hasValidMetaPronouns = cinv?.pronouns && String(cinv.pronouns).trim() !== "" && String(cinv.pronouns).trim().toLowerCase() !== "null";
+  const metaSubsPart = isVevoChannel ? "" : ` - ${subs} subs`;
+  const titleSuffix = hasValidMetaPronouns
+    ? ` (${cinv.pronouns})${metaSubsPart} - Poke` 
+    : `${metaSubsPart} - Poke`;
     
   const fullTitle = `${cinv?.author}${titleSuffix}`;
 %>
@@ -993,8 +996,8 @@ color:#ea9999 !important;
   }
 
   .mobile-stat-pill svg {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
     flex-shrink: 0;
     color: #f1f1f1;
   }
@@ -1360,10 +1363,19 @@ height: 100%;
     return str !== "" && str.toLowerCase() !== "null" && str.toLowerCase() !== "undefined";
   }
 
+  function hasVisibleText(val) {
+    if (!isValidValue(val)) return false;
+    const stripped = String(val)
+      .replace(/<[^>]*>/g, "")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .trim();
+    return stripped !== "" && stripped.toLowerCase() !== "null" && stripped.toLowerCase() !== "undefined";
+  }
+
   const cleanHandle = isValidValue(cinv?.channelHandle) ? String(cinv.channelHandle).trim() : "";
   const hasHandle = Boolean(cleanHandle);
 
-  const cleanSubs = (typeof subs !== "undefined" && isValidValue(subs)) ? String(subs).trim() : "";
+  const cleanSubs = (!isVevoChannel && typeof subs !== "undefined" && isValidValue(subs)) ? String(subs).trim() : "";
   const hasSubs = Boolean(cleanSubs);
 
   const cleanPronouns = isValidValue(cinv?.pronouns) ? String(cinv.pronouns).trim() : "";
@@ -1400,8 +1412,9 @@ height: 100%;
   const channelExternalUrl = hasHandle
     ? `https://www.youtube.com/${cleanHandle}`
     : `https://www.youtube.com/channel/${ID}`;
-  const hasDescriptionHtml = isValidValue(cinv?.descriptionHtml);
-  const hasPlainDescription = isValidValue(cinv?.description);
+  const hasDescriptionHtml = hasVisibleText(cinv?.descriptionHtml);
+  const hasPlainDescription = hasVisibleText(cinv?.description);
+  const hasDescription = hasDescriptionHtml || hasPlainDescription;
 
   function formatDescriptionPreview(desc, maxLen) {
     try {
@@ -1693,11 +1706,11 @@ function authorVerifiedChecker4000() {
       <p class="mobile-channel-subline">
         <% if (hasSubs) { %>
           <span class="mobile-stat-pill">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="9.5" cy="8.5" r="3"/>
-              <path d="M3.5 19c0-3 2.7-5 6-5s6 2 6 5"/>
-              <path d="M15.8 6.2a3.4 3.4 0 0 1 0 4.6"/>
-              <path d="M18.2 4.2a6.2 6.2 0 0 1 0 8.6"/>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9.5" cy="8.2" r="3.2"/>
+              <path d="M3.5 19.5a6 5.5 0 0 1 12 0"/>
+              <path d="M14.2 5a3.2 3.2 0 0 1 0 6.4"/>
+              <path d="M15.2 14.1a6 5.5 0 0 1 5 5.4"/>
             </svg>
             <span><%= cleanSubs %></span>
           </span>
@@ -1712,7 +1725,7 @@ function authorVerifiedChecker4000() {
           </span>
         <% } %>
         <% if (hasPronouns) { %>
-          <span>• <%- cleanPronouns %></span>
+          <span><% if (hasSubs || hasVideoCount) { %>• <% } %><%- cleanPronouns %></span>
         <% } %>
       </p>
     </div>
@@ -2494,14 +2507,16 @@ function authorVerifiedChecker4000() {
  <% if (tab === "about") { %>
    
    <% if (!isMobile) { %>  
-<div style="display: flex;flex-direction: row;">
+<div id="channel-about-tab" style="display: flex;flex-direction: row;">
   <div style="background: #212121;display: flex;flex-direction: column;margin-top: 1em;margin-left: 1em;border-radius: 1em;margin-bottom: 1em;box-sizing: border-box;width: 100%;margin-right: 20px;min-height: 19em;padding: 20px 24px;text-align: left;">   
-     <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:20px;padding: 0px;margin: 0 0 12px 0;">About</h3>
+     <% if (hasDescription) { %>
+       <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:20px;padding: 0px;margin: 0 0 12px 0;">About</h3>
 
-     <% if (cinv.descriptionHtml) { %>
-       <p style="color:#f1f1f1;margin: 0 0 24px 0;font-weight: 400;font-size: 14px;line-height: 1.55;"><%-cinv.descriptionHtml%></p>
-     <% } else if (hasPlainDescription) { %>
-       <p style="color:#f1f1f1;margin: 0 0 24px 0;font-weight: 400;font-size: 14px;line-height: 1.55;white-space: pre-line;"><%=cinv.description%></p>
+       <% if (hasDescriptionHtml) { %>
+         <p style="color:#f1f1f1;margin: 0 0 24px 0;font-weight: 400;font-size: 14px;line-height: 1.55;"><%-cinv.descriptionHtml%></p>
+       <% } else { %>
+         <p style="color:#f1f1f1;margin: 0 0 24px 0;font-weight: 400;font-size: 14px;line-height: 1.55;white-space: pre-line;"><%=cinv.description%></p>
+       <% } %>
      <% } %>
 
      <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:20px;padding: 0px;margin: 0 0 14px 0;">More info</h3>
@@ -2611,16 +2626,32 @@ function authorVerifiedChecker4000() {
      <% } %>
   </div>
 </div>
+<script>
+  (function () {
+    var aboutDiv = document.getElementById('channel-about-tab');
+    if (aboutDiv) {
+      aboutDiv.style.display = 'none';
+    }
+    setTimeout(function () {
+      var url = new URL(window.location.href);
+      url.searchParams.delete('tab');
+      url.searchParams.delete('legacy');
+      window.location.replace(url.toString());
+    }, 1000);
+  })();
+</script>
        <% } %>
 
     <% if (isMobile) { %>  
     <div style="text-align: left; padding: 14px 16px;">   
-     <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:18px;padding: 0px;margin: 0 0 10px 0;">Description</h3>
+     <% if (hasDescription) { %>
+       <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:18px;padding: 0px;margin: 0 0 10px 0;">Description</h3>
 
-     <% if (cinv.descriptionHtml) { %>
-       <p style="color:#f1f1f1;margin: 0 0 20px 0;font-weight: 400;font-size: 14px;line-height: 1.5;"><%-cinv.descriptionHtml%></p>
-     <% } else if (hasPlainDescription) { %>
-       <p style="color:#f1f1f1;margin: 0 0 20px 0;font-weight: 400;font-size: 14px;line-height: 1.5;white-space: pre-line;"><%=cinv.description%></p>
+       <% if (hasDescriptionHtml) { %>
+         <p style="color:#f1f1f1;margin: 0 0 20px 0;font-weight: 400;font-size: 14px;line-height: 1.5;"><%-cinv.descriptionHtml%></p>
+       <% } else { %>
+         <p style="color:#f1f1f1;margin: 0 0 20px 0;font-weight: 400;font-size: 14px;line-height: 1.5;white-space: pre-line;"><%=cinv.description%></p>
+       <% } %>
      <% } %>
 
      <h3 style="color:#f1f1f1;font-family:'PokeTube Flex',sans-serif;font-weight:700;font-size:18px;padding: 0px;margin: 0 0 14px 0;">More info</h3>
@@ -2743,7 +2774,7 @@ function authorVerifiedChecker4000() {
       </div>
 
       <div class="about-modal-body" id="about-modal-body">
-        <% if (hasDescriptionHtml || hasPlainDescription) { %>
+        <% if (hasDescription) { %>
           <div class="about-modal-section">
             <h3 class="about-modal-section-title">Description</h3>
             <% if (hasDescriptionHtml) { %>
