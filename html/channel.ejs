@@ -77,7 +77,7 @@ nav {
   font-stretch: 1% 800%;
   font-display: swap;
 }
-    * {
+* {
       color:#fff
     }
               @font-face {
@@ -965,7 +965,7 @@ function authorVerifiedChecker3000() {
 <% if (authorVerifiedChecker3000()) { %>
 
   <span style="padding:1px;padding-top:2.5px !important;display:inline-flex;border-radius:3px;">
-<a href="https://support.google.com/youtube/answer/3046484?hl=en">
+<a href="https://support.google.com/youtube/answer/3046484?hl=en-GB">
 <% if (!Array.isArray(released?.playlists) || released.playlists.length === 0) { %>
   <i class="icon ion ion-md-checkmark-circle" style="width:18px;margin-right:1px" title="Verified Channel"></i>
 <% } else { %>
@@ -1137,7 +1137,7 @@ function authorVerifiedChecker4000() {
 			<div class="name">
 				<p style="font-family:PokeTube Flex,sans-serif;font-weight:1000;font-stretch: ultra-expanded;white-space:yes;text-align: left;margin-left: 6.2em;margin-top: -7em;"> <%=cinv.author%> 
 <% if (authorVerifiedChecker4000()) { %>
-<a href="https://support.google.com/youtube/answer/3046484?hl=en">
+<a href="https://support.google.com/youtube/answer/3046484?hl=en-GB">
     <i class="icon ion ion-md-checkmark-circle" style="width:18px;margin-right:1px" title="Verified Channel"></i>
     </a>
 <% } %> </p>
@@ -1410,9 +1410,25 @@ function authorVerifiedChecker4000() {
 <div class="shorts-video-grid">
   <%  if (Array?.isArray( shorts.videos)) { %> 
     <% shorts.videos.forEach (x =>  { %>
+      <%
+        const numericShortsViews = (x.viewCount !== undefined && x.viewCount !== null && x.viewCount !== '')
+          ? Number(x.viewCount)
+          : NaN;
+        const rawShortsViews = x.viewCountText && String(x.viewCountText).trim()
+          ? String(x.viewCountText).trim()
+          : (!Number.isNaN(numericShortsViews) && numericShortsViews >= 0
+              ? `${typeof convert === 'function' ? convert(numericShortsViews) : numericShortsViews.toLocaleString()} ${numericShortsViews === 1 ? 'view' : 'views'}`
+              : '');
+        const shortsViewText = rawShortsViews
+          ? (/\bviews?\b/i.test(rawShortsViews) ? rawShortsViews : `${rawShortsViews} views`)
+          : '';
+      %>
       <a href="/shorts/<%- x.videoId %>" class="shorts-video" >
-        <img load="lazy" onerror="this.src=`<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw`" src='<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/oardefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw'>
+        <img loading="lazy" onerror="this.src=`<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw`" src='<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= x.videoId %>/oardefault.jpg?sqp=-oaymwEbCKgBEF5IVfKriqkDDggBFQAAiEIYAXABwAEG&rs=AOn4CLBy_x4UUHLNDZtJtH0PXeQGoRFTgw'>
         <span class="shorts-title"><%- x.title %></span>
+        <% if (shortsViewText) { %>
+          <span class="shorts-viewcount"><%- shortsViewText %></span>
+        <% } %>
       </a>
     <% }) %>   
   <% } %>
@@ -1436,28 +1452,61 @@ function authorVerifiedChecker4000() {
 <style nonce="IJD3y0awTwA2dd0pWOP+ZQ">
 .shorts-video-grid {
   max-width: 1200px;
-  margin: auto;
+  margin: 24px auto 0 auto;
+  padding: 0 16px;
+  box-sizing: border-box;
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(200px,1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   grid-gap: 24px;
-  margin-top: 24px;
-}
-.shorts-video img {
-  width: 100%;
-  aspect-ratio: 9/16;
-  object-fit: cover;
-  border-radius: 9.5px;
 }
 .shorts-video {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  text-decoration: none;
+  color: #f1f1f1;
+  min-width: 0;
+}
+.shorts-video:visited,
+.shorts-video:hover {
+  color: #f1f1f1;
+  text-decoration: none;
+}
+.shorts-video img {
   display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 12px;
+  background-color: #181818;
 }
 .shorts-title {
-    font-family: "PokeTube Flex", sans-serif;
-    overflow-wrap: break-word;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: clip;
+  margin-top: 8px;
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  font-stretch: expanded;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shorts-viewcount {
+  display: block;
+  margin-top: 4px;
+  color: #aaaaaa;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>
 
@@ -2001,7 +2050,7 @@ document.getElementById('search').addEventListener('keyup', function () {
     if (text.indexOf(value) > -1) {
       video.style.visibility = 'visible';
       //if its community content, use block instead of grid 
-      if (video.classList.contains('media-card')) {
+      if (video.classList.contains('media-card') || video.classList.contains('shorts-video')) {
         video.style.display = 'flex';
       } else {
         video.style.display = video.classList.contains('community-content') ? 'block' : 'grid';
