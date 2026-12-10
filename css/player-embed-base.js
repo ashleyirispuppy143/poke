@@ -14,6 +14,257 @@
         document.body.classList.add('mode-mobile');
     }
 
+    function injectCustomStyles() {
+        if (document.getElementById('poke-embed-injected-styles')) return;
+        const styleEl = document.createElement('style');
+        styleEl.id = 'poke-embed-injected-styles';
+        styleEl.textContent = `
+            .progress-container {
+                position: relative;
+            }
+            .progress-buffer {
+                position: absolute;
+                top: 0;
+                left: 0;
+                height: 100%;
+                width: 0%;
+                background: rgba(255, 255, 255, 0.35);
+                border-radius: inherit;
+                pointer-events: none;
+                z-index: 0;
+                transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+                will-change: width;
+            }
+            .progress-fill {
+                position: relative;
+                z-index: 1;
+                transition: width 0.1s linear;
+                will-change: width;
+            }
+            .progress-thumb {
+                z-index: 2;
+                transition: left 0.1s linear, transform 0.15s ease;
+                will-change: left;
+            }
+            .progress-container.is-scrubbing .progress-fill,
+            .progress-container.is-scrubbing .progress-thumb {
+                transition: none !important;
+            }
+            .mode-mobile .quality-panel .quality-header {
+                padding: 6px 14px 4px 14px !important;
+                margin-bottom: 0 !important;
+            }
+            .mode-mobile .quality-panel .quality-list {
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 2px !important;
+                padding: 2px 8px 8px 8px !important;
+            }
+            .mode-mobile .quality-panel .quality-list-item {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: flex-start !important;
+                gap: 10px !important;
+                padding: 7px 10px !important;
+                min-height: 32px !important;
+                margin: 0 !important;
+                border-radius: 8px !important;
+            }
+            .mode-mobile .quality-panel .quality-label-text {
+                flex: 0 1 auto !important;
+            }
+            .mode-mobile .quality-panel .quality-badge {
+                margin-left: 6px !important;
+            }
+            .mobile-bottom-bar-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                width: 100%;
+                gap: 10px;
+                margin-top: 8px;
+                box-sizing: border-box;
+                transition: opacity 0.2s ease, transform 0.2s ease;
+                pointer-events: none;
+            }
+            .mobile-stats-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 12px;
+                background: rgba(12, 12, 12, 0.58);
+                backdrop-filter: blur(10px);
+                -webkit-backdrop-filter: blur(10px);
+                border-radius: 999px;
+                padding: 6px 14px;
+                color: #ffffff;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif;
+                font-size: 12px;
+                font-weight: 600;
+                line-height: 1;
+                pointer-events: auto;
+                max-width: 100%;
+                overflow-x: auto;
+                scrollbar-width: none;
+                white-space: nowrap;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+            }
+            .mobile-stats-pill::-webkit-scrollbar {
+                display: none;
+            }
+            .mobile-stats-pill-item {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+                color: #ffffff;
+                flex-shrink: 0;
+            }
+            .mobile-stats-pill-item svg {
+                width: 15px;
+                height: 15px;
+                flex-shrink: 0;
+                display: block;
+            }
+            .mobile-stats-pill-divider {
+                width: 1px;
+                height: 12px;
+                background: rgba(255, 255, 255, 0.2);
+                flex-shrink: 0;
+            }
+            .custom-controls.is-controls-hidden .mobile-bottom-bar-row,
+            .custom-controls.is-controls-hidden .mobile-stats-pill,
+            .custom-controls.is-controls-hidden .mobile-more-bar,
+            .custom-controls.is-mobile-more-open .mobile-bottom-bar-row,
+            .custom-controls.is-mobile-desc-open .mobile-bottom-bar-row {
+                opacity: 0 !important;
+                pointer-events: none !important;
+            }
+            .mobile-end-overlay .mobile-end-grid {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                gap: 16px !important;
+                width: min(92vw, 880px) !important;
+                max-width: 100% !important;
+                padding: 0 12px !important;
+                box-sizing: border-box !important;
+                align-items: start !important;
+            }
+            .mobile-end-overlay .mobile-end-card {
+                display: flex !important;
+                flex-direction: column !important;
+                text-decoration: none !important;
+                color: #ffffff !important;
+                background: transparent !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                min-width: 0 !important;
+                text-align: left !important;
+                box-shadow: none !important;
+            }
+            .mobile-end-overlay .mobile-end-thumb-wrap {
+                position: relative !important;
+                width: 100% !important;
+                aspect-ratio: 16 / 9 !important;
+                border-radius: 12px !important;
+                overflow: hidden !important;
+                background: #141414 !important;
+                margin-bottom: 10px !important;
+                flex-shrink: 0 !important;
+            }
+            .mobile-end-overlay .mobile-end-thumb {
+                width: 100% !important;
+                height: 100% !important;
+                object-fit: cover !important;
+                display: block !important;
+            }
+            .mobile-end-overlay .mobile-end-duration {
+                position: absolute !important;
+                bottom: 8px !important;
+                right: 8px !important;
+                background: rgba(0, 0, 0, 0.84) !important;
+                color: #ffffff !important;
+                font-size: 12px !important;
+                font-weight: 700 !important;
+                padding: 3px 6px !important;
+                border-radius: 6px !important;
+                line-height: 1.1 !important;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif !important;
+            }
+            .mobile-end-overlay .mobile-end-title {
+                color: #ffffff !important;
+                font-size: 14px !important;
+                font-weight: 700 !important;
+                line-height: 1.32 !important;
+                margin: 0 0 5px 0 !important;
+                display: -webkit-box !important;
+                -webkit-line-clamp: 2 !important;
+                -webkit-box-orient: vertical !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                word-break: break-word !important;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif !important;
+            }
+            .mobile-end-overlay .mobile-end-author {
+                color: #aaaaaa !important;
+                font-size: 12px !important;
+                font-weight: 400 !important;
+                line-height: 1.3 !important;
+                margin: 0 0 2px 0 !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif !important;
+            }
+            .mobile-end-overlay .mobile-end-meta {
+                color: #aaaaaa !important;
+                font-size: 12px !important;
+                font-weight: 400 !important;
+                line-height: 1.3 !important;
+                margin: 0 !important;
+                white-space: nowrap !important;
+                overflow: hidden !important;
+                text-overflow: ellipsis !important;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif !important;
+            }
+            .mobile-upnext-wrap {
+                display: flex;
+                flex-direction: column;
+                width: min(84vw, 340px);
+                max-width: 100%;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif;
+            }
+            .mobile-upnext-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                margin-bottom: 10px;
+                color: #cccccc;
+                font-size: 14px;
+            }
+            .mobile-upnext-header strong {
+                color: #ffffff;
+                font-weight: 700;
+            }
+            .mobile-upnext-cancel {
+                background: transparent;
+                border: none;
+                color: #ffffff;
+                padding: 4px;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                line-height: 0;
+            }
+            .mobile-upnext-wrap .mobile-end-thumb-wrap {
+                border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            }
+        `;
+        document.head.appendChild(styleEl);
+    }
+
+    injectCustomStyles();
+
     function fallbackCopy(text, onDone) {
         try {
             const ta = document.createElement('textarea');
@@ -69,12 +320,12 @@
                 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
                 const dayMonth = `${d.getDate()} ${months[d.getMonth()]}`;
                 if (uploadYear === currentYear) {
-                    return { top: String(uploadYear), bottom: dayMonth };
+                    return { top: String(uploadYear), bottom: dayMonth, full: `${dayMonth} ${uploadYear}` };
                 }
-                return { top: dayMonth, bottom: String(uploadYear) };
+                return { top: dayMonth, bottom: String(uploadYear), full: `${dayMonth} ${uploadYear}` };
             }
         }
-        return { top: publishedText || '—', bottom: 'Uploaded' };
+        return { top: publishedText || '—', bottom: 'Uploaded', full: publishedText || '—' };
     }
 
     function formatPaddedDuration(s) {
@@ -169,7 +420,7 @@
                         tsSeconds = parseInt(tParamMatch[1], 10);
                     } else if (timeTextMatch && (href === '#' || href.startsWith('javascript:') || href.includes(videoId))) {
                         const h = timeTextMatch[1] ? parseInt(timeTextMatch[1], 10) : 0;
-                        const m = parseInt(timeTextMatch[2], 10);
+                        const m = parseInt(timeTextMatch[2], 10) : 0;
                         const s = parseInt(timeTextMatch[3], 10);
                         tsSeconds = h * 3600 + m * 60 + s;
                     }
@@ -501,6 +752,10 @@
     const prevIcon = 'M6 6h2v12H6zm3.5 6l8.5 6V6z';
     const nextIcon = 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z';
     const fastForwardIcon = 'M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z';
+    const thumbUpIcon = 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z';
+    const thumbDownOutlineIcon = 'M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm0 12l-4.34 4.34L12 14H3v-2l3-7h9v10zm4-12h4v12h-4z';
+    const eyeIcon = 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z';
+    const calendarIcon = 'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z';
 
     if (config.mode === 'audio') {
         const playerLink = document.querySelector('.player-link');
@@ -536,6 +791,7 @@
                 <button class="audio-extra-btn mute-btn" type="button" title="Mute/Unmute"><svg viewBox="0 0 24 24" fill="currentColor"><path class="mute-path" d="${volIcon}"/></svg></button>
                 <div class="audio-time time-display">0:00 / 0:00</div>
                 <div class="progress-container" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" style="flex: 1; margin: 0 12px; touch-action: none;">
+                    <div class="progress-buffer"></div>
                     <div class="progress-fill"></div>
                     <div class="progress-thumb"></div>
                 </div>
@@ -556,6 +812,7 @@
             const mutePath = controls.querySelector('.mute-path');
             const timeEl = controls.querySelector('.time-display');
             const progContainer = controls.querySelector('.progress-container');
+            const progBuffer = controls.querySelector('.progress-buffer');
             const progFill = controls.querySelector('.progress-fill');
             const progThumb = controls.querySelector('.progress-thumb');
             const loopBtn = controls.querySelector('.audio-loop-btn');
@@ -596,6 +853,29 @@
                 return lastAudioDur;
             }
 
+            function updateBufferBar() {
+                if (!progBuffer) return;
+                const dur = getAudioDur();
+                if (!dur) {
+                    progBuffer.style.width = '0%';
+                    return;
+                }
+                const cur = audio.currentTime || 0;
+                let bufEnd = 0;
+                try {
+                    for (let i = 0; i < audio.buffered.length; i++) {
+                        if (audio.buffered.start(i) <= cur + 0.5 && audio.buffered.end(i) >= cur) {
+                            bufEnd = Math.max(bufEnd, audio.buffered.end(i));
+                        }
+                    }
+                    if (!bufEnd && audio.buffered.length > 0) {
+                        bufEnd = audio.buffered.end(audio.buffered.length - 1);
+                    }
+                } catch (e) {}
+                const pct = Math.max(0, Math.min(100, (bufEnd / dur) * 100));
+                progBuffer.style.width = pct + '%';
+            }
+
             function updateTime() {
                 if (isScrubbing) return;
                 const dur = getAudioDur();
@@ -604,6 +884,7 @@
                 const p = dur ? (cur / dur) * 100 : 0;
                 progFill.style.width = p + '%';
                 progThumb.style.left = p + '%';
+                updateBufferBar();
             }
 
             function seekFromEvent(evt) {
@@ -647,6 +928,7 @@
             }
 
             audio.addEventListener('timeupdate', updateTime);
+            audio.addEventListener('progress', updateBufferBar);
             audio.addEventListener('durationchange', updateTime);
             audio.addEventListener('ended', () => {
                 if (!audio.loop) {
@@ -816,11 +1098,13 @@
         video.preload = 'auto';
         video.controls = false;
         video.crossOrigin = 'anonymous';
+        video.style.backgroundColor = '#000';
+        video.style.opacity = '0';
+        video.style.transition = 'opacity 0.14s ease';
         video.setAttribute('playsinline', '');
         video.setAttribute('webkit-playsinline', '');
         video.setAttribute('x-webkit-airplay', 'allow');
         video.setAttribute('controlsList', isMobileMode ? 'nodownload' : 'nodownload noremoteplayback');
-        video.setAttribute('decoding', 'async');
         if ('disablePictureInPicture' in video) {
             video.disablePictureInPicture = !isMobileMode;
         }
@@ -894,6 +1178,10 @@
         let isMobileDescOpen = false;
         let isPseudoFullscreen = false;
         let isControlsVisible = true;
+        let videoZoomScale = 1;
+        let isPinchZooming = false;
+        let pinchStartDist = 0;
+        let pinchStartScale = 1;
 
         let lastKnownDuration = Number(invMeta.lengthSeconds) ||
             Number(invMeta.duration) ||
@@ -921,6 +1209,9 @@
         let lastPlayToggle = 0;
         let qualityChangeTimestamps = [];
         let hasTriggeredEnd = false;
+        let autoplayCountdownTimer = null;
+        let autoplayCancelledForEnd = false;
+        let chosenEndRecs = null;
         let lastDragEndTime = 0;
         let internalPauseUntil = 0;
         let foregroundSyncUntil = 0;
@@ -937,6 +1228,7 @@
         const maxMuxedRetries = 4;
         let isRetrying = false;
         let lastWidth = '';
+        let lastBufferWidth = '';
         let lastText = '';
         let isRafPending = false;
         let hideTimeout = null;
@@ -957,6 +1249,18 @@
         let seekFeedbackTimerLeft = null;
         let seekFeedbackTimerRight = null;
 
+        function applyVideoTransform() {
+            const scalePart = (isMobileMode && videoZoomScale > 1.005) ? ` scale(${videoZoomScale.toFixed(3)})` : '';
+            video.style.transform = `translate(-50%, -50%)${scalePart}`;
+        }
+
+        function clearAutoplayCountdown() {
+            if (autoplayCountdownTimer) {
+                clearInterval(autoplayCountdownTimer);
+                autoplayCountdownTimer = null;
+            }
+        }
+
         const endOverlay = document.createElement('div');
         if (isMobileMode) {
             endOverlay.className = 'mobile-end-overlay';
@@ -969,7 +1273,7 @@
                         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${mobileFsExitIcon}"/></svg>
                     </button>
                 </div>
-                <div class="mobile-end-content" style="width: 100%; display: flex; justify-content: center;"></div>
+                <div class="mobile-end-content" style="width: 100%; display: flex; justify-content: center; align-items: center;"></div>
             `;
         } else {
             endOverlay.className = 'end-overlay';
@@ -984,11 +1288,74 @@
 
         function renderMobileEndCard() {
             if (!isMobileMode) return;
+            clearAutoplayCountdown();
             const container = endOverlay.querySelector('.mobile-end-content');
             if (!container) return;
 
-            const chosen = pickRandomRecs(invMeta.recommendations, 3);
-            if (chosen.length === 0) {
+            const fs = isInFullscreen();
+            if (endFsBtn) {
+                endFsBtn.style.display = fs ? '' : 'none';
+            }
+
+            if (isAutoplayEnabled && !autoplayCancelledForEnd && hasRecommendations) {
+                const nextRec = invMeta.recommendations[0];
+                if (nextRec && nextRec.videoId) {
+                    let secondsLeft = 5;
+                    const durText = nextRec.lengthTextPadded || formatPaddedDuration(nextRec.lengthSeconds) || nextRec.lengthText || '';
+                    container.innerHTML = `
+                        <div class="mobile-upnext-wrap">
+                            <div class="mobile-upnext-header">
+                                <span>Up next in <strong class="mobile-upnext-sec">${secondsLeft}</strong></span>
+                                <button type="button" class="mobile-upnext-cancel" aria-label="Cancel autoplay">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="${closeIcon}"/></svg>
+                                </button>
+                            </div>
+                            <a href="/watch?v=${encodeURIComponent(nextRec.videoId)}" target="_top" rel="noopener noreferrer" class="mobile-end-card" data-video-id="${escapeHtml(nextRec.videoId)}">
+                                <div class="mobile-end-thumb-wrap">
+                                    <img src="${escapeHtml(nextRec.thumb)}" alt="${escapeHtml(nextRec.title)}" class="mobile-end-thumb" loading="lazy">
+                                    ${durText ? `<span class="mobile-end-duration">${escapeHtml(durText)}</span>` : ''}
+                                </div>
+                                <div class="mobile-end-title">${escapeHtml(nextRec.title)}</div>
+                                ${nextRec.author ? `<div class="mobile-end-author">${escapeHtml(nextRec.author)}</div>` : ''}
+                            </a>
+                        </div>
+                    `;
+
+                    const secEl = container.querySelector('.mobile-upnext-sec');
+                    const cancelBtn = container.querySelector('.mobile-upnext-cancel');
+                    const cardEl = container.querySelector('.mobile-end-card');
+
+                    if (cancelBtn) {
+                        cancelBtn.addEventListener('click', (evt) => {
+                            evt.preventDefault();
+                            evt.stopPropagation();
+                            clearAutoplayCountdown();
+                            autoplayCancelledForEnd = true;
+                            renderMobileEndCard();
+                        });
+                    }
+
+                    if (cardEl) {
+                        cardEl.addEventListener('click', (evt) => {
+                            evt.stopPropagation();
+                            clearAutoplayCountdown();
+                            navigateToVideo(cardEl.getAttribute('data-video-id'), true);
+                        });
+                    }
+
+                    autoplayCountdownTimer = setInterval(() => {
+                        secondsLeft--;
+                        if (secEl) secEl.textContent = String(Math.max(0, secondsLeft));
+                        if (secondsLeft <= 0) {
+                            clearAutoplayCountdown();
+                            navigateToVideo(nextRec.videoId, true);
+                        }
+                    }, 1000);
+                    return;
+                }
+            }
+
+            if (!fs || !hasRecommendations) {
                 container.innerHTML = `
                     <div class="mobile-end-empty">
                         <button type="button" class="mobile-end-replay-pill end-empty-replay">
@@ -1007,9 +1374,13 @@
                 return;
             }
 
+            if (!chosenEndRecs || chosenEndRecs.length === 0) {
+                chosenEndRecs = pickRandomRecs(invMeta.recommendations, 3);
+            }
+
             container.innerHTML = `
                 <div class="mobile-end-grid">
-                    ${chosen.map(rec => {
+                    ${chosenEndRecs.map(rec => {
                         const durText = rec.lengthTextPadded || formatPaddedDuration(rec.lengthSeconds) || rec.lengthText || '';
                         const viewsShort = getRecShortViews(rec);
                         const metaParts = [viewsShort, rec.publishedText].filter(Boolean).join(' • ');
@@ -1110,11 +1481,14 @@
             </div>
         ` : '';
 
+        const viewsFormatted = formatCompactCount(invMeta.viewCount);
+        const likesFormatted = formatCompactCount(invMeta.likeCount);
+        const rawDislikeCount = invMeta.dislikeCount !== undefined && invMeta.dislikeCount !== null ? invMeta.dislikeCount : invMeta.dislikes;
+        const dislikesFormatted = formatCompactCount(rawDislikeCount);
+        const dateParts = formatUploadDateParts(invMeta.published, invMeta.publishedText);
+
         let mobileDescOverlayHtml = '';
         if (isMobileMode) {
-            const viewsFormatted = formatCompactCount(invMeta.viewCount);
-            const likesFormatted = formatCompactCount(invMeta.likeCount);
-            const dateParts = formatUploadDateParts(invMeta.published, invMeta.publishedText);
             const cleanDesc = sanitizeDescriptionHtml(invMeta.descriptionHtml, invMeta.description);
 
             mobileDescOverlayHtml = `
@@ -1219,18 +1593,39 @@
             </div>
         `;
 
-        const bottomControlsRowHtml = isMobileMode ? (
-            hasRecommendations ? `
-                <div class="mobile-more-bar">
+        const bottomControlsRowHtml = isMobileMode ? `
+            <div class="mobile-bottom-bar-row">
+                <div class="mobile-stats-pill" aria-label="Video statistics">
+                    <span class="mobile-stats-pill-item" title="Likes">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${thumbUpIcon}"/></svg>
+                        <span class="mobile-stat-likes">${escapeHtml(likesFormatted)}</span>
+                    </span>
+                    <span class="mobile-stats-pill-item" title="Dislikes">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${thumbDownOutlineIcon}"/></svg>
+                        <span class="mobile-stat-dislikes">${escapeHtml(dislikesFormatted)}</span>
+                    </span>
+                    <span class="mobile-stats-pill-divider" aria-hidden="true"></span>
+                    <span class="mobile-stats-pill-item" title="Views">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${eyeIcon}"/></svg>
+                        <span class="mobile-stat-views">${escapeHtml(viewsFormatted)}</span>
+                    </span>
+                    <span class="mobile-stats-pill-divider" aria-hidden="true"></span>
+                    <span class="mobile-stats-pill-item" title="Upload date">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${calendarIcon}"/></svg>
+                        <span class="mobile-stat-date">${escapeHtml(dateParts.full)}</span>
+                    </span>
+                </div>
+                ${hasRecommendations ? `
+                <div class="mobile-more-bar" style="margin: 0; pointer-events: auto; flex-shrink: 0;">
                     <button class="mobile-more-pill" type="button" aria-label="More videos">
                         <span class="mobile-more-pill-text">More videos</span>
                         <span class="mobile-more-pill-thumb">
                             ${moreVideosBtnThumb ? `<img src="${escapeHtml(moreVideosBtnThumb)}" alt="">` : ''}
                         </span>
                     </button>
-                </div>
-            ` : ''
-        ) : `
+                </div>` : ''}
+            </div>
+        ` : `
             <div class="controls-row-bottom">
                 <div class="bottom-left-controls">
                     <button class="link-circle-btn link-btn" type="button" title="Copy Link">
@@ -1499,6 +1894,7 @@
                 </div>
 
                 <div class="progress-container" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+                    <div class="progress-buffer"></div>
                     <div class="progress-fill"></div>
                     <div class="progress-thumb"></div>
                     ${isMobileMode ? '<div class="scrub-preview-pill">0:00</div>' : ''}
@@ -1517,6 +1913,23 @@
         wrapper.appendChild(endOverlay);
         wrapper.appendChild(statsOverlayWrapper);
         wrapper.appendChild(controls);
+
+        if (isMobileMode && (rawDislikeCount === undefined || rawDislikeCount === null) && videoId) {
+            fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${encodeURIComponent(videoId)}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(data => {
+                    if (!data) return;
+                    if (data.dislikes !== undefined && data.dislikes !== null) {
+                        const dEl = controls.querySelector('.mobile-stat-dislikes');
+                        if (dEl) dEl.textContent = formatCompactCount(data.dislikes);
+                    }
+                    if ((invMeta.likeCount === undefined || invMeta.likeCount === null) && data.likes !== undefined) {
+                        const lEl = controls.querySelector('.mobile-stat-likes');
+                        if (lEl) lEl.textContent = formatCompactCount(data.likes);
+                    }
+                })
+                .catch(() => {});
+        }
 
         function markInternalPause(ms = 600) {
             internalPauseUntil = Math.max(internalPauseUntil, Date.now() + ms);
@@ -1714,6 +2127,7 @@
         const mobileMorePill = controls.querySelector('.mobile-more-pill');
         const mobileMoreBackdrop = controls.querySelector('.mobile-more-backdrop');
         const mobileMoreSheet = controls.querySelector('.mobile-more-sheet');
+        const mobileStatsPill = controls.querySelector('.mobile-stats-pill');
 
         const mobileDescOverlay = controls.querySelector('.mobile-desc-overlay');
         const mobileDescBackdrop = controls.querySelector('.mobile-desc-backdrop');
@@ -1740,6 +2154,7 @@
         const autoplayPath = controls.querySelector('.autoplay-switch-path');
         const ccBtn = controls.querySelector('.cc-btn');
         const progressContainer = controls.querySelector('.progress-container');
+        const progressBuffer = controls.querySelector('.progress-buffer');
         const progressFill = controls.querySelector('.progress-fill');
         const progressThumb = controls.querySelector('.progress-thumb');
         const timeDisplay = controls.querySelector('.time-display');
@@ -1753,6 +2168,11 @@
             progressContainer.style.touchAction = 'none';
             progressContainer.style.userSelect = 'none';
             progressContainer.style.webkitUserSelect = 'none';
+        }
+
+        if (mobileStatsPill) {
+            mobileStatsPill.addEventListener('pointerdown', (evt) => evt.stopPropagation());
+            mobileStatsPill.addEventListener('click', (evt) => evt.stopPropagation());
         }
 
         const settingsBtn = controls.querySelector('.settings-btn');
@@ -1870,7 +2290,7 @@
             const ambientConfig = {
                 internalWidth: 64,
                 internalHeight: 36,
-                interval: 50
+                interval: 60
             };
 
             ambientCanvas.width = ambientConfig.internalWidth;
@@ -1878,7 +2298,6 @@
 
             const ambientCtx = ambientCanvas.getContext('2d', {
                 alpha: false,
-                desynchronized: true,
                 willReadFrequently: false
             });
 
@@ -1908,7 +2327,11 @@
                 !document.hidden &&
                 !video.paused &&
                 !video.ended &&
+                !video.seeking &&
+                !isSwitchingQuality &&
                 video.readyState >= 2 &&
+                video.videoWidth > 0 &&
+                video.videoHeight > 0 &&
                 video.style.display !== 'none';
 
             function clearCanvas() {
@@ -1921,7 +2344,7 @@
             }
 
             function drawFrame(overrideAlpha) {
-                if (!ambientCtx || !ambientEnabled || !hasAmbientSpace || video.readyState < 2 || video.style.display === 'none') return;
+                if (!ambientCtx || !ambientEnabled || !hasAmbientSpace || video.seeking || isSwitchingQuality || video.readyState < 2 || !video.videoWidth || !video.videoHeight || video.style.display === 'none') return;
                 const prevAlpha = ambientCtx.globalAlpha;
                 if (typeof overrideAlpha === 'number') {
                     ambientCtx.globalAlpha = overrideAlpha;
@@ -2037,7 +2460,7 @@
 
                 video.style.left = '50%';
                 video.style.top = '50%';
-                video.style.transform = 'translate(-50%, -50%)';
+                applyVideoTransform();
                 video.style.width = fitW + 'px';
                 video.style.height = fitH + 'px';
                 video.style.maxWidth = 'none';
@@ -2055,7 +2478,7 @@
 
                 ambientLayer.style.clipPath = 'none';
                 ambientLayer.style.display = 'block';
-                if (video.readyState >= 2) {
+                if (video.readyState >= 2 && !video.seeking) {
                     drawFrame(frameAlphaSettled ? 0.6 : 0.85);
                 }
                 drawStart();
@@ -2405,6 +2828,9 @@
                     }
                 } catch (e) {}
             }
+            if (isMobileMode && endOverlay.classList.contains('is-visible')) {
+                renderMobileEndCard();
+            }
         }
 
         function enterFullscreen() {
@@ -2472,6 +2898,7 @@
             setBuffering(false);
             if (isMobileMode && posterSrc && video.readyState < 2) {
                 video.poster = posterSrc;
+                video.style.opacity = '1';
             }
             updatePlayPauseUI();
             showControls(true);
@@ -2513,6 +2940,7 @@
         }
 
         function playMedia() {
+            clearAutoplayCountdown();
             const dur = getDuration();
             if (endOverlay.classList.contains('is-visible')) {
                 endOverlay.classList.remove('is-visible');
@@ -2523,6 +2951,7 @@
             }
             isIntendedToPlay = true;
             hasTriggeredEnd = false;
+            autoplayCancelledForEnd = false;
             loadingStallStartTime = Date.now();
             updatePlayPauseUI();
             stepPlaybackSync();
@@ -2548,10 +2977,13 @@
         }
 
         function restartFromEnd() {
+            clearAutoplayCountdown();
             endOverlay.classList.remove('is-visible');
             controls.style.display = '';
             isNaturalEnd = true;
             hasTriggeredEnd = false;
+            autoplayCancelledForEnd = false;
+            chosenEndRecs = null;
             hasSeekedNearEnd = false;
             setCurrentTime(0);
             playMedia();
@@ -2695,6 +3127,7 @@
 
             internalPauseElement(video);
             internalPauseElement(audio);
+            video.style.opacity = '0';
 
             pendingSeekTime = Math.max(0, timeToSeek || 0);
             lastKnownTime = pendingSeekTime;
@@ -3132,6 +3565,50 @@
             }, backoffMs);
         }
 
+        function updateBufferBar() {
+            if (!progressBuffer) return;
+            const duration = getDuration();
+            if (!duration) {
+                if (lastBufferWidth !== '0%') {
+                    progressBuffer.style.width = '0%';
+                    lastBufferWidth = '0%';
+                }
+                return;
+            }
+            const cur = getCurrentTime();
+            const getBufferedEndForEl = (el) => {
+                let bEnd = 0;
+                try {
+                    for (let i = 0; i < el.buffered.length; i++) {
+                        if (el.buffered.start(i) <= cur + 0.5 && el.buffered.end(i) >= cur) {
+                            bEnd = Math.max(bEnd, el.buffered.end(i));
+                        }
+                    }
+                    if (!bEnd && el.buffered.length > 0) {
+                        bEnd = el.buffered.end(el.buffered.length - 1);
+                    }
+                } catch (e) {}
+                return bEnd;
+            };
+
+            let bufferedEnd = getBufferedEndForEl(video);
+            if (isDualPlaying && audio.getAttribute('src')) {
+                const audioBufEnd = getBufferedEndForEl(audio);
+                if (document.hidden || !bufferedEnd) {
+                    bufferedEnd = audioBufEnd;
+                } else if (audioBufEnd > 0) {
+                    bufferedEnd = Math.min(bufferedEnd, audioBufEnd);
+                }
+            }
+
+            const pct = Math.max(0, Math.min(100, (bufferedEnd / duration) * 100));
+            const newBufWidth = pct.toFixed(2) + '%';
+            if (lastBufferWidth !== newBufWidth) {
+                progressBuffer.style.width = newBufWidth;
+                lastBufferWidth = newBufWidth;
+            }
+        }
+
         function updateTime() {
             if (isRafPending) return;
             isRafPending = true;
@@ -3139,7 +3616,7 @@
                 const duration = getDuration();
                 const current = getCurrentTime();
                 const p = duration > 0 ? Math.max(0, Math.min(100, (current / duration) * 100)) : 0;
-                const newWidth = p + '%';
+                const newWidth = p.toFixed(3) + '%';
 
                 if (lastWidth !== newWidth) {
                     progressFill.style.width = newWidth;
@@ -3147,6 +3624,8 @@
                     progressContainer.setAttribute('aria-valuenow', String(Math.round(p)));
                     lastWidth = newWidth;
                 }
+
+                updateBufferBar();
 
                 if (mobilePrevBtn) {
                     mobilePrevBtn.classList.toggle('is-disabled', current < 3);
@@ -3339,7 +3818,7 @@
                 const sign = rawDriftMs >= 0 ? '+' : '-';
                 const stateLabel = (isAudioBufferingHold || isSeekingSync)
                     ? 'Buffering'
-                    : (absDriftMs <= 20 ? 'Locked' : (absDriftMs <= 80 ? 'Nudging' : 'Correcting'));
+                    : (absDriftMs <= 12 ? 'Locked' : (absDriftMs <= 60 ? 'Nudging' : 'Correcting'));
                 const rateStr = (video.playbackRate || 1).toFixed(3) + 'x';
                 syncInfoStr = `${sign}${absDriftMs.toFixed(1)} ms (${stateLabel} @ ${rateStr})`;
             } else {
@@ -3370,10 +3849,12 @@
                 isSeekingSync = false;
                 isAudioBufferingHold = false;
                 setBuffering(false);
+                if (video.readyState >= 2) {
+                    video.style.opacity = '1';
+                }
                 if (isSwitchingQuality) {
                     isSwitchingQuality = false;
                     showToast(`Switched to ${activeQualityObj.label}`, 2000);
-                    video.style.opacity = '1';
                 }
                 ambientController.drawOnce();
             }
@@ -3391,23 +3872,15 @@
                 return;
             }
 
-            if (isMobileMode && isAutoplayEnabled && hasRecommendations) {
-                hasTriggeredEnd = true;
-                pauseMedia();
-                const nextRec = invMeta.recommendations[0];
-                if (nextRec && nextRec.videoId) {
-                    navigateToVideo(nextRec.videoId, true);
-                    return;
-                }
-            }
-
             if (isMobileMode) {
                 hasTriggeredEnd = true;
+                autoplayCancelledForEnd = false;
+                chosenEndRecs = pickRandomRecs(invMeta.recommendations, 3);
                 closeAllPanels();
+                pauseMedia();
                 renderMobileEndCard();
                 endOverlay.classList.add('is-visible');
                 controls.style.display = 'none';
-                pauseMedia();
                 return;
             }
 
@@ -3477,7 +3950,6 @@
                     if (!vBuf && isSwitchingQuality) {
                         isSwitchingQuality = false;
                         showToast(`Switched to ${activeQualityObj.label}`, 2000);
-                        video.style.opacity = '1';
                     }
                     if (Math.abs(video.playbackRate - targetRate) > 0.001) {
                         video.playbackRate = targetRate;
@@ -3504,7 +3976,6 @@
                 if (!aBuf && isSwitchingQuality) {
                     isSwitchingQuality = false;
                     showToast(`Switched to ${activeQualityObj.label}`, 2000);
-                    video.style.opacity = '1';
                 }
                 if (Math.abs(audio.playbackRate - targetRate) > 0.001) {
                     audio.playbackRate = targetRate;
@@ -3540,15 +4011,17 @@
 
             if (!isDualPlaying) {
                 if (video.ended && !isLooping) return;
-                const minVideoAhead = isAudioBufferingHold ? 0.45 : 0.15;
+                const minVideoAhead = isAudioBufferingHold ? 0.35 : 0.12;
                 const vBuf = video.seeking || !hasBufferedAhead(video, minVideoAhead);
                 isAudioBufferingHold = vBuf;
                 isSeekingSync = false;
                 setBuffering(vBuf);
+                if (video.readyState >= 2 && !video.seeking) {
+                    video.style.opacity = '1';
+                }
                 if (!vBuf && isSwitchingQuality) {
                     isSwitchingQuality = false;
                     showToast(`Switched to ${activeQualityObj.label}`, 2000);
-                    video.style.opacity = '1';
                 }
                 if (Math.abs(video.playbackRate - targetRate) > 0.001) {
                     video.playbackRate = targetRate;
@@ -3562,7 +4035,7 @@
 
             const vSeeking = video.seeking;
             const aSeeking = audio.seeking;
-            const requiredAudioBuffer = isAudioBufferingHold ? 0.5 : 0.15;
+            const requiredAudioBuffer = isAudioBufferingHold ? 0.35 : 0.12;
             const aReady = !aSeeking && hasBufferedAhead(audio, requiredAudioBuffer);
 
             if (isSeekingSync) {
@@ -3574,9 +4047,9 @@
                     internalPauseElement(video);
                 }
 
-                if ((now - seekStartTime > 700) && !aSeeking && (audio.readyState >= 2 || video.readyState >= 2)) {
+                if ((now - seekStartTime > 600) && !aSeeking && (audio.readyState >= 2 || video.readyState >= 2)) {
                     isSeekingSync = false;
-                    foregroundSyncUntil = Math.max(foregroundSyncUntil, now + 2000);
+                    foregroundSyncUntil = Math.max(foregroundSyncUntil, now + 1800);
                 } else {
                     if (vSeeking || aSeeking || video.readyState < 2 || audio.readyState < 2) {
                         isAudioBufferingHold = true;
@@ -3588,7 +4061,7 @@
                     const aTime = audio.currentTime || 0;
                     const seekDiff = Math.abs(aTime - vTime);
 
-                    if (seekDiff > 0.05 && !hasAlignedAudioForSeek) {
+                    if (seekDiff > 0.025 && !hasAlignedAudioForSeek) {
                         hasAlignedAudioForSeek = true;
                         isAudioBufferingHold = true;
                         setBuffering(true);
@@ -3596,8 +4069,8 @@
                         return;
                     }
 
-                    const aHasFuture = hasBufferedAhead(audio, 0.45) || (audio.readyState >= 2 && (now - seekStartTime > 450));
-                    const vHasFuture = hasBufferedAhead(video, 0.3) || (aHasFuture && video.readyState >= 2 && (now - seekStartTime > 450));
+                    const aHasFuture = hasBufferedAhead(audio, 0.35) || (audio.readyState >= 2 && (now - seekStartTime > 380));
+                    const vHasFuture = hasBufferedAhead(video, 0.25) || (aHasFuture && video.readyState >= 2 && (now - seekStartTime > 380));
 
                     if (!vHasFuture || !aHasFuture) {
                         isAudioBufferingHold = true;
@@ -3612,10 +4085,10 @@
                     lastCheckedVideoTime = video.currentTime;
                     videoStallTicks = 0;
                     setBuffering(false);
+                    video.style.opacity = '1';
                     if (isSwitchingQuality) {
                         isSwitchingQuality = false;
                         showToast(`Switched to ${activeQualityObj.label}`, 2000);
-                        video.style.opacity = '1';
                     }
                     video.playbackRate = targetRate;
                     audio.playbackRate = targetRate;
@@ -3640,8 +4113,8 @@
                 lastCheckedVideoTime = video.currentTime;
             }
 
-            const requiredVideoBuffer = isAudioBufferingHold ? 0.35 : 0.15;
-            const vReady = !vSeeking && (hasBufferedAhead(video, requiredVideoBuffer) || (aReady && isAudioBufferingHold && video.readyState >= 2)) && videoStallTicks < 5;
+            const requiredVideoBuffer = isAudioBufferingHold ? 0.28 : 0.12;
+            const vReady = !vSeeking && (hasBufferedAhead(video, requiredVideoBuffer) || (aReady && isAudioBufferingHold && video.readyState >= 2)) && videoStallTicks < 6;
             const inForegroundGrace = now < foregroundSyncUntil;
             const isBuf = inForegroundGrace ? !aReady : (!vReady || !aReady);
 
@@ -3665,10 +4138,12 @@
             const wasHold = isAudioBufferingHold;
             isAudioBufferingHold = false;
             setBuffering(false);
+            if (video.readyState >= 2 && !vSeeking) {
+                video.style.opacity = '1';
+            }
             if (isSwitchingQuality) {
                 isSwitchingQuality = false;
                 showToast(`Switched to ${activeQualityObj.label}`, 2000);
-                video.style.opacity = '1';
             }
 
             if (Math.abs(audio.playbackRate - targetRate) > 0.001) {
@@ -3679,10 +4154,11 @@
                 const diff = audio.currentTime - video.currentTime;
                 const absDiff = Math.abs(diff);
 
-                if (diff > 2.2) {
-                    if (now - lastHardSyncTime > 1500) {
+                if (absDiff > 0.26) {
+                    if (now - lastHardSyncTime > 850) {
                         lastHardSyncTime = now;
-                        try { video.currentTime = audio.currentTime; } catch (e) {}
+                        const leadCompensation = !audio.paused ? (0.025 * targetRate) : 0;
+                        try { video.currentTime = Math.max(0, audio.currentTime + leadCompensation); } catch (e) {}
                     }
                     if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
                     if (audio.paused && !atAudioEnd) safePlay(audio);
@@ -3690,37 +4166,11 @@
                     return;
                 }
 
-                if (diff < -2.2) {
-                    if (now - lastHardSyncTime > 1500) {
-                        lastHardSyncTime = now;
-                        try { audio.currentTime = video.currentTime; } catch (e) {}
-                    }
-                    if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
-                    if (audio.paused && !atAudioEnd) safePlay(audio);
-                    if (video.paused && !atVideoEnd) safePlay(video);
-                    return;
-                }
-
-                if (diff > 0.65 && !inForegroundGrace) {
-                    if (!audio.paused) internalPauseElement(audio);
-                    const catchupRate = Math.min(4, Math.round(targetRate * 1.2 * 200) / 200);
-                    if (Math.abs(video.playbackRate - catchupRate) >= 0.004) video.playbackRate = catchupRate;
-                    if (video.paused && !atVideoEnd) safePlay(video);
-                    return;
-                }
-
-                if (diff < -0.65 && !inForegroundGrace) {
-                    if (!video.paused) internalPauseElement(video);
-                    if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
-                    if (audio.paused && !atAudioEnd) safePlay(audio);
-                    return;
-                }
-
-                if (absDiff > 0.010) {
-                    const maxOffset = absDiff > 0.25 ? 0.18 : (absDiff > 0.08 ? 0.10 : 0.045);
-                    const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * 1.4));
-                    const nudgeRate = Math.max(0.25, Math.min(4, Math.round(targetRate * (1 + rawOffset) * 200) / 200));
-                    if (Math.abs(video.playbackRate - nudgeRate) >= 0.004) {
+                if (absDiff > 0.004) {
+                    const maxOffset = absDiff > 0.12 ? 0.14 : (absDiff > 0.04 ? 0.075 : 0.03);
+                    const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * 0.95));
+                    const nudgeRate = Math.max(0.25, Math.min(4, Math.round(targetRate * (1 + rawOffset) * 1000) / 1000));
+                    if (Math.abs(video.playbackRate - nudgeRate) >= 0.002) {
                         video.playbackRate = nudgeRate;
                     }
                 } else {
@@ -3790,6 +4240,9 @@
         });
 
         video.addEventListener('loadeddata', () => {
+            if (!video.seeking && video.readyState >= 2) {
+                video.style.opacity = '1';
+            }
             checkReadyWhilePaused();
             stepPlaybackSync();
         });
@@ -3799,12 +4252,26 @@
             stepPlaybackSync();
         });
 
-        video.addEventListener('progress', stepPlaybackSync);
-        audio.addEventListener('progress', stepPlaybackSync);
+        video.addEventListener('progress', () => {
+            updateBufferBar();
+            stepPlaybackSync();
+        });
+        audio.addEventListener('progress', () => {
+            updateBufferBar();
+            stepPlaybackSync();
+        });
 
         video.addEventListener('playing', () => {
             if (isMobileMode && video.hasAttribute('poster')) {
                 video.removeAttribute('poster');
+            }
+            video.style.opacity = '1';
+            if (isDualPlaying && !video.seeking && !audio.seeking && audio.readyState >= 2) {
+                const startDiff = audio.currentTime - video.currentTime;
+                if (Math.abs(startDiff) > 0.06 && Date.now() - lastHardSyncTime > 500) {
+                    lastHardSyncTime = Date.now();
+                    try { video.currentTime = Math.max(0, audio.currentTime + 0.02 * getTargetPlaybackRate()); } catch (e) {}
+                }
             }
             updatePlayPauseUI();
             updateMediaSessionPosition(true);
@@ -3822,7 +4289,7 @@
         });
 
         video.addEventListener('waiting', () => {
-            if (isRetrying || (isDualPlaying && document.hidden)) return;
+            if (isRetrying || (isDualPlaying && document.hidden) || Date.now() < foregroundSyncUntil) return;
             isAudioBufferingHold = true;
             if (isDualPlaying && !audio.paused) {
                 internalPauseElement(audio);
@@ -3869,6 +4336,9 @@
         audio.addEventListener('pause', () => handleExternalPause(audio));
 
         video.addEventListener('canplay', () => {
+            if (!video.seeking && video.readyState >= 2) {
+                video.style.opacity = '1';
+            }
             checkReadyWhilePaused();
             stepPlaybackSync();
         });
@@ -3931,7 +4401,12 @@
         video.addEventListener('ended', onEndedHandler);
         audio.addEventListener('ended', onEndedHandler);
 
-        setInterval(stepPlaybackSync, 80);
+        setInterval(() => {
+            stepPlaybackSync();
+            if (!document.hidden && isIntendedToPlay && !isScrubbing) {
+                updateTime();
+            }
+        }, 50);
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
@@ -3950,24 +4425,36 @@
                 if (isIntendedToPlay) requestWakeLock();
                 if (isIntendedToPlay && !isRetrying) {
                     isSeekingSync = false;
-                    foregroundSyncUntil = Date.now() + 2500;
+                    foregroundSyncUntil = Date.now() + 2800;
                     if (isDualPlaying) {
-                        const targetTime = (Number.isFinite(audio.currentTime) && audio.currentTime > 0) ? audio.currentTime : pendingSeekTime;
+                        const targetRate = getTargetPlaybackRate();
+                        const baseTarget = (Number.isFinite(audio.currentTime) && audio.currentTime > 0) ? audio.currentTime : pendingSeekTime;
+                        const compensatedTarget = !audio.paused ? (baseTarget + 0.06 * targetRate) : baseTarget;
                         if (video.readyState >= 1) {
                             videoSeekPending = false;
-                            const diff = Math.abs(video.currentTime - targetTime);
-                            if (diff > 0.25 && !audio.seeking) {
+                            const diff = Math.abs(video.currentTime - baseTarget);
+                            if (diff > 0.12 && !audio.seeking) {
                                 lastHardSyncTime = Date.now();
-                                try { video.currentTime = targetTime; } catch (e) {}
+                                try { video.currentTime = compensatedTarget; } catch (e) {}
                             }
-                        } else if (targetTime > 0) {
-                            pendingSeekTime = targetTime;
+                            if (video.paused && !(video.duration > 0 && baseTarget >= video.duration - 0.05)) {
+                                safePlay(video);
+                            }
+                        } else if (baseTarget > 0) {
+                            pendingSeekTime = compensatedTarget;
                             videoSeekPending = true;
                         }
+                    } else if (video.paused && !(video.duration > 0 && video.currentTime >= video.duration - 0.05)) {
+                        safePlay(video);
                     }
                     stepPlaybackSync();
+                    updateTime();
                 } else {
+                    if (isDualPlaying && video.readyState >= 1 && Number.isFinite(audio.currentTime) && Math.abs(video.currentTime - audio.currentTime) > 0.1) {
+                        try { video.currentTime = audio.currentTime; } catch (e) {}
+                    }
                     checkReadyWhilePaused();
+                    updateTime();
                 }
             }
         });
@@ -4737,7 +5224,7 @@
             let doubleTapResetTimer = null;
 
             function startHold2x() {
-                if (isHolding2x || getPrimaryMedia().paused || !isIntendedToPlay || isAnyPanelOpen()) return;
+                if (isPinchZooming || isHolding2x || getPrimaryMedia().paused || !isIntendedToPlay || isAnyPanelOpen()) return;
                 isHolding2x = true;
                 setPlaybackRate(2, false);
                 if (mobileSpeedPill) mobileSpeedPill.classList.add('is-visible');
@@ -4751,14 +5238,66 @@
                 if (mobileSpeedPill) mobileSpeedPill.classList.remove('is-visible');
             }
 
+            function getTouchDistance(touches) {
+                if (!touches || touches.length < 2) return 0;
+                const dx = touches[1].clientX - touches[0].clientX;
+                const dy = touches[1].clientY - touches[0].clientY;
+                return Math.hypot(dx, dy);
+            }
+
+            wrapper.addEventListener('touchstart', (evt) => {
+                if (!evt.touches || evt.touches.length < 2) return;
+                if (endOverlay.classList.contains('is-visible') || isAnyPanelOpen()) return;
+                gActive = false;
+                clearTimeout(gHoldTimer);
+                clearTimeout(singleTapTimer);
+                stopHold2x();
+
+                const dist = getTouchDistance(evt.touches);
+                if (dist > 8) {
+                    isPinchZooming = true;
+                    pinchStartDist = dist;
+                    pinchStartScale = videoZoomScale;
+                }
+            }, { passive: true });
+
+            wrapper.addEventListener('touchmove', (evt) => {
+                if (!isPinchZooming || !evt.touches || evt.touches.length < 2) return;
+                if (evt.cancelable) evt.preventDefault();
+                const dist = getTouchDistance(evt.touches);
+                if (pinchStartDist > 0 && dist > 0) {
+                    const nextScale = Math.max(1, Math.min(4, pinchStartScale * (dist / pinchStartDist)));
+                    if (Math.abs(nextScale - videoZoomScale) > 0.005) {
+                        videoZoomScale = nextScale;
+                        applyVideoTransform();
+                        showToast(videoZoomScale <= 1.03 ? 'Original' : `${videoZoomScale.toFixed(1)}x`, 900);
+                    }
+                }
+            }, { passive: false });
+
+            const finishPinchZoom = (evt) => {
+                if (!isPinchZooming) return;
+                if (evt.touches && evt.touches.length >= 2) return;
+                isPinchZooming = false;
+                if (videoZoomScale < 1.04) {
+                    videoZoomScale = 1;
+                    applyVideoTransform();
+                }
+                lastDragEndTime = Date.now();
+            };
+
+            wrapper.addEventListener('touchend', finishPinchZoom, { passive: true });
+            wrapper.addEventListener('touchcancel', finishPinchZoom, { passive: true });
+
             wrapper.addEventListener('pointerdown', (evt) => {
+                if (isPinchZooming) return;
                 if (evt.button !== 0 && evt.pointerType === 'mouse') return;
                 if (endOverlay.classList.contains('is-visible')) return;
-                if (evt.target && evt.target.closest('.progress-container')) return;
+                if (evt.target && evt.target.closest('.progress-container, .mobile-stats-pill')) return;
 
                 const isBottomPullTarget = isInFullscreen() && hasRecommendations && Boolean(
                     evt.target.closest('.bottom-area') &&
-                    !evt.target.closest('.progress-container, button, a, .time-display-pill')
+                    !evt.target.closest('.progress-container, .mobile-stats-pill, button, a, .time-display-pill')
                 );
 
                 if (evt.target !== wrapper && evt.target !== video && evt.target !== controls && !isBottomPullTarget) return;
@@ -4781,7 +5320,7 @@
                 clearTimeout(gHoldTimer);
                 if (!gBottomPullOnly) {
                     gHoldTimer = setTimeout(() => {
-                        if (gActive && !gMoved) {
+                        if (gActive && !gMoved && !isPinchZooming) {
                             startHold2x();
                         }
                     }, 450);
@@ -4789,6 +5328,11 @@
             });
 
             wrapper.addEventListener('pointermove', (evt) => {
+                if (isPinchZooming) {
+                    gActive = false;
+                    clearTimeout(gHoldTimer);
+                    return;
+                }
                 if (!gActive || evt.pointerId !== gPointerId) return;
                 const dx = evt.clientX - gStartX;
                 const dy = evt.clientY - gStartY;
@@ -4831,6 +5375,11 @@
             });
 
             const handleGestureEnd = (evt) => {
+                if (isPinchZooming) {
+                    gActive = false;
+                    clearTimeout(gHoldTimer);
+                    return;
+                }
                 if (!gActive || evt.pointerId !== gPointerId) return;
                 gActive = false;
                 clearTimeout(gHoldTimer);
