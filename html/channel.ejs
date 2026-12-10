@@ -492,30 +492,242 @@ padding-bottom: 32px;
     margin: 0.6em;text-align: left;margin-left: 0px;margin-top: -1em;font-family: "PokeTube flex";font-weight: 1000;font-stretch: ultra-expanded;
   }
 
+.channel-desc-preview-wrap {
+  margin: 22px 0 12px 0;
+  max-width: 620px;
+}
+
+.channel-desc-preview,
+.channel-desc-preview:visited {
+  display: inline-block;
+  max-width: 100%;
+  color: #aaaaaa;
+  text-decoration: none;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.channel-desc-preview:hover {
+  text-decoration: none;
+  color: #cccccc;
+}
+
+.channel-desc-text {
+  color: inherit;
+}
+
+.channel-desc-more {
+  color: #f1f1f1;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.channel-desc-preview:hover .channel-desc-more {
+  color: #ffffff;
+}
+
 #popup-container {
   display: none;
-  position: fixed;               /* fixed keeps it centered when scrolling */
+  flex-direction: column;
+  position: fixed;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background-color: #111;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
-  padding: 20px;
-  border-radius: 8px;
-  z-index: 9999;                 /* make sure its above other elements */
-  width: 45em;
-  height: 24em;
-  overflow: auto;
+  background-color: #212121;
+  color: #f1f1f1;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65);
+  border-radius: 16px;
+  z-index: 9999;
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(82vh, 660px);
+  overflow: hidden;
+  text-align: left;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  box-sizing: border-box;
 }
 
-        #close-btn {
-            cursor: pointer;
-            position: absolute;
-            top: 10px;
-            right: 10px;
-            font-size: 18px;
-            color: #555;
-        }
+.about-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 16px 12px 24px;
+  flex-shrink: 0;
+}
+
+.about-modal-title {
+  margin: 0;
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #f1f1f1;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+#close-btn:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+#close-btn svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
+.about-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 24px 24px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: #555555 transparent;
+}
+
+.about-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.about-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.about-modal-body::-webkit-scrollbar-thumb {
+  background: #555555;
+  border-radius: 999px;
+}
+
+.about-modal-section + .about-modal-section {
+  margin-top: 24px;
+}
+
+.about-modal-section-title {
+  margin: 0 0 12px 0;
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.about-modal-description {
+  margin: 0;
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.55;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.about-modal-description a,
+.about-modal-description a:visited {
+  color: #3ea6ff;
+  text-decoration: none;
+}
+
+.about-modal-description a:hover {
+  text-decoration: underline;
+}
+
+.about-modal-info-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.about-modal-info-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: #f1f1f1;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.about-modal-info-icon {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #f1f1f1;
+}
+
+.about-modal-info-icon svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.about-modal-info-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #f1f1f1;
+}
+
+.about-modal-info-text a,
+.about-modal-info-text a:visited {
+  color: #f1f1f1;
+  text-decoration: none;
+}
+
+.about-modal-info-text a:hover {
+  text-decoration: underline;
+}
+
+.about-modal-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.about-modal-tag,
+.about-modal-tag:visited {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f1f1;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.about-modal-tag:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  text-decoration: none;
+}
+
           .video-grid {
   display: flex;
   flex-wrap: wrap;
@@ -891,6 +1103,27 @@ height: 100%;
   const hasCommunity = channelTabs.includes("community") || channelTabs.includes("posts");
   const hasPlaylists = channelTabs.includes("playlists") || channelTabs.includes("playlist");
   const hasReleases = channelTabs.includes("releases");
+
+  function formatDescriptionPreview(desc, maxLen) {
+    try {
+      const raw = String(desc || "").replace(/\r\n/g, "\n").trim();
+      if (!raw) return { text: "", truncated: false };
+      const firstLineRaw = typeof getFirstLine === "function" ? getFirstLine(raw) : raw.split("\n")[0];
+      const firstLine = String(firstLineRaw || "").replace(/\s+/g, " ").trim();
+      if (!firstLine) return { text: "", truncated: false };
+      if (firstLine.length > maxLen) {
+        let cut = firstLine.slice(0, maxLen);
+        const lastSpace = cut.lastIndexOf(" ");
+        if (lastSpace > Math.floor(maxLen * 0.55)) {
+          cut = cut.slice(0, lastSpace);
+        }
+        return { text: cut.replace(/[,.;:!?…\-\s]+$/, "").trim(), truncated: true };
+      }
+      return { text: firstLine, truncated: raw.length > firstLine.length };
+    } catch (e) {
+      return { text: "", truncated: false };
+    }
+  }
 %>
     
           <% if (!isMobile) { %>  
@@ -959,7 +1192,7 @@ function authorVerifiedChecker3000() {
 %>
  
 
-			<div class="name" style="border-radius: 12px;padding: 17px;height: 7em;margin-left: 3.4em;margin-top: 7px;gap: 3px;">
+			<div class="name" style="border-radius: 12px;padding: 17px;min-height: 7em;height: auto;margin-left: 3.4em;margin-top: 7px;gap: 3px;">
 				<p style="font-family:PokeTube Flex,sans-serif;font-weight:1000;font-stretch: ultra-expanded;margin-top: 16px;margin-bottom: 15px;"><%=cinv?.author%>
           
 <% if (authorVerifiedChecker3000()) { %>
@@ -984,16 +1217,18 @@ function authorVerifiedChecker3000() {
   </span>
 <% } %>  <%= subs %> subscribers <%- cinv.pronouns ? ` • ${cinv.pronouns} <a href="https://support.google.com/youtube/answer/13871472" target="_blank" title="Learn more" style="text-decoration: none; font-size: 0.9em;">ⓘ</a>` : '' %>
 </p>
- 
-<p style="padding:0;font-weight:bold;display: -webkit-box;-webkit-line-clamp: 3;-webkit-box-orient: vertical;"> 
- 
-<% try { %>
-<a href="/channel?id=<%=ID%>&tab=about&legacy=true" id="popup-trigger" style=" color: #fff !important;">
-<%- getFirstLine(cinv.description).substring(0, 97) + " ..." || "See More from this channel..." %>
-<% } catch (error) { %>
-  <!-- Handle the error here, if it occurs -->
-  <p>Error: <%= error.message %></p>
-<% } %>
+
+<% const desktopDescPreview = formatDescriptionPreview(cinv?.description, 72); %>
+<div class="channel-desc-preview-wrap">
+  <a href="/channel?id=<%=ID%>&tab=about&legacy=true" id="popup-trigger" class="channel-desc-preview">
+    <% if (desktopDescPreview.text) { %>
+      <span class="channel-desc-text"><%= desktopDescPreview.text %></span><%= desktopDescPreview.truncated ? '' : ' ' %><span class="channel-desc-more">...more</span>
+    <% } else { %>
+      <span class="channel-desc-text">More about this channel</span> <span class="channel-desc-more">...more</span>
+    <% } %>
+  </a>
+</div>
+
 <noscript>
   <a href="/feeds/videos.xml?channel_id=<%=ID%>" class="subscribe-button" style="display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; color: #0f0f0f; text-decoration: none; font-weight: 500; font-family: 'Roboto', Arial, sans-serif; font-size: 14px; white-space: nowrap; max-width: 10em; box-sizing: border-box;">
     
@@ -1057,7 +1292,6 @@ function authorVerifiedChecker3000() {
     }
   }
 </script>
-        </p>
   
  			</div>
   
@@ -1147,10 +1381,14 @@ function authorVerifiedChecker4000() {
         </p>
         <p style="margin-left: 2em;margin-bottom: -3em;font-size: 0.8em;color: gray;">@<%=ID%></p>
  			</div>
-      <p style="padding:0;font-weight:bold;text-align:left;margin-left: 1em;margin-top: 0.2em;"> 
-     <%- getFirstLine(cinv.description).slice(0, 30) || "More from this channel (soon)"%> <a style="color:gray;margin-left:-2px" href="/channel?id=<%=ID%>&tab=about">
-...more</a>
-        </p>
+      <% const mobileDescPreview = formatDescriptionPreview(cinv?.description, 46); %>
+      <p style="padding:0;font-weight:400;text-align:left;margin-left: 1em;margin-right: 1em;margin-top: 0.2em;color:#aaaaaa;font-size:14px;line-height:1.4;"> 
+        <% if (mobileDescPreview.text) { %>
+          <%= mobileDescPreview.text %><%= mobileDescPreview.truncated ? '' : ' ' %><a style="color:#f1f1f1;font-weight:600;text-decoration:none;" href="/channel?id=<%=ID%>&tab=about">...more</a>
+        <% } else { %>
+          More about this channel <a style="color:#f1f1f1;font-weight:600;text-decoration:none;" href="/channel?id=<%=ID%>&tab=about">...more</a>
+        <% } %>
+      </p>
          <a href="/feeds/videos.xml?channel_id=<%=ID%>"><button class="subscribe-button">RSS feed</button>
 </a> 
 
@@ -1927,7 +2165,7 @@ function authorVerifiedChecker4000() {
   
  
   <div style="background: #333;display: flex;flex-direction: column;margin-top: 1em;margin-left: 1em;border-radius: 1em;margin-bottom: 1em;box-sizing: border-box;width: 100%;margin-right: 20px;min-height: 19em;">   
-     <h3 style="color:#fff;font-family:PokeTube flex,sans-serif;font-weight:1000;font-stretch:ultra-expanded:padding: 0px;margin: 0;margin-top: 7px;margin-left: 10px;">About</h3>
+     <h3 style="color:#fff;font-family:PokeTube flex,sans-serif;font-weight:1000;font-stretch:ultra-expanded;padding: 0px;margin: 0;margin-top: 7px;margin-left: 10px;">About</h3>
 
      <% if (cinv.descriptionHtml) { %>
 
@@ -1949,7 +2187,9 @@ function authorVerifiedChecker4000() {
 
  <p style="color:#fff;margin-left: 10px;font-weight: bold;"><%-cinv.descriptionHtml%></p>
   <% } %>
+  <% if (createdAccountGetDate?.published) { %>
   <p style="text-align: left;margin-left: 13px;">  <i class="fa-light fa-circle-info"></i> Joined <%= createdAccountGetDate.published %> </p>
+  <% } %>
 
       <%  if (Array.isArray(cinv?.tags)) { %> 
 <div class="video-title" style=";font-stretch: extra-expanded;margin-top: 10px;margin-bottom: -10px;padding: 10px;border-top-left-radius: 11px;border-top-right-radius: 11px;font-family: &quot;poketube flex&quot; , sans-serif;font-weight: 1000;text-align: left;">Tags</div>	    
@@ -1966,32 +2206,123 @@ function authorVerifiedChecker4000() {
                        </div>
    <% } %>
            <% if (!isMobile) { %>  
+    <%
+      const channelPathDisplay = cinv?.channelHandle
+        ? `www.youtube.com/${String(cinv.channelHandle).trim()}`
+        : `www.youtube.com/channel/${ID}`;
+      const channelExternalUrl = cinv?.channelHandle
+        ? `https://www.youtube.com/${String(cinv.channelHandle).trim()}`
+        : `https://www.youtube.com/channel/${ID}`;
+      const hasDescriptionHtml = Boolean(cinv?.descriptionHtml && String(cinv.descriptionHtml).trim());
+      const hasPlainDescription = Boolean(cinv?.description && String(cinv.description).trim());
+      const numericTotalViews = (cinv?.totalViews !== undefined && cinv?.totalViews !== null && cinv?.totalViews !== '')
+        ? Number(cinv.totalViews)
+        : NaN;
+      const hasTotalViews = !Number.isNaN(numericTotalViews) && numericTotalViews > 0;
+    %>
+    <div id="popup-container" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+      <div class="about-modal-header">
+        <h2 class="about-modal-title" id="about-modal-title"><%= cinv?.author || 'About' %></h2>
+        <button type="button" id="close-btn" onclick="closePopup()" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
 
-    <div onclick="closePopup()" id="popup-container">
-        <div id="close-btn" onclick="closePopup()">X</div>
-   <div class="video-title" style=";font-stretch: extra-expanded;margin-top: 10px;margin-bottom: -10px;padding: 10px;border-top-left-radius: 11px;border-top-right-radius: 11px;font-family: &quot;poketube flex&quot; , sans-serif;font-weight: 850;text-align: left;">About</div>
-                            <% if (cinv.descriptionHtml) { %>  
+      <div class="about-modal-body" id="about-modal-body">
+        <% if (hasDescriptionHtml || hasPlainDescription) { %>
+          <div class="about-modal-section">
+            <h3 class="about-modal-section-title">Description</h3>
+            <% if (hasDescriptionHtml) { %>
+              <div class="about-modal-description"><%- cinv.descriptionHtml %></div>
+            <% } else { %>
+              <div class="about-modal-description" style="white-space: pre-line;"><%= cinv.description %></div>
+            <% } %>
+          </div>
+        <% } %>
 
-<p style="color:#fff;margin-left: 10px;font-weight: bold;text-align: left;"><%-cinv.descriptionHtml%></p>
+        <div class="about-modal-section">
+          <h3 class="about-modal-section-title">More info</h3>
+          <ul class="about-modal-info-list">
+            <li class="about-modal-info-item">
+              <span class="about-modal-info-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+                  <rect x="2.5" y="5" width="19" height="14" rx="3.5"/>
+                  <polygon points="10,9 15.5,12 10,15" fill="currentColor" stroke="none"/>
+                </svg>
+              </span>
+              <span class="about-modal-info-text">
+                <a href="<%= channelExternalUrl %>" target="_blank" rel="noopener noreferrer"><%= channelPathDisplay %></a>
+              </span>
+            </li>
 
-<p style="text-align: left;margin-left: 13px;">  <i class="fa-light fa-circle-info"></i> Joined <%= createdAccountGetDate.published %> </p>
+            <% if (subs) { %>
+              <li class="about-modal-info-item">
+                <span class="about-modal-info-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="3.5"/>
+                    <path d="M5 19.5c0-3.2 3.1-5.5 7-5.5s7 2.3 7 5.5"/>
+                  </svg>
+                </span>
+                <span class="about-modal-info-text"><%= subs %> subscribers</span>
+              </li>
+            <% } %>
 
-       <%  if (Array.isArray(cinv?.tags)) { %> 
-<div class="video-title" style=";font-stretch: extra-expanded;margin-top: 10px;margin-bottom: -10px;padding: 10px;border-top-left-radius: 11px;border-top-right-radius: 11px;font-family: &quot;poketube flex&quot; , sans-serif;font-weight: 1000;text-align: left;">Tags</div>	    
-    <div class="tags-channel" style="padding: 10px;background: #272727;margin-top: 10px;border-radius: 11px;">
-	 <br>
-	 <% cinv.tags.forEach(x => { %>
-	 <div class="tag-channel">
-	   <a href="/hashtag/<%=x %>" style="color:var(--text-color)">
-	   <%=x %>
-	     </a>
-	   </div>         <% }) %>  
-      <% } %>
-     </div>
-  
-      <% } %>
-           
+            <% if (hasTotalViews) { %>
+              <li class="about-modal-info-item">
+                <span class="about-modal-info-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 17l6-6 4 4 7-8"/>
+                    <path d="M15 7h5v5"/>
+                  </svg>
+                </span>
+                <span class="about-modal-info-text"><%= numericTotalViews.toLocaleString() %> views</span>
+              </li>
+            <% } %>
 
+            <% if (createdAccountGetDate?.published) { %>
+              <li class="about-modal-info-item">
+                <span class="about-modal-info-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <line x1="12" y1="11" x2="12" y2="16"/>
+                    <circle cx="12" cy="8" r="0.7" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+                <span class="about-modal-info-text">Joined <%= createdAccountGetDate.published %></span>
+              </li>
+            <% } %>
+
+            <% if (cinv?.pronouns && cinv.pronouns.trim() !== "") { %>
+              <li class="about-modal-info-item">
+                <span class="about-modal-info-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                    <circle cx="9" cy="11" r="2"/>
+                    <path d="M6.5 16c.5-1.5 1.5-2.2 2.5-2.2s2 .7 2.5 2.2"/>
+                    <line x1="14" y1="10" x2="18" y2="10"/>
+                    <line x1="14" y1="13.5" x2="17" y2="13.5"/>
+                  </svg>
+                </span>
+                <span class="about-modal-info-text"><%= cinv.pronouns %></span>
+              </li>
+            <% } %>
+          </ul>
+        </div>
+
+        <% if (Array.isArray(cinv?.tags) && cinv.tags.length > 0) { %>
+          <div class="about-modal-section">
+            <h3 class="about-modal-section-title">Tags</h3>
+            <div class="about-modal-tags">
+              <% cinv.tags.forEach(x => { %>
+                <a href="/hashtag/<%= x %>" class="about-modal-tag"><%= x %></a>
+              <% }) %>
+            </div>
+          </div>
+        <% } %>
+      </div>
+    </div>
       <% } %>
                                                                                            <% } %>
 
@@ -2006,13 +2337,15 @@ var anchor = document.getElementById("sub");
 // Check if there's a user ID in localStorage
 var userID = localStorage.getItem("UserID");
 
-if (userID) {
-    // If user ID exists in localStorage, set the href attribute
-    anchor.href = `/api/set-channel-subs?ID=${userID}&channelName=<%=cinv?.author%>&avatar=<%- media_proxy_url %>/proxy?url=<%- cinv?.authorThumbnails?.[5]?.url %>&channelID=<%= ID %>`;
-} else {
-    // If user ID doesn't exist in localStorage, you can handle it as needed
-     anchor.href = "/account-create"
-     // Optionally, you can set a default href or display an error message.
+if (anchor) {
+  if (userID) {
+      // If user ID exists in localStorage, set the href attribute
+      anchor.href = `/api/set-channel-subs?ID=${userID}&channelName=<%=cinv?.author%>&avatar=<%- media_proxy_url %>/proxy?url=<%- cinv?.authorThumbnails?.[5]?.url %>&channelID=<%= ID %>`;
+  } else {
+      // If user ID doesn't exist in localStorage, you can handle it as needed
+       anchor.href = "/account-create"
+       // Optionally, you can set a default href or display an error message.
+  }
 }
 
 var searchWrap = document.getElementById('tab-search-wrap');
@@ -2037,73 +2370,82 @@ if (searchBtn && searchWrap && searchInput) {
 }
 
 // this is how the search bar works :3    
-document.getElementById('search').addEventListener('keyup', function () {
-  var value = this.value.toLowerCase();
+if (searchInput) {
+  searchInput.addEventListener('keyup', function () {
+    var value = this.value.toLowerCase();
 
-  // get the videos and the community posts from the document :3
-  var videos = document.querySelectorAll('.video, .media-card, .shorts-video, .community-content');
+    // get the videos and the community posts from the document :3
+    var videos = document.querySelectorAll('.video, .media-card, .shorts-video, .community-content');
 
-// get for each
-  videos.forEach(function (video) {
-   // LowerCase each text content 
-    var text = video.textContent.toLowerCase();
-    if (text.indexOf(value) > -1) {
-      video.style.visibility = 'visible';
-      //if its community content, use block instead of grid 
-      if (video.classList.contains('media-card') || video.classList.contains('shorts-video')) {
-        video.style.display = 'flex';
+  // get for each
+    videos.forEach(function (video) {
+     // LowerCase each text content 
+      var text = video.textContent.toLowerCase();
+      if (text.indexOf(value) > -1) {
+        video.style.visibility = 'visible';
+        //if its community content, use block instead of grid 
+        if (video.classList.contains('media-card') || video.classList.contains('shorts-video')) {
+          video.style.display = 'flex';
+        } else {
+          video.style.display = video.classList.contains('community-content') ? 'block' : 'grid';
+        }
       } else {
-        video.style.display = video.classList.contains('community-content') ? 'block' : 'grid';
+        // dont display if we cant find any, lol :3c
+        video.style.visibility = 'hidden';
+        video.style.display = 'none';
       }
-    } else {
-      // dont display if we cant find any, lol :3c
-      video.style.visibility = 'hidden';
-      video.style.display = 'none';
-    }
+    });
   });
-});
+}
 
 var isPopupOpen = false;
+var popupContainer = document.getElementById('popup-container');
+var popupBody = document.getElementById('about-modal-body');
+var popupTrigger = document.getElementById('popup-trigger');
 
- var overlay = document.createElement('div');
+var overlay = document.createElement('div');
 overlay.id = 'popup-overlay';
 Object.assign(overlay.style, {
     display: 'none',
     position: 'fixed',
-    top: '0',
-    left: '0',
+    inset: '0',
     width: '100%',
     height: '100%',
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    zIndex: '998'
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    zIndex: '9998'
 });
 
- overlay.addEventListener('click', closePopup);
+overlay.addEventListener('click', closePopup);
 
- document.body.appendChild(overlay);
+document.body.appendChild(overlay);
 
 function togglePopup() {
+    if (!popupContainer) return;
     if (isPopupOpen) {
         closePopup();
     } else {
-        document.getElementById('popup-container').style.display = 'block';
-        overlay.style.display = 'block';  
+        popupContainer.style.display = 'flex';
+        overlay.style.display = 'block';
         document.body.style.overflow = 'hidden';
+        if (popupBody) popupBody.scrollTop = 0;
         isPopupOpen = true;
     }
 }
 
 function closePopup() {
-    document.getElementById('popup-container').style.display = 'none';
-    overlay.style.display = 'none';  
-    document.body.style.overflow = 'auto';
+    if (!popupContainer) return;
+    popupContainer.style.display = 'none';
+    overlay.style.display = 'none';
+    document.body.style.overflow = '';
     isPopupOpen = false;
 }
 
- document.getElementById('popup-trigger').addEventListener('click', function (event) {
-    event.preventDefault();
-    togglePopup();
-});
+if (popupTrigger) {
+  popupTrigger.addEventListener('click', function (event) {
+      event.preventDefault();
+      togglePopup();
+  });
+}
 
 document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && isPopupOpen) {
