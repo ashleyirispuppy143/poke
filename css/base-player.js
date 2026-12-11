@@ -149,8 +149,12 @@ window.SyncLevel = SyncLevel;
 
   function getStoryboardSizeMode() {
     var val = String(getStorageValue('storyboard_size') || '').trim().toLowerCase();
-    if (val === 'large' || val === 'smallest') return val;
+    if (val === 'largest' || val === 'large' || val === 'smallest') return val;
     return 'medium';
+  }
+
+  if (getStorageValue('storyboard_size') === null) {
+    setStorageValue('storyboard_size', 'medium');
   }
 
   migrateStorageKeys();
@@ -1346,7 +1350,7 @@ window.SyncLevel = SyncLevel;
     }
 
     function create(width, height) {
-	// https://www.w3.org/Graphics/GIF/spec-gif89a.txt
+      // https://www.w3.org/Graphics/GIF/spec-gif89a.txt
       var header = new Uint8Array([
         0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
         width & 0xFF, (width >> 8) & 0xFF,
@@ -3830,6 +3834,10 @@ window.SyncLevel = SyncLevel;
       '  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;',
       '  margin-bottom: 4px !important;',
       '}',
+      '.video-js .alabaster-subtitles-storyboards-row, .alabaster-subtitles-storyboards-row {',
+      '  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;',
+      '  margin-bottom: 4px !important;',
+      '}',
       '.video-js .alabaster-show-transcript-row, .alabaster-show-transcript-row {',
       '  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;',
       '  margin-bottom: 4px !important;',
@@ -5507,7 +5515,7 @@ window.SyncLevel = SyncLevel;
       '  position: absolute !important;',
       '  left: 0;',
       '  bottom: 56px;',
-      '  z-index: 35 !important;',
+      '  z-index: 47 !important;',
       '  display: flex !important;',
       '  flex-direction: column !important;',
       '  align-items: center !important;',
@@ -6213,9 +6221,6 @@ window.SyncLevel = SyncLevel;
 
         setDrawerState = function(open) {
           isFsDescOpen = Boolean(open);
-          if (isFsDescOpen && typeof hideStoryboardPreview === 'function') {
-            hideStoryboardPreview();
-          }
           if (isFsDescOpen && isFsCommentsOpen && typeof setCommentsDrawerState === 'function') {
             setCommentsDrawerState(false);
           }
@@ -7134,9 +7139,6 @@ window.SyncLevel = SyncLevel;
           if (isFsCommentsOpen && !hasValidCommentsOnPage()) {
             isFsCommentsOpen = false;
           }
-          if (isFsCommentsOpen && typeof hideStoryboardPreview === 'function') {
-            hideStoryboardPreview();
-          }
           if (isFsCommentsOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
           }
@@ -7308,6 +7310,7 @@ window.SyncLevel = SyncLevel;
         };
 
         var formatStoryboardSizeLabel = function(sz) {
+          if (sz === 'largest') return 'Largest';
           if (sz === 'large') return 'Large';
           if (sz === 'smallest') return 'Smallest';
           return 'Medium';
@@ -8703,6 +8706,7 @@ window.SyncLevel = SyncLevel;
         storyboardSizePanel.appendChild(storyboardSizeHeader);
 
         var storyboardSizeModes = [
+          { key: 'largest', label: 'Largest' },
           { key: 'large', label: 'Large' },
           { key: 'medium', label: 'Medium' },
           { key: 'smallest', label: 'Smallest' }
@@ -9926,6 +9930,24 @@ window.SyncLevel = SyncLevel;
 
         var subtitlesListWrap = document.createElement('div');
         subtitlesPanel.appendChild(subtitlesListWrap);
+
+        var storyboardsParentPanel = mainPanel;
+        var syncStoryboardsMenuPlacement = function(hasCaptionsMenu) {
+          if (!storyboardsSectionMenuRow) return;
+          if (hasCaptionsMenu) {
+            storyboardsParentPanel = subtitlesPanel;
+            storyboardsSectionMenuRow.classList.add('alabaster-subtitles-storyboards-row');
+            if (storyboardsSectionMenuRow.parentNode !== subtitlesPanel || storyboardsSectionMenuRow.nextSibling !== showTranscriptRow) {
+              subtitlesPanel.insertBefore(storyboardsSectionMenuRow, showTranscriptRow);
+            }
+          } else {
+            storyboardsParentPanel = mainPanel;
+            storyboardsSectionMenuRow.classList.remove('alabaster-subtitles-storyboards-row');
+            if (storyboardsSectionMenuRow.parentNode !== mainPanel || storyboardsSectionMenuRow.nextSibling !== snapshotMenuRow) {
+              mainPanel.insertBefore(storyboardsSectionMenuRow, snapshotMenuRow);
+            }
+          }
+        };
 
         var transcriptAllCues = [];
         var transcriptRenderedCues = [];
@@ -11577,9 +11599,6 @@ window.SyncLevel = SyncLevel;
 
         setTranscriptDrawerState = function(open, immediate) {
           isFsTranscriptOpen = Boolean(open);
-          if (isFsTranscriptOpen && typeof hideStoryboardPreview === 'function') {
-            hideStoryboardPreview();
-          }
           if (isFsTranscriptOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
           }
@@ -11940,6 +11959,8 @@ window.SyncLevel = SyncLevel;
           }
           var origTracks = getOriginalCaptionTracks();
           var tracks = getCaptionTracks();
+          var hasCaptionsMenu = Boolean(ytCapsEnabled && origTracks.length > 0);
+          syncStoryboardsMenuPlacement(hasCaptionsMenu);
           var saveSubsEnabled = ytCapsEnabled && !isStorageFlagEnabled('disable_save_subtitle');
           var autoSubsEnabled = isStorageFlagEnabled('enable_auto_subtitle');
 
@@ -12036,7 +12057,7 @@ window.SyncLevel = SyncLevel;
             lastSelectedCaptionTrack = activeTrack;
           }
 
-          if (ytCapsEnabled && origTracks.length > 0) {
+          if (hasCaptionsMenu) {
             subtitlesMenuRow.style.removeProperty('display');
           } else {
             subtitlesMenuRow.style.setProperty('display', 'none', 'important');
@@ -12230,7 +12251,7 @@ window.SyncLevel = SyncLevel;
         storyboardsBackBtn.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          showSettingsPanel(mainPanel);
+          showSettingsPanel(storyboardsParentPanel);
         });
 
         storyboardsToggleRow.addEventListener('click', function(evt) {
@@ -14241,9 +14262,6 @@ window.SyncLevel = SyncLevel;
         setSettingsPopupState = function(open) {
           repeatOpenedFromBadge = false;
           isFsSettingsOpen = Boolean(open);
-          if (isFsSettingsOpen && typeof hideStoryboardPreview === 'function') {
-            hideStoryboardPreview();
-          }
           if (isFsSettingsOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
           }
@@ -14888,11 +14906,16 @@ window.SyncLevel = SyncLevel;
                 ? Math.min(144, Math.max(108, Math.round(playerW * 0.095)))
                 : Math.min(112, Math.max(84, Math.round(playerW * 0.125)));
               maxHCap = isFs ? 92 : 72;
-            } else if (sizeMode === 'large') {
+            } else if (sizeMode === 'largest') {
               baseW = isFs
                 ? Math.min(212, Math.max(152, Math.round(playerW * 0.14)))
                 : Math.min(164, Math.max(116, Math.round(playerW * 0.18)));
               maxHCap = isFs ? 136 : 104;
+            } else if (sizeMode === 'large') {
+              baseW = isFs
+                ? Math.min(194, Math.max(140, Math.round(playerW * 0.128)))
+                : Math.min(150, Math.max(106, Math.round(playerW * 0.165)));
+              maxHCap = isFs ? 124 : 95;
             } else {
               baseW = isFs
                 ? Math.min(176, Math.max(128, Math.round(playerW * 0.115)))
@@ -15088,12 +15111,6 @@ window.SyncLevel = SyncLevel;
               window.Alabaster._gifMakerOpen ||
               window.Alabaster._lyricShareOpen ||
               window.Alabaster._playOverlayPending ||
-              isFsSettingsOpen ||
-              isFsDescOpen ||
-              isFsCommentsOpen ||
-              isFsTranscriptOpen ||
-              recStage !== 0 ||
-              isEndscreenVisible ||
               (!sbState.hovering && !sbState.dragging)
             ) {
               hideStoryboardPreview();
@@ -15211,9 +15228,12 @@ window.SyncLevel = SyncLevel;
             rootEl.classList.add('alabaster-storyboard-active');
           }
 
-          function isPointOverProgressControl(clientX, clientY) {
+          function isPointOverProgressControl(clientX, clientY, targetEl) {
             var progressEl = sbState.boundProgressEl;
             if (!progressEl) return false;
+            if (targetEl && progressEl.contains && progressEl.contains(targetEl)) {
+              return true;
+            }
             var r = progressEl.getBoundingClientRect();
             return r.width > 0 && r.height > 0 && clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
           }
@@ -15228,7 +15248,7 @@ window.SyncLevel = SyncLevel;
 
           var onProgressMouseMove = function(evt) {
             if (compat.now() - sbState.lastTouchAt < 650) return;
-            if (!isPointOverProgressControl(evt.clientX, evt.clientY) && !sbState.dragging) {
+            if (!isPointOverProgressControl(evt.clientX, evt.clientY, evt.target) && !sbState.dragging) {
               hideStoryboardPreview();
               return;
             }
@@ -15269,7 +15289,7 @@ window.SyncLevel = SyncLevel;
             if (compat.now() - sbState.lastTouchAt < 650) return;
             if (sbState.dragging && !sbState.touchDragging && typeof evt.buttons === 'number' && (evt.buttons & 1) === 0) {
               sbState.dragging = false;
-              if (!isPointOverProgressControl(evt.clientX, evt.clientY)) {
+              if (!isPointOverProgressControl(evt.clientX, evt.clientY, evt.target)) {
                 hideStoryboardPreview();
                 return;
               }
@@ -15280,7 +15300,7 @@ window.SyncLevel = SyncLevel;
               updateStoryboardAtClientX(evt.clientX);
               return;
             }
-            if ((sbState.visible || sbState.pendingHovering || sbState.hovering) && !isPointOverProgressControl(evt.clientX, evt.clientY)) {
+            if ((sbState.visible || sbState.pendingHovering || sbState.hovering) && !isPointOverProgressControl(evt.clientX, evt.clientY, evt.target)) {
               hideStoryboardPreview();
             }
           };
@@ -15288,7 +15308,7 @@ window.SyncLevel = SyncLevel;
           var onWinMouseUp = function(evt) {
             if (!sbState.dragging) return;
             sbState.dragging = false;
-            if (compat.now() - sbState.lastTouchAt >= 650 && isPointOverProgressControl(evt.clientX, evt.clientY)) {
+            if (compat.now() - sbState.lastTouchAt >= 650 && isPointOverProgressControl(evt.clientX, evt.clientY, evt.target)) {
               sbState.hovering = true;
               updateStoryboardAtClientX(evt.clientX);
             } else {
@@ -15381,7 +15401,9 @@ window.SyncLevel = SyncLevel;
               hideStoryboardPreview();
               return;
             }
-            if (sbState.visible && !sbState.dragging && !sbState.hovering) {
+            if (sbState.visible && (sbState.hovering || sbState.dragging)) {
+              updateStoryboardAtClientX(sbState.pendingClientX);
+            } else if (sbState.visible && !sbState.dragging && !sbState.hovering) {
               hideStoryboardPreview();
             }
             var sources = readStoryboardSources();
@@ -15562,9 +15584,6 @@ window.SyncLevel = SyncLevel;
           }
           if (stage > 0 && !buildRecCards()) return;
           recStage = stage > 0 ? 1 : 0;
-          if (recStage > 0 && typeof hideStoryboardPreview === 'function') {
-            hideStoryboardPreview();
-          }
           recDrawer.classList.remove('is-dragging');
 
           if (recStage === 0) {
@@ -16434,9 +16453,6 @@ window.SyncLevel = SyncLevel;
         showEndscreen = function() {
           if (!endscreenOverlay || !rootEl) return;
           clearUpNextTimer();
-          if (typeof hideStoryboardPreview === 'function') {
-            hideStoryboardPreview();
-          }
           if (window.Alabaster._repeatSection && window.Alabaster._repeatSection.active) {
             hideEndscreen();
             return;
