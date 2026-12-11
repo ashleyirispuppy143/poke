@@ -1,0 +1,2160 @@
+<!--
+   This Source Code Form is subject to the terms of the GNU General Public License:
+   
+    Copyright (C) 2021-2026 PokeTube Of Poke Project, a part of The Poke Project Initiative (initiative.poketube.fun) 
+    source code :https://codeberg.org/ashleyirispuppy/poke
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program. If not, see https://www.gnu.org/licenses/.
+-->
+<!DOCTYPE html><html style="background: #000;"><head>
+<%
+  function normalizeMediaUrl(url) {
+    if (!url) return "";
+    let str = String(url).trim();
+    if (!str) return "";
+    if (str.startsWith("//")) str = "https:" + str;
+    return str;
+  }
+
+  function resolveAvatarSrc(thumbnails, singleUrl) {
+    let raw = "";
+    if (Array.isArray(thumbnails) && thumbnails.length > 0) {
+      raw = thumbnails[4]?.url || thumbnails[thumbnails.length - 1]?.url || thumbnails[0]?.url || "";
+    } else if (singleUrl) {
+      raw = singleUrl;
+    }
+    const normalized = normalizeMediaUrl(raw);
+    if (!normalized) return "/css/poke-icon-logo.svg?v=7";
+    if (/^https?:\/\/yt3\.googleusercontent\.com\//i.test(normalized)) {
+      return "/avatars/" + normalized.replace(/^https?:\/\/yt3\.googleusercontent\.com\//i, "");
+    }
+    if (normalized.startsWith("/ggpht")) {
+      return `${media_proxy_url}/proxy?url=https://yt3.ggpht.com${normalized.replace(/^\/ggpht/, "")}`;
+    }
+    if (normalized.startsWith("/")) {
+      return normalized;
+    }
+    return `${media_proxy_url}/proxy?url=${normalized}`;
+  }
+
+  function resolveProxySrc(rawUrl) {
+    const normalized = normalizeMediaUrl(rawUrl);
+    if (!normalized) return "";
+    if (normalized.startsWith("/")) return normalized;
+    return `${media_proxy_url}/proxy?url=${normalized}`;
+  }
+
+  function formatCount(val) {
+    const num = Number(val || 0);
+    if (Number.isNaN(num) || num <= 0) return "0";
+    const converted = typeof convert === "function" ? convert(num) : String(num);
+    return converted || "0";
+  }
+
+  const resolvedChannelId = ucid || post?.authorId || cinv?.authorId || "";
+  const pageAuthor = post?.author || cinv?.author || "Community Post";
+  const isVevoChannel = /VEVO$/i.test(String(pageAuthor || "").trim());
+  const hasValidSubs = !isVevoChannel && typeof subs !== "undefined" && subs && String(subs).trim() !== "" && String(subs).trim().toLowerCase() !== "none" && String(subs).trim().toLowerCase() !== "null";
+  const channelTabs = Array.isArray(cinv?.tabs) ? cinv.tabs.map(t => String(t).toLowerCase()) : [];
+  const isArtistChannel = channelTabs.includes("releases");
+  const isVerifiedChannel = Boolean(cinv?.authorVerified === true || post?.authorIsChannelOwner === true);
+
+  const postAvatarSrc = resolveAvatarSrc(
+    post?.authorThumbnails || cinv?.authorThumbnails,
+    post?.authorThumbnail
+  );
+
+  const att = post?.attachment || null;
+  const multiImages = (att && att.type === "multiImage" && Array.isArray(att.images))
+    ? att.images.map(variants => {
+        if (Array.isArray(variants) && variants.length > 0) {
+          return normalizeMediaUrl(variants[variants.length - 1]?.url || variants[4]?.url || variants[0]?.url || "");
+        }
+        return normalizeMediaUrl(variants?.url || "");
+      }).filter(Boolean)
+    : [];
+
+  const singleImageUrl = (att && att.type === "image" && Array.isArray(att.imageThumbnails) && att.imageThumbnails.length > 0)
+    ? normalizeMediaUrl(att.imageThumbnails[att.imageThumbnails.length - 1]?.url || att.imageThumbnails[4]?.url || att.imageThumbnails[0]?.url || "")
+    : "";
+
+  const metaDescription = post?.content
+    ? String(post.content).trim().slice(0, 260)
+    : (cinv?.description ? String(cinv.description).trim().slice(0, 260) : "Community post on Poke");
+
+  const metaImage = singleImageUrl || multiImages[0] || (att?.type === "video" && att?.videoId ? `https://i.ytimg.com/vi/${att.videoId}/hqdefault.jpg` : "") || normalizeMediaUrl(post?.authorThumbnails?.[post?.authorThumbnails?.length - 1]?.url || cinv?.authorThumbnails?.[5]?.url || "");
+  const pageTitle = post?.author || cinv?.author ? `${pageAuthor} - Post | Poke` : "Post | Poke";
+  const fullMetaTitle = `${pageAuthor} - Community Post - Poke`;
+
+  const commentList = Array.isArray(commentsData?.comments) ? commentsData.comments : [];
+  const totalCommentCount = commentsData?.commentCount !== undefined && commentsData?.commentCount !== null
+    ? Number(commentsData.commentCount)
+    : (post?.replyCount !== undefined && post?.replyCount !== null ? Number(post.replyCount) : commentList.length);
+  const currentSort = sort === "new" ? "new" : "top";
+  const backToChannelHref = resolvedChannelId
+    ? `/channel?id=${encodeURIComponent(resolvedChannelId)}&tab=community`
+    : "/home";
+%>
+
+<% if (resolvedChannelId === "UCFAiFyGs6oDiF1Nf-rRJpZA") { %>
+  <!-- 🐷 🎗️ -->
+  <title>Technoblade Never Dies! | Poke</title>
+<% } else { %>
+  <title><%= pageTitle %></title>
+<% } %>
+
+<link rel="manifest" href="/manifest.json">
+<link href="/css/poke-icon-logo.svg?v=7" rel="icon">
+<% if (resolvedChannelId) { %>
+  <link rel="alternate" type="application/rss+xml" href="/feeds/videos.xml?channel_id=<%= encodeURIComponent(resolvedChannelId) %>">
+<% } %>
+<meta name="viewport" content="width=device-width, initial-scale=1"> <!-- tells dark reader that the site has a dark theme and to turn itself off -->
+<meta name="darkreader-lock">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="<%= fullMetaTitle %>">
+<meta property="og:description" content="<%= metaDescription %>">
+<meta property="og:image" content="<%= metaImage %>">
+
+<meta name="twitter:title" content="<%= fullMetaTitle %>">
+<meta name="twitter:description" content="<%= metaDescription %>">
+<meta name="twitter:image" content="<%= metaImage %>">
+
+<meta property="facebook:title" content="<%= fullMetaTitle %>">
+<meta property="facebook:description" content="<%= metaDescription %>">
+<meta property="facebook:image" content="<%= metaImage %>">
+
+<% if (typeof embedchannelsubsfeed !== "undefined" && embedchannelsubsfeed) { %>
+<style>
+  nav,
+  .post-topbar,
+  .pagination-buttons {
+    display: none !important;
+  }
+</style>
+<% } %>
+
+<style>
+  @font-face {
+    font-family: "PokeTube Flex";
+    src: url("/static/robotoflex.ttf");
+    font-style: normal;
+    font-stretch: 1% 800%;
+    font-display: swap;
+  }
+  * {
+    color: #fff;
+  }
+  @font-face {
+    font-family: 'Ginto Nord';
+    font-weight: 800;
+    src: url('https://p.poketube.fun/https://cdn.statically.io/gh/brecert/discord-quote-generator/main/Ginto-Nord-800.woff') format("woff");
+  }
+
+  :root {
+    --text-primary: #fff;
+    --text-secondary: #fff;
+    --text-link: #3ea6ff;
+    --app-background: #000;
+    --context-menu-background: #000;
+    --border-color: #444;
+    --item-hover-background: #000;
+    --item-active-background: #000;
+    --top-bar-background: #000;
+    --guide-background: #000;
+    --thumbnail-background: #000;
+    --channel-info-background: #000;
+    --channel-contents-background: #000;
+  }
+
+  :visited { color: #00c0ff; }
+  a { color: #0ab7f0; }
+
+  a.class:hover {
+    text-decoration: underline;
+    font-weight: bold;
+  }
+
+  .tags.rec {
+    font-weight: 600;
+    font-stretch: expanded;
+    overflow: hidden;
+    width: auto;
+    max-width: fit-content;
+    display: flex;
+    gap: 8px;
+  }
+
+  .tags.rec > .tag {
+    border-radius: 8px;
+  }
+
+  .tag {
+    background: #272727;
+    color: #f1f1f1;
+    padding: 6px 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+  }
+
+  .tag:visited {
+    color: #f1f1f1;
+  }
+
+  .tag.c:hover {
+    background: #3f3f3f;
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  .tag.active {
+    background: #f1f1f1;
+    color: #0f0f0f;
+  }
+
+  .tag.active:visited,
+  .tag.active:hover {
+    background: #f1f1f1;
+    color: #0f0f0f;
+    text-decoration: none;
+  }
+</style>
+
+<link href="/css/app-cdn.min.css" rel="stylesheet">
+<link href="/css/app.main.css?v=44600" rel="stylesheet">
+<link href="/css/watch.main.css?v=56" rel="stylesheet">
+<link href="/css/watch-util.css" rel="stylesheet">
+<link href="https://p.poketube.fun/https://site-assets.fontawesome.com/releases/v6.1.1/css/all.css" rel="stylesheet">
+<link href="https://p.poketube.fun/https://cdn.jsdelivr.net/npm/ionicons@4.5.0-0/dist/css/ionicons.min.css" rel="stylesheet">
+<link href="/css/watch-navbar.css?v=56" rel="stylesheet">
+
+<style>
+  section p {
+    font-family: "PokeTube Flex", Whitney, Helvetica Neue, Helvetica, Arial, sans-serif;
+    font-weight: 400;
+    color: #fff;
+    font-size: 16px;
+    line-height: 24px;
+    margin-top: 12px;
+  }
+
+  .post-page-wrap {
+    width: 100%;
+    max-width: 900px;
+    margin: 20px auto 48px auto;
+    padding: 0 24px;
+    box-sizing: border-box;
+    text-align: left;
+  }
+
+  .post-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .post-back-link,
+  .post-back-link:visited {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #181818;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .post-back-link:hover {
+    background: #272727;
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  .post-topbar-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .post-yt-link,
+  .post-yt-link:visited {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #181818;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+  }
+
+  .post-yt-link:hover {
+    background: #272727;
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  .community-content.post-detail-card {
+    width: 100%;
+    margin: 0;
+    padding: 22px 24px;
+    text-align: left;
+    background: #0f0f0f;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    box-sizing: border-box;
+  }
+
+  .post-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+  }
+
+  .post-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: block;
+    background: #181818;
+  }
+
+  .post-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+  }
+
+  .post-main {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .post-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 8px 0;
+  }
+
+  .post-author,
+  .post-author:visited {
+    color: #f1f1f1;
+    text-decoration: none;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .post-author:hover {
+    text-decoration: underline;
+    color: #ffffff;
+  }
+
+  .post-verified-icon {
+    font-size: 14px;
+    color: #aaaaaa;
+  }
+
+  .post-subline {
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+
+  .post-date {
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+
+  .post-text {
+    margin: 0;
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.55;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .post-text a,
+  .post-text a:visited {
+    color: #3ea6ff;
+    text-decoration: none;
+  }
+
+  .post-text a:hover {
+    text-decoration: underline;
+  }
+
+  .post-attachment {
+    position: relative;
+    margin-top: 16px;
+    width: 100%;
+  }
+
+  .post-media-frame {
+    position: relative;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #0a0a0a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .post-carousel-slide {
+    display: none;
+    width: 100%;
+  }
+
+  .post-carousel-slide.active {
+    display: block;
+  }
+
+  .post-attachment-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 82vh;
+    object-fit: contain;
+    background: #0a0a0a;
+    cursor: zoom-in;
+  }
+
+  .post-attachment-badge {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: rgba(15, 15, 15, 0.88);
+    color: #ffffff;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  .post-attachment-badge svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .post-carousel-btn {
+    display: none;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(33, 33, 33, 0.92);
+    color: #ffffff;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .post-carousel-btn:hover {
+    background: rgba(60, 60, 60, 0.96);
+    transform: translateY(-50%) scale(1.05);
+  }
+
+  .post-carousel-btn svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+
+  .post-carousel-prev {
+    left: 12px;
+  }
+
+  .post-carousel-next {
+    right: 12px;
+  }
+
+  .post-carousel.js-ready .post-carousel-btn.visible {
+    display: inline-flex;
+  }
+
+  .post-video-card {
+    display: block;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #181818;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    text-decoration: none;
+    color: #f1f1f1;
+  }
+
+  .post-video-card:visited,
+  .post-video-card:hover {
+    color: #f1f1f1;
+    text-decoration: none;
+  }
+
+  .video-player-container {
+    position: relative;
+    width: 100%;
+    display: block;
+    overflow: hidden;
+    background-color: #000;
+  }
+
+  .player {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    transition: filter 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .play-button-overlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(1);
+    width: 64px;
+    height: 64px;
+    background-color: rgba(0, 0, 0, 0.65);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2;
+    opacity: 0.9;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .video-player-container:hover .play-button-overlay {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.08);
+    background-color: rgba(0, 0, 0, 0.85);
+  }
+
+  .video-player-container:hover .player {
+    filter: brightness(0.9);
+  }
+
+  .play-icon {
+    width: 30px;
+    height: 30px;
+    fill: white;
+    margin-left: 3px;
+  }
+
+  .attachedvideoduration {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background-color: rgba(15, 15, 15, 0.86);
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-family: "PokeTube Flex", "Arial", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    z-index: 3;
+    pointer-events: none;
+    letter-spacing: 0.3px;
+  }
+
+  .post-video-meta-bar {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: #161616;
+  }
+
+  .post-video-title {
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .post-video-sub {
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+
+  .post-poll-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #161616;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .post-poll-choice {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .post-poll-choice img {
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+
+  .post-poll-total {
+    margin-top: 2px;
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .post-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .post-action-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    color: #f1f1f1;
+  }
+
+  .post-action-stat svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: #f1f1f1;
+  }
+
+  .post-action-stat span {
+    color: #aaaaaa;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .post-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    margin-left: auto;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .post-copy-btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .post-copy-btn svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+
+  /* COMMENTS SECTION */
+  .post-comments-section {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .comments-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .comments-heading {
+    margin: 0;
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 26px;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .comments-count-badge {
+    color: #aaaaaa;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .comment-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: #0a0a0a;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-sizing: border-box;
+  }
+
+  .comment-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: block;
+    background: #181818;
+  }
+
+  .comment-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+  }
+
+  .comment-main {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .comment-pinned-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 4px;
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .comment-pinned-badge svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+
+  .comment-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+
+  .comment-author,
+  .comment-author:visited {
+    color: #f1f1f1;
+    text-decoration: none;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+  }
+
+  .comment-author:hover {
+    text-decoration: underline;
+    color: #ffffff;
+  }
+
+  .comment-author-owner,
+  .comment-author-owner:visited {
+    background: #888888;
+    color: #0f0f0f;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+
+  .comment-author-owner:hover {
+    background: #aaaaaa;
+    color: #0f0f0f;
+    text-decoration: none;
+  }
+
+  .comment-sponsor-icon {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+    vertical-align: middle;
+  }
+
+  .comment-date {
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+  }
+
+  .comment-text {
+    margin: 0;
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.5;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .comment-text a,
+  .comment-text a:visited {
+    color: #3ea6ff;
+    text-decoration: none;
+  }
+
+  .comment-text a:hover {
+    text-decoration: underline;
+  }
+
+  .comment-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 8px;
+  }
+
+  .comment-like-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .comment-like-stat svg {
+    width: 16px;
+    height: 16px;
+    color: #aaaaaa;
+  }
+
+  .comment-heart {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-left: 2px;
+  }
+
+  .comment-heart-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .comment-heart-badge {
+    position: absolute;
+    right: -3px;
+    bottom: -2px;
+    width: 12px;
+    height: 12px;
+    color: #ff2e55;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
+  }
+
+  .comment-replies-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: #3ea6ff;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .comment-replies-btn:hover {
+    background: rgba(62, 166, 255, 0.14);
+  }
+
+  .comment-replies-btn svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.15s ease;
+  }
+
+  .comment-replies-btn.open svg {
+    transform: rotate(180deg);
+  }
+
+  .comment-replies {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+    padding-left: 14px;
+    border-left: 2px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .comment-replies.open {
+    display: flex;
+  }
+
+  .comment-reply-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+  }
+
+  .comment-reply-item .comment-avatar {
+    width: 28px;
+    height: 28px;
+  }
+
+  .comment-load-more-replies {
+    align-self: flex-start;
+    padding: 5px 12px;
+    border: 1px solid rgba(62, 166, 255, 0.35);
+    border-radius: 999px;
+    background: transparent;
+    color: #3ea6ff;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .comment-load-more-replies:hover {
+    background: rgba(62, 166, 255, 0.12);
+  }
+
+  .comments-empty,
+  .comments-error {
+    padding: 20px;
+    border-radius: 12px;
+    background: #0f0f0f;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .comments-pagination {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+  }
+
+  .load-more-comments-btn,
+  .load-more-comments-link,
+  .load-more-comments-link:visited {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    padding: 0 20px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #181818;
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+
+  .load-more-comments-btn:hover,
+  .load-more-comments-link:hover {
+    background: #272727;
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  .ban-reason {
+    background: #b91f1f;
+    border-radius: 8px;
+    padding: 12px 16px;
+    color: #ffffff;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  @media screen and (max-width: 768px) {
+    .post-page-wrap {
+      padding: 12px 12px 32px 12px;
+      margin: 0 auto;
+    }
+
+    .community-content.post-detail-card {
+      padding: 14px;
+      border-radius: 12px;
+    }
+
+    .post-layout {
+      gap: 12px;
+    }
+
+    .post-avatar {
+      width: 40px;
+      height: 40px;
+    }
+
+    .post-carousel-prev {
+      left: 8px;
+    }
+
+    .post-carousel-next {
+      right: 8px;
+    }
+
+    .comment-item {
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .comment-avatar {
+      width: 32px;
+      height: 32px;
+    }
+  }
+</style>
+
+<% if (isMobile) { %>
+<style>
+  body {
+    background-color: #0f0f0f;
+  }
+  .community-content.post-detail-card {
+    background: #141414;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+  .comment-item {
+    background: #141414;
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+</style>
+<% } %>
+</head>
+<body>
+
+<% if (!isMobile) { %>
+  <nav>
+    <div class="left">
+      <a class="class" href="/143" style="font-family:Inter,sans-serif;color:#fff">
+        <img style="transform: scale(1.3);padding-left:0.9em;width: 8.5em;display: block;margin-left: auto;margin-right: auto;" src="/css/logo.svg?v=5">
+      </a>
+    </div>
+    <div class="middle">
+      <div class="search" style="margin-right: 5em;">
+        <form action="/search">
+          <input class="search-bar" autocomplete="on" id="fname" name="query" style="color:#fff;font-family:Inter,sans-serif;border-radius: 8px;">
+          <button class="btn btn-success" type="submit"><i class="fa-light fa-search"></i></button>
+        </form>
+      </div>
+    </div>
+    <div class="right" style="background: #333;border-radius: 2em;height: 49px;margin-top: 5px;">
+      <a href="https://www.youtube.com/post/<%= encodeURIComponent(postId) %>" style="text-decoration: none;" title="Open on YouTube">
+        <i style="display: block;margin-left: auto;margin-right: auto;" class="fa-brands fa-youtube"></i>
+      </a>
+      <a href="/privacy" style="text-decoration: none;" title="Privacy Policy">
+        <i style="display: block;margin-left: auto;margin-right: auto;" class="fa-light fa-shield"></i>
+      </a>
+      <a href="/video/upload" style="text-decoration: none;" title="Upload Video">
+        <i style="display: block;margin-left: auto;margin-right: auto;" class="fa-light fa-video"></i>
+      </a>
+    </div>
+  </nav>
+<% } %>
+
+<% if (isMobile) { %>
+  <nav id="mobile-top-nav" style="background-color:#0f0f0f; display:flex; align-items:center; justify-content:space-between; padding: 8px 12px; box-sizing:border-box;">
+    <div class="left" style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+      <i onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '<%= backToChannelHref %>'; }" style="color:#fff;padding: 8px; font-size: 18px; cursor:pointer; flex-shrink:0;" class="fa-light fa-arrow-left"></i>
+      <span style="color:#f1f1f1; font-family:'PokeTube Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size:20px; font-weight:700; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><%= post?.author || cinv?.author || 'Post' %></span>
+    </div>
+    <div class="right" style="display:flex; align-items:center; gap:16px; flex-shrink:0;">
+      <a href="/app?tab=search" id="mobile-search-open" style="color:#fff; text-decoration:none; padding:8px; font-size:18px;"><i class="fa-light fa-search"></i></a>
+    </div>
+  </nav>
+
+  <div id="mobile-search-overlay" style="display:none; position:fixed; inset:0; width:100vw; height:100vh; background-color:#0f0f0f; z-index:999999; flex-direction:column; box-sizing:border-box;">
+    <div style="display:flex; align-items:center; gap:8px; padding:8px 12px; box-sizing:border-box; width:100%;">
+      <button type="button" id="mobile-search-close" aria-label="Back" style="background:transparent; border:none; color:#fff; padding:8px; font-size:18px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+        <i class="fa-light fa-arrow-left"></i>
+      </button>
+      <form id="mobile-search-form" action="/app" method="get" style="display:flex; align-items:center; flex:1; gap:8px; margin:0;">
+        <input type="text" id="mobile-search-input" name="mobilesearch" placeholder="Search" autocomplete="on" style="flex:1; width:100%; height:36px; padding:0 14px; border:none; border-radius:18px; background-color:#272727; color:#f1f1f1; font-family:'PokeTube Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size:15px; outline:none; box-sizing:border-box;">
+        <button type="submit" aria-label="Search" style="background:transparent; border:none; color:#fff; padding:8px; font-size:18px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+          <i class="fa-light fa-search"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+<% } %>
+
+<section class="youtube-video">
+  <div class="post-page-wrap">
+
+    <div class="post-topbar">
+      <% if (resolvedChannelId) { %>
+        <a href="<%= backToChannelHref %>" class="post-back-link">
+          <i class="fa-light fa-arrow-left"></i>
+          <span>Back to <%= cinv?.author || post?.author || 'channel' %></span>
+        </a>
+      <% } else { %>
+        <a href="/home" class="post-back-link">
+          <i class="fa-light fa-arrow-left"></i>
+          <span>Home</span>
+        </a>
+      <% } %>
+
+      <div class="post-topbar-actions">
+        <a href="https://www.youtube.com/post/<%= encodeURIComponent(postId) %>" target="_blank" rel="noopener noreferrer" class="post-yt-link">
+          <i class="fa-brands fa-youtube"></i>
+          <span>Open on YouTube</span>
+        </a>
+      </div>
+    </div>
+
+    <% if (postError && !post) { %>
+      <p class="ban-reason">
+        <%= postError %>
+        <a href="" style="color: #fff; text-decoration: underline; margin-left: 8px;">Refresh?</a>
+      </p>
+    <% } %>
+
+    <% if (post) { %>
+      <article class="community-content post-detail-card">
+        <div class="post-layout">
+          <a href="<%= resolvedChannelId ? `/channel?id=${encodeURIComponent(resolvedChannelId)}` : '#' %>" class="post-avatar">
+            <img src="<%= postAvatarSrc %>" alt="<%= pageAuthor %>">
+          </a>
+
+          <div class="post-main">
+            <div class="post-header">
+              <a href="<%= resolvedChannelId ? `/channel?id=${encodeURIComponent(resolvedChannelId)}` : '#' %>" class="post-author">
+                <span><%= pageAuthor %></span>
+                <% if (isArtistChannel) { %>
+                  <i class="fa-light fa-music-note post-verified-icon" title="Verified Artist"></i>
+                <% } else if (isVerifiedChannel) { %>
+                  <i class="icon ion ion-md-checkmark-circle post-verified-icon" title="Verified Channel"></i>
+                <% } %>
+              </a>
+              <% if (hasValidSubs) { %>
+                <span class="post-subline"><%= subs %> subscribers</span>
+                <span class="post-subline">•</span>
+              <% } %>
+              <% if (post.publishedText) { %>
+                <span class="post-date"><%= post.publishedText %><% if (post.isEdited) { %> (edited)<% } %></span>
+              <% } %>
+            </div>
+
+            <% if (post.contentHtml || post.content) { %>
+              <div class="post-text">
+                <% if (post.contentHtml) { %>
+                  <%- typeof channelurlfixer === 'function' ? channelurlfixer(post.contentHtml) : post.contentHtml %>
+                <% } else { %>
+                  <div style="white-space: pre-line;"><%= post.content %></div>
+                <% } %>
+              </div>
+            <% } %>
+
+            <% if (att) { %>
+              <% if (att.type === "multiImage" && multiImages.length > 0) { %>
+                <div class="post-attachment post-carousel" data-post-index="0">
+                  <div class="post-media-frame">
+                    <% multiImages.forEach((imgUrl, imgIdx) => { %>
+                      <div class="post-carousel-slide<%= imgIdx === 0 ? ' active' : '' %>">
+                        <img
+                          class="post-attachment-img post-lightbox-trigger"
+                          loading="lazy"
+                          src="<%= resolveProxySrc(imgUrl) %>"
+                          data-full-src="<%= resolveProxySrc(imgUrl) %>"
+                          alt="Post attachment <%= imgIdx + 1 %>">
+                      </div>
+                    <% }) %>
+
+                    <% if (multiImages.length > 1) { %>
+                      <span class="post-attachment-badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                          <circle cx="8.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"></circle>
+                          <path d="M21 16l-5-5-6 6-2.5-2.5L3 19"></path>
+                        </svg>
+                        <span class="post-carousel-counter">1 / <%= multiImages.length %></span>
+                      </span>
+                    <% } %>
+                  </div>
+
+                  <% if (multiImages.length > 1) { %>
+                    <button type="button" class="post-carousel-btn post-carousel-prev" aria-label="Previous image">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6"/>
+                      </svg>
+                    </button>
+                    <button type="button" class="post-carousel-btn post-carousel-next" aria-label="Next image">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6"/>
+                      </svg>
+                    </button>
+                  <% } %>
+                </div>
+              <% } else if (att.type === "image" && singleImageUrl) { %>
+                <div class="post-attachment">
+                  <div class="post-media-frame">
+                    <img
+                      class="post-attachment-img post-lightbox-trigger"
+                      loading="lazy"
+                      src="<%= resolveProxySrc(singleImageUrl) %>"
+                      data-full-src="<%= resolveProxySrc(singleImageUrl) %>"
+                      alt="Post image attachment">
+                  </div>
+                </div>
+              <% } else if (att.type === "video" && att.videoId) { %>
+                <div class="post-attachment">
+                  <a href="/watch?v=<%= encodeURIComponent(att.videoId) %>" class="post-video-card">
+                    <div class="video-player-container">
+                      <img
+                        class="player"
+                        loading="lazy"
+                        onerror="this.src='<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= att.videoId %>/hqdefault.jpg'"
+                        src="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= att.videoId %>/maxresdefault.jpg"
+                        alt="<%= att.title || 'Attached video' %>">
+                      <div class="play-button-overlay">
+                        <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M8 5v14l11-7z"></path>
+                        </svg>
+                      </div>
+                      <% if (att.lengthSeconds) { %>
+                        <div class="attachedvideoduration">
+                          <%= turntomins(att.lengthSeconds) %>
+                        </div>
+                      <% } %>
+                    </div>
+                    <% if (att.title || att.viewCountText || att.publishedText || att.author) { %>
+                      <div class="post-video-meta-bar">
+                        <% if (att.title) { %>
+                          <span class="post-video-title"><%= att.title %></span>
+                        <% } %>
+                        <% if (att.author || att.viewCountText || att.publishedText) { %>
+                          <span class="post-video-sub">
+                            <% if (att.author) { %><%= att.author %><% } %><% if (att.author && (att.viewCountText || att.publishedText)) { %> • <% } %><% if (att.viewCountText) { %><%= att.viewCountText %><% } %><% if (att.viewCountText && att.publishedText) { %> • <% } %><% if (att.publishedText) { %><%= att.publishedText %><% } %>
+                          </span>
+                        <% } %>
+                      </div>
+                    <% } %>
+                  </a>
+                </div>
+              <% } else if (att.type === "playlist" && att.playlistId) { %>
+                <div class="post-attachment">
+                  <a href="/playlist?list=<%= encodeURIComponent(att.playlistId) %>" class="post-video-card">
+                    <% if (att.playlistThumbnail) { %>
+                      <div class="video-player-container">
+                        <img class="player" loading="lazy" src="<%= resolveProxySrc(att.playlistThumbnail) %>" alt="<%= att.title || 'Attached playlist' %>">
+                        <% if (att.videoCount !== undefined && att.videoCount !== null) { %>
+                          <div class="attachedvideoduration">
+                            <i class="fa-light fa-list"></i>
+                            <span><%= att.videoCount %> <%= Number(att.videoCount) === 1 ? 'Video' : 'Videos' %></span>
+                          </div>
+                        <% } %>
+                      </div>
+                    <% } %>
+                    <div class="post-video-meta-bar">
+                      <span class="post-video-title"><%= att.title || 'Playlist' %></span>
+                      <% if (att.author || att.videoCount !== undefined) { %>
+                        <span class="post-video-sub">
+                          <% if (att.author) { %><%= att.author %><% } %><% if (att.author && att.videoCount !== undefined) { %> • <% } %><% if (att.videoCount !== undefined) { %><%= att.videoCount %> videos<% } %>
+                        </span>
+                      <% } %>
+                    </div>
+                  </a>
+                </div>
+              <% } else if (att.type === "poll" && Array.isArray(att.choices)) { %>
+                <div class="post-attachment">
+                  <div class="post-poll-card">
+                    <% att.choices.forEach(choice => { %>
+                      <div class="post-poll-choice">
+                        <% if (choice.image) { %>
+                          <img src="<%= resolveProxySrc(choice.image) %>" alt="">
+                        <% } %>
+                        <span><%= choice.text %></span>
+                      </div>
+                    <% }) %>
+                    <% if (att.totalVotes) { %>
+                      <span class="post-poll-total"><%= att.totalVotes %></span>
+                    <% } %>
+                  </div>
+                </div>
+              <% } else if (att.type === "unknown" && att.error) { %>
+                <div class="post-attachment">
+                  <div class="comments-empty"><%= att.error %></div>
+                </div>
+              <% } %>
+            <% } %>
+
+            <div class="post-actions">
+              <span class="post-action-stat">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7 10v11"/>
+                  <path d="M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/>
+                </svg>
+                <span><%= formatCount(post.likeCount) %></span>
+              </span>
+
+              <span class="post-action-stat">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                  <line x1="8" y1="9" x2="16" y2="9"/>
+                  <line x1="8" y1="13" x2="13" y2="13"/>
+                </svg>
+                <span><%= formatCount(totalCommentCount) %></span>
+              </span>
+
+              <button type="button" id="copy-post-link-btn" class="post-copy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                </svg>
+                <span>Copy link</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </article>
+    <% } %>
+
+    <!-- COMMENTS SECTION -->
+    <section class="post-comments-section" aria-label="Comments">
+      <div class="comments-header-bar">
+        <h2 class="comments-heading">
+          <span>Comments</span>
+          <% if (totalCommentCount > 0) { %>
+            <span class="comments-count-badge"><%= Number(totalCommentCount).toLocaleString() %></span>
+          <% } %>
+        </h2>
+
+        <% if (postId && resolvedChannelId) { %>
+          <div class="tags rec">
+            <a
+              href="/posts?id=<%= encodeURIComponent(postId) %>&ucid=<%= encodeURIComponent(resolvedChannelId) %>&sort_by=top"
+              class="tag <%= currentSort === 'top' ? 'active' : 'c' %>">Top</a>
+            <a
+              href="/posts?id=<%= encodeURIComponent(postId) %>&ucid=<%= encodeURIComponent(resolvedChannelId) %>&sort_by=new"
+              class="tag <%= currentSort === 'new' ? 'active' : 'c' %>">Newest</a>
+          </div>
+        <% } %>
+      </div>
+
+      <% if (commentsData?.error) { %>
+        <div class="comments-error"><%= commentsData.error %></div>
+      <% } else if (commentList.length === 0) { %>
+        <div class="comments-empty">No comments yet :c</div>
+      <% } else { %>
+        <div class="comments-list" id="comments-list">
+          <% commentList.forEach(comment => { %>
+            <%
+              const commentAvatarSrc = resolveAvatarSrc(comment.authorThumbnails, comment.authorThumbnail);
+              const commentAuthorHref = comment.authorId ? `/channel?id=${encodeURIComponent(comment.authorId)}` : '#';
+              const heartCreatorAvatar = comment.creatorHeart?.creatorThumbnail
+                ? resolveAvatarSrc(null, comment.creatorHeart.creatorThumbnail)
+                : '';
+              const replyCountNum = Number(comment.replies?.replyCount || 0);
+            %>
+            <div class="comment-item" data-comment-id="<%= comment.commentId || '' %>">
+              <a href="<%= commentAuthorHref %>" class="comment-avatar">
+                <img loading="lazy" src="<%= commentAvatarSrc %>" alt="<%= comment.author || 'Commenter' %>">
+              </a>
+
+              <div class="comment-main">
+                <% if (comment.isPinned) { %>
+                  <div class="comment-pinned-badge">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 17v5"/>
+                      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>
+                    </svg>
+                    <span>Pinned by <%= pageAuthor %></span>
+                  </div>
+                <% } %>
+
+                <div class="comment-header">
+                  <a href="<%= commentAuthorHref %>" class="comment-author<%= comment.authorIsChannelOwner ? ' comment-author-owner' : '' %>">
+                    <%= comment.author || 'Unknown' %>
+                  </a>
+                  <% if (comment.isSponsor && comment.sponsorIconUrl) { %>
+                    <img class="comment-sponsor-icon" src="<%= resolveProxySrc(comment.sponsorIconUrl) %>" alt="Member badge" title="Channel Member">
+                  <% } %>
+                  <% if (comment.publishedText) { %>
+                    <span class="comment-date"><%= comment.publishedText %><% if (comment.isEdited) { %> (edited)<% } %></span>
+                  <% } %>
+                </div>
+
+                <div class="comment-text">
+                  <% if (comment.contentHtml) { %>
+                    <%- typeof channelurlfixer === 'function' ? channelurlfixer(comment.contentHtml) : comment.contentHtml %>
+                  <% } else if (comment.content) { %>
+                    <span style="white-space: pre-line;"><%= comment.content %></span>
+                  <% } %>
+                </div>
+
+                <div class="comment-actions">
+                  <span class="comment-like-stat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M7 10v11"/>
+                      <path d="M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/>
+                    </svg>
+                    <span><%= formatCount(comment.likeCount) %></span>
+                  </span>
+
+                  <% if (comment.creatorHeart && heartCreatorAvatar) { %>
+                    <span class="comment-heart" title="Hearted by <%= comment.creatorHeart.creatorName || pageAuthor %>">
+                      <img class="comment-heart-avatar" src="<%= heartCreatorAvatar %>" alt="<%= comment.creatorHeart.creatorName || pageAuthor %>">
+                      <svg class="comment-heart-badge" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                      </svg>
+                    </span>
+                  <% } %>
+
+                  <% if (comment.replies && comment.replies.continuation && resolvedChannelId) { %>
+                    <button
+                      type="button"
+                      class="comment-replies-btn"
+                      data-continuation="<%= comment.replies.continuation %>"
+                      data-reply-count="<%= replyCountNum %>">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9"/>
+                      </svg>
+                      <span><%= replyCountNum === 1 ? '1 reply' : `${formatCount(replyCountNum)} replies` %></span>
+                    </button>
+                  <% } %>
+                </div>
+
+                <% if (comment.replies && comment.replies.continuation) { %>
+                  <div class="comment-replies"></div>
+                <% } %>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+
+        <% if (commentsData?.continuation) { %>
+          <div class="comments-pagination" id="comments-pagination">
+            <button
+              type="button"
+              id="load-more-comments-btn"
+              class="load-more-comments-btn"
+              style="display: none;"
+              data-continuation="<%= commentsData.continuation %>">
+              Load more comments
+            </button>
+            <noscript>
+              <a
+                href="/posts?id=<%= encodeURIComponent(postId) %>&ucid=<%= encodeURIComponent(resolvedChannelId) %>&sort_by=<%= encodeURIComponent(currentSort) %>&continuation=<%= encodeURIComponent(commentsData.continuation) %>"
+                class="load-more-comments-link">
+                Next Page
+              </a>
+            </noscript>
+          </div>
+        <% } %>
+      <% } %>
+    </section>
+
+  </div>
+</section>
+
+<script src="/css/custom-css.js?v=884"></script>
+
+<% if (isMobile) { %>
+<script>
+  (function () {
+    var openBtn = document.getElementById('mobile-search-open');
+    var closeBtn = document.getElementById('mobile-search-close');
+    var overlay = document.getElementById('mobile-search-overlay');
+    var searchForm = document.getElementById('mobile-search-form');
+    var searchInput = document.getElementById('mobile-search-input');
+    var topNav = document.getElementById('mobile-top-nav');
+    var mainSection = document.querySelector('section.youtube-video');
+
+    if (openBtn && overlay) {
+      openBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        overlay.style.display = 'flex';
+        if (topNav) topNav.style.display = 'none';
+        if (mainSection) mainSection.style.display = 'none';
+        document.body.style.overflow = 'hidden';
+        if (searchInput) searchInput.focus();
+      });
+    }
+
+    if (closeBtn && overlay) {
+      closeBtn.addEventListener('click', function () {
+        overlay.style.display = 'none';
+        if (topNav) topNav.style.display = 'flex';
+        if (mainSection) mainSection.style.display = '';
+        document.body.style.overflow = '';
+      });
+    }
+
+    if (searchForm) {
+      searchForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var query = searchInput ? searchInput.value.trim() : '';
+        window.location.href = '/app?mobilesearch=' + encodeURIComponent(query);
+      });
+    }
+  })();
+</script>
+<% } %>
+
+<script>
+  (function () {
+    var POST_ID = <%- JSON.stringify(postId || "") %>;
+    var UCID = <%- JSON.stringify(resolvedChannelId || "") %>;
+    var SORT_BY = <%- JSON.stringify(currentSort) %>;
+    var MEDIA_PROXY = <%- JSON.stringify(media_proxy_url || "") %>;
+    var PAGE_AUTHOR = <%- JSON.stringify(pageAuthor || "") %>;
+
+    function normalizeMediaUrlClient(url) {
+      if (!url) return "";
+      var str = String(url).trim();
+      if (!str) return "";
+      if (str.indexOf("//") === 0) str = "https:" + str;
+      return str;
+    }
+
+    function resolveAvatarClient(thumbnails, singleUrl) {
+      var raw = "";
+      if (Array.isArray(thumbnails) && thumbnails.length > 0) {
+        var t4 = thumbnails[4];
+        var tLast = thumbnails[thumbnails.length - 1];
+        var t0 = thumbnails[0];
+        raw = (t4 && t4.url) || (tLast && tLast.url) || (t0 && t0.url) || "";
+      } else if (singleUrl) {
+        raw = singleUrl;
+      }
+      var normalized = normalizeMediaUrlClient(raw);
+      if (!normalized) return "/css/poke-icon-logo.svg?v=7";
+      if (/^https?:\/\/yt3\.googleusercontent\.com\//i.test(normalized)) {
+        return "/avatars/" + normalized.replace(/^https?:\/\/yt3\.googleusercontent\.com\//i, "");
+      }
+      if (normalized.indexOf("/ggpht") === 0) {
+        return MEDIA_PROXY + "/proxy?url=https://yt3.ggpht.com" + normalized.replace(/^\/ggpht/, "");
+      }
+      if (normalized.indexOf("/") === 0) {
+        return normalized;
+      }
+      return MEDIA_PROXY + "/proxy?url=" + normalized;
+    }
+
+    function resolveProxyClient(rawUrl) {
+      var normalized = normalizeMediaUrlClient(rawUrl);
+      if (!normalized) return "";
+      if (normalized.indexOf("/") === 0) return normalized;
+      return MEDIA_PROXY + "/proxy?url=" + normalized;
+    }
+
+    function appendSanitizedHtml(targetEl, htmlStr) {
+      var parser = new DOMParser();
+      var doc = parser.parseFromString(String(htmlStr || ""), "text/html");
+      var allowedTags = { A: true, BR: true, B: true, STRONG: true, I: true, EM: true, SPAN: true, CODE: true };
+
+      function cloneSafeNode(node) {
+        if (node.nodeType === 3) {
+          return document.createTextNode(node.textContent);
+        }
+        if (node.nodeType !== 1) return null;
+
+        var tagName = node.tagName.toUpperCase();
+        if (!allowedTags[tagName]) {
+          var frag = document.createDocumentFragment();
+          Array.prototype.forEach.call(node.childNodes, function (child) {
+            var safeChild = cloneSafeNode(child);
+            if (safeChild) frag.appendChild(safeChild);
+          });
+          return frag;
+        }
+
+        var el = document.createElement(tagName.toLowerCase());
+        if (tagName === "A") {
+          var href = node.getAttribute("href") || "";
+          if (/^(\/|https?:\/\/|mailto:)/i.test(href)) {
+            el.setAttribute("href", href);
+            if (/^https?:\/\//i.test(href)) {
+              el.setAttribute("target", "_blank");
+              el.setAttribute("rel", "noopener noreferrer");
+            }
+          } else {
+            el.setAttribute("href", "#");
+          }
+        }
+        Array.prototype.forEach.call(node.childNodes, function (child) {
+          var safeChild = cloneSafeNode(child);
+          if (safeChild) el.appendChild(safeChild);
+        });
+        return el;
+      }
+
+      Array.prototype.forEach.call(doc.body.childNodes, function (child) {
+        var safeChild = cloneSafeNode(child);
+        if (safeChild) targetEl.appendChild(safeChild);
+      });
+    }
+
+    function createSvgIcon(viewBox, pathMarkup, extraAttrs) {
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", viewBox);
+      svg.setAttribute("aria-hidden", "true");
+      if (extraAttrs) {
+        Object.keys(extraAttrs).forEach(function (k) {
+          svg.setAttribute(k, extraAttrs[k]);
+        });
+      }
+      svg.innerHTML = pathMarkup;
+      return svg;
+    }
+
+    function buildCommentElement(comment, isReply) {
+      var item = document.createElement("div");
+      item.className = isReply ? "comment-reply-item" : "comment-item";
+      if (comment.commentId) item.setAttribute("data-comment-id", comment.commentId);
+
+      var authorHref = comment.authorId ? "/channel?id=" + encodeURIComponent(comment.authorId) : "#";
+      var avatarLink = document.createElement("a");
+      avatarLink.className = "comment-avatar";
+      avatarLink.href = authorHref;
+
+      var avatarImg = document.createElement("img");
+      avatarImg.loading = "lazy";
+      avatarImg.src = resolveAvatarClient(comment.authorThumbnails, comment.authorThumbnail);
+      avatarImg.alt = comment.author || "Commenter";
+      avatarLink.appendChild(avatarImg);
+      item.appendChild(avatarLink);
+
+      var main = document.createElement("div");
+      main.className = "comment-main";
+
+      if (comment.isPinned) {
+        var pinned = document.createElement("div");
+        pinned.className = "comment-pinned-badge";
+        pinned.appendChild(createSvgIcon("0 0 24 24", '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>', {
+          fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round"
+        }));
+        var pinnedTxt = document.createElement("span");
+        pinnedTxt.textContent = "Pinned by " + PAGE_AUTHOR;
+        pinned.appendChild(pinnedTxt);
+        main.appendChild(pinned);
+      }
+
+      var header = document.createElement("div");
+      header.className = "comment-header";
+
+      var authorLink = document.createElement("a");
+      authorLink.className = "comment-author" + (comment.authorIsChannelOwner ? " comment-author-owner" : "");
+      authorLink.href = authorHref;
+      authorLink.textContent = comment.author || "Unknown";
+      header.appendChild(authorLink);
+
+      if (comment.isSponsor && comment.sponsorIconUrl) {
+        var sponsorImg = document.createElement("img");
+        sponsorImg.className = "comment-sponsor-icon";
+        sponsorImg.src = resolveProxyClient(comment.sponsorIconUrl);
+        sponsorImg.alt = "Member badge";
+        sponsorImg.title = "Channel Member";
+        header.appendChild(sponsorImg);
+      }
+
+      if (comment.publishedText) {
+        var dateSpan = document.createElement("span");
+        dateSpan.className = "comment-date";
+        dateSpan.textContent = comment.publishedText + (comment.isEdited ? " (edited)" : "");
+        header.appendChild(dateSpan);
+      }
+
+      main.appendChild(header);
+
+      var textDiv = document.createElement("div");
+      textDiv.className = "comment-text";
+      if (comment.contentHtml) {
+        appendSanitizedHtml(textDiv, comment.contentHtml);
+      } else if (comment.content) {
+        var plainSpan = document.createElement("span");
+        plainSpan.style.whiteSpace = "pre-line";
+        plainSpan.textContent = comment.content;
+        textDiv.appendChild(plainSpan);
+      }
+      main.appendChild(textDiv);
+
+      var actions = document.createElement("div");
+      actions.className = "comment-actions";
+
+      var likeStat = document.createElement("span");
+      likeStat.className = "comment-like-stat";
+      likeStat.appendChild(createSvgIcon("0 0 24 24", '<path d="M7 10v11"/><path d="M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/>', {
+        fill: "none", stroke: "currentColor", "stroke-width": "1.7", "stroke-linecap": "round", "stroke-linejoin": "round"
+      }));
+      var likeCountSpan = document.createElement("span");
+      likeCountSpan.textContent = comment.likeCountFormatted || String(comment.likeCount || 0);
+      likeStat.appendChild(likeCountSpan);
+      actions.appendChild(likeStat);
+
+      if (comment.creatorHeart && comment.creatorHeart.creatorThumbnail) {
+        var heartWrap = document.createElement("span");
+        heartWrap.className = "comment-heart";
+        heartWrap.title = "Hearted by " + (comment.creatorHeart.creatorName || PAGE_AUTHOR);
+        var heartImg = document.createElement("img");
+        heartImg.className = "comment-heart-avatar";
+        heartImg.src = resolveAvatarClient(null, comment.creatorHeart.creatorThumbnail);
+        heartImg.alt = comment.creatorHeart.creatorName || PAGE_AUTHOR;
+        heartWrap.appendChild(heartImg);
+        var heartSvg = createSvgIcon("0 0 24 24", '<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>', {
+          fill: "currentColor"
+        });
+        heartSvg.classList.add("comment-heart-badge");
+        heartWrap.appendChild(heartSvg);
+        actions.appendChild(heartWrap);
+      }
+
+      var hasReplies = Boolean(!isReply && comment.replies && comment.replies.continuation && UCID);
+      if (hasReplies) {
+        var rCount = Number(comment.replies.replyCount || 0);
+        var rFormatted = comment.replyCountFormatted || String(rCount);
+        var replyBtn = document.createElement("button");
+        replyBtn.type = "button";
+        replyBtn.className = "comment-replies-btn";
+        replyBtn.setAttribute("data-continuation", comment.replies.continuation);
+        replyBtn.setAttribute("data-reply-count", String(rCount));
+        replyBtn.appendChild(createSvgIcon("0 0 24 24", '<polyline points="6 9 12 15 18 9"/>', {
+          fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round"
+        }));
+        var replyLabel = document.createElement("span");
+        replyLabel.textContent = rCount === 1 ? "1 reply" : rFormatted + " replies";
+        replyBtn.appendChild(replyLabel);
+        actions.appendChild(replyBtn);
+      }
+
+      main.appendChild(actions);
+
+      if (hasReplies) {
+        var repliesBox = document.createElement("div");
+        repliesBox.className = "comment-replies";
+        main.appendChild(repliesBox);
+        attachRepliesHandler(replyBtn, repliesBox);
+      }
+
+      item.appendChild(main);
+      return item;
+    }
+
+    function openImageLightbox(src) {
+      if (!src) return;
+      var old = document.getElementById("post-image-lightbox");
+      if (old) old.remove();
+
+      var overlay = document.createElement("div");
+      overlay.id = "post-image-lightbox";
+      overlay.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.88);display:flex;align-items:center;justify-content:center;z-index:999999;padding:24px;cursor:pointer;flex-direction:column;gap:16px;";
+
+      function closeLb() {
+        overlay.remove();
+        document.removeEventListener("keydown", onKeyDown);
+      }
+
+      function onKeyDown(ev) {
+        if (ev.key === "Escape") closeLb();
+      }
+
+      overlay.onclick = closeLb;
+      document.addEventListener("keydown", onKeyDown);
+
+      var img = document.createElement("img");
+      img.src = src;
+      img.alt = "Full post attachment";
+      img.style.cssText = "display:block;max-width:min(94vw,1200px);max-height:84vh;width:auto;height:auto;object-fit:contain;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.55);cursor:default;";
+      img.onclick = function (e) { e.stopPropagation(); };
+
+      var btn = document.createElement("a");
+      btn.href = src;
+      btn.target = "_blank";
+      btn.rel = "noopener noreferrer";
+      btn.textContent = "Show full";
+      btn.style.cssText = "display:inline-block;height:36px;line-height:36px;padding:0 16px;background-color:#f1f1f1;color:#0f0f0f;text-decoration:none;border-radius:18px;font-family:'PokeTube Flex', Arial, sans-serif;font-weight:500;font-size:14px;";
+      btn.onclick = function (e) { e.stopPropagation(); };
+
+      overlay.appendChild(img);
+      overlay.appendChild(btn);
+      document.body.appendChild(overlay);
+    }
+
+    document.querySelectorAll(".post-lightbox-trigger").forEach(function (imgEl) {
+      imgEl.addEventListener("click", function () {
+        openImageLightbox(imgEl.getAttribute("data-full-src") || imgEl.src);
+      });
+    });
+
+    document.querySelectorAll(".post-carousel").forEach(function (carousel) {
+      var slides = carousel.querySelectorAll(".post-carousel-slide");
+      if (slides.length <= 1) return;
+
+      var prevBtn = carousel.querySelector(".post-carousel-prev");
+      var nextBtn = carousel.querySelector(".post-carousel-next");
+      var counterEl = carousel.querySelector(".post-carousel-counter");
+      var currentIndex = 0;
+
+      carousel.classList.add("js-ready");
+
+      function updateCarousel() {
+        slides.forEach(function (slide, idx) {
+          slide.classList.toggle("active", idx === currentIndex);
+        });
+        if (prevBtn) prevBtn.classList.toggle("visible", currentIndex > 0);
+        if (nextBtn) nextBtn.classList.toggle("visible", currentIndex < slides.length - 1);
+        if (counterEl) counterEl.textContent = (currentIndex + 1) + " / " + slides.length;
+      }
+
+      if (prevBtn) {
+        prevBtn.addEventListener("click", function () {
+          if (currentIndex > 0) {
+            currentIndex -= 1;
+            updateCarousel();
+          }
+        });
+      }
+
+      if (nextBtn) {
+        nextBtn.addEventListener("click", function () {
+          if (currentIndex < slides.length - 1) {
+            currentIndex += 1;
+            updateCarousel();
+          }
+        });
+      }
+
+      document.addEventListener("keydown", function (e) {
+        if (document.getElementById("post-image-lightbox")) return;
+        if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+        if (e.key === "ArrowLeft" && currentIndex > 0) {
+          currentIndex -= 1;
+          updateCarousel();
+        } else if (e.key === "ArrowRight" && currentIndex < slides.length - 1) {
+          currentIndex += 1;
+          updateCarousel();
+        }
+      });
+
+      updateCarousel();
+    });
+
+    var copyBtn = document.getElementById("copy-post-link-btn");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var label = copyBtn.querySelector("span");
+        var url = window.location.href;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () {
+            if (label) label.textContent = "Copied!";
+            setTimeout(function () {
+              if (label) label.textContent = "Copy link";
+            }, 1800);
+          }).catch(function () {});
+        }
+      });
+    }
+
+    function fetchRepliesPage(continuationToken, repliesBox, moreBtn) {
+      if (!POST_ID || !UCID || !continuationToken) return;
+      if (moreBtn) {
+        moreBtn.disabled = true;
+        moreBtn.textContent = "Loading...";
+      }
+
+      var apiUrl = "/api/post-comments?id=" + encodeURIComponent(POST_ID) +
+        "&ucid=" + encodeURIComponent(UCID) +
+        "&continuation=" + encodeURIComponent(continuationToken);
+
+      fetch(apiUrl)
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(function (data) {
+          if (moreBtn && moreBtn.parentNode) moreBtn.parentNode.removeChild(moreBtn);
+          var list = Array.isArray(data && data.comments) ? data.comments : [];
+          list.forEach(function (reply) {
+            repliesBox.appendChild(buildCommentElement(reply, true));
+          });
+
+          if (data && data.continuation) {
+            var nextRepliesBtn = document.createElement("button");
+            nextRepliesBtn.type = "button";
+            nextRepliesBtn.className = "comment-load-more-replies";
+            nextRepliesBtn.textContent = "Show more replies";
+            nextRepliesBtn.addEventListener("click", function () {
+              fetchRepliesPage(data.continuation, repliesBox, nextRepliesBtn);
+            });
+            repliesBox.appendChild(nextRepliesBtn);
+          }
+        })
+        .catch(function () {
+          if (moreBtn) {
+            moreBtn.disabled = false;
+            moreBtn.textContent = "Retry loading replies";
+          }
+        });
+    }
+
+    function attachRepliesHandler(btn, repliesBox) {
+      var loaded = false;
+      var loading = false;
+
+      btn.addEventListener("click", function () {
+        if (loading) return;
+        var isOpen = repliesBox.classList.contains("open");
+
+        if (loaded) {
+          repliesBox.classList.toggle("open", !isOpen);
+          btn.classList.toggle("open", !isOpen);
+          return;
+        }
+
+        var token = btn.getAttribute("data-continuation");
+        if (!token || !POST_ID || !UCID) return;
+
+        loading = true;
+        var labelSpan = btn.querySelector("span");
+        var origText = labelSpan ? labelSpan.textContent : "";
+        if (labelSpan) labelSpan.textContent = "Loading...";
+
+        var apiUrl = "/api/post-comments?id=" + encodeURIComponent(POST_ID) +
+          "&ucid=" + encodeURIComponent(UCID) +
+          "&continuation=" + encodeURIComponent(token);
+
+        fetch(apiUrl)
+          .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            loading = false;
+            loaded = true;
+            if (labelSpan) labelSpan.textContent = origText;
+
+            var list = Array.isArray(data && data.comments) ? data.comments : [];
+            if (list.length === 0) {
+              var emptyReply = document.createElement("div");
+              emptyReply.className = "comment-date";
+              emptyReply.textContent = "No replies found.";
+              repliesBox.appendChild(emptyReply);
+            } else {
+              list.forEach(function (reply) {
+                repliesBox.appendChild(buildCommentElement(reply, true));
+              });
+            }
+
+            if (data && data.continuation) {
+              var nextRepliesBtn = document.createElement("button");
+              nextRepliesBtn.type = "button";
+              nextRepliesBtn.className = "comment-load-more-replies";
+              nextRepliesBtn.textContent = "Show more replies";
+              nextRepliesBtn.addEventListener("click", function () {
+                fetchRepliesPage(data.continuation, repliesBox, nextRepliesBtn);
+              });
+              repliesBox.appendChild(nextRepliesBtn);
+            }
+
+            repliesBox.classList.add("open");
+            btn.classList.add("open");
+          })
+          .catch(function () {
+            loading = false;
+            if (labelSpan) labelSpan.textContent = origText || "Retry";
+          });
+      });
+    }
+
+    document.querySelectorAll(".comment-item").forEach(function (commentEl) {
+      var btn = commentEl.querySelector(".comment-replies-btn");
+      var repliesBox = commentEl.querySelector(".comment-replies");
+      if (btn && repliesBox) {
+        attachRepliesHandler(btn, repliesBox);
+      }
+    });
+
+    var loadMoreBtn = document.getElementById("load-more-comments-btn");
+    var commentsListEl = document.getElementById("comments-list");
+    var paginationWrap = document.getElementById("comments-pagination");
+
+    if (loadMoreBtn && commentsListEl) {
+      loadMoreBtn.style.display = "inline-flex";
+      var loadingMore = false;
+
+      loadMoreBtn.addEventListener("click", function () {
+        if (loadingMore) return;
+        var token = loadMoreBtn.getAttribute("data-continuation");
+        if (!token || !POST_ID || !UCID) return;
+
+        loadingMore = true;
+        loadMoreBtn.disabled = true;
+        loadMoreBtn.textContent = "Loading...";
+
+        var apiUrl = "/api/post-comments?id=" + encodeURIComponent(POST_ID) +
+          "&ucid=" + encodeURIComponent(UCID) +
+          "&sort_by=" + encodeURIComponent(SORT_BY) +
+          "&continuation=" + encodeURIComponent(token);
+
+        fetch(apiUrl)
+          .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            loadingMore = false;
+            loadMoreBtn.disabled = false;
+            loadMoreBtn.textContent = "Load more comments";
+
+            var list = Array.isArray(data && data.comments) ? data.comments : [];
+            list.forEach(function (c) {
+              commentsListEl.appendChild(buildCommentElement(c, false));
+            });
+
+            if (data && data.continuation) {
+              loadMoreBtn.setAttribute("data-continuation", data.continuation);
+            } else if (paginationWrap && paginationWrap.parentNode) {
+              paginationWrap.parentNode.removeChild(paginationWrap);
+            }
+          })
+          .catch(function () {
+            loadingMore = false;
+            loadMoreBtn.disabled = false;
+            loadMoreBtn.textContent = "Retry loading comments";
+          });
+      });
+    }
+  })();
+</script>
+
+</body>
+</html>
