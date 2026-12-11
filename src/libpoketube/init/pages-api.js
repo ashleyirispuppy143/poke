@@ -945,6 +945,185 @@ const crypto = require("node:crypto");
       res.status(500).send(`Server error: ${err.message}`);
     }
   });
+
+  const storyboardCache = new Map();
+
+  function getCachedStoryboard(key) {
+    const entry = storyboardCache.get(key);
+    if (!entry) return null;
+    if (Date.now() > entry.expiresAt) {
+      storyboardCache.delete(key);
+      return null;
+    }
+    return entry;
+  }
+
+  app.get("/api/subtitles", async (req, res) => {
+    const id = req.query.v;
+    const l = req.query.h;
+    const toLang = req.query.translate || req.query.to_language;
+    const fromLang = req.query.from_language || "auto";
+
+    if (!id || !l) {
+      return res.status(400).send("Missing video id and/or label param :<");
+    }
+
+    const rawCacheKey = `${id}-${l}`;
+    const finalCacheKey = toLang ? `${id}-${l}-${toLang}` : rawCacheKey;
+
+    const cachedFinal = getCached(finalCacheKey);
+    if (cachedFinal) {
+      res.setHeader("Content-Type", cachedFinal.contentType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.send(cachedFinal.body);
+    }
+
+    try {
+      let rawVtt;
+      let contentType = "text/vtt; charset=utf-8";
+
+      const cachedRaw = getCached(rawCacheKey);
+      if (cachedRaw) {
+        rawVtt = cachedRaw.body;
+        contentType = cachedRaw.contentType;
+      } else {
+        const baseUrl = config.videourl.replace(/\/+$/, "");
+        const checkToken = createCheckToken(id);
+        const checkParam = checkToken ? `&check=${encodeURIComponent(checkToken)}` : "";
+        const url = `${baseUrl}/companion/api/v1/captions/${encodeURIComponent(id)}?label=${encodeURIComponent(l)}${checkParam}`;
+
+        const maxAttempts = 3;
+        const retryDelayMs = 300;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const f = await fetch(url, {
+            headers: {
+              "User-Agent": config.useragent,
+            },
+          });
+
+          if (!f.ok) {
+            const errorText = await f.text();
+            return res.status(f.status).send(`${errorText}`);
+          }
+
+          const text = await f.text();
+          contentType = f.headers.get("content-type") || contentType;
+
+          if (text.trim().length > 0) {
+            rawVtt = text;
+            break;
+          }
+
+          if (attempt < maxAttempts) {
+            await sleep(retryDelayMs);
+          }
+        }
+
+        if (!rawVtt) {
+          return res.status(502).send("Cannot fetch Captions :<");
+        }
+
+        subtitleCache.set(rawCacheKey, {
+          body: rawVtt,
+          contentType,
+          expiresAt: Date.now() + oneHourMs,
+        });
+      }
+
+      let finalBody = rawVtt;
+
+      if (toLang) {
+        finalBody = await translateVtt(rawVtt, toLang, fromLang);
+        subtitleCache.set(finalCacheKey, {
+          body: finalBody,
+          contentType,
+          expiresAt: Date.now() + oneHourMs,
+        });
+      }
+
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.send(finalBody);
+    } catch (err) {
+      console.error("Subtitle error:", err);
+      res.status(500).send(`Server error: ${err.message}`);
+    }
+  });
+
+  app.get("/api/storyboards/:id", async (req, res) => {
+    const id = req.params.id;
+    const width = req.query.width;
+    const height = req.query.height;
+
+    if (!id || !width || !height) {
+      return res.status(400).send("Missing video id, width, and/or height param :<");
+    }
+
+    const cacheKey = `${id}-${width}x${height}`;
+
+    const cached = getCachedStoryboard(cacheKey);
+    if (cached) {
+      res.setHeader("Content-Type", cached.contentType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      return res.send(cached.body);
+    }
+
+    try {
+      let rawVtt;
+      let contentType = "text/vtt; charset=utf-8";
+
+      const baseUrl = config.videourl.replace(/\/+$/, "");
+      const checkToken = createCheckToken(id);
+      const checkParam = checkToken ? `&check=${encodeURIComponent(checkToken)}` : "";
+      const url = `${baseUrl}/api/v1/storyboards/${encodeURIComponent(id)}?width=${encodeURIComponent(width)}&height=${encodeURIComponent(height)}${checkParam}`;
+
+      const maxAttempts = 3;
+      const retryDelayMs = 300;
+
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        const f = await fetch(url, {
+          headers: {
+            "User-Agent": config.useragent,
+          },
+        });
+
+        if (!f.ok) {
+          const errorText = await f.text();
+          return res.status(f.status).send(`${errorText}`);
+        }
+
+        const text = await f.text();
+        contentType = f.headers.get("content-type") || contentType;
+
+        if (text.trim().length > 0) {
+          rawVtt = text;
+          break;
+        }
+
+        if (attempt < maxAttempts) {
+          await sleep(retryDelayMs);
+        }
+      }
+
+      if (!rawVtt) {
+        return res.status(502).send("Cannot fetch Storyboards :<");
+      }
+
+      storyboardCache.set(cacheKey, {
+        body: rawVtt,
+        contentType,
+        expiresAt: Date.now() + oneHourMs,
+      });
+
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Cache-Control", "public, max-age=3600");
+      res.send(rawVtt);
+    } catch (err) {
+      console.error("Storyboard error:", err);
+      res.status(500).send(`Server error: ${err.message}`);
+    }
+  });
   
 
   app.get("/api/weather", async (req, res) => {
