@@ -25,9 +25,9 @@ const serverGeneration = Date.now().toString(36);
 let currentEpoch = Date.now();
 
 /**
- * Parses a string to JSON, returns null if parsing fails.
- * @param {string} str - The input string to be parsed as JSON.
- * @returns {Object|null} - The parsed JSON object or null if parsing fails.
+* Parses a string to JSON, returns null if parsing fails.
+* @param {string} str - The input string to be parsed as JSON.
+* @returns {Object|null} - The parsed JSON object or null if parsing fails.
  */
 function getJson(str) {
   try {
@@ -38,12 +38,12 @@ function getJson(str) {
 }
 
 /**
- * Object representing base64-encoded values for channel tabs.
- * @typedef {Object} ChannelTabs
- * @property {string} community - Base64-encoded value for the community tab.
- * @property {string} shorts - Base64-encoded value for the shorts tab.
- * @property {string} videos - Base64-encoded value for the videos tab.
- * @property {string} streams - Base64-encoded value for the streams tab.
+* Object representing base64-encoded values for channel tabs.
+* @typedef {Object} ChannelTabs
+* @property {string} community - Base64-encoded value for the community tab.
+* @property {string} shorts - Base64-encoded value for the shorts tab.
+* @property {string} videos - Base64-encoded value for the videos tab.
+* @property {string} streams - Base64-encoded value for the streams tab.
  */
 
 const ChannelTabs = {
@@ -620,10 +620,15 @@ function normalizeFormat(fmt) {
 
     const tab = typeof req.query.tab === "string" ? req.query.tab : undefined;
     const normalizedTab = tab ? tab.trim().toLowerCase() : "";
+    const continuationPost =
+      typeof req.query["continuation-post"] === "string" && req.query["continuation-post"]
+        ? req.query["continuation-post"]
+        : "";
     const continuation =
       (typeof req.query.continuation === "string" && req.query.continuation) ||
       (typeof req.query.continuationl === "string" && req.query.continuationl) ||
       (typeof req.query.continuations === "string" && req.query.continuations) ||
+      continuationPost ||
       "";
     const continuationParam = continuation ? `&continuation=${encodeURIComponent(continuation)}` : "";
     const sort_by = typeof req.query.sort_by === "string" && req.query.sort_by ? req.query.sort_by : "newest";
@@ -632,6 +637,7 @@ function normalizeFormat(fmt) {
       if (!tabValue) {
         if (query.continuationl) return "live";
         if (query.continuations) return "shorts";
+        if (query["continuation-post"]) return "community";
         return "videos";
       }
       switch (tabValue) {
@@ -881,9 +887,9 @@ function normalizeFormat(fmt) {
       community: {
         field: "c",
         names: ["posts", "community"],
-        url: `${apiUrl}${ID}/${atob(ChannelTabs.community)}?hl=en-US&h=${ChannelTabs.community}&g=${serverGeneration}`,
+        url: `${apiUrl}${ID}/${atob(ChannelTabs.community)}?hl=en-US${continuationParam}&h=${ChannelTabs.community}&g=${serverGeneration}`,
         haltOnFailure: false,
-        cacheKey: `tab:${ID}:community`,
+        cacheKey: `tab:${ID}:community:${continuation}`,
       },
     };
 
@@ -910,7 +916,8 @@ function normalizeFormat(fmt) {
         bannedchannels.includes(ID) &&
         req.query.bypass !== bypassQuery &&
         !("tab" in req.query) &&
-        !("continuation" in req.query);
+        !("continuation" in req.query) &&
+        !("continuation-post" in req.query);
 
       const responseData = {
         tj: " ",
