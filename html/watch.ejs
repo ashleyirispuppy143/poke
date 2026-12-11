@@ -497,13 +497,17 @@ button:hover, a:hover {
    <link href="/css/videojs-v8.23.4.css?v=b485e332" rel="stylesheet" />
 <script src="/static/vjs.min.js?v=b485e332"></script><!-- custom video player for poke --><!-- uses player_ias.vflset/en_US/base.js --><!-- helps with fetching video information too! --><script>
 <%
-  const storyboards = Array.isArray(VideoData?.storyboards) ? VideoData.storyboards : [];
-  const highestStoryboard = storyboards.length
-    ? storyboards.reduce((best, curr) =>
-        ((curr.width || 0) * (curr.height || 0)) > ((best.width || 0) * (best.height || 0))
-          ? curr
-          : best
+  const rawHighest = VideoData?.storyboards?.length
+    ? VideoData.storyboards.reduce((best, curr) =>
+        (curr.width * curr.height) > (best.width * best.height) ? curr : best
       )
+    : null;
+
+  const highestStoryboard = rawHighest
+    ? {
+        ...rawHighest,
+        url: rawHighest.url.replace(/^\/api\/v1\/storyboards\//, "/api/storyboards/")
+      }
     : null;
 %>
 window.authorchannelname = "<%- (VideoData?.author || '')
@@ -517,7 +521,6 @@ window.authorchannelname = "<%- (VideoData?.author || '')
 window.avatarurl = "/avatars/<%= VideoData?.authorThumbnails?.[1]?.url?.replace("https://yt3.ggpht.com/", "") || '' %>";
 window.proxyurl = "<%- media_proxy_url %>/proxy?url=";
 
-window.storyboards = <%- JSON.stringify(storyboards).replace(/</g, '\\u003c') %>;
 window.storyboardHigh = <%- JSON.stringify(highestStoryboard).replace(/</g, '\\u003c') %>;
 window.storyboardHighUrl = <%- JSON.stringify(highestStoryboard?.templateUrl || null).replace(/</g, '\\u003c') %>;
 window.storyboardHighApiUrl = <%- JSON.stringify(highestStoryboard?.url || null).replace(/</g, '\\u003c') %>;
