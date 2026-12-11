@@ -1233,14 +1233,6 @@
         </a>
       <% } %>
 
-      <div class="post-topbar-actions">
-        <a href="https://www.youtube.com/post/<%= encodeURIComponent(postId) %>" target="_blank" rel="noopener noreferrer" class="post-yt-link">
-          <i class="fa-brands fa-youtube"></i>
-          <span>Open on YouTube</span>
-        </a>
-      </div>
-    </div>
-
     <% if (postError && !post) { %>
       <p class="ban-reason">
         <%= postError %>
@@ -1627,6 +1619,7 @@
 <% } %>
 
 <script>
+ // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0-or-later  
   (function () {
     var POST_ID = <%- JSON.stringify(postId || "") %>;
     var UCID = <%- JSON.stringify(resolvedChannelId || "") %>;
@@ -2114,7 +2107,7 @@
 
         loadingMore = true;
         loadMoreBtn.disabled = true;
-        loadMoreBtn.textContent = "Loading...";
+        loadMoreBtn.textContent = "Loading!!!!!";
 
         var apiUrl = "/api/post-comments?id=" + encodeURIComponent(POST_ID) +
           "&ucid=" + encodeURIComponent(UCID) +
@@ -2145,11 +2138,12 @@
           .catch(function () {
             loadingMore = false;
             loadMoreBtn.disabled = false;
-            loadMoreBtn.textContent = "Retry loading comments";
+            loadMoreBtn.textContent = "loading comments failed :< wanna try again?";
           });
       });
     }
   })();
+// @license-end
 </script>
 
 </body>
