@@ -84,7 +84,8 @@ window.SyncLevel = SyncLevel;
     { id: 'theater_mode', key: 'theaterMode', legacy: null },
     { id: 'repeat_color_mode', key: 'alabaster_repeat_section_color_mode', legacy: null },
     { id: 'repeat_custom_color', key: 'alabaster_repeat_section_custom_color', legacy: null },
-    { id: 'disable_storyboards', key: 'alabaster_disable_storyboards', legacy: null }
+    { id: 'disable_storyboards', key: 'alabaster_disable_storyboards', legacy: null },
+    { id: 'storyboard_size', key: 'alabaster_storyboard_size', legacy: null }
   ];
 
   function findStorageKeyEntry(idOrKey) {
@@ -144,6 +145,12 @@ window.SyncLevel = SyncLevel;
     if (!val) return false;
     var norm = String(val).trim().toLowerCase();
     return norm === 'true' || norm === '1' || norm === 'yes';
+  }
+
+  function getStoryboardSizeMode() {
+    var val = String(getStorageValue('storyboard_size') || '').trim().toLowerCase();
+    if (val === 'large' || val === 'smallest') return val;
+    return 'medium';
   }
 
   migrateStorageKeys();
@@ -1339,7 +1346,7 @@ window.SyncLevel = SyncLevel;
     }
 
     function create(width, height) {
-    // https://www.w3.org/Graphics/GIF/spec-gif89a.txt
+	// https://www.w3.org/Graphics/GIF/spec-gif89a.txt
       var header = new Uint8Array([
         0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
         width & 0xFF, (width >> 8) & 0xFF,
@@ -4024,7 +4031,8 @@ window.SyncLevel = SyncLevel;
       '  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease !important;',
       '}',
       '.video-js .alabaster-settings-switch.is-on, .alabaster-settings-switch.is-on {',
-      '  background: rgba(255, 255, 255, 0.38) !important;',
+      '  background: #ffabcc !important;',
+      '  background-color: #ffabcc !important;',
       '}',
       '.video-js .alabaster-settings-switch.is-on::after, .alabaster-settings-switch.is-on::after {',
       '  transform: translateX(16px) !important;',
@@ -5528,7 +5536,7 @@ window.SyncLevel = SyncLevel;
       '  padding: 0 !important;',
       '  border: none !important;',
       '  outline: none !important;',
-      '  border-radius: 12px !important;',
+      '  border-radius: 10px !important;',
       '  overflow: hidden !important;',
       '  background: #0f0f0f !important;',
       '  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.58) !important;',
@@ -5536,7 +5544,7 @@ window.SyncLevel = SyncLevel;
       '  flex-shrink: 0 !important;',
       '}',
       '.vjs-fullscreen .alabaster-storyboard-thumb-wrap {',
-      '  border-radius: 14px !important;',
+      '  border-radius: 12px !important;',
       '}',
       '.video-js .alabaster-storyboard-canvas, .alabaster-storyboard-canvas {',
       '  display: block !important;',
@@ -6205,6 +6213,9 @@ window.SyncLevel = SyncLevel;
 
         setDrawerState = function(open) {
           isFsDescOpen = Boolean(open);
+          if (isFsDescOpen && typeof hideStoryboardPreview === 'function') {
+            hideStoryboardPreview();
+          }
           if (isFsDescOpen && isFsCommentsOpen && typeof setCommentsDrawerState === 'function') {
             setCommentsDrawerState(false);
           }
@@ -7123,6 +7134,9 @@ window.SyncLevel = SyncLevel;
           if (isFsCommentsOpen && !hasValidCommentsOnPage()) {
             isFsCommentsOpen = false;
           }
+          if (isFsCommentsOpen && typeof hideStoryboardPreview === 'function') {
+            hideStoryboardPreview();
+          }
           if (isFsCommentsOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
           }
@@ -7240,10 +7254,16 @@ window.SyncLevel = SyncLevel;
         subtitlesPanel.className = 'alabaster-settings-panel';
 
         var autoTranslatePanel = document.createElement('div');
-        autoTranslatePanel.className = 'alabaster-settings-panel';
+        autoTranslatePanel.className = 'alabaster-autotranslate-panel alabaster-settings-panel';
+
+        var storyboardsPanel = document.createElement('div');
+        storyboardsPanel.className = 'alabaster-settings-panel';
+
+        var storyboardSizePanel = document.createElement('div');
+        storyboardSizePanel.className = 'alabaster-settings-panel';
 
         var showSettingsPanel = function(targetPanel) {
-          [mainPanel, loopPanel, speedPanel, repeatPanel, audioPanel, subtitlesPanel, autoTranslatePanel].forEach(function(p) {
+          [mainPanel, loopPanel, speedPanel, repeatPanel, audioPanel, subtitlesPanel, autoTranslatePanel, storyboardsPanel, storyboardSizePanel].forEach(function(p) {
             if (p === targetPanel) p.classList.add('is-active');
             else p.classList.remove('is-active');
           });
@@ -7285,6 +7305,12 @@ window.SyncLevel = SyncLevel;
           if (st === 'whisper') return 'Whisper';
           if (st === 'normalize') return 'Normalize';
           return 'Off';
+        };
+
+        var formatStoryboardSizeLabel = function(sz) {
+          if (sz === 'large') return 'Large';
+          if (sz === 'smallest') return 'Smallest';
+          return 'Medium';
         };
 
         var lastSelectedCaptionTrack = null;
@@ -8574,6 +8600,143 @@ window.SyncLevel = SyncLevel;
         ].join('');
         subtitlesMenuRow.appendChild(subtitlesRightWrap);
 
+        var storyboardsSectionMenuRow = document.createElement('div');
+        storyboardsSectionMenuRow.className = 'alabaster-settings-item';
+        storyboardsSectionMenuRow.setAttribute('role', 'button');
+        storyboardsSectionMenuRow.tabIndex = 0;
+        var storyboardsSectionValueLabel = document.createElement('span');
+        storyboardsSectionValueLabel.textContent = 'On';
+        storyboardsSectionValueLabel.style.cssText = 'max-width:115px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+        var storyboardsSectionRightWrap = document.createElement('div');
+        storyboardsSectionRightWrap.className = 'alabaster-settings-item-right';
+        storyboardsSectionRightWrap.appendChild(storyboardsSectionValueLabel);
+        storyboardsSectionRightWrap.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>');
+        storyboardsSectionMenuRow.innerHTML = [
+          '<div class="alabaster-settings-item-left">',
+          '  <span class="alabaster-settings-icon">',
+          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '      <rect x="2" y="4" width="20" height="16" rx="2"></rect>',
+          '      <line x1="2" y1="15" x2="22" y2="15"></line>',
+          '      <line x1="9" y1="4" x2="9" y2="15"></line>',
+          '      <line x1="15" y1="4" x2="15" y2="15"></line>',
+          '    </svg>',
+          '  </span>',
+          '  <span class="alabaster-settings-label">Storyboards</span>',
+          '</div>'
+        ].join('');
+        storyboardsSectionMenuRow.appendChild(storyboardsSectionRightWrap);
+
+        var storyboardsHeader = document.createElement('div');
+        storyboardsHeader.className = 'alabaster-settings-subheader';
+        var storyboardsBackBtn = document.createElement('div');
+        storyboardsBackBtn.className = 'alabaster-settings-back-btn';
+        storyboardsBackBtn.setAttribute('role', 'button');
+        storyboardsBackBtn.tabIndex = 0;
+        storyboardsBackBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+        var storyboardsSubTitle = document.createElement('span');
+        storyboardsSubTitle.className = 'alabaster-settings-subtitle';
+        storyboardsSubTitle.textContent = 'Storyboards';
+        storyboardsHeader.appendChild(storyboardsBackBtn);
+        storyboardsHeader.appendChild(storyboardsSubTitle);
+
+        var storyboardsToggleRow = document.createElement('div');
+        storyboardsToggleRow.className = 'alabaster-settings-item';
+        storyboardsToggleRow.setAttribute('role', 'button');
+        storyboardsToggleRow.tabIndex = 0;
+        var storyboardsSwitchEl = document.createElement('div');
+        storyboardsSwitchEl.className = 'alabaster-settings-switch';
+        storyboardsToggleRow.innerHTML = [
+          '<div class="alabaster-settings-item-left">',
+          '  <span class="alabaster-settings-icon">',
+          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '      <rect x="2" y="4" width="20" height="16" rx="2"></rect>',
+          '      <line x1="2" y1="15" x2="22" y2="15"></line>',
+          '      <line x1="9" y1="4" x2="9" y2="15"></line>',
+          '      <line x1="15" y1="4" x2="15" y2="15"></line>',
+          '    </svg>',
+          '  </span>',
+          '  <span class="alabaster-settings-label">Storyboards</span>',
+          '</div>'
+        ].join('');
+        storyboardsToggleRow.appendChild(storyboardsSwitchEl);
+
+        var storyboardSizeMenuRow = document.createElement('div');
+        storyboardSizeMenuRow.className = 'alabaster-settings-item';
+        storyboardSizeMenuRow.setAttribute('role', 'button');
+        storyboardSizeMenuRow.tabIndex = 0;
+        var storyboardSizeValueLabel = document.createElement('span');
+        storyboardSizeValueLabel.textContent = 'Medium';
+        var storyboardSizeRightWrap = document.createElement('div');
+        storyboardSizeRightWrap.className = 'alabaster-settings-item-right';
+        storyboardSizeRightWrap.appendChild(storyboardSizeValueLabel);
+        storyboardSizeRightWrap.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>');
+        storyboardSizeMenuRow.innerHTML = [
+          '<div class="alabaster-settings-item-left">',
+          '  <span class="alabaster-settings-icon">',
+          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '      <rect x="3" y="5" width="18" height="14" rx="2"></rect>',
+          '      <polyline points="15 9 18 9 18 12"></polyline>',
+          '      <polyline points="9 15 6 15 6 12"></polyline>',
+          '    </svg>',
+          '  </span>',
+          '  <span class="alabaster-settings-label">Storyboard size</span>',
+          '</div>'
+        ].join('');
+        storyboardSizeMenuRow.appendChild(storyboardSizeRightWrap);
+
+        storyboardsPanel.appendChild(storyboardsHeader);
+        storyboardsPanel.appendChild(storyboardsToggleRow);
+        storyboardsPanel.appendChild(storyboardSizeMenuRow);
+
+        var storyboardSizeHeader = document.createElement('div');
+        storyboardSizeHeader.className = 'alabaster-settings-subheader';
+        var storyboardSizeBackBtn = document.createElement('div');
+        storyboardSizeBackBtn.className = 'alabaster-settings-back-btn';
+        storyboardSizeBackBtn.setAttribute('role', 'button');
+        storyboardSizeBackBtn.tabIndex = 0;
+        storyboardSizeBackBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+        var storyboardSizeSubTitle = document.createElement('span');
+        storyboardSizeSubTitle.className = 'alabaster-settings-subtitle';
+        storyboardSizeSubTitle.textContent = 'Storyboard size';
+        storyboardSizeHeader.appendChild(storyboardSizeBackBtn);
+        storyboardSizeHeader.appendChild(storyboardSizeSubTitle);
+        storyboardSizePanel.appendChild(storyboardSizeHeader);
+
+        var storyboardSizeModes = [
+          { key: 'large', label: 'Large' },
+          { key: 'medium', label: 'Medium' },
+          { key: 'smallest', label: 'Smallest' }
+        ];
+        var storyboardSizeButtons = [];
+
+        for (var sbIdx = 0; sbIdx < storyboardSizeModes.length; sbIdx++) {
+          (function(sItem) {
+            var optBtn = document.createElement('div');
+            optBtn.className = 'alabaster-audio-option-item';
+            optBtn.setAttribute('role', 'button');
+            optBtn.tabIndex = 0;
+            optBtn.innerHTML = [
+              '<span class="alabaster-audio-check">',
+              '  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#9e9e9e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">',
+              '    <polyline points="20 6 9 17 4 12"></polyline>',
+              '  </svg>',
+              '</span>',
+              '<span>' + sItem.label + '</span>'
+            ].join('');
+            optBtn.addEventListener('click', function(evt) {
+              evt.preventDefault();
+              evt.stopPropagation();
+              setStorageValue('storyboard_size', sItem.key);
+              if (typeof syncStoryboardStorageState === 'function') {
+                syncStoryboardStorageState();
+              }
+              refreshSettingsUI();
+            });
+            storyboardSizePanel.appendChild(optBtn);
+            storyboardSizeButtons.push({ btn: optBtn, key: sItem.key });
+          })(storyboardSizeModes[sbIdx]);
+        }
+
         var snapshotMenuRow = document.createElement('div');
         snapshotMenuRow.className = 'alabaster-settings-item';
         snapshotMenuRow.setAttribute('role', 'button');
@@ -8673,6 +8836,7 @@ window.SyncLevel = SyncLevel;
         mainPanel.appendChild(speedMenuRow);
         mainPanel.appendChild(audioMenuRow);
         mainPanel.appendChild(subtitlesMenuRow);
+        mainPanel.appendChild(storyboardsSectionMenuRow);
         mainPanel.appendChild(snapshotMenuRow);
         mainPanel.appendChild(gifMakerMenuRow);
         mainPanel.appendChild(configPlayerRow);
@@ -11413,6 +11577,9 @@ window.SyncLevel = SyncLevel;
 
         setTranscriptDrawerState = function(open, immediate) {
           isFsTranscriptOpen = Boolean(open);
+          if (isFsTranscriptOpen && typeof hideStoryboardPreview === 'function') {
+            hideStoryboardPreview();
+          }
           if (isFsTranscriptOpen && isFsDescOpen && typeof setDrawerState === 'function') {
             setDrawerState(false);
           }
@@ -11922,6 +12089,8 @@ window.SyncLevel = SyncLevel;
         fsSettingsPopup.appendChild(audioPanel);
         fsSettingsPopup.appendChild(subtitlesPanel);
         fsSettingsPopup.appendChild(autoTranslatePanel);
+        fsSettingsPopup.appendChild(storyboardsPanel);
+        fsSettingsPopup.appendChild(storyboardSizePanel);
         rootEl.appendChild(fsSettingsPopup);
 
         var isLoopCurrentlyEnabled = function() {
@@ -11989,6 +12158,22 @@ window.SyncLevel = SyncLevel;
             else ab.btn.classList.remove('is-selected');
           }
 
+          var sbEnabled = !isStorageFlagEnabled('disable_storyboards');
+          if (sbEnabled) storyboardsSwitchEl.classList.add('is-on');
+          else storyboardsSwitchEl.classList.remove('is-on');
+          storyboardsSectionValueLabel.textContent = sbEnabled ? 'On' : 'Off';
+          storyboardsSectionValueLabel.title = sbEnabled ? 'On' : 'Off';
+
+          var curSbSize = getStoryboardSizeMode();
+          var sbSizeLbl = formatStoryboardSizeLabel(curSbSize);
+          storyboardSizeValueLabel.textContent = sbSizeLbl;
+          storyboardSizeValueLabel.title = sbSizeLbl;
+          for (var sIdx = 0; sIdx < storyboardSizeButtons.length; sIdx++) {
+            var sBtn = storyboardSizeButtons[sIdx];
+            if (sBtn.key === curSbSize) sBtn.btn.classList.add('is-selected');
+            else sBtn.btn.classList.remove('is-selected');
+          }
+
           if (typeof syncLoopSectionRowUI === 'function') syncLoopSectionRowUI();
           if (typeof syncRepeatPanelUI === 'function') syncRepeatPanelUI();
           if (typeof syncYoutubeCaptionsUI === 'function') syncYoutubeCaptionsUI();
@@ -12033,6 +12218,44 @@ window.SyncLevel = SyncLevel;
           }
           rebuildSubtitlesList();
           showSettingsPanel(subtitlesPanel);
+        });
+
+        storyboardsSectionMenuRow.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          refreshSettingsUI();
+          showSettingsPanel(storyboardsPanel);
+        });
+
+        storyboardsBackBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          showSettingsPanel(mainPanel);
+        });
+
+        storyboardsToggleRow.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var currentlyDisabled = isStorageFlagEnabled('disable_storyboards');
+          setStorageValue('disable_storyboards', currentlyDisabled ? 'false' : 'true');
+          if (typeof syncStoryboardStorageState === 'function') {
+            syncStoryboardStorageState();
+          }
+          refreshSettingsUI();
+        });
+
+        storyboardSizeMenuRow.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          refreshSettingsUI();
+          showSettingsPanel(storyboardSizePanel);
+        });
+
+        storyboardSizeBackBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          refreshSettingsUI();
+          showSettingsPanel(storyboardsPanel);
         });
 
         autoTranslateRow.addEventListener('click', function(evt) {
@@ -14303,13 +14526,17 @@ window.SyncLevel = SyncLevel;
             fetchToken: 0,
             cues: [],
             sheetBounds: Object.create(null),
+            gridInfo: { globalCols: 0, globalRows: 0 },
             sheetOrder: [],
             sheetCache: Object.create(null),
             visible: false,
+            hovering: false,
             dragging: false,
             touchDragging: false,
+            lastTouchAt: 0,
             pendingHovering: false,
             pendingClientX: 0,
+            pendingClientY: 0,
             activeCue: null,
             lastDrawnCue: null,
             lastDrawnW: 0,
@@ -14371,8 +14598,9 @@ window.SyncLevel = SyncLevel;
             var sheetBounds = Object.create(null);
             var sheetOrder = [];
             var sheetSeen = Object.create(null);
+            var gridInfo = { globalCols: 0, globalRows: 0 };
             if (!vttText) {
-              return { cues: cues, sheetBounds: sheetBounds, sheetOrder: sheetOrder };
+              return { cues: cues, sheetBounds: sheetBounds, sheetOrder: sheetOrder, gridInfo: gridInfo };
             }
             var resolvedBase = window.location.href;
             try {
@@ -14420,23 +14648,32 @@ window.SyncLevel = SyncLevel;
                         } catch (_) {}
                         var finalImgUrl = compat.proxyThumbnailUrl(resolvedImgUrl) || resolvedImgUrl;
                         var hasRect = false;
+                        var isPercent = false;
                         var rx = 0;
                         var ry = 0;
                         var rw = (dims && Number(dims.width) > 0) ? Number(dims.width) : 0;
                         var rh = (dims && Number(dims.height) > 0) ? Number(dims.height) : 0;
+                        var col = 0;
+                        var row = 0;
                         if (fragPart) {
-                          var xywhMatch = fragPart.match(/xywh\s*=\s*(?:pixel\s*:\s*)?(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/i);
+                          var xywhMatch = fragPart.match(/xywh\s*=\s*(?:(pixel|percent)\s*:\s*)?(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)/i);
                           if (xywhMatch) {
-                            var px = parseFloat(xywhMatch[1]);
-                            var py = parseFloat(xywhMatch[2]);
-                            var pw = parseFloat(xywhMatch[3]);
-                            var ph = parseFloat(xywhMatch[4]);
+                            var unitStr = (xywhMatch[1] || '').toLowerCase();
+                            var px = parseFloat(xywhMatch[2]);
+                            var py = parseFloat(xywhMatch[3]);
+                            var pw = parseFloat(xywhMatch[4]);
+                            var ph = parseFloat(xywhMatch[5]);
                             if (isFinite(px) && isFinite(py) && isFinite(pw) && isFinite(ph) && pw > 0 && ph > 0) {
                               hasRect = true;
-                              rx = px;
-                              ry = py;
+                              isPercent = unitStr === 'percent';
+                              rx = Math.max(0, px);
+                              ry = Math.max(0, py);
                               rw = pw;
                               rh = ph;
+                              if (!isPercent) {
+                                col = Math.max(0, Math.round(rx / rw));
+                                row = Math.max(0, Math.round(ry / rh));
+                              }
                             }
                           }
                         }
@@ -14444,13 +14681,27 @@ window.SyncLevel = SyncLevel;
                           sheetSeen[finalImgUrl] = sheetOrder.length;
                           sheetOrder.push(finalImgUrl);
                         }
-                        if (hasRect) {
-                          if (!sheetBounds[finalImgUrl]) {
-                            sheetBounds[finalImgUrl] = { maxR: rx + rw, maxB: ry + rh };
-                          } else {
-                            if (rx + rw > sheetBounds[finalImgUrl].maxR) sheetBounds[finalImgUrl].maxR = rx + rw;
-                            if (ry + rh > sheetBounds[finalImgUrl].maxB) sheetBounds[finalImgUrl].maxB = ry + rh;
+                        if (!sheetBounds[finalImgUrl]) {
+                          sheetBounds[finalImgUrl] = {
+                            maxR: hasRect ? (rx + rw) : 0,
+                            maxB: hasRect ? (ry + rh) : 0,
+                            maxCol: hasRect ? (col + 1) : 1,
+                            maxRow: hasRect ? (row + 1) : 1,
+                            cueCount: 1
+                          };
+                        } else {
+                          var sbEntry = sheetBounds[finalImgUrl];
+                          sbEntry.cueCount++;
+                          if (hasRect) {
+                            if (rx + rw > sbEntry.maxR) sbEntry.maxR = rx + rw;
+                            if (ry + rh > sbEntry.maxB) sbEntry.maxB = ry + rh;
+                            if (col + 1 > sbEntry.maxCol) sbEntry.maxCol = col + 1;
+                            if (row + 1 > sbEntry.maxRow) sbEntry.maxRow = row + 1;
                           }
+                        }
+                        if (hasRect && !isPercent) {
+                          if (col + 1 > gridInfo.globalCols) gridInfo.globalCols = col + 1;
+                          if (row + 1 > gridInfo.globalRows) gridInfo.globalRows = row + 1;
                         }
                         cues.push({
                           start: startSec,
@@ -14458,10 +14709,13 @@ window.SyncLevel = SyncLevel;
                           imgUrl: finalImgUrl,
                           sheetIdx: sheetSeen[finalImgUrl],
                           hasRect: hasRect,
+                          isPercent: isPercent,
                           x: rx,
                           y: ry,
                           w: rw,
-                          h: rh
+                          h: rh,
+                          col: col,
+                          row: row
                         });
                       }
                     }
@@ -14477,20 +14731,21 @@ window.SyncLevel = SyncLevel;
               return a.end - b.end;
             });
 
-            return { cues: cues, sheetBounds: sheetBounds, sheetOrder: sheetOrder };
+            return { cues: cues, sheetBounds: sheetBounds, sheetOrder: sheetOrder, gridInfo: gridInfo };
           }
 
           function findCueForTime(cues, timeSec) {
             if (!cues || !cues.length) return null;
             var len = cues.length;
-            if (timeSec <= cues[0].start) return cues[0];
-            if (timeSec >= cues[len - 1].start) return cues[len - 1];
+            var t = timeSec + 0.001;
+            if (t <= cues[0].start) return cues[0];
+            if (t >= cues[len - 1].start) return cues[len - 1];
             var lo = 0;
             var hi = len - 1;
             var best = 0;
             while (lo <= hi) {
               var mid = (lo + hi) >> 1;
-              if (cues[mid].start <= timeSec) {
+              if (cues[mid].start <= t) {
                 best = mid;
                 lo = mid + 1;
               } else {
@@ -14509,28 +14764,143 @@ window.SyncLevel = SyncLevel;
             return (isFinite(d) && d > 0) ? d : 0;
           }
 
+          function resolveCueCropRect(cue, img) {
+            var natW = (img && img.naturalWidth > 0) ? img.naturalWidth : 0;
+            var natH = (img && img.naturalHeight > 0) ? img.naturalHeight : 0;
+            if (!cue || !cue.hasRect || !(cue.w > 0) || !(cue.h > 0) || !natW || !natH) {
+              return { sx: 0, sy: 0, sw: Math.max(1, natW), sh: Math.max(1, natH) };
+            }
+            if (cue.isPercent) {
+              var psx = Math.max(0, Math.min(natW - 1, (cue.x / 100) * natW));
+              var psy = Math.max(0, Math.min(natH - 1, (cue.y / 100) * natH));
+              var psw = Math.max(1, Math.min(natW - psx, (cue.w / 100) * natW));
+              var psh = Math.max(1, Math.min(natH - psy, (cue.h / 100) * natH));
+              return { sx: psx, sy: psy, sw: psw, sh: psh };
+            }
+
+            var cueAspect = cue.w / cue.h;
+            var bounds = sbState.sheetBounds[cue.imgUrl];
+            var sheetCols = (bounds && bounds.maxCol > 0) ? bounds.maxCol : (cue.col + 1);
+            var sheetRows = (bounds && bounds.maxRow > 0) ? bounds.maxRow : (cue.row + 1);
+            var vttCols = (sbState.gridInfo && sbState.gridInfo.globalCols > 0) ? sbState.gridInfo.globalCols : sheetCols;
+            var vttRows = (sbState.gridInfo && sbState.gridInfo.globalRows > 0) ? sbState.gridInfo.globalRows : sheetRows;
+
+            if (sbState.dims && Number(sbState.dims.storyboardWidth) > 0) {
+              vttCols = Math.max(vttCols, Number(sbState.dims.storyboardWidth));
+            }
+            if (sbState.dims && Number(sbState.dims.storyboardHeight) > 0) {
+              vttRows = Math.max(vttRows, Number(sbState.dims.storyboardHeight));
+            }
+
+            if (vttRows === 1 && !(sbState.dims && Number(sbState.dims.storyboardWidth) > 0)) {
+              var ratioCR = (natW / natH) / cueAspect;
+              if (Math.abs(ratioCR - 1) < 0.08) {
+                var directCols = Math.round(natW / cue.w);
+                if (directCols >= sheetCols && Math.abs((natW / cue.w) - directCols) < 0.06) {
+                  vttCols = directCols;
+                  vttRows = directCols;
+                } else {
+                  vttCols = sheetCols <= 3 ? (natW >= 750 ? 5 : 3) : (sheetCols <= 5 ? 5 : 10);
+                  vttRows = vttCols;
+                }
+              } else if (Math.round(ratioCR) >= sheetCols && Math.abs(ratioCR - Math.round(ratioCR)) < 0.12) {
+                vttCols = Math.round(ratioCR);
+                vttRows = 1;
+              }
+            }
+
+            var activeCols = Math.max(sheetCols, vttCols);
+            if (sheetCols < activeCols && sheetRows === 1) {
+              var tWFull = natW / activeCols;
+              var estRFull = natH / (tWFull / cueAspect);
+              var tWPart = natW / sheetCols;
+              var estRPart = natH / (tWPart / cueAspect);
+              if (Math.abs(estRFull - Math.round(estRFull)) > 0.15 && Math.abs(estRPart - Math.round(estRPart)) < 0.08 && Math.round(estRPart) >= 1) {
+                activeCols = sheetCols;
+              }
+            }
+
+            var tileW = natW / activeCols;
+            var expectedTileH = tileW / cueAspect;
+            var estRows = expectedTileH > 0 ? (natH / expectedTileH) : vttRows;
+            var activeRows = vttRows;
+            if (Math.abs(estRows - sheetRows) <= 0.18) {
+              activeRows = sheetRows;
+            } else if (Math.abs(estRows - vttRows) <= 0.18) {
+              activeRows = vttRows;
+            } else if (Math.round(estRows) >= sheetRows) {
+              activeRows = Math.round(estRows);
+            } else {
+              activeRows = Math.max(sheetRows, vttRows);
+            }
+            var tileH = natH / Math.max(1, activeRows);
+
+            var sx = cue.col * tileW;
+            var sy = cue.row * tileH;
+            var sw = tileW;
+            var sh = tileH;
+
+            var insetX = sw > 24 ? 0.5 : 0;
+            var insetY = sh > 24 ? 0.5 : 0;
+            sx += insetX;
+            sy += insetY;
+            sw = Math.max(1, sw - insetX * 2);
+            sh = Math.max(1, sh - insetY * 2);
+
+            if (sx < 0) sx = 0;
+            if (sy < 0) sy = 0;
+            if (sx >= natW) sx = Math.max(0, natW - 1);
+            if (sy >= natH) sy = Math.max(0, natH - 1);
+            if (sx + sw > natW) sw = Math.max(1, natW - sx);
+            if (sy + sh > natH) sh = Math.max(1, natH - sy);
+
+            return { sx: sx, sy: sy, sw: sw, sh: sh };
+          }
+
           function computeDisplaySize(cue, img) {
             var srcW = (cue && cue.hasRect && cue.w > 0)
               ? cue.w
               : ((img && img.naturalWidth > 0)
                 ? img.naturalWidth
-                : ((sbState.dims && Number(sbState.dims.width) > 0) ? Number(sbState.dims.width) : 320));
+                : ((sbState.dims && Number(sbState.dims.width) > 0) ? Number(sbState.dims.width) : 160));
             var srcH = (cue && cue.hasRect && cue.h > 0)
               ? cue.h
               : ((img && img.naturalHeight > 0)
                 ? img.naturalHeight
-                : ((sbState.dims && Number(sbState.dims.height) > 0) ? Number(sbState.dims.height) : 180));
+                : ((sbState.dims && Number(sbState.dims.height) > 0) ? Number(sbState.dims.height) : 90));
+            if (img && img.naturalWidth > 0 && img.naturalHeight > 0 && cue && cue.hasRect) {
+              var cropRect = resolveCueCropRect(cue, img);
+              if (cropRect.sw > 0 && cropRect.sh > 0) {
+                srcW = cropRect.sw;
+                srcH = cropRect.sh;
+              }
+            }
             var aspect = (srcW > 0 && srcH > 0) ? (srcW / srcH) : (16 / 9);
             var isFs = checkIsPlayerFullscreen();
             var playerW = (rootEl && rootEl.clientWidth) || 640;
             var playerH = (rootEl && rootEl.clientHeight) || 360;
-            var baseW = isFs
-              ? Math.min(260, Math.max(180, Math.round(playerW * 0.165)))
-              : Math.min(204, Math.max(120, Math.round(playerW * 0.24)));
-            if (srcW > 0 && srcW <= 80) {
-              baseW = Math.min(baseW, Math.max(120, Math.round(srcW * 3)));
+            var sizeMode = getStoryboardSizeMode();
+            var baseW;
+            var maxHCap;
+
+            if (sizeMode === 'smallest') {
+              baseW = isFs
+                ? Math.min(144, Math.max(108, Math.round(playerW * 0.095)))
+                : Math.min(112, Math.max(84, Math.round(playerW * 0.125)));
+              maxHCap = isFs ? 92 : 72;
+            } else if (sizeMode === 'large') {
+              baseW = isFs
+                ? Math.min(212, Math.max(152, Math.round(playerW * 0.14)))
+                : Math.min(164, Math.max(116, Math.round(playerW * 0.18)));
+              maxHCap = isFs ? 136 : 104;
+            } else {
+              baseW = isFs
+                ? Math.min(176, Math.max(128, Math.round(playerW * 0.115)))
+                : Math.min(136, Math.max(96, Math.round(playerW * 0.15)));
+              maxHCap = isFs ? 112 : 86;
             }
-            var maxH = Math.min(isFs ? 210 : 150, Math.max(64, Math.round(playerH * 0.36)));
+
+            var maxH = Math.min(maxHCap, Math.max(48, Math.round(playerH * 0.28)));
             var dispW = baseW;
             var dispH = Math.max(36, Math.round(dispW / aspect));
             if (dispH > maxH) {
@@ -14552,52 +14922,13 @@ window.SyncLevel = SyncLevel;
             var ctx = sbCanvas.getContext('2d');
             if (!ctx) return false;
 
-            var natW = img.naturalWidth;
-            var natH = img.naturalHeight;
-            var sx = 0;
-            var sy = 0;
-            var sw = natW;
-            var sh = natH;
-
-            if (cue.hasRect) {
-              sx = cue.x;
-              sy = cue.y;
-              sw = cue.w;
-              sh = cue.h;
-
-              var bounds = sbState.sheetBounds[cue.imgUrl];
-              if (bounds) {
-                if (bounds.maxR > natW + 8) {
-                  var refW = (sbState.dims && Number(sbState.dims.width) > 0 && Number(sbState.dims.storyboardWidth) > 0)
-                    ? Math.max(bounds.maxR, Number(sbState.dims.width) * Number(sbState.dims.storyboardWidth))
-                    : bounds.maxR;
-                  var scaleX = natW / refW;
-                  sx = Math.round(sx * scaleX);
-                  sw = Math.max(1, Math.round(sw * scaleX));
-                }
-                if (bounds.maxB > natH + 8) {
-                  var refH = (sbState.dims && Number(sbState.dims.height) > 0 && Number(sbState.dims.storyboardHeight) > 0)
-                    ? Math.max(bounds.maxB, Number(sbState.dims.height) * Number(sbState.dims.storyboardHeight))
-                    : bounds.maxB;
-                  var scaleY = natH / refH;
-                  sy = Math.round(sy * scaleY);
-                  sh = Math.max(1, Math.round(sh * scaleY));
-                }
-              }
-
-              if (sx < 0) sx = 0;
-              if (sy < 0) sy = 0;
-              if (sx >= natW) sx = Math.max(0, natW - 1);
-              if (sy >= natH) sy = Math.max(0, natH - 1);
-              if (sx + sw > natW) sw = Math.max(1, natW - sx);
-              if (sy + sh > natH) sh = Math.max(1, natH - sy);
-            }
+            var crop = resolveCueCropRect(cue, img);
 
             try {
               ctx.imageSmoothingEnabled = true;
               try { ctx.imageSmoothingQuality = 'high'; } catch (_) {}
               ctx.clearRect(0, 0, targetW, targetH);
-              ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+              ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, targetW, targetH);
               sbState.lastDrawnCue = cue;
               sbState.lastDrawnW = dispW;
               sbState.lastDrawnH = dispH;
@@ -14641,7 +14972,7 @@ window.SyncLevel = SyncLevel;
                 return;
               }
               entry.status = 'loaded';
-              if (sbState.visible && sbState.activeCue && sbState.activeCue.imgUrl === url) {
+              if (sbState.visible && (sbState.hovering || sbState.dragging) && sbState.activeCue && sbState.activeCue.imgUrl === url) {
                 var size = computeDisplaySize(sbState.activeCue, img);
                 sbThumbWrap.style.width = size.width + 'px';
                 sbThumbWrap.style.height = size.height + 'px';
@@ -14663,6 +14994,7 @@ window.SyncLevel = SyncLevel;
 
           hideStoryboardPreview = function() {
             sbState.visible = false;
+            sbState.hovering = false;
             sbState.pendingHovering = false;
             sbState.activeCue = null;
             sbState.lastDrawnCue = null;
@@ -14682,6 +15014,7 @@ window.SyncLevel = SyncLevel;
             }
             sbState.sheetCache = Object.create(null);
             sbState.sheetBounds = Object.create(null);
+            sbState.gridInfo = { globalCols: 0, globalRows: 0 };
             sbState.sheetOrder = [];
             sbState.cues = [];
             sbState.lastDrawnCue = null;
@@ -14729,10 +15062,13 @@ window.SyncLevel = SyncLevel;
                   sbState.dims = srcItem.dims;
                   sbState.cues = parsed.cues;
                   sbState.sheetBounds = parsed.sheetBounds;
+                  sbState.gridInfo = parsed.gridInfo;
                   sbState.sheetOrder = parsed.sheetOrder;
                   sbState.status = 'ready';
-                  if (sbState.pendingHovering) {
+                  if (sbState.pendingHovering && (sbState.dragging || (sbState.hovering && isPointOverProgressControl(sbState.pendingClientX, sbState.pendingClientY)))) {
                     updateStoryboardAtClientX(sbState.pendingClientX);
+                  } else {
+                    sbState.pendingHovering = false;
                   }
                 } else {
                   trySourceIndex(idx + 1);
@@ -14751,7 +15087,14 @@ window.SyncLevel = SyncLevel;
               isStorageFlagEnabled('disable_storyboards') ||
               window.Alabaster._gifMakerOpen ||
               window.Alabaster._lyricShareOpen ||
-              window.Alabaster._playOverlayPending
+              window.Alabaster._playOverlayPending ||
+              isFsSettingsOpen ||
+              isFsDescOpen ||
+              isFsCommentsOpen ||
+              isFsTranscriptOpen ||
+              recStage !== 0 ||
+              isEndscreenVisible ||
+              (!sbState.hovering && !sbState.dragging)
             ) {
               hideStoryboardPreview();
               return;
@@ -14775,6 +15118,11 @@ window.SyncLevel = SyncLevel;
             var barElNode = player.controlBar && player.controlBar.el && player.controlBar.el();
             var progressEl = sbState.boundProgressEl || (barElNode && barElNode.querySelector('.vjs-progress-control'));
             if (!progressEl || !rootEl) {
+              hideStoryboardPreview();
+              return;
+            }
+
+            if (!sbState.dragging && rootEl.classList.contains('vjs-user-inactive') && !player.paused()) {
               hideStoryboardPreview();
               return;
             }
@@ -14871,41 +15219,77 @@ window.SyncLevel = SyncLevel;
           }
 
           var onProgressMouseEnter = function(evt) {
+            if (compat.now() - sbState.lastTouchAt < 650) return;
+            sbState.hovering = true;
+            sbState.pendingClientX = evt.clientX;
+            sbState.pendingClientY = evt.clientY;
             updateStoryboardAtClientX(evt.clientX);
           };
 
           var onProgressMouseMove = function(evt) {
+            if (compat.now() - sbState.lastTouchAt < 650) return;
+            if (!isPointOverProgressControl(evt.clientX, evt.clientY) && !sbState.dragging) {
+              hideStoryboardPreview();
+              return;
+            }
+            sbState.hovering = true;
+            sbState.pendingClientX = evt.clientX;
+            sbState.pendingClientY = evt.clientY;
             updateStoryboardAtClientX(evt.clientX);
           };
 
           var onProgressMouseLeave = function() {
+            sbState.hovering = false;
             if (!sbState.dragging) {
               hideStoryboardPreview();
             }
           };
 
           var onProgressMouseDown = function(evt) {
+            if (compat.now() - sbState.lastTouchAt < 650) return;
             if (evt.button !== 0) return;
+            sbState.hovering = true;
             sbState.dragging = true;
+            sbState.pendingClientX = evt.clientX;
+            sbState.pendingClientY = evt.clientY;
             updateStoryboardAtClientX(evt.clientX);
           };
 
           var onProgressTouchStart = function(evt) {
+            sbState.lastTouchAt = compat.now();
             if (!evt.touches || evt.touches.length !== 1) return;
             sbState.dragging = true;
             sbState.touchDragging = true;
+            sbState.pendingClientX = evt.touches[0].clientX;
+            sbState.pendingClientY = evt.touches[0].clientY;
             updateStoryboardAtClientX(evt.touches[0].clientX);
           };
 
           var onWinMouseMove = function(evt) {
-            if (!sbState.dragging) return;
-            updateStoryboardAtClientX(evt.clientX);
+            if (compat.now() - sbState.lastTouchAt < 650) return;
+            if (sbState.dragging && !sbState.touchDragging && typeof evt.buttons === 'number' && (evt.buttons & 1) === 0) {
+              sbState.dragging = false;
+              if (!isPointOverProgressControl(evt.clientX, evt.clientY)) {
+                hideStoryboardPreview();
+                return;
+              }
+            }
+            if (sbState.dragging) {
+              sbState.pendingClientX = evt.clientX;
+              sbState.pendingClientY = evt.clientY;
+              updateStoryboardAtClientX(evt.clientX);
+              return;
+            }
+            if ((sbState.visible || sbState.pendingHovering || sbState.hovering) && !isPointOverProgressControl(evt.clientX, evt.clientY)) {
+              hideStoryboardPreview();
+            }
           };
 
           var onWinMouseUp = function(evt) {
             if (!sbState.dragging) return;
             sbState.dragging = false;
-            if (isPointOverProgressControl(evt.clientX, evt.clientY)) {
+            if (compat.now() - sbState.lastTouchAt >= 650 && isPointOverProgressControl(evt.clientX, evt.clientY)) {
+              sbState.hovering = true;
               updateStoryboardAtClientX(evt.clientX);
             } else {
               hideStoryboardPreview();
@@ -14913,12 +15297,15 @@ window.SyncLevel = SyncLevel;
           };
 
           var onWinTouchMove = function(evt) {
+            sbState.lastTouchAt = compat.now();
             if (!sbState.dragging || !evt.touches || !evt.touches.length) return;
+            sbState.pendingClientX = evt.touches[0].clientX;
+            sbState.pendingClientY = evt.touches[0].clientY;
             updateStoryboardAtClientX(evt.touches[0].clientX);
           };
 
           var onWinTouchEnd = function() {
-            if (!sbState.dragging) return;
+            sbState.lastTouchAt = compat.now();
             sbState.dragging = false;
             sbState.touchDragging = false;
             hideStoryboardPreview();
@@ -14928,6 +15315,13 @@ window.SyncLevel = SyncLevel;
             sbState.dragging = false;
             sbState.touchDragging = false;
             hideStoryboardPreview();
+          };
+
+          var onRootMouseLeave = function() {
+            sbState.hovering = false;
+            if (!sbState.dragging) {
+              hideStoryboardPreview();
+            }
           };
 
           function bindStoryboardProgressEvents() {
@@ -14950,8 +15344,12 @@ window.SyncLevel = SyncLevel;
             progressEl.addEventListener('touchstart', onProgressTouchStart, { passive: true });
           }
 
+          rootEl.addEventListener('mouseleave', onRootMouseLeave, false);
+          document.addEventListener('mouseleave', onWinBlur, false);
           window.addEventListener('mousemove', onWinMouseMove, false);
           window.addEventListener('mouseup', onWinMouseUp, false);
+          window.addEventListener('pointercancel', onWinBlur, false);
+          window.addEventListener('dragstart', onWinBlur, false);
           window.addEventListener('touchmove', onWinTouchMove, { passive: true });
           window.addEventListener('touchend', onWinTouchEnd, false);
           window.addEventListener('touchcancel', onWinTouchEnd, false);
@@ -14963,6 +15361,9 @@ window.SyncLevel = SyncLevel;
             }
           });
 
+          player.on('ended', onWinBlur);
+          player.on('fullscreenchange', onWinBlur);
+
           player.on('loadedmetadata', function() {
             bindStoryboardProgressEvents();
             if (sbState.status === 'idle') {
@@ -14972,13 +15373,15 @@ window.SyncLevel = SyncLevel;
 
           syncStoryboardStorageState = function() {
             bindStoryboardProgressEvents();
+            sbState.lastDrawnW = 0;
+            sbState.lastDrawnH = 0;
             if (isStorageFlagEnabled('disable_storyboards')) {
               sbState.dragging = false;
               sbState.touchDragging = false;
               hideStoryboardPreview();
               return;
             }
-            if (sbState.visible && !sbState.dragging) {
+            if (sbState.visible && !sbState.dragging && !sbState.hovering) {
               hideStoryboardPreview();
             }
             var sources = readStoryboardSources();
@@ -15004,8 +15407,12 @@ window.SyncLevel = SyncLevel;
               sbState.boundProgressEl.removeEventListener('touchstart', onProgressTouchStart, false);
               sbState.boundProgressEl = null;
             }
+            rootEl.removeEventListener('mouseleave', onRootMouseLeave, false);
+            document.removeEventListener('mouseleave', onWinBlur, false);
             window.removeEventListener('mousemove', onWinMouseMove, false);
             window.removeEventListener('mouseup', onWinMouseUp, false);
+            window.removeEventListener('pointercancel', onWinBlur, false);
+            window.removeEventListener('dragstart', onWinBlur, false);
             window.removeEventListener('touchmove', onWinTouchMove, false);
             window.removeEventListener('touchend', onWinTouchEnd, false);
             window.removeEventListener('touchcancel', onWinTouchEnd, false);
@@ -15155,6 +15562,9 @@ window.SyncLevel = SyncLevel;
           }
           if (stage > 0 && !buildRecCards()) return;
           recStage = stage > 0 ? 1 : 0;
+          if (recStage > 0 && typeof hideStoryboardPreview === 'function') {
+            hideStoryboardPreview();
+          }
           recDrawer.classList.remove('is-dragging');
 
           if (recStage === 0) {
@@ -16024,6 +16434,9 @@ window.SyncLevel = SyncLevel;
         showEndscreen = function() {
           if (!endscreenOverlay || !rootEl) return;
           clearUpNextTimer();
+          if (typeof hideStoryboardPreview === 'function') {
+            hideStoryboardPreview();
+          }
           if (window.Alabaster._repeatSection && window.Alabaster._repeatSection.active) {
             hideEndscreen();
             return;
