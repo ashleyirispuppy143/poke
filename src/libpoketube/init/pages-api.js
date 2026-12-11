@@ -1073,10 +1073,9 @@ const crypto = require("node:crypto");
       let rawVtt;
       let contentType = "text/vtt; charset=utf-8";
 
-      const baseUrl = config.videourl.replace(/\/+$/, "");
       const checkToken = createCheckToken(id);
       const checkParam = checkToken ? `&check=${encodeURIComponent(checkToken)}` : "";
-      const url = `${baseUrl}/api/v1/storyboards/${encodeURIComponent(id)}?width=${encodeURIComponent(width)}&height=${encodeURIComponent(height)}${checkParam}`;
+      const url = `${config.invapi}/api/v1/storyboards/${encodeURIComponent(id)}?width=${encodeURIComponent(width)}&height=${encodeURIComponent(height)}${checkParam}`;
 
       const maxAttempts = 3;
       const retryDelayMs = 300;
@@ -1731,19 +1730,7 @@ const crypto = require("node:crypto");
       sendError(500);
     }
   });
-
-  app.get("/api/manifest/dash/id/:id", async (req, res) => {
-    const id = req.params.id;
-    const url = `https://invid-api.poketube.fun/bHj665PpYhUdPWuKPfZuQGoX/api/manifest/dash/id/${id}`;
-
-    const f = await fetch(url, {
-      method: req.method,
-      headers,
-    });
-
-    pipeWebBody(f, res);
-  });
-
+  
   app.get("/api/redirect", async (req, res) => {
     const u = req.query.u;
 
