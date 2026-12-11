@@ -1174,6 +1174,7 @@
         audio.setAttribute('x-webkit-airplay', 'allow');
         audio.style.display = 'none';
 
+        let hasUnlockedAudioOnGesture = false;
         if (!isAutoplayLaunch) {
             try {
                 audio.muted = true;
@@ -1181,6 +1182,7 @@
                 if (p && typeof p.catch === 'function') p.catch(() => {});
                 audio.pause();
                 audio.muted = false;
+                hasUnlockedAudioOnGesture = true;
             } catch (e) {}
         }
 
@@ -1236,21 +1238,38 @@
             parseDurationText(invMeta.lengthText) ||
             0;
 
+        let syncPhase = 'buffering';
         let pendingSeekTime = 0;
         let videoSeekPending = false;
         let audioSeekPending = false;
-        let isSeekingSync = false;
-        let isAudioBufferingHold = true;
         let hasAlignedAudioForSeek = false;
-        let seekStartTime = 0;
+        let bufferHoldStartTime = Date.now();
         let lastKnownTime = 0;
         let scrubTargetTime = null;
-        let lastHardSyncTime = 0;
-        let lastCheckedVideoTime = -1;
-        let videoStallTicks = 0;
+        let rebufferCount = 0;
+        let stallTimestamps = [];
+        let lastBufferProgressTime = Date.now();
+        let lastObservedBufferEnd = -1;
         let lastRetryTimestamp = 0;
         let loadingStallStartTime = 0;
         let activeLoadGen = 0;
+
+        let audioStartLatencySec = 0.016;
+        let videoPlayLatencySec = 0.024;
+        let videoSeekLatencySec = 0.08;
+        let launchBaseVTime = 0;
+        let launchWallStart = 0;
+        let launchAudioStartBase = 0;
+        let launchAudioWall = 0;
+        let interceptTimer = null;
+        let interceptSeekStartWall = 0;
+        let interceptResumeBaseVTime = 0;
+        let interceptResumeWall = 0;
+        let interceptRetries = 0;
+        let lastSyncActionTime = 0;
+        let driftSamples = [];
+        let isPrimingAudio = false;
+        let bufferingShowTimer = null;
 
         let lastPlayToggle = 0;
         let qualityChangeTimestamps = [];
@@ -1260,7 +1279,6 @@
         let chosenEndRecs = null;
         let lastDragEndTime = 0;
         let internalPauseUntil = 0;
-        let foregroundSyncUntil = 0;
         let lastMediaSessionUpdate = 0;
         let wakeLockSentinel = null;
 
@@ -1304,6 +1322,13 @@
             if (autoplayCountdownTimer) {
                 clearInterval(autoplayCountdownTimer);
                 autoplayCountdownTimer = null;
+            }
+        }
+
+        function clearInterceptTimer() {
+            if (interceptTimer) {
+                clearTimeout(interceptTimer);
+                interceptTimer = null;
             }
         }
 
@@ -1975,7 +2000,7 @@
                 .catch(() => {});
         }
 
-        function markInternalPause(ms = 600) {
+        function markInternalPause(ms = 650) {
             internalPauseUntil = Math.max(internalPauseUntil, Date.now() + ms);
         }
 
@@ -1983,6 +2008,40 @@
             if (!el || el.paused) return;
             markInternalPause();
             el.pause();
+        }
+
+        function unlockAudioOnUserGesture() {
+            if (hasUnlockedAudioOnGesture || !isDualPlaying) return;
+            if (!audio.paused) {
+                hasUnlockedAudioOnGesture = true;
+                return;
+            }
+            try {
+                const prevMuted = audio.muted;
+                isPrimingAudio = true;
+                audio.muted = true;
+                const p = audio.play();
+                if (p && typeof p.then === 'function') {
+                    p.then(() => {
+                        if (syncPhase !== 'locked' && syncPhase !== 'verifying-launch') {
+                            internalPauseElement(audio);
+                        }
+                        audio.muted = prevMuted;
+                        isPrimingAudio = false;
+                        hasUnlockedAudioOnGesture = true;
+                    }).catch(() => {
+                        audio.muted = prevMuted;
+                        isPrimingAudio = false;
+                    });
+                } else {
+                    internalPauseElement(audio);
+                    audio.muted = prevMuted;
+                    isPrimingAudio = false;
+                    hasUnlockedAudioOnGesture = true;
+                }
+            } catch (err) {
+                isPrimingAudio = false;
+            }
         }
 
         async function requestWakeLock() {
@@ -2040,6 +2099,10 @@
             } catch (err) {}
         }
 
+        function isInBufferingPhase() {
+            return syncPhase === 'buffering' || syncPhase === 'aligning' || syncPhase === 'launching-video';
+        }
+
         function updateMediaSessionPosition(force = false) {
             if (!('mediaSession' in navigator) || typeof navigator.mediaSession.setPositionState !== 'function') return;
             const now = Date.now();
@@ -2049,8 +2112,7 @@
             const pos = Math.max(0, Math.min(dur, getCurrentTime()));
             const pm = getPrimaryMedia();
             const isCurrentlyBuffering = Boolean(bufferingWrapper && bufferingWrapper.classList.contains('is-buffering')) ||
-                isAudioBufferingHold ||
-                isSeekingSync ||
+                isInBufferingPhase() ||
                 (!document.hidden && videoSeekPending) ||
                 audioSeekPending ||
                 pm.paused;
@@ -2691,21 +2753,21 @@
             return isHolding2x ? 2 : currentPlaybackRate;
         }
 
-        function hasBufferedAhead(el, minAhead = 0.15) {
-            if (!el) return false;
-            if (el.readyState >= 3) return true;
-            if (el.readyState < 2) return false;
+        function getBufferAhead(el) {
+            if (!el || el.readyState < 1) return 0;
             const cur = el.currentTime || 0;
             const dur = el.duration || lastKnownDuration || 0;
-            if (dur > 0 && cur >= dur - 0.5) return true;
+            if (dur > 0 && cur >= dur - 0.4) return Math.max(5, dur - cur);
             try {
                 for (let i = 0; i < el.buffered.length; i++) {
-                    if (el.buffered.start(i) <= cur + 0.25 && el.buffered.end(i) >= cur + minAhead) {
-                        return true;
+                    const s = el.buffered.start(i);
+                    const e = el.buffered.end(i);
+                    if (s <= cur + 0.35 && e >= cur - 0.1) {
+                        return Math.max(0, e - cur);
                     }
                 }
-            } catch (e) {}
-            return false;
+            } catch (err) {}
+            return el.readyState >= 4 ? 3.0 : (el.readyState >= 3 ? 0.45 : 0);
         }
 
         function getDuration() {
@@ -2723,7 +2785,7 @@
             if (isScrubbing && scrubTargetTime !== null) {
                 return scrubTargetTime;
             }
-            if (isSeekingSync || (!document.hidden && videoSeekPending) || audioSeekPending) {
+            if ((syncPhase === 'buffering' || syncPhase === 'aligning') && ((!document.hidden && videoSeekPending) || audioSeekPending || video.seeking || (isDualPlaying && audio.seeking))) {
                 return pendingSeekTime;
             }
             const pm = getPrimaryMedia();
@@ -2736,31 +2798,58 @@
                 lastKnownTime = video.currentTime;
                 return video.currentTime;
             }
-            if (lastKnownTime > 0.5 && (pm.seeking || pm.readyState < 2 || Date.now() - seekStartTime < 800)) {
+            if (lastKnownTime > 0.5 && (pm.seeking || pm.readyState < 2 || Date.now() - bufferHoldStartTime < 800)) {
                 return lastKnownTime;
             }
             return t;
         }
 
+        function enterBufferingHold(immediateSpinner = false, isRebuffer = false) {
+            clearInterceptTimer();
+            syncPhase = 'buffering';
+            bufferHoldStartTime = Date.now();
+            lastBufferProgressTime = Date.now();
+            lastObservedBufferEnd = -1;
+            hasAlignedAudioForSeek = false;
+            driftSamples = [];
+            interceptRetries = 0;
+
+            if (isRebuffer) {
+                rebufferCount = Math.min(4, rebufferCount + 1);
+                const now = Date.now();
+                stallTimestamps = stallTimestamps.filter(t => now - t < 25000);
+                stallTimestamps.push(now);
+            }
+
+            if (!document.hidden) {
+                internalPauseElement(video);
+                if (isDualPlaying) {
+                    internalPauseElement(audio);
+                }
+            }
+
+            if (!isScrubbing) {
+                setBuffering(true, immediateSpinner);
+            }
+        }
+
         function setCurrentTime(t, fromMediaSession = false) {
             const dur = getDuration();
             const clamped = dur > 0 ? Math.max(0, Math.min(dur, t)) : Math.max(0, t);
+            clearInterceptTimer();
             lastKnownTime = clamped;
             pendingSeekTime = clamped;
-            lastHardSyncTime = Date.now();
-            seekStartTime = Date.now();
+            bufferHoldStartTime = Date.now();
             loadingStallStartTime = Date.now();
-            videoStallTicks = 0;
-            lastCheckedVideoTime = -1;
+            lastBufferProgressTime = Date.now();
+            lastObservedBufferEnd = -1;
             hasAlignedAudioForSeek = false;
-            isAudioBufferingHold = true;
-
-            if (!isScrubbing) {
-                setBuffering(true);
-            }
+            rebufferCount = 0;
+            driftSamples = [];
+            interceptRetries = 0;
 
             if (document.hidden) {
-                isSeekingSync = false;
+                syncPhase = 'buffering';
                 if (isDualPlaying) {
                     internalPauseElement(video);
                     videoSeekPending = true;
@@ -2785,6 +2874,7 @@
                         videoSeekPending = true;
                     }
                 }
+                if (!isScrubbing) setBuffering(true, false);
                 updateTime();
                 updateMediaSessionPosition(true);
                 return;
@@ -2794,30 +2884,10 @@
             if (isDualPlaying) {
                 internalPauseElement(audio);
             }
-
-            if (isDualPlaying && fromMediaSession) {
-                isSeekingSync = true;
-                foregroundSyncUntil = Date.now() + 2500;
-                if (audio.getAttribute('src')) {
-                    if (audio.readyState >= 1) {
-                        audioSeekPending = false;
-                        try { audio.currentTime = clamped; } catch (e) {}
-                    } else {
-                        audioSeekPending = true;
-                    }
-                }
-                if (video.readyState >= 1) {
-                    videoSeekPending = false;
-                    try { video.currentTime = clamped; } catch (e) {}
-                } else {
-                    videoSeekPending = true;
-                }
-                updateTime();
-                updateMediaSessionPosition(true);
-                return;
+            syncPhase = isIntendedToPlay ? 'buffering' : 'idle';
+            if (!isScrubbing && isIntendedToPlay) {
+                setBuffering(true, false);
             }
-
-            isSeekingSync = true;
 
             if (video.readyState >= 1) {
                 videoSeekPending = false;
@@ -2936,7 +3006,9 @@
 
         function handleAutoplayBlocked() {
             if (document.hidden) return;
+            clearInterceptTimer();
             isIntendedToPlay = false;
+            syncPhase = 'idle';
             internalPauseElement(video);
             if (isDualPlaying) internalPauseElement(audio);
             setBuffering(false);
@@ -2967,7 +3039,7 @@
 
         function updatePlayPauseUI() {
             const pm = getPrimaryMedia();
-            const isActuallyPlaying = isIntendedToPlay && (!pm.paused || pm.readyState < 2 || isSeekingSync || videoSeekPending || audioSeekPending);
+            const isActuallyPlaying = isIntendedToPlay && (!pm.paused || pm.readyState < 2 || isInBufferingPhase() || videoSeekPending || audioSeekPending);
             if (isActuallyPlaying || isIntendedToPlay) {
                 playPausePathEl.setAttribute('d', pauseIcon);
                 requestWakeLock();
@@ -2983,26 +3055,37 @@
             updateMediaSessionPosition(true);
         }
 
-        function playMedia() {
+        function playMedia(fromUserGesture = false) {
             clearAutoplayCountdown();
+            clearInterceptTimer();
+            if (fromUserGesture) unlockAudioOnUserGesture();
             const dur = getDuration();
             if (endOverlay.classList.contains('is-visible')) {
                 endOverlay.classList.remove('is-visible');
                 controls.style.display = '';
             }
-            if (hasTriggeredEnd || (dur > 0 && getCurrentTime() >= dur - 0.25)) {
-                setCurrentTime(0);
-            }
             isIntendedToPlay = true;
             hasTriggeredEnd = false;
             autoplayCancelledForEnd = false;
+            rebufferCount = 0;
             loadingStallStartTime = Date.now();
+            if (dur > 0 && getCurrentTime() >= dur - 0.25) {
+                setCurrentTime(0);
+            } else {
+                syncPhase = 'buffering';
+                bufferHoldStartTime = Date.now();
+                hasAlignedAudioForSeek = false;
+                driftSamples = [];
+            }
             updatePlayPauseUI();
             stepPlaybackSync();
         }
 
         function pauseMedia() {
+            clearInterceptTimer();
             isIntendedToPlay = false;
+            syncPhase = 'idle';
+            setBuffering(false);
             updatePlayPauseUI();
             internalPauseElement(video);
             if (isDualPlaying) internalPauseElement(audio);
@@ -3013,8 +3096,8 @@
             if (now - lastPlayToggle < 200) return;
             lastPlayToggle = now;
 
-            if (getPrimaryMedia().paused || (isDualPlaying && video.paused && !document.hidden) || !isIntendedToPlay) {
-                playMedia();
+            if (!isIntendedToPlay || (syncPhase === 'idle' && getPrimaryMedia().paused)) {
+                playMedia(true);
             } else {
                 pauseMedia();
             }
@@ -3030,7 +3113,7 @@
             chosenEndRecs = null;
             hasSeekedNearEnd = false;
             setCurrentTime(0);
-            playMedia();
+            playMedia(true);
             showControls();
         }
 
@@ -3039,7 +3122,7 @@
                 try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {}
             };
             setHandler('play', () => {
-                playMedia();
+                playMedia(true);
             });
             setHandler('pause', pauseMedia);
             setHandler('stop', () => {
@@ -3068,7 +3151,7 @@
             setHandler('previoustrack', () => {
                 setCurrentTime(0, true);
                 updateTime();
-                if (!isIntendedToPlay) playMedia();
+                if (!isIntendedToPlay) playMedia(true);
                 else stepPlaybackSync();
             });
             if (hasRecommendations) {
@@ -3093,7 +3176,9 @@
             lastVolume = val;
             if (isDualPlaying) {
                 audio.volume = val;
-                audio.muted = (val === 0);
+                if (!isPrimingAudio) {
+                    audio.muted = (val === 0);
+                }
                 video.muted = true;
                 video.volume = 0;
             } else {
@@ -3122,14 +3207,14 @@
 
         function setPlaybackRate(r, updateState = true) {
             if (updateState) currentPlaybackRate = r;
-            video.playbackRate = r;
             audio.playbackRate = r;
+            video.playbackRate = r;
             updateMediaSessionPosition(true);
         }
 
-        function setBuffering(isBuffering) {
+        function applyBufferingDom(visible) {
             const wasBuffering = bufferingWrapper.classList.contains('is-buffering');
-            if (isBuffering) {
+            if (visible) {
                 if (!loadingStallStartTime) loadingStallStartTime = Date.now();
                 bufferingWrapper.classList.add('is-buffering');
                 if (mobileCenterControls) {
@@ -3146,8 +3231,27 @@
                     playPauseBtn.style.display = isMoreVideosOpen ? 'none' : 'flex';
                 }
             }
-            if (wasBuffering !== Boolean(isBuffering)) {
+            if (wasBuffering !== Boolean(visible)) {
                 updateMediaSessionPosition(true);
+            }
+        }
+
+        function setBuffering(isBuffering, immediate = true) {
+            clearTimeout(bufferingShowTimer);
+            bufferingShowTimer = null;
+            if (!isBuffering) {
+                applyBufferingDom(false);
+                return;
+            }
+            if (immediate || bufferingWrapper.classList.contains('is-buffering')) {
+                applyBufferingDom(true);
+            } else {
+                bufferingShowTimer = setTimeout(() => {
+                    bufferingShowTimer = null;
+                    if (isIntendedToPlay && isInBufferingPhase()) {
+                        applyBufferingDom(true);
+                    }
+                }, 130);
             }
         }
 
@@ -3163,6 +3267,7 @@
         }
 
         function loadQuality(qualityObj, timeToSeek = 0, nonce = null, silent = false, forceReloadAudio = false) {
+            clearInterceptTimer();
             activeLoadGen++;
             activeQualityObj = qualityObj;
             const cand = getActiveCandidate();
@@ -3175,17 +3280,20 @@
 
             pendingSeekTime = Math.max(0, timeToSeek || 0);
             lastKnownTime = pendingSeekTime;
-            seekStartTime = Date.now();
+            bufferHoldStartTime = Date.now();
             loadingStallStartTime = Date.now();
-            isSeekingSync = !document.hidden;
-            isAudioBufferingHold = true;
+            lastBufferProgressTime = Date.now();
+            lastObservedBufferEnd = -1;
+            syncPhase = isIntendedToPlay ? 'buffering' : 'idle';
             hasAlignedAudioForSeek = false;
-            videoStallTicks = 0;
-            lastCheckedVideoTime = -1;
+            rebufferCount = 0;
+            stallTimestamps = [];
+            driftSamples = [];
+            interceptRetries = 0;
             videoSeekPending = pendingSeekTime > 0;
             video.loop = isLooping && !isDualPlaying;
 
-            setBuffering(true);
+            setBuffering(true, true);
             if (!silent) {
                 isSwitchingQuality = true;
                 showToast(`Switching to ${qualityObj.label}...`, 0);
@@ -3465,6 +3573,7 @@
 
         function showRuntimeError(errCode = 0) {
             clearTimeout(retryTimer);
+            clearInterceptTimer();
             isRetrying = false;
             closeAllPanels();
             setBuffering(false);
@@ -3549,7 +3658,8 @@
         function queueRetry(source, errCode = 0) {
             if (errCode === 1) return;
             if (isRetrying) return;
-            setBuffering(true);
+            clearInterceptTimer();
+            setBuffering(true, true);
             lastRetryTimestamp = Date.now();
             const resumeTime = getCurrentTime();
             internalPauseElement(video);
@@ -3643,6 +3753,11 @@
                 } else if (audioBufEnd > 0) {
                     bufferedEnd = Math.min(bufferedEnd, audioBufEnd);
                 }
+            }
+
+            if (bufferedEnd > lastObservedBufferEnd + 0.05) {
+                lastObservedBufferEnd = bufferedEnd;
+                lastBufferProgressTime = Date.now();
             }
 
             const pct = Math.max(0, Math.min(100, (bufferedEnd / duration) * 100));
@@ -3838,15 +3953,10 @@
                 total = pq.totalVideoFrames;
             }
 
-            let bufferHealth = 0;
-            try {
-                for (let i = 0; i < pm.buffered.length; i++) {
-                    if (pm.buffered.start(i) <= pm.currentTime && pm.buffered.end(i) >= pm.currentTime) {
-                        bufferHealth = pm.buffered.end(i) - pm.currentTime;
-                        break;
-                    }
-                }
-            } catch (err) {}
+            let bufferHealth = getBufferAhead(pm);
+            if (isDualPlaying && !document.hidden) {
+                bufferHealth = Math.min(getBufferAhead(audio), getBufferAhead(video));
+            }
 
             const resStr = vW && vH ? `${vW}x${vH}` : '0x0';
             const optW = cand.width || vW;
@@ -3854,20 +3964,8 @@
             const optimalRes = `${optW}x${optH}@${cand.fps || 30}`;
             const vCodec = extractCodecName(cand.type);
             const codecStr = cand.muxed ? `${vCodec} (${cand.itag})` : `${vCodec} (${cand.itag}) / mp4a.40.2 (140)`;
-            const rawDriftMs = isDualPlaying ? ((audio.currentTime - video.currentTime) * 1000) : 0;
-            const absDriftMs = Math.abs(rawDriftMs);
-            const syncDriftMs = Math.round(rawDriftMs);
-            let syncInfoStr = '';
-            if (isDualPlaying) {
-                const sign = rawDriftMs >= 0 ? '+' : '-';
-                const stateLabel = (isAudioBufferingHold || isSeekingSync)
-                    ? 'Buffering'
-                    : (absDriftMs <= 15 ? 'Locked' : (absDriftMs <= 40 ? 'Nudging' : 'Correcting'));
-                const rateStr = (video.playbackRate || 1).toFixed(3) + 'x';
-                syncInfoStr = `${sign}${absDriftMs.toFixed(1)} ms (${stateLabel} @ ${rateStr})`;
-            } else {
-                syncInfoStr = `0.0 ms (Muxed @ ${(video.playbackRate || 1).toFixed(2)}x)`;
-            }
+            const absDriftSec = isDualPlaying ? Math.abs(audio.currentTime - video.currentTime) : 0;
+            const syncInfoStr = `${absDriftSec.toFixed(3)}s`;
 
             statsContent.innerHTML = `
                 <div class="stats-line"><span class="stats-label">Video ID / sCPN</span><span class="stats-value">${escapeHtml(videoId)} / ${sCPN}</span></div>
@@ -3880,7 +3978,7 @@
                 <div class="stats-line"><span class="stats-label">Buffer Health</span><span class="stats-value">${bufferHealth.toFixed(2)} s</span></div>
                 <div class="stats-line"><span class="stats-label">A/V Sync</span><span class="stats-value">${escapeHtml(syncInfoStr)}</span></div>
                 <div class="stats-line"><span class="stats-label">Network Activity</span><span class="stats-value">${pm.networkState === 2 ? 'Downloading' : 'Idle'}</span></div>
-                <div class="stats-line"><span class="stats-label">Mystery Text</span><span class="stats-value">vd:y, q:${escapeHtml(activeQualityObj.label)}, itag:${cand.itag}, sync:${syncDriftMs}ms, r:${retryCount}</span></div>
+                <div class="stats-line"><span class="stats-label">Mystery Text</span><span class="stats-value">vd:y, q:${escapeHtml(activeQualityObj.label)}, itag:${cand.itag}, sync:${syncInfoStr}, r:${retryCount}</span></div>
             `;
         }
 
@@ -3890,8 +3988,6 @@
                 ? (document.hidden ? audio.readyState >= 2 : (video.readyState >= 2 && audio.readyState >= 2))
                 : (video.readyState >= 2);
             if (ready) {
-                isSeekingSync = false;
-                isAudioBufferingHold = false;
                 setBuffering(false);
                 if (video.readyState >= 2) {
                     video.style.opacity = '1';
@@ -3912,7 +4008,7 @@
 
             if (isLooping) {
                 setCurrentTime(0);
-                playMedia();
+                playMedia(false);
                 return;
             }
 
@@ -3940,6 +4036,79 @@
             }
         }
 
+        function triggerInterceptResume() {
+            clearInterceptTimer();
+            if (!isDualPlaying || document.hidden || !isIntendedToPlay || syncPhase !== 'waiting-intercept') return;
+            const targetRate = getTargetPlaybackRate();
+            video.playbackRate = targetRate;
+            audio.playbackRate = targetRate;
+            interceptResumeBaseVTime = video.currentTime;
+            interceptResumeWall = performance.now();
+            syncPhase = 'verifying-intercept';
+            safePlay(video);
+        }
+
+        function checkInterceptWakeup() {
+            if (syncPhase !== 'waiting-intercept') return;
+            if (!isDualPlaying || document.hidden || !isIntendedToPlay || audio.paused) {
+                clearInterceptTimer();
+                return;
+            }
+            const targetRate = getTargetPlaybackRate();
+            const remainingSec = ((video.currentTime - audio.currentTime) / targetRate) - videoPlayLatencySec;
+            if (remainingSec <= 0.003) {
+                triggerInterceptResume();
+            } else {
+                clearInterceptTimer();
+                interceptTimer = setTimeout(checkInterceptWakeup, Math.max(1, Math.floor(remainingSec * 1000) - 1));
+            }
+        }
+
+        function startVideoClockIntercept(forceLeadSec = null) {
+            clearInterceptTimer();
+            if (!isDualPlaying || document.hidden || !isIntendedToPlay || isRetrying || isScrubbing) return;
+            if (audio.paused || audio.seeking || audio.readyState < 2) {
+                enterBufferingHold(false, false);
+                return;
+            }
+            const targetRate = getTargetPlaybackRate();
+            const dur = getDuration();
+            const aT = audio.currentTime;
+            const vT = video.currentTime;
+
+            if (dur > 0 && aT >= dur - 0.35) {
+                syncPhase = 'locked';
+                if (video.paused && !(video.duration > 0 && vT >= video.duration - 0.05)) safePlay(video);
+                return;
+            }
+
+            const aheadSec = (vT - aT) / targetRate;
+            if (!video.seeking && video.readyState >= 2 && aheadSec > (videoPlayLatencySec + 0.004) && aheadSec < 0.65) {
+                internalPauseElement(video);
+                syncPhase = 'waiting-intercept';
+                checkInterceptWakeup();
+                return;
+            }
+
+            const leadSec = forceLeadSec || Math.max(0.09, Math.min(0.45, videoSeekLatencySec * 1.35 + videoPlayLatencySec + 0.04));
+            const interceptTarget = aT + leadSec * targetRate;
+            if (dur > 0 && interceptTarget >= dur - 0.15) {
+                syncPhase = 'locked';
+                if (video.paused && !(video.duration > 0 && vT >= video.duration - 0.05)) safePlay(video);
+                return;
+            }
+
+            internalPauseElement(video);
+            interceptSeekStartWall = performance.now();
+            syncPhase = 'intercepting';
+            try {
+                video.currentTime = interceptTarget;
+            } catch (e) {
+                syncPhase = 'locked';
+                safePlay(video);
+            }
+        }
+
         function stepPlaybackSync() {
             if (isRetrying || isScrubbing) return;
 
@@ -3947,7 +4116,10 @@
             if (!pm.getAttribute('src')) return;
 
             const now = Date.now();
-            if (isIntendedToPlay && !document.hidden && loadingStallStartTime > 0 && (now - loadingStallStartTime > 12000)) {
+            const dur = getDuration();
+            const pendingAnySeek = document.hidden ? (isDualPlaying ? audioSeekPending : videoSeekPending) : (videoSeekPending || audioSeekPending);
+
+            if (isIntendedToPlay && !document.hidden && loadingStallStartTime > 0 && (now - loadingStallStartTime > 12000) && (now - lastBufferProgressTime > 8000)) {
                 if (video.readyState < 2 || (isDualPlaying && audio.readyState < 2)) {
                     loadingStallStartTime = now;
                     queueRetry(isDualPlaying && audio.readyState < 2 && video.readyState >= 2 ? 'audio' : 'video', 2);
@@ -3955,12 +4127,10 @@
                 }
             }
 
-            const dur = getDuration();
-            const pendingAnySeek = document.hidden ? (isDualPlaying ? audioSeekPending : videoSeekPending) : (videoSeekPending || audioSeekPending);
-            if (isIntendedToPlay && !isSeekingSync && !pendingAnySeek && dur > 0 && getCurrentTime() >= dur - 0.25) {
+            if (isIntendedToPlay && !pendingAnySeek && syncPhase !== 'buffering' && syncPhase !== 'aligning' && dur > 0 && getCurrentTime() >= dur - 0.2) {
                 if (isLooping) {
                     setCurrentTime(0);
-                    playMedia();
+                    playMedia(false);
                     return;
                 }
                 if (!hasTriggeredEnd) onEndedHandler();
@@ -3977,7 +4147,7 @@
             const targetRate = getTargetPlaybackRate();
 
             if (document.hidden) {
-                isSeekingSync = false;
+                clearInterceptTimer();
                 if (!isDualPlaying) {
                     if (video.ended && !isLooping) return;
                     if (videoSeekPending && video.readyState >= 1) {
@@ -3987,20 +4157,16 @@
                             try { video.currentTime = target; } catch (e) {}
                         }
                     }
-                    const vBuf = videoSeekPending || video.seeking || !hasBufferedAhead(video, 0.15);
-                    const wasHold = isAudioBufferingHold;
-                    isAudioBufferingHold = vBuf;
-                    setBuffering(vBuf);
+                    const vBuf = videoSeekPending || video.seeking || (video.readyState < 3 && getBufferAhead(video) < 0.15);
+                    syncPhase = vBuf ? 'buffering' : 'locked';
+                    setBuffering(vBuf, false);
                     if (!vBuf && isSwitchingQuality) {
                         isSwitchingQuality = false;
                         showToast(`Switched to ${activeQualityObj.label}`, 2000);
                     }
-                    if (Math.abs(video.playbackRate - targetRate) > 0.001) {
-                        video.playbackRate = targetRate;
-                    }
+                    if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
                     const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
                     if (video.paused && !atVideoEnd && !videoSeekPending) safePlay(video);
-                    if (wasHold !== vBuf) updateMediaSessionPosition(true);
                     return;
                 }
 
@@ -4013,20 +4179,16 @@
                         try { audio.currentTime = target; } catch (e) {}
                     }
                 }
-                const aBuf = audioSeekPending || audio.seeking || !hasBufferedAhead(audio, 0.15);
-                const wasHold = isAudioBufferingHold;
-                isAudioBufferingHold = aBuf;
-                setBuffering(aBuf);
+                const aBuf = audioSeekPending || audio.seeking || (audio.readyState < 3 && getBufferAhead(audio) < 0.15);
+                syncPhase = aBuf ? 'buffering' : 'locked';
+                setBuffering(aBuf, false);
                 if (!aBuf && isSwitchingQuality) {
                     isSwitchingQuality = false;
                     showToast(`Switched to ${activeQualityObj.label}`, 2000);
                 }
-                if (Math.abs(audio.playbackRate - targetRate) > 0.001) {
-                    audio.playbackRate = targetRate;
-                }
+                if (Math.abs(audio.playbackRate - targetRate) > 0.001) audio.playbackRate = targetRate;
                 const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
                 if (audio.paused && !atAudioEnd && !audioSeekPending) safePlay(audio);
-                if (wasHold !== aBuf) updateMediaSessionPosition(true);
                 return;
             }
 
@@ -4047,29 +4209,36 @@
             }
 
             if (videoSeekPending || audioSeekPending) {
-                isAudioBufferingHold = true;
-                setBuffering(true);
+                setBuffering(true, false);
                 if (isDualPlaying && !audio.paused) internalPauseElement(audio);
                 return;
             }
 
             if (!isDualPlaying) {
                 if (video.ended && !isLooping) return;
-                const minVideoAhead = isAudioBufferingHold ? 0.35 : 0.12;
-                const vBuf = video.seeking || !hasBufferedAhead(video, minVideoAhead);
-                isAudioBufferingHold = vBuf;
-                isSeekingSync = false;
-                setBuffering(vBuf);
-                if (video.readyState >= 2 && !video.seeking) {
-                    video.style.opacity = '1';
+                const nearEnd = dur > 0 && video.currentTime >= dur - 0.5;
+                const vBufAhead = getBufferAhead(video);
+                const minNeeded = syncPhase === 'buffering'
+                    ? (nearEnd ? 0.05 : (rebufferCount > 0 ? Math.min(2.2, 0.7 + rebufferCount * 0.5) : 0.45))
+                    : 0.1;
+                const vReady = !video.seeking && video.readyState >= 2 && (video.readyState >= 4 || vBufAhead >= minNeeded || (syncPhase === 'buffering' && now - bufferHoldStartTime > 2000 && video.readyState >= 3));
+                if (!vReady) {
+                    if (syncPhase !== 'buffering') {
+                        enterBufferingHold(false, true);
+                    }
+                    if (video.paused && !video.seeking && video.readyState < 2 && (now - bufferHoldStartTime > 150)) {
+                        safePlay(video);
+                    }
+                    return;
                 }
-                if (!vBuf && isSwitchingQuality) {
+                syncPhase = 'locked';
+                setBuffering(false);
+                video.style.opacity = '1';
+                if (isSwitchingQuality) {
                     isSwitchingQuality = false;
                     showToast(`Switched to ${activeQualityObj.label}`, 2000);
                 }
-                if (Math.abs(video.playbackRate - targetRate) > 0.001) {
-                    video.playbackRate = targetRate;
-                }
+                if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
                 const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
                 if (video.paused && !atVideoEnd) safePlay(video);
                 return;
@@ -4077,168 +4246,254 @@
 
             if ((video.ended || audio.ended) && !isLooping) return;
 
-            const vSeeking = video.seeking;
-            const aSeeking = audio.seeking;
-            const requiredAudioBuffer = isAudioBufferingHold ? 0.35 : 0.12;
-            const aReady = !aSeeking && hasBufferedAhead(audio, requiredAudioBuffer);
+            if (syncPhase === 'idle') {
+                syncPhase = 'buffering';
+                bufferHoldStartTime = now;
+            }
 
-            if (isSeekingSync) {
-                if (!audio.paused) internalPauseElement(audio);
+            if (syncPhase === 'buffering') {
+                if (!audio.paused && !isPrimingAudio) internalPauseElement(audio);
 
-                if (video.readyState < 2 && !vSeeking) {
-                    if (video.paused) safePlay(video);
-                } else if (!video.paused) {
+                if (video.readyState < 2 && !video.seeking) {
+                    if (video.paused && (now - bufferHoldStartTime > 150)) {
+                        safePlay(video);
+                    }
+                    return;
+                }
+                if (!video.paused) {
                     internalPauseElement(video);
                 }
 
-                if ((now - seekStartTime > 600) && !aSeeking && (audio.readyState >= 2 || video.readyState >= 2)) {
-                    isSeekingSync = false;
-                    foregroundSyncUntil = Math.max(foregroundSyncUntil, now + 1800);
-                } else {
-                    if (vSeeking || aSeeking || video.readyState < 2 || audio.readyState < 2) {
-                        isAudioBufferingHold = true;
-                        setBuffering(true);
-                        return;
+                if (isMobileMode && audio.readyState < 2 && !audio.seeking && !isPrimingAudio && (now - bufferHoldStartTime > 350)) {
+                    isPrimingAudio = true;
+                    audio.muted = true;
+                    safePlay(audio);
+                    return;
+                }
+                if (isPrimingAudio && audio.readyState >= 2) {
+                    internalPauseElement(audio);
+                    audio.muted = (lastVolume === 0);
+                    isPrimingAudio = false;
+                }
+
+                const nearEnd = dur > 0 && (video.currentTime >= dur - 0.7 || audio.currentTime >= dur - 0.7);
+                const targetBuffer = nearEnd ? 0.05 : (rebufferCount > 0 ? Math.min(2.6, 0.75 + rebufferCount * 0.55) : 0.45);
+                const waitElapsed = now - bufferHoldStartTime;
+                const vBufAhead = getBufferAhead(video);
+                const aBufAhead = getBufferAhead(audio);
+
+                const vOk = !video.seeking && video.readyState >= 2 && (video.readyState >= 4 || vBufAhead >= targetBuffer || (waitElapsed > 1200 && video.readyState >= 3 && vBufAhead >= 0.25) || (waitElapsed > 2500 && video.readyState >= 2));
+                const aOk = !audio.seeking && audio.readyState >= 2 && (audio.readyState >= 4 || aBufAhead >= targetBuffer || (waitElapsed > 1200 && audio.readyState >= 3 && aBufAhead >= 0.25) || (waitElapsed > 2500 && audio.readyState >= 2));
+
+                if (!vOk || !aOk) {
+                    if (stallTimestamps.length >= 3 && !activeQualityObj.muxed && waitElapsed > 3500) {
+                        const lowerQ = findNextLowerQuality(activeQualityObj);
+                        if (lowerQ && lowerQ !== activeQualityObj) {
+                            stallTimestamps = [];
+                            loadQuality(lowerQ, getCurrentTime(), Date.now() + '-abr', true, false);
+                            showToast(`Switched to ${lowerQ.label} for smoother playback`, 2400);
+                            return;
+                        }
                     }
+                    return;
+                }
 
-                    const vTime = video.currentTime || 0;
-                    const aTime = audio.currentTime || 0;
-                    const seekDiff = Math.abs(aTime - vTime);
+                syncPhase = 'aligning';
+            }
 
-                    if (seekDiff > 0.015 && !hasAlignedAudioForSeek) {
-                        hasAlignedAudioForSeek = true;
-                        isAudioBufferingHold = true;
-                        setBuffering(true);
-                        try { audio.currentTime = vTime; } catch (e) {}
-                        return;
+            if (syncPhase === 'aligning') {
+                if (isPrimingAudio) {
+                    isPrimingAudio = false;
+                    audio.muted = (lastVolume === 0);
+                }
+                if (!video.paused) internalPauseElement(video);
+                if (!audio.paused) internalPauseElement(audio);
+                if (video.seeking || audio.seeking) return;
+
+                const anchorTime = video.currentTime || 0;
+                if (Math.abs(audio.currentTime - anchorTime) > 0.004 && !hasAlignedAudioForSeek) {
+                    hasAlignedAudioForSeek = true;
+                    try { audio.currentTime = anchorTime; } catch (e) {}
+                    return;
+                }
+
+                video.playbackRate = targetRate;
+                audio.playbackRate = targetRate;
+                video.style.opacity = '1';
+                lastKnownTime = anchorTime;
+                launchBaseVTime = anchorTime;
+                launchWallStart = performance.now();
+                syncPhase = 'launching-video';
+                const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
+                if (!atVideoEnd) safePlay(video);
+                return;
+            }
+
+            if (syncPhase === 'launching-video') {
+                const elapsedMs = performance.now() - launchWallStart;
+                const videoStarted = !video.paused && !video.seeking && (video.currentTime > launchBaseVTime + 0.0005);
+                if (videoStarted || elapsedMs > 320) {
+                    const liveVTime = video.currentTime;
+                    const compensatedTarget = dur > 0
+                        ? Math.min(dur - 0.02, liveVTime + audioStartLatencySec * targetRate)
+                        : (liveVTime + audioStartLatencySec * targetRate);
+                    if (Math.abs(audio.currentTime - compensatedTarget) > 0.003) {
+                        try { audio.currentTime = Math.max(0, compensatedTarget); } catch (e) {}
                     }
-
-                    const aHasFuture = hasBufferedAhead(audio, 0.35) || (audio.readyState >= 2 && (now - seekStartTime > 380));
-                    const vHasFuture = hasBufferedAhead(video, 0.25) || (aHasFuture && video.readyState >= 2 && (now - seekStartTime > 380));
-
-                    if (!vHasFuture || !aHasFuture) {
-                        isAudioBufferingHold = true;
-                        setBuffering(true);
-                        return;
-                    }
-
-                    isSeekingSync = false;
-                    isAudioBufferingHold = false;
-                    hasAlignedAudioForSeek = false;
-                    lastKnownTime = video.currentTime || pendingSeekTime;
-                    lastCheckedVideoTime = video.currentTime;
-                    videoStallTicks = 0;
+                    audio.muted = (lastVolume === 0);
+                    audio.playbackRate = targetRate;
+                    video.playbackRate = targetRate;
+                    launchAudioStartBase = audio.currentTime;
+                    launchAudioWall = performance.now();
+                    syncPhase = 'verifying-launch';
                     setBuffering(false);
-                    video.style.opacity = '1';
                     if (isSwitchingQuality) {
                         isSwitchingQuality = false;
                         showToast(`Switched to ${activeQualityObj.label}`, 2000);
                     }
-                    video.playbackRate = targetRate;
-                    audio.playbackRate = targetRate;
                     const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
-                    const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
-                    if (video.paused && !atVideoEnd) safePlay(video);
-                    if (audio.paused && !atAudioEnd) safePlay(audio);
+                    if (!atAudioEnd) safePlay(audio);
                     updateMediaSessionPosition(true);
-                    return;
+                } else if (video.paused && !video.seeking) {
+                    safePlay(video);
                 }
-            }
-
-            if (!video.paused) {
-                if (lastCheckedVideoTime >= 0 && Math.abs(video.currentTime - lastCheckedVideoTime) < 0.0005) {
-                    videoStallTicks++;
-                } else {
-                    videoStallTicks = 0;
-                    lastCheckedVideoTime = video.currentTime;
-                }
-            } else {
-                videoStallTicks = 0;
-                lastCheckedVideoTime = video.currentTime;
-            }
-
-            const requiredVideoBuffer = isAudioBufferingHold ? 0.28 : 0.12;
-            const vReady = !vSeeking && (hasBufferedAhead(video, requiredVideoBuffer) || (aReady && isAudioBufferingHold && video.readyState >= 2)) && videoStallTicks < 6;
-            const inForegroundGrace = now < foregroundSyncUntil;
-            const isBuf = inForegroundGrace ? !aReady : (!vReady || !aReady);
-
-            const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
-            const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
-
-            if (isBuf) {
-                isAudioBufferingHold = true;
-                setBuffering(true);
-                if (!vReady) {
-                    if (!audio.paused) internalPauseElement(audio);
-                    if (video.paused && !vSeeking && !atVideoEnd) safePlay(video);
-                } else if (!aReady) {
-                    if (!video.paused) internalPauseElement(video);
-                    if (audio.paused && !aSeeking && !atAudioEnd) safePlay(audio);
-                }
-                updateMediaSessionPosition(true);
                 return;
             }
 
-            const wasHold = isAudioBufferingHold;
-            isAudioBufferingHold = false;
-            setBuffering(false);
-            if (video.readyState >= 2 && !vSeeking) {
-                video.style.opacity = '1';
-            }
-            if (isSwitchingQuality) {
-                isSwitchingQuality = false;
-                showToast(`Switched to ${activeQualityObj.label}`, 2000);
-            }
-
-            if (Math.abs(audio.playbackRate - targetRate) > 0.001) {
-                audio.playbackRate = targetRate;
-            }
-
-            if (!vSeeking && !aSeeking) {
-                const diff = audio.currentTime - video.currentTime;
-                const absDiff = Math.abs(diff);
-
-                if (absDiff > 0.085) {
-                    if (now - lastHardSyncTime > 420) {
-                        lastHardSyncTime = now;
-                        const leadCompensation = !audio.paused ? (0.012 * targetRate) : 0;
-                        try { video.currentTime = Math.max(0, audio.currentTime + leadCompensation); } catch (e) {}
+            if (syncPhase === 'verifying-launch') {
+                const elapsedMs = performance.now() - launchAudioWall;
+                const audioStarted = !audio.paused && !audio.seeking && (audio.currentTime > launchAudioStartBase + 0.002);
+                if (audioStarted || elapsedMs > 300) {
+                    const aT = audio.currentTime;
+                    const vT = video.currentTime;
+                    const residual = vT - aT;
+                    if (audioStarted && Math.abs(residual) < 0.25) {
+                        audioStartLatencySec = Math.max(0, Math.min(0.12, audioStartLatencySec + residual * 0.45));
                     }
-                    if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
-                    if (audio.paused && !atAudioEnd) safePlay(audio);
-                    if (video.paused && !atVideoEnd) safePlay(video);
+                    driftSamples = [];
+                    lastSyncActionTime = now;
+                    if (Math.abs(aT - vT) > 0.015) {
+                        startVideoClockIntercept();
+                    } else {
+                        syncPhase = 'locked';
+                    }
+                } else if (audio.paused && !audio.seeking) {
+                    safePlay(audio);
+                }
+                return;
+            }
+
+            if (syncPhase === 'intercepting') {
+                if (audio.paused && !audio.seeking) {
+                    const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
+                    if (!atAudioEnd) safePlay(audio);
+                }
+                if (audio.readyState < 3 && getBufferAhead(audio) < 0.08 && !(dur > 0 && audio.currentTime >= dur - 0.5)) {
+                    enterBufferingHold(false, true);
                     return;
                 }
-
-                if (absDiff > 0.002) {
-                    let gain = 1.2;
-                    let maxOffset = 0.03;
-                    if (absDiff > 0.03) {
-                        gain = 2.6;
-                        maxOffset = 0.22;
-                    } else if (absDiff > 0.012) {
-                        gain = 1.9;
-                        maxOffset = 0.11;
-                    }
-                    const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * gain));
-                    const nudgeRate = Math.max(0.25, Math.min(4, Math.round(targetRate * (1 + rawOffset) * 1000) / 1000));
-                    if (Math.abs(video.playbackRate - nudgeRate) >= 0.001) {
-                        video.playbackRate = nudgeRate;
-                    }
-                } else {
-                    if (Math.abs(video.playbackRate - targetRate) > 0.001) {
-                        video.playbackRate = targetRate;
+                const elapsedMs = performance.now() - interceptSeekStartWall;
+                if (elapsedMs > 1800) {
+                    enterBufferingHold(false, true);
+                    return;
+                }
+                if (!video.seeking && video.readyState >= 2) {
+                    const measuredSeekSec = elapsedMs / 1000;
+                    videoSeekLatencySec = Math.max(0.03, Math.min(0.4, videoSeekLatencySec * 0.65 + measuredSeekSec * 0.35));
+                    video.style.opacity = '1';
+                    const remainSec = ((video.currentTime - audio.currentTime) / targetRate) - videoPlayLatencySec;
+                    if (remainSec >= -0.008) {
+                        syncPhase = 'waiting-intercept';
+                        checkInterceptWakeup();
+                    } else if (interceptRetries < 2) {
+                        interceptRetries++;
+                        const nextLead = Math.min(0.55, Math.max(videoSeekLatencySec * 1.5, measuredSeekSec * 1.4) + videoPlayLatencySec + 0.06);
+                        startVideoClockIntercept(nextLead);
+                    } else {
+                        interceptRetries = 0;
+                        enterBufferingHold(false, false);
                     }
                 }
-            } else {
-                if (Math.abs(video.playbackRate - targetRate) > 0.001) {
-                    video.playbackRate = targetRate;
-                }
+                return;
             }
 
-            if (audio.paused && !atAudioEnd) safePlay(audio);
-            if (video.paused && !atVideoEnd) safePlay(video);
-            if (wasHold) updateMediaSessionPosition(true);
+            if (syncPhase === 'waiting-intercept') {
+                if (audio.paused && !audio.seeking) {
+                    const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
+                    if (!atAudioEnd) safePlay(audio);
+                }
+                checkInterceptWakeup();
+                return;
+            }
+
+            if (syncPhase === 'verifying-intercept') {
+                const elapsedMs = performance.now() - interceptResumeWall;
+                const videoResumed = !video.paused && !video.seeking && (video.currentTime > interceptResumeBaseVTime + 0.0005);
+                if (videoResumed || elapsedMs > 280) {
+                    const aT = audio.currentTime;
+                    const vT = video.currentTime;
+                    const err = aT - vT;
+                    if (videoResumed && Math.abs(err) < 0.2) {
+                        videoPlayLatencySec = Math.max(0, Math.min(0.14, videoPlayLatencySec + err * 0.45));
+                    }
+                    interceptRetries = 0;
+                    driftSamples = [];
+                    lastSyncActionTime = now;
+                    syncPhase = 'locked';
+                    setBuffering(false);
+                    if (Math.abs(err) > 0.018 && interceptRetries < 1) {
+                        interceptRetries++;
+                        startVideoClockIntercept();
+                    }
+                } else if (video.paused && !video.seeking) {
+                    safePlay(video);
+                }
+                return;
+            }
+
+            if (syncPhase === 'locked') {
+                if (Math.abs(audio.playbackRate - targetRate) > 0.001) audio.playbackRate = targetRate;
+                if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
+
+                const nearEnd = dur > 0 && (audio.currentTime >= dur - 0.5 || video.currentTime >= dur - 0.5);
+                if (!nearEnd) {
+                    const aDry = audio.readyState < 3 && getBufferAhead(audio) < 0.08;
+                    const vDry = video.readyState < 3 && getBufferAhead(video) < 0.08;
+                    if (aDry || vDry) {
+                        enterBufferingHold(false, true);
+                        return;
+                    }
+                }
+
+                const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
+                const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
+                if (audio.paused && !atAudioEnd) safePlay(audio);
+                if (video.paused && !atVideoEnd) safePlay(video);
+
+                if (!nearEnd && !video.seeking && !audio.seeking && !video.paused && !audio.paused) {
+                    const aT = audio.currentTime;
+                    const vT = video.currentTime;
+                    const diff = aT - vT;
+                    const absDiff = Math.abs(diff);
+
+                    driftSamples.push(diff);
+                    if (driftSamples.length > 3) driftSamples.shift();
+
+                    let smoothedDiff = diff;
+                    if (driftSamples.length === 3) {
+                        const sorted = driftSamples.slice().sort((x, y) => x - y);
+                        smoothedDiff = sorted[1];
+                    }
+
+                    if (now - lastSyncActionTime > 800) {
+                        if (absDiff > 0.045 || (driftSamples.length >= 3 && Math.abs(smoothedDiff) > 0.017 && absDiff > 0.016)) {
+                            lastSyncActionTime = now;
+                            interceptRetries = 0;
+                            startVideoClockIntercept();
+                        }
+                    }
+                }
+            }
         }
 
         const bindMediaEvent = (evt, handler) => {
@@ -4300,6 +4555,11 @@
         });
 
         audio.addEventListener('loadeddata', () => {
+            if (isPrimingAudio) {
+                internalPauseElement(audio);
+                audio.muted = (lastVolume === 0);
+                isPrimingAudio = false;
+            }
             checkReadyWhilePaused();
             stepPlaybackSync();
         });
@@ -4318,13 +4578,6 @@
                 video.removeAttribute('poster');
             }
             video.style.opacity = '1';
-            if (isDualPlaying && !video.seeking && !audio.seeking && audio.readyState >= 2) {
-                const startDiff = audio.currentTime - video.currentTime;
-                if (Math.abs(startDiff) > 0.035 && Date.now() - lastHardSyncTime > 300) {
-                    lastHardSyncTime = Date.now();
-                    try { video.currentTime = Math.max(0, audio.currentTime + 0.012 * getTargetPlaybackRate()); } catch (e) {}
-                }
-            }
             updatePlayPauseUI();
             updateMediaSessionPosition(true);
             stepPlaybackSync();
@@ -4341,44 +4594,51 @@
         });
 
         video.addEventListener('waiting', () => {
-            if (isRetrying || (isDualPlaying && document.hidden) || Date.now() < foregroundSyncUntil) return;
-            isAudioBufferingHold = true;
-            if (isDualPlaying && !audio.paused) {
-                internalPauseElement(audio);
+            if (isRetrying || (isDualPlaying && document.hidden)) return;
+            if (syncPhase === 'intercepting' || syncPhase === 'waiting-intercept' || syncPhase === 'buffering') return;
+            const dur = getDuration();
+            if (dur > 0 && video.currentTime >= dur - 0.45) return;
+            if (getBufferAhead(video) < 0.25) {
+                enterBufferingHold(false, true);
             }
-            setBuffering(true);
-            updateMediaSessionPosition(true);
         });
 
         audio.addEventListener('waiting', () => {
-            if (!isDualPlaying || isRetrying) return;
-            isAudioBufferingHold = true;
-            if (!document.hidden && !video.paused) {
-                internalPauseElement(video);
+            if (!isDualPlaying || isRetrying || isPrimingAudio) return;
+            const dur = getDuration();
+            if (dur > 0 && audio.currentTime >= dur - 0.45) return;
+            if (document.hidden) {
+                setBuffering(true, false);
+                return;
             }
-            setBuffering(true);
-            updateMediaSessionPosition(true);
+            if (getBufferAhead(audio) < 0.25 && syncPhase !== 'buffering') {
+                enterBufferingHold(false, true);
+            }
         });
 
         audio.addEventListener('stalled', () => {
-            if (!isDualPlaying || isRetrying) return;
-            if (!hasBufferedAhead(audio, 0.25)) {
-                isAudioBufferingHold = true;
-                if (!document.hidden && !video.paused) internalPauseElement(video);
-                setBuffering(true);
-                updateMediaSessionPosition(true);
+            if (!isDualPlaying || isRetrying || isPrimingAudio) return;
+            const dur = getDuration();
+            if (dur > 0 && audio.currentTime >= dur - 0.45) return;
+            if (getBufferAhead(audio) < 0.2) {
+                if (document.hidden) {
+                    setBuffering(true, false);
+                } else if (syncPhase !== 'buffering') {
+                    enterBufferingHold(false, true);
+                }
             }
         });
 
         function handleExternalPause(sourceEl) {
             if (Date.now() < internalPauseUntil) return;
-            if (isRetrying || isScrubbing || isSeekingSync || isAudioBufferingHold || (!document.hidden && videoSeekPending) || audioSeekPending || hasTriggeredEnd) return;
+            if (isRetrying || isScrubbing || syncPhase !== 'locked' || (!document.hidden && videoSeekPending) || audioSeekPending || hasTriggeredEnd) return;
             if (sourceEl.ended || sourceEl.seeking) return;
             const isPrimary = isDualPlaying ? (sourceEl === audio) : (sourceEl === video);
             if (!isPrimary) return;
 
             if (isIntendedToPlay) {
                 isIntendedToPlay = false;
+                syncPhase = 'idle';
                 if (isDualPlaying && !video.paused) internalPauseElement(video);
                 updatePlayPauseUI();
             }
@@ -4395,6 +4655,11 @@
             stepPlaybackSync();
         });
         audio.addEventListener('canplay', () => {
+            if (isPrimingAudio) {
+                internalPauseElement(audio);
+                audio.muted = (lastVolume === 0);
+                isPrimingAudio = false;
+            }
             checkReadyWhilePaused();
             stepPlaybackSync();
         });
@@ -4403,13 +4668,16 @@
 
         bindMediaEvent('timeupdate', () => {
             const pm = getPrimaryMedia();
-            if (pm.currentTime > 0 && !isRetrying && !isSeekingSync && retryCount > 0) {
-                if (Date.now() - lastRetryTimestamp > 12000 && (pm.currentTime - pendingSeekTime) > 8.0) {
+            if (pm.currentTime > 0 && !isRetrying && syncPhase === 'locked') {
+                if (retryCount > 0 && Date.now() - lastRetryTimestamp > 12000 && (pm.currentTime - pendingSeekTime) > 8.0) {
                     if (isDualPlaying && (document.hidden || video.readyState >= 3) && audio.readyState >= 3) {
                         retryCount = 0;
                     } else if (!isDualPlaying && video.readyState >= 3) {
                         retryCount = 0;
                     }
+                }
+                if (rebufferCount > 0 && Date.now() - bufferHoldStartTime > 15000) {
+                    rebufferCount = 0;
                 }
             }
             updateTime();
@@ -4454,50 +4722,39 @@
         audio.addEventListener('ended', onEndedHandler);
 
         setInterval(() => {
-            stepPlaybackSync();
-            if (!document.hidden && isIntendedToPlay && !isScrubbing) {
-                updateTime();
+            if (document.hidden || syncPhase === 'buffering' || syncPhase === 'aligning' || syncPhase === 'intercepting') {
+                stepPlaybackSync();
             }
-        }, 40);
+        }, 80);
 
         function rafSyncLoop() {
-            if (!document.hidden && isIntendedToPlay && !isRetrying && !isScrubbing) {
-                if (isDualPlaying && !isSeekingSync && !isAudioBufferingHold && !video.seeking && !audio.seeking && !video.paused && !audio.paused) {
-                    const targetRate = getTargetPlaybackRate();
-                    const diff = audio.currentTime - video.currentTime;
-                    const absDiff = Math.abs(diff);
-                    if (absDiff > 0.085 && Date.now() - lastHardSyncTime > 420) {
-                        lastHardSyncTime = Date.now();
-                        try { video.currentTime = Math.max(0, audio.currentTime + 0.012 * targetRate); } catch (e) {}
-                    } else if (absDiff > 0.002) {
-                        let gain = 1.2;
-                        let maxOffset = 0.03;
-                        if (absDiff > 0.03) {
-                            gain = 2.6;
-                            maxOffset = 0.22;
-                        } else if (absDiff > 0.012) {
-                            gain = 1.9;
-                            maxOffset = 0.11;
-                        }
-                        const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * gain));
-                        const nudgeRate = Math.max(0.25, Math.min(4, Math.round(targetRate * (1 + rawOffset) * 1000) / 1000));
-                        if (Math.abs(video.playbackRate - nudgeRate) >= 0.001) {
-                            video.playbackRate = nudgeRate;
-                        }
-                    } else if (Math.abs(video.playbackRate - targetRate) > 0.001) {
-                        video.playbackRate = targetRate;
-                    }
+            if (!document.hidden) {
+                if (isIntendedToPlay && !isRetrying && !isScrubbing) {
+                    stepPlaybackSync();
+                    updateTime();
                 }
             }
             requestAnimationFrame(rafSyncLoop);
         }
         requestAnimationFrame(rafSyncLoop);
 
+        if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+            const onVideoFrame = () => {
+                if (!document.hidden && isIntendedToPlay && !isRetrying && !isScrubbing) {
+                    if (syncPhase === 'launching-video' || syncPhase === 'verifying-intercept' || syncPhase === 'locked') {
+                        stepPlaybackSync();
+                    }
+                }
+                try { video.requestVideoFrameCallback(onVideoFrame); } catch (e) {}
+            };
+            try { video.requestVideoFrameCallback(onVideoFrame); } catch (e) {}
+        }
+
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
+                clearInterceptTimer();
                 releaseWakeLock();
                 if (isIntendedToPlay && !isRetrying) {
-                    isSeekingSync = false;
                     if (isDualPlaying) {
                         internalPauseElement(video);
                     }
@@ -4507,32 +4764,22 @@
                 if (loadingStallStartTime > 0) {
                     loadingStallStartTime = Date.now();
                 }
+                lastBufferProgressTime = Date.now();
                 if (isIntendedToPlay) requestWakeLock();
                 if (isIntendedToPlay && !isRetrying) {
-                    isSeekingSync = false;
-                    foregroundSyncUntil = Date.now() + 2800;
                     if (isDualPlaying) {
-                        const targetRate = getTargetPlaybackRate();
-                        const baseTarget = (Number.isFinite(audio.currentTime) && audio.currentTime > 0) ? audio.currentTime : pendingSeekTime;
-                        const compensatedTarget = !audio.paused ? (baseTarget + 0.04 * targetRate) : baseTarget;
-                        if (video.readyState >= 1) {
+                        if (!audio.paused && !audio.seeking && audio.readyState >= 2) {
                             videoSeekPending = false;
-                            const diff = Math.abs(video.currentTime - baseTarget);
-                            if (diff > 0.05 && !audio.seeking) {
-                                lastHardSyncTime = Date.now();
-                                try { video.currentTime = compensatedTarget; } catch (e) {}
-                            }
-                            if (video.paused && !(video.duration > 0 && baseTarget >= video.duration - 0.05)) {
-                                safePlay(video);
-                            }
-                        } else if (baseTarget > 0) {
-                            pendingSeekTime = compensatedTarget;
-                            videoSeekPending = true;
+                            interceptRetries = 0;
+                            startVideoClockIntercept();
+                        } else {
+                            syncPhase = 'buffering';
+                            bufferHoldStartTime = Date.now();
+                            stepPlaybackSync();
                         }
                     } else if (video.paused && !(video.duration > 0 && video.currentTime >= video.duration - 0.05)) {
                         safePlay(video);
                     }
-                    stepPlaybackSync();
                     updateTime();
                 } else {
                     if (isDualPlaying && video.readyState >= 1 && Number.isFinite(audio.currentTime) && Math.abs(video.currentTime - audio.currentTime) > 0.05) {
@@ -4742,6 +4989,7 @@
             event.preventDefault();
             event.stopPropagation();
             closeAllPanels();
+            clearInterceptTimer();
             isScrubbing = true;
             clearTimeout(hideTimeout);
             internalPauseElement(video);
@@ -5048,7 +5296,7 @@
             statsOverlay.classList.toggle('is-visible');
             if (statsOverlay.classList.contains('is-visible')) {
                 updateStats();
-                statsUpdateInterval = setInterval(updateStats, 500);
+                statsUpdateInterval = setInterval(updateStats, 250);
             } else {
                 clearInterval(statsUpdateInterval);
             }
@@ -5137,7 +5385,7 @@
                                 setCurrentTime(secs);
                                 updateTime();
                                 showToast(`Jumped to ${formatTime(secs)}`, 1600);
-                                if (!isIntendedToPlay) playMedia();
+                                if (!isIntendedToPlay) playMedia(true);
                                 else stepPlaybackSync();
                             }
                         }
@@ -5589,7 +5837,7 @@
         });
 
         updateTime();
-        setBuffering(true);
+        setBuffering(true, true);
         loadQuality(activeQualityObj, 0, null, true, true);
         showControls();
     }
