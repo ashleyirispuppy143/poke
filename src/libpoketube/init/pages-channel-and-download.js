@@ -559,7 +559,7 @@ function normalizeFormat(fmt) {
     if (typeof text !== "string") return "";
     return text
       .replace(/<a\s+href="\/channel\/([^"]+)"/g, '<a href="/channel?id=$1"')
-      .replace(/<a\s+href="\/post\/([^"]+)"/g, '<a href="/posts?id=$1"');
+      .replace(/<a\s+href="\/post\/([^"]+)"/g, '<a href="/post/$1"');
   }
 
   const channelCache = new Map();
@@ -977,7 +977,50 @@ function normalizeFormat(fmt) {
       throw error;
     }
   });
- 
+
+  function normalizeMediaUrl(url) {
+    if (!url) return "";
+    let str = String(url).trim();
+    if (!str) return "";
+    if (str.startsWith("//")) str = "https:" + str;
+    return str;
+  }
+
+  function resolveAvatarSrc(thumbnails, singleUrl, mediaProxyUrl = config.media_proxy) {
+    let raw = "";
+    if (Array.isArray(thumbnails) && thumbnails.length > 0) {
+      raw = thumbnails[4]?.url || thumbnails[thumbnails.length - 1]?.url || thumbnails[0]?.url || "";
+    } else if (singleUrl) {
+      raw = singleUrl;
+    }
+    const normalized = normalizeMediaUrl(raw);
+    if (!normalized) return "/css/poke-icon-logo.svg?v=7";
+    if (/^https?:\/\/yt3\.googleusercontent\.com\//i.test(normalized)) {
+      return "/avatars/" + normalized.replace(/^https?:\/\/yt3\.googleusercontent\.com\//i, "");
+    }
+    if (normalized.startsWith("/ggpht")) {
+      return `${mediaProxyUrl}/proxy?url=https://yt3.ggpht.com${normalized.replace(/^\/ggpht/, "")}`;
+    }
+    if (normalized.startsWith("/")) {
+      return normalized;
+    }
+    return `${mediaProxyUrl}/proxy?url=${normalized}`;
+  }
+
+  function resolveProxySrc(rawUrl, mediaProxyUrl = config.media_proxy) {
+    const normalized = normalizeMediaUrl(rawUrl);
+    if (!normalized) return "";
+    if (normalized.startsWith("/")) return normalized;
+    return `${mediaProxyUrl}/proxy?url=${normalized}`;
+  }
+
+  function formatCount(val) {
+    const num = Number(val || 0);
+    if (Number.isNaN(num) || num <= 0) return "0";
+    const converted = convert(num);
+    return converted || "0";
+  }
+
   function extractPostId(raw) {
     if (!raw || typeof raw !== "string") return "";
     const trimmed = raw.trim();
@@ -1073,7 +1116,109 @@ function normalizeFormat(fmt) {
     return resolved?.data?.ucid || resolved?.data?.browseId || "";
   }
 
-  app.get(["/posts", "/post", "/posts/:id", "/post/:id"], async (req, res) => {
+  function buildPostViewModel({ postId, resolvedUcid, post, commentsData, cinv, sort_by, continuation, requestedPhoto, replyTo, replyContinuation, replyThreadData, mediaProxyUrl }) {
+    const pageAuthor = post?.author || cinv?.author || "Community Post";
+    const channelTabs = Array.isArray(cinv?.tabs) ? cinv.tabs.map((t) => String(t).toLowerCase()) : [];
+    const isArtistChannel = channelTabs.includes("releases");
+    const isVerifiedChannel = Boolean(cinv?.authorVerified === true || post?.authorIsChannelOwner === true);
+    const postAvatarSrc = resolveAvatarSrc(post?.authorThumbnails || cinv?.authorThumbnails, post?.authorThumbnail, mediaProxyUrl);
+
+    const att = post?.attachment || null;
+    const multiImages =
+      att && att.type === "multiImage" && Array.isArray(att.images)
+        ? att.images
+            .map((variants) => {
+              if (Array.isArray(variants) && variants.length > 0) {
+                return normalizeMediaUrl(variants[variants.length - 1]?.url || variants[4]?.url || variants[0]?.url || "");
+              }
+              return normalizeMediaUrl(variants?.url || "");
+            })
+            .filter(Boolean)
+        : [];
+
+    const singleImageUrl =
+      att && att.type === "image" && Array.isArray(att.imageThumbnails) && att.imageThumbnails.length > 0
+        ? normalizeMediaUrl(att.imageThumbnails[att.imageThumbnails.length - 1]?.url || att.imageThumbnails[4]?.url || att.imageThumbnails[0]?.url || "")
+        : "";
+
+    const activePhoto = multiImages.length > 0
+      ? Math.max(1, Math.min(multiImages.length, Number(requestedPhoto || 1)))
+      : 1;
+
+    const commentList = Array.isArray(commentsData?.comments) ? commentsData.comments : [];
+    const totalCommentCount =
+      commentsData?.commentCount !== undefined && commentsData?.commentCount !== null
+        ? Number(commentsData.commentCount)
+        : post?.replyCount !== undefined && post?.replyCount !== null
+          ? Number(post.replyCount)
+          : commentList.length;
+
+    const currentSort = sort_by === "new" ? "new" : "top";
+    const postBasePath = `/post/${encodeURIComponent(postId)}`;
+
+    const queryParts = [];
+    if (resolvedUcid) queryParts.push(`ucid=${encodeURIComponent(resolvedUcid)}`);
+    if (currentSort !== "top") queryParts.push(`sort_by=${encodeURIComponent(currentSort)}`);
+    if (continuation) queryParts.push(`continuation=${encodeURIComponent(continuation)}`);
+    const photoQuerySuffix = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
+
+    const metaDescription = post?.content
+      ? String(post.content).trim().slice(0, 260)
+      : cinv?.description
+        ? String(cinv.description).trim().slice(0, 260)
+        : "Community post on Poke";
+
+    const metaImage =
+      singleImageUrl ||
+      multiImages[activePhoto - 1] ||
+      multiImages[0] ||
+      (att?.type === "video" && att?.videoId ? `https://i.ytimg.com/vi/${att.videoId}/hqdefault.jpg` : "") ||
+      normalizeMediaUrl(post?.authorThumbnails?.[post?.authorThumbnails?.length - 1]?.url || cinv?.authorThumbnails?.[5]?.url || "");
+
+    const pageTitle = post?.author || cinv?.author ? `${pageAuthor} - Post | Poke` : "Post | Poke";
+    const fullMetaTitle = `${pageAuthor} - Community Post - Poke`;
+
+    return {
+      postId,
+      ucid: resolvedUcid,
+      ID: resolvedUcid,
+      post,
+      att,
+      multiImages,
+      singleImageUrl,
+      activePhoto,
+      postBasePath,
+      photoQuerySuffix,
+      commentsData: commentsData || { comments: [] },
+      commentList,
+      totalCommentCount,
+      cinv,
+      pageAuthor,
+      isArtistChannel,
+      isVerifiedChannel,
+      postAvatarSrc,
+      metaDescription,
+      metaImage,
+      pageTitle,
+      fullMetaTitle,
+      currentSort,
+      sort: currentSort,
+      continuation,
+      replyTo,
+      replyContinuation,
+      replyThreadData,
+      resolveAvatarSrc: (t, s) => resolveAvatarSrc(t, s, mediaProxyUrl),
+      resolveProxySrc: (u) => resolveProxySrc(u, mediaProxyUrl),
+      formatCount,
+      channelurlfixer,
+      convert,
+      turntomins,
+      getFirstLine,
+      media_proxy_url: mediaProxyUrl,
+    };
+  }
+
+  async function handlePostPage(req, res, requestedPhoto = 1) {
     const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
     const nowTime = Date.now();
     const requestEpoch = currentEpoch;
@@ -1117,6 +1262,8 @@ function normalizeFormat(fmt) {
     const sort_by = rawSort === "new" || rawSort === "newest" ? "new" : "top";
     const continuation = typeof req.query.continuation === "string" ? req.query.continuation : "";
     const continuationParam = continuation ? `&continuation=${encodeURIComponent(continuation)}` : "";
+    const replyTo = typeof req.query.reply_to === "string" ? req.query.reply_to.trim() : "";
+    const replyContinuation = typeof req.query.reply_continuation === "string" ? req.query.reply_continuation.trim() : "";
     const media_proxy = config.media_proxy;
 
     try {
@@ -1184,6 +1331,22 @@ function normalizeFormat(fmt) {
         );
       };
 
+      const fetchRepliesForNoJs = async () => {
+        if (!resolvedUcid || !replyTo || !replyContinuation) return null;
+        const rKey = `postcomments:${postId}:${resolvedUcid}:${sort_by}:${replyContinuation}`;
+        return getOrFetchPostCached(
+          rKey,
+          requestEpoch,
+          async () => {
+            const url = `${config.invapi}/post/${encodeURIComponent(postId)}/comments?ucid=${encodeURIComponent(resolvedUcid)}&continuation=${encodeURIComponent(replyContinuation)}&hl=en-US&g=${serverGeneration}`;
+            const result = await fetchJsonWithTimeout(url, requestEpoch, 8000);
+            if (!result.data) return null;
+            return result.data;
+          },
+          (d) => Boolean(d && !d.error && Array.isArray(d.comments))
+        );
+      };
+
       const fetchChannelInfo = async () => {
         if (!resolvedUcid) return null;
         const cachedChannel = channelCache.get(`base:${resolvedUcid}`);
@@ -1198,7 +1361,11 @@ function normalizeFormat(fmt) {
         return null;
       };
 
-      const [commentsData, cinv] = await Promise.all([fetchComments(), fetchChannelInfo()]);
+      const [commentsData, replyThreadData, cinv] = await Promise.all([
+        fetchComments(),
+        fetchRepliesForNoJs(),
+        fetchChannelInfo(),
+      ]);
       if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
 
       if (!post && !commentsData) {
@@ -1208,28 +1375,28 @@ function normalizeFormat(fmt) {
         });
       }
 
-      const subsRaw = convert(cinv?.subCount || 0);
-      const subs = typeof subsRaw === "string" ? subsRaw.replace("subscribers", "").trim() : "None";
       const postError = !post
         ? (postData?.error || "Could not get full post details.")
         : "";
 
-      return renderTemplate(res, req, "post.ejs", {
+      const viewModel = buildPostViewModel({
         postId,
-        ucid: resolvedUcid,
-        ID: resolvedUcid,
+        resolvedUcid,
         post,
-        postData,
-        commentsData: commentsData || { comments: [] },
+        commentsData,
         cinv,
-        subs,
-        sort: sort_by,
+        sort_by,
         continuation,
-        channelurlfixer,
-        convert,
-        turntomins,
-        getFirstLine,
-        media_proxy_url: media_proxy,
+        requestedPhoto,
+        replyTo,
+        replyContinuation,
+        replyThreadData,
+        mediaProxyUrl: media_proxy,
+      });
+
+      return renderTemplate(res, req, "post.ejs", {
+        ...viewModel,
+        postData,
         isMobile: req.useragent?.isMobile,
         embedchannelsubsfeed: req.query.embedchannelsubsfeed,
         postError,
@@ -1239,27 +1406,86 @@ function normalizeFormat(fmt) {
         return res.status(499).send("Request cancelled by server.");
       }
       res.status(500);
-      return renderTemplate(res, req, "post.ejs", {
+      const fallbackModel = buildPostViewModel({
         postId,
-        ucid,
-        ID: ucid,
+        resolvedUcid: ucid,
         post: null,
-        postData: null,
         commentsData: { comments: [] },
         cinv: null,
-        subs: "None",
-        sort: sort_by,
+        sort_by,
         continuation,
-        channelurlfixer,
-        convert,
-        turntomins,
-        getFirstLine,
-        media_proxy_url: media_proxy,
+        requestedPhoto,
+        replyTo,
+        replyContinuation,
+        replyThreadData: null,
+        mediaProxyUrl: media_proxy,
+      });
+      return renderTemplate(res, req, "post.ejs", {
+        ...fallbackModel,
+        postData: null,
         isMobile: req.useragent?.isMobile,
         embedchannelsubsfeed: req.query.embedchannelsubsfeed,
         postError: "Could not load this post right now.",
       });
     }
+  }
+
+  app.get(["/post", "/posts"], (req, res) => {
+    const id = extractPostId(
+      req.query.id || req.query.postId || req.query.commentId || req.query.commentID || ""
+    );
+    if (!id) {
+      res.status(404);
+      return renderTemplate(res, req, "404.ejs", {
+        isMobile: req.useragent?.isMobile,
+      });
+    }
+    const qs = new URLSearchParams(req.query);
+    qs.delete("id");
+    qs.delete("postId");
+    qs.delete("commentId");
+    qs.delete("commentID");
+    const qStr = qs.toString();
+    return res.redirect(`/post/${encodeURIComponent(id)}${qStr ? `?${qStr}` : ""}`);
+  });
+
+  app.get("/posts/:id", (req, res) => {
+    const qIndex = req.originalUrl.indexOf("?");
+    const suffix = qIndex >= 0 ? req.originalUrl.slice(qIndex) : "";
+    return res.redirect(`/post/${encodeURIComponent(req.params.id)}${suffix}`);
+  });
+
+  app.get("/post/:id/photo/:photoIndex", (req, res) => {
+    const photoNum = parseInt(req.params.photoIndex, 10);
+    if (Number.isNaN(photoNum) || photoNum < 1) {
+      res.status(404);
+      return renderTemplate(res, req, "404.ejs", {
+        isMobile: req.useragent?.isMobile,
+      });
+    }
+    return handlePostPage(req, res, photoNum);
+  });
+
+  app.get("/post/:id/:photo", (req, res) => {
+    const match = String(req.params.photo || "").match(/^photo(\d+)$/i);
+    if (!match) {
+      res.status(404);
+      return renderTemplate(res, req, "404.ejs", {
+        isMobile: req.useragent?.isMobile,
+      });
+    }
+    const photoNum = parseInt(match[1], 10);
+    if (Number.isNaN(photoNum) || photoNum < 1) {
+      res.status(404);
+      return renderTemplate(res, req, "404.ejs", {
+        isMobile: req.useragent?.isMobile,
+      });
+    }
+    return handlePostPage(req, res, photoNum);
+  });
+
+  app.get("/post/:id", (req, res) => {
+    return handlePostPage(req, res, 1);
   });
 
   app.get("/api/post-comments", async (req, res) => {
@@ -1323,9 +1549,9 @@ function normalizeFormat(fmt) {
         ? commentsData.comments.map((comment) => ({
             ...comment,
             contentHtml: comment.contentHtml ? channelurlfixer(comment.contentHtml) : comment.contentHtml,
-            likeCountFormatted: convert(Number(comment.likeCount || 0)) || "0",
+            likeCountFormatted: formatCount(comment.likeCount),
             replyCountFormatted: comment.replies?.replyCount !== undefined
-              ? (convert(Number(comment.replies.replyCount || 0)) || "0")
+              ? formatCount(comment.replies.replyCount)
               : "0",
           }))
         : [];
