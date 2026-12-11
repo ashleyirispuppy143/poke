@@ -193,14 +193,6 @@ nav {
     transition: border-color 0.15s ease, background-color 0.15s ease;
   }
 
-  .community-content[data-post-url] {
-    cursor: pointer;
-  }
-
-  .community-content[data-post-url]:hover {
-    border-color: rgba(255, 255, 255, 0.28);
-  }
-
   .post-layout {
     display: flex;
     align-items: flex-start;
@@ -3269,20 +3261,6 @@ function authorVerifiedChecker4000() {
       updateCarousel();
     });
 
-    document.querySelectorAll('.community-content[data-post-url]').forEach(function (card) {
-      card.addEventListener('click', function (e) {
-        if (e.defaultPrevented) return;
-        if (e.target && e.target.closest('a, button, input, textarea, select')) return;
-        var selection = window.getSelection ? window.getSelection().toString() : '';
-        if (selection && selection.length > 0) return;
-        var targetUrl = card.getAttribute('data-post-url');
-        if (targetUrl) {
-          window.location.href = targetUrl;
-        }
-      });
-    });
-  })();
-</script>
     <% } %>
     <% } %>
 
