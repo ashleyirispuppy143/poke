@@ -1265,10 +1265,6 @@
                   <i class="icon ion ion-md-checkmark-circle post-verified-icon" title="Verified Channel"></i>
                 <% } %>
               </a>
-              <% if (hasValidSubs) { %>
-                <span class="post-subline"><%= subs %> subscribers</span>
-                <span class="post-subline">•</span>
-              <% } %>
               <% if (post.publishedText) { %>
                 <span class="post-date"><%= post.publishedText %><% if (post.isEdited) { %> (edited)<% } %></span>
               <% } %>
