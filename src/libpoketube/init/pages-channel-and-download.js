@@ -8,7 +8,6 @@ const {
   initlog,
   init,
 } = require("../libpoketube-initsys.js");
-
 const {
   IsJsonString,
   convert,
@@ -557,18 +556,22 @@ function normalizeFormat(fmt) {
   });
 
   function channelurlfixer(text) {
-    const regex = /<a\s+href="\/channel\/([^"]+)"/g;
-    const updatedDescription = text.replace(regex, '<a href="/channel?id=$1"');
-    return updatedDescription;
+    if (typeof text !== "string") return "";
+    return text
+      .replace(/<a\s+href="\/channel\/([^"]+)"/g, '<a href="/channel?id=$1"')
+      .replace(/<a\s+href="\/post\/([^"]+)"/g, '<a href="/posts?id=$1"');
   }
 
   const channelCache = new Map();
+  const postCache = new Map();
   const fetchFailureCache = new Map();
   const activeRequests = new Map();
+  const activePostRequests = new Map();
   const rateLimitCache = new Map();
 
   const FETCH_FAILURE_TTL = 3600000;
   const CACHE_TTL = 3600000;
+  const POST_CACHE_TTL = 600000;
   const RATE_LIMIT_WINDOW = 60000;
   const MAX_REQUESTS_PER_WINDOW = 40;
 
@@ -576,6 +579,9 @@ function normalizeFormat(fmt) {
     const now = Date.now();
     for (const [key, value] of channelCache.entries()) {
       if (now - value.timestamp >= CACHE_TTL) channelCache.delete(key);
+    }
+    for (const [key, value] of postCache.entries()) {
+      if (now - value.timestamp >= POST_CACHE_TTL) postCache.delete(key);
     }
     for (const [key, timestamp] of fetchFailureCache.entries()) {
       if (now - timestamp >= FETCH_FAILURE_TTL) fetchFailureCache.delete(key);
@@ -969,6 +975,372 @@ function normalizeFormat(fmt) {
         });
       }
       throw error;
+    }
+  });
+ 
+  function extractPostId(raw) {
+    if (!raw || typeof raw !== "string") return "";
+    const trimmed = raw.trim();
+    const urlMatch = trimmed.match(/(?:youtube\.com\/post\/)([a-zA-Z0-9_-]+)/);
+    if (urlMatch) return urlMatch[1];
+    return trimmed;
+  }
+
+  function findPostInChannelCache(ucid, postId) {
+    if (!ucid || !postId) return null;
+    const prefix = `tab:${ucid}:community:`;
+    for (const [key, entry] of channelCache.entries()) {
+      if (!key.startsWith(prefix)) continue;
+      const comments = entry?.data?.comments;
+      if (!Array.isArray(comments)) continue;
+      const match = comments.find((item) => item && item.commentId === postId);
+      if (match) return match;
+    }
+    return null;
+  }
+
+  async function fetchJsonWithTimeout(url, requestEpoch, timeoutMs = 8000) {
+    if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(url, {
+        headers: { "User-Agent": config.useragent },
+        signal: controller.signal,
+      });
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      const txt = await response.text();
+      return {
+        ok: response.ok,
+        status: response.status,
+        data: getJson(txt),
+        raw: txt,
+      };
+    } catch (e) {
+      if (e.message === "REQUEST_DROPPED") throw e;
+      return { ok: false, status: 0, data: null, raw: "" };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function getOrFetchPostCached(key, requestEpoch, fetcher, shouldCache = (d) => d !== null && d !== undefined) {
+    if (postCache.has(key)) {
+      const cached = postCache.get(key);
+      if (Date.now() - cached.timestamp < POST_CACHE_TTL) {
+        return cached.data;
+      }
+      postCache.delete(key);
+    }
+
+    if (activePostRequests.has(key)) {
+      const data = await activePostRequests.get(key);
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      return data;
+    }
+
+    const promise = (async () => {
+      const data = await fetcher();
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      if (shouldCache(data)) {
+        postCache.set(key, { data, timestamp: Date.now() });
+      }
+      return data;
+    })();
+
+    activePostRequests.set(key, promise);
+
+    try {
+      const data = await promise;
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      return data;
+    } finally {
+      if (activePostRequests.get(key) === promise) {
+        activePostRequests.delete(key);
+      }
+    }
+  }
+
+  async function resolveUcidForPost(postId, initialUcid, requestEpoch) {
+    if (initialUcid) return initialUcid;
+
+    const cachedPostOnly = postCache.get(`post:${postId}:`)?.data;
+    const cachedAuthorId = cachedPostOnly?.authorId || cachedPostOnly?.comments?.[0]?.authorId;
+    if (cachedAuthorId) return cachedAuthorId;
+
+    const resolveUrl = `${config.invapi}/resolveurl?url=${encodeURIComponent(`https://www.youtube.com/post/${postId}`)}&g=${serverGeneration}`;
+    const resolved = await fetchJsonWithTimeout(resolveUrl, requestEpoch, 6000);
+    return resolved?.data?.ucid || resolved?.data?.browseId || "";
+  }
+
+  app.get(["/posts", "/post", "/posts/:id", "/post/:id"], async (req, res) => {
+    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
+    const nowTime = Date.now();
+    const requestEpoch = currentEpoch;
+    const userRateInfo = rateLimitCache.get(ip) || { count: 0, firstRequest: nowTime };
+
+    if (nowTime - userRateInfo.firstRequest > RATE_LIMIT_WINDOW) {
+      userRateInfo.count = 1;
+      userRateInfo.firstRequest = nowTime;
+    } else {
+      userRateInfo.count++;
+      if (userRateInfo.count > MAX_REQUESTS_PER_WINDOW) {
+        return res.status(429).send("Too Many Requests");
+      }
+    }
+    rateLimitCache.set(ip, userRateInfo);
+
+    const postId = extractPostId(
+      req.params.id ||
+        req.query.id ||
+        req.query.postId ||
+        req.query.commentId ||
+        req.query.commentID ||
+        ""
+    );
+
+    if (!postId) {
+      res.status(404);
+      return renderTemplate(res, req, "404.ejs", {
+        isMobile: req.useragent?.isMobile,
+      });
+    }
+
+    let ucid =
+      (typeof req.query.ucid === "string" && req.query.ucid.trim()) ||
+      (typeof req.query.channel === "string" && req.query.channel.trim()) ||
+      (typeof req.query.channelId === "string" && req.query.channelId.trim()) ||
+      (typeof req.query.authorId === "string" && req.query.authorId.trim()) ||
+      "";
+
+    const rawSort = typeof req.query.sort_by === "string" ? req.query.sort_by.trim().toLowerCase() : "top";
+    const sort_by = rawSort === "new" || rawSort === "newest" ? "new" : "top";
+    const continuation = typeof req.query.continuation === "string" ? req.query.continuation : "";
+    const continuationParam = continuation ? `&continuation=${encodeURIComponent(continuation)}` : "";
+    const media_proxy = config.media_proxy;
+
+    try {
+      const fetchPost = async (channelId) => {
+        const key = `post:${postId}:${channelId || ""}`;
+        return getOrFetchPostCached(
+          key,
+          requestEpoch,
+          async () => {
+            const url = `${config.invapi}/post/${encodeURIComponent(postId)}?hl=en-US${channelId ? `&ucid=${encodeURIComponent(channelId)}` : ""}&g=${serverGeneration}`;
+            const result = await fetchJsonWithTimeout(url, requestEpoch, 8000);
+            if (!result.ok || !result.data || result.data.error) {
+              return result.data || null;
+            }
+            return result.data;
+          },
+          (d) => Boolean(d && !d.error && Array.isArray(d.comments) && d.comments.length > 0)
+        );
+      };
+
+      let postData = await fetchPost(ucid);
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+
+      let resolvedUcid = ucid || postData?.authorId || postData?.comments?.[0]?.authorId || "";
+
+      if (!resolvedUcid) {
+        resolvedUcid = await resolveUcidForPost(postId, "", requestEpoch);
+        if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+      }
+
+      if (resolvedUcid && (!postData || postData.error || !Array.isArray(postData.comments) || postData.comments.length === 0)) {
+        const retriedPostData = await fetchPost(resolvedUcid);
+        if (retriedPostData && (!postData || !Array.isArray(postData.comments) || postData.comments.length === 0)) {
+          postData = retriedPostData;
+        }
+      }
+
+      let post = Array.isArray(postData?.comments) && postData.comments.length > 0 ? postData.comments[0] : null;
+
+      if (!post && resolvedUcid) {
+        post = findPostInChannelCache(resolvedUcid, postId);
+        if (!post) {
+          const communityUrl = `${config.invapi}/channels/${encodeURIComponent(resolvedUcid)}/community?hl=en-US&g=${serverGeneration}`;
+          const communityRes = await fetchJsonWithTimeout(communityUrl, requestEpoch, 6000);
+          const communityPosts = communityRes?.data?.comments;
+          if (Array.isArray(communityPosts)) {
+            post = communityPosts.find((item) => item && item.commentId === postId) || null;
+          }
+        }
+      }
+
+      const fetchComments = async () => {
+        if (!resolvedUcid) return null;
+        const cKey = `postcomments:${postId}:${resolvedUcid}:${sort_by}:${continuation}`;
+        return getOrFetchPostCached(
+          cKey,
+          requestEpoch,
+          async () => {
+            const url = `${config.invapi}/post/${encodeURIComponent(postId)}/comments?ucid=${encodeURIComponent(resolvedUcid)}&sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&g=${serverGeneration}`;
+            const result = await fetchJsonWithTimeout(url, requestEpoch, 8000);
+            if (!result.data) return null;
+            return result.data;
+          },
+          (d) => Boolean(d && !d.error && Array.isArray(d.comments))
+        );
+      };
+
+      const fetchChannelInfo = async () => {
+        if (!resolvedUcid) return null;
+        const cachedChannel = channelCache.get(`base:${resolvedUcid}`);
+        if (cachedChannel && Date.now() - cachedChannel.timestamp < CACHE_TTL && cachedChannel.data?.cinv) {
+          return cachedChannel.data.cinv;
+        }
+        const url = `${config.invapi}/channels/${encodeURIComponent(resolvedUcid)}/?hl=en-US&g=${serverGeneration}`;
+        const result = await fetchJsonWithTimeout(url, requestEpoch, 5000);
+        if (result.ok && result.data && !result.data.error) {
+          return result.data;
+        }
+        return null;
+      };
+
+      const [commentsData, cinv] = await Promise.all([fetchComments(), fetchChannelInfo()]);
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+
+      if (!post && !commentsData) {
+        res.status(404);
+        return renderTemplate(res, req, "404.ejs", {
+          isMobile: req.useragent?.isMobile,
+        });
+      }
+
+      const subsRaw = convert(cinv?.subCount || 0);
+      const subs = typeof subsRaw === "string" ? subsRaw.replace("subscribers", "").trim() : "None";
+      const postError = !post
+        ? (postData?.error || "Could not get full post details.")
+        : "";
+
+      return renderTemplate(res, req, "post.ejs", {
+        postId,
+        ucid: resolvedUcid,
+        ID: resolvedUcid,
+        post,
+        postData,
+        commentsData: commentsData || { comments: [] },
+        cinv,
+        subs,
+        sort: sort_by,
+        continuation,
+        channelurlfixer,
+        convert,
+        turntomins,
+        getFirstLine,
+        media_proxy_url: media_proxy,
+        isMobile: req.useragent?.isMobile,
+        embedchannelsubsfeed: req.query.embedchannelsubsfeed,
+        postError,
+      });
+    } catch (error) {
+      if (error?.message === "REQUEST_DROPPED") {
+        return res.status(499).send("Request cancelled by server.");
+      }
+      res.status(500);
+      return renderTemplate(res, req, "post.ejs", {
+        postId,
+        ucid,
+        ID: ucid,
+        post: null,
+        postData: null,
+        commentsData: { comments: [] },
+        cinv: null,
+        subs: "None",
+        sort: sort_by,
+        continuation,
+        channelurlfixer,
+        convert,
+        turntomins,
+        getFirstLine,
+        media_proxy_url: media_proxy,
+        isMobile: req.useragent?.isMobile,
+        embedchannelsubsfeed: req.query.embedchannelsubsfeed,
+        postError: "Could not load this post right now.",
+      });
+    }
+  });
+
+  app.get("/api/post-comments", async (req, res) => {
+    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
+    const nowTime = Date.now();
+    const requestEpoch = currentEpoch;
+    const userRateInfo = rateLimitCache.get(ip) || { count: 0, firstRequest: nowTime };
+
+    if (nowTime - userRateInfo.firstRequest > RATE_LIMIT_WINDOW) {
+      userRateInfo.count = 1;
+      userRateInfo.firstRequest = nowTime;
+    } else {
+      userRateInfo.count++;
+      if (userRateInfo.count > MAX_REQUESTS_PER_WINDOW) {
+        return res.status(429).json({ error: "Too Many Requests" });
+      }
+    }
+    rateLimitCache.set(ip, userRateInfo);
+
+    const postId = extractPostId(
+      req.query.id || req.query.postId || req.query.commentId || req.query.commentID || ""
+    );
+    let ucid = typeof req.query.ucid === "string" ? req.query.ucid.trim() : "";
+    const rawSort = typeof req.query.sort_by === "string" ? req.query.sort_by.trim().toLowerCase() : "top";
+    const sort_by = rawSort === "new" || rawSort === "newest" ? "new" : "top";
+    const continuation = typeof req.query.continuation === "string" ? req.query.continuation : "";
+    const continuationParam = continuation ? `&continuation=${encodeURIComponent(continuation)}` : "";
+
+    if (!postId) {
+      return res.status(400).json({ error: "Missing post id" });
+    }
+
+    try {
+      if (!ucid) {
+        ucid = await resolveUcidForPost(postId, "", requestEpoch);
+      }
+
+      if (!ucid) {
+        return res.status(400).json({ error: "Missing channel ucid" });
+      }
+
+      const cKey = `postcomments:${postId}:${ucid}:${sort_by}:${continuation}`;
+      const commentsData = await getOrFetchPostCached(
+        cKey,
+        requestEpoch,
+        async () => {
+          const url = `${config.invapi}/post/${encodeURIComponent(postId)}/comments?ucid=${encodeURIComponent(ucid)}&sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&g=${serverGeneration}`;
+          const result = await fetchJsonWithTimeout(url, requestEpoch, 8000);
+          return result.data || null;
+        },
+        (d) => Boolean(d && !d.error && Array.isArray(d.comments))
+      );
+
+      if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+
+      if (!commentsData || commentsData.error) {
+        return res.status(502).json({ error: commentsData?.error || "Failed to load post comments" });
+      }
+
+      const formattedComments = Array.isArray(commentsData.comments)
+        ? commentsData.comments.map((comment) => ({
+            ...comment,
+            contentHtml: comment.contentHtml ? channelurlfixer(comment.contentHtml) : comment.contentHtml,
+            likeCountFormatted: convert(Number(comment.likeCount || 0)) || "0",
+            replyCountFormatted: comment.replies?.replyCount !== undefined
+              ? (convert(Number(comment.replies.replyCount || 0)) || "0")
+              : "0",
+          }))
+        : [];
+
+      return res.json({
+        ...commentsData,
+        postId,
+        ucid,
+        comments: formattedComments,
+      });
+    } catch (error) {
+      if (error?.message === "REQUEST_DROPPED") {
+        return res.status(499).json({ error: "Request cancelled by server." });
+      }
+      return res.status(500).json({ error: "Internal server error" });
     }
   });
 };
