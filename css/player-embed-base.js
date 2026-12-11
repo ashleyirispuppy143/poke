@@ -38,12 +38,12 @@
             .progress-fill {
                 position: relative;
                 z-index: 1;
-                transition: width 0.1s linear;
+                transition: width 0.08s linear;
                 will-change: width;
             }
             .progress-thumb {
                 z-index: 2;
-                transition: left 0.1s linear, transform 0.15s ease;
+                transition: left 0.08s linear, transform 0.15s ease;
                 will-change: left;
             }
             .progress-container.is-scrubbing .progress-fill,
@@ -76,67 +76,87 @@
             .mode-mobile .quality-panel .quality-badge {
                 margin-left: 6px !important;
             }
-            .mobile-bottom-bar-row {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                width: 100%;
-                gap: 10px;
-                margin-top: 8px;
-                box-sizing: border-box;
-                transition: opacity 0.2s ease, transform 0.2s ease;
-                pointer-events: none;
+            .video-wrapper:not(.is-fullscreen) .mobile-more-bar {
+                display: none !important;
+            }
+            .video-wrapper.is-fullscreen .mobile-more-bar {
+                display: flex !important;
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                box-sizing: border-box !important;
+                margin-top: 10px !important;
+                padding: 0 !important;
+                gap: 12px !important;
+                pointer-events: none !important;
+                transition: opacity 0.2s ease, transform 0.2s ease !important;
             }
             .mobile-stats-pill {
-                display: inline-flex;
-                align-items: center;
-                gap: 12px;
-                background: rgba(12, 12, 12, 0.58);
-                backdrop-filter: blur(10px);
-                -webkit-backdrop-filter: blur(10px);
-                border-radius: 999px;
-                padding: 6px 14px;
-                color: #ffffff;
-                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif;
-                font-size: 12px;
-                font-weight: 600;
-                line-height: 1;
-                pointer-events: auto;
-                max-width: 100%;
-                overflow-x: auto;
-                scrollbar-width: none;
-                white-space: nowrap;
-                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 14px !important;
+                background: rgba(14, 14, 14, 0.68) !important;
+                backdrop-filter: blur(10px) !important;
+                -webkit-backdrop-filter: blur(10px) !important;
+                border-radius: 999px !important;
+                padding: 9px 18px !important;
+                min-height: 40px !important;
+                box-sizing: border-box !important;
+                color: #ffffff !important;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif !important;
+                font-size: 13px !important;
+                font-weight: 600 !important;
+                line-height: 1 !important;
+                pointer-events: auto !important;
+                white-space: nowrap !important;
+                flex: 0 1 auto !important;
+                min-width: 0 !important;
+                overflow-x: auto !important;
+                scrollbar-width: none !important;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.32) !important;
             }
             .mobile-stats-pill::-webkit-scrollbar {
-                display: none;
+                display: none !important;
             }
             .mobile-stats-pill-item {
-                display: inline-flex;
-                align-items: center;
-                gap: 5px;
-                color: #ffffff;
-                flex-shrink: 0;
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 6px !important;
+                color: #ffffff !important;
+                flex-shrink: 0 !important;
             }
             .mobile-stats-pill-item svg {
-                width: 15px;
-                height: 15px;
-                flex-shrink: 0;
-                display: block;
+                width: 18px !important;
+                height: 18px !important;
+                flex-shrink: 0 !important;
+                display: block !important;
             }
             .mobile-stats-pill-divider {
-                width: 1px;
-                height: 12px;
-                background: rgba(255, 255, 255, 0.2);
-                flex-shrink: 0;
+                width: 1px !important;
+                height: 14px !important;
+                background: rgba(255, 255, 255, 0.22) !important;
+                flex-shrink: 0 !important;
             }
-            .custom-controls.is-controls-hidden .mobile-bottom-bar-row,
-            .custom-controls.is-controls-hidden .mobile-stats-pill,
+            .video-wrapper.is-fullscreen .mobile-more-pill {
+                flex-shrink: 0 !important;
+                margin-left: auto !important;
+                pointer-events: auto !important;
+            }
             .custom-controls.is-controls-hidden .mobile-more-bar,
-            .custom-controls.is-mobile-more-open .mobile-bottom-bar-row,
-            .custom-controls.is-mobile-desc-open .mobile-bottom-bar-row {
+            .custom-controls.is-controls-hidden .mobile-stats-pill,
+            .custom-controls.is-controls-hidden .mobile-more-pill,
+            .custom-controls.is-mobile-more-open .mobile-more-bar,
+            .custom-controls.is-mobile-desc-open .mobile-more-bar {
                 opacity: 0 !important;
                 pointer-events: none !important;
+            }
+            .mobile-end-overlay.is-visible {
+                display: flex !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                pointer-events: auto !important;
             }
             .mobile-end-overlay .mobile-end-grid {
                 display: grid !important;
@@ -227,37 +247,63 @@
                 font-family: 'PokeTube Flex', Roboto, Arial, sans-serif !important;
             }
             .mobile-upnext-wrap {
-                display: flex;
-                flex-direction: column;
-                width: min(84vw, 340px);
-                max-width: 100%;
-                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif;
+                display: flex !important;
+                flex-direction: column !important;
+                width: min(84vw, 340px) !important;
+                max-width: 100% !important;
+                font-family: 'PokeTube Flex', Roboto, Arial, sans-serif !important;
             }
             .mobile-upnext-header {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                margin-bottom: 10px;
-                color: #cccccc;
-                font-size: 14px;
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                margin-bottom: 10px !important;
+                color: #cccccc !important;
+                font-size: 14px !important;
             }
             .mobile-upnext-header strong {
-                color: #ffffff;
-                font-weight: 700;
+                color: #ffffff !important;
+                font-weight: 700 !important;
             }
             .mobile-upnext-cancel {
-                background: transparent;
-                border: none;
-                color: #ffffff;
-                padding: 4px;
-                cursor: pointer;
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                line-height: 0;
+                background: transparent !important;
+                border: none !important;
+                color: #ffffff !important;
+                padding: 4px !important;
+                cursor: pointer !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                line-height: 0 !important;
             }
             .mobile-upnext-wrap .mobile-end-thumb-wrap {
                 border: 1px solid rgba(255, 255, 255, 0.15) !important;
+            }
+            .video-wrapper:not(.is-fullscreen) .mobile-upnext-wrap {
+                width: min(56vw, 210px) !important;
+            }
+            .video-wrapper:not(.is-fullscreen) .mobile-upnext-header {
+                margin-bottom: 6px !important;
+                font-size: 12px !important;
+            }
+            .video-wrapper:not(.is-fullscreen) .mobile-upnext-wrap .mobile-end-thumb-wrap {
+                margin-bottom: 6px !important;
+                border-radius: 10px !important;
+            }
+            .video-wrapper:not(.is-fullscreen) .mobile-upnext-wrap .mobile-end-duration {
+                font-size: 10px !important;
+                padding: 2px 5px !important;
+                bottom: 5px !important;
+                right: 5px !important;
+            }
+            .video-wrapper:not(.is-fullscreen) .mobile-upnext-wrap .mobile-end-title {
+                font-size: 12px !important;
+                line-height: 1.25 !important;
+                margin-bottom: 2px !important;
+                -webkit-line-clamp: 1 !important;
+            }
+            .video-wrapper:not(.is-fullscreen) .mobile-upnext-wrap .mobile-end-author {
+                font-size: 11px !important;
             }
         `;
         document.head.appendChild(styleEl);
@@ -420,8 +466,8 @@
                         tsSeconds = parseInt(tParamMatch[1], 10);
                     } else if (timeTextMatch && (href === '#' || href.startsWith('javascript:') || href.includes(videoId))) {
                         const h = timeTextMatch[1] ? parseInt(timeTextMatch[1], 10) : 0;
-                            const m = parseInt(timeTextMatch[2], 10);
-                      const s = parseInt(timeTextMatch[3], 10);
+                        const m = parseInt(timeTextMatch[2], 10);
+                        const s = parseInt(timeTextMatch[3], 10);
                         tsSeconds = h * 3600 + m * 60 + s;
                     }
 
@@ -1594,7 +1640,7 @@
         `;
 
         const bottomControlsRowHtml = isMobileMode ? `
-            <div class="mobile-bottom-bar-row">
+            <div class="mobile-more-bar">
                 <div class="mobile-stats-pill" aria-label="Video statistics">
                     <span class="mobile-stats-pill-item" title="Likes">
                         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${thumbUpIcon}"/></svg>
@@ -1616,14 +1662,12 @@
                     </span>
                 </div>
                 ${hasRecommendations ? `
-                <div class="mobile-more-bar" style="margin: 0; pointer-events: auto; flex-shrink: 0;">
-                    <button class="mobile-more-pill" type="button" aria-label="More videos">
-                        <span class="mobile-more-pill-text">More videos</span>
-                        <span class="mobile-more-pill-thumb">
-                            ${moreVideosBtnThumb ? `<img src="${escapeHtml(moreVideosBtnThumb)}" alt="">` : ''}
-                        </span>
-                    </button>
-                </div>` : ''}
+                <button class="mobile-more-pill" type="button" aria-label="More videos">
+                    <span class="mobile-more-pill-text">More videos</span>
+                    <span class="mobile-more-pill-thumb">
+                        ${moreVideosBtnThumb ? `<img src="${escapeHtml(moreVideosBtnThumb)}" alt="">` : ''}
+                    </span>
+                </button>` : ''}
             </div>
         ` : `
             <div class="controls-row-bottom">
@@ -3818,7 +3862,7 @@
                 const sign = rawDriftMs >= 0 ? '+' : '-';
                 const stateLabel = (isAudioBufferingHold || isSeekingSync)
                     ? 'Buffering'
-                    : (absDriftMs <= 12 ? 'Locked' : (absDriftMs <= 60 ? 'Nudging' : 'Correcting'));
+                    : (absDriftMs <= 15 ? 'Locked' : (absDriftMs <= 40 ? 'Nudging' : 'Correcting'));
                 const rateStr = (video.playbackRate || 1).toFixed(3) + 'x';
                 syncInfoStr = `${sign}${absDriftMs.toFixed(1)} ms (${stateLabel} @ ${rateStr})`;
             } else {
@@ -4061,7 +4105,7 @@
                     const aTime = audio.currentTime || 0;
                     const seekDiff = Math.abs(aTime - vTime);
 
-                    if (seekDiff > 0.025 && !hasAlignedAudioForSeek) {
+                    if (seekDiff > 0.015 && !hasAlignedAudioForSeek) {
                         hasAlignedAudioForSeek = true;
                         isAudioBufferingHold = true;
                         setBuffering(true);
@@ -4154,10 +4198,10 @@
                 const diff = audio.currentTime - video.currentTime;
                 const absDiff = Math.abs(diff);
 
-                if (absDiff > 0.26) {
-                    if (now - lastHardSyncTime > 850) {
+                if (absDiff > 0.085) {
+                    if (now - lastHardSyncTime > 420) {
                         lastHardSyncTime = now;
-                        const leadCompensation = !audio.paused ? (0.025 * targetRate) : 0;
+                        const leadCompensation = !audio.paused ? (0.012 * targetRate) : 0;
                         try { video.currentTime = Math.max(0, audio.currentTime + leadCompensation); } catch (e) {}
                     }
                     if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
@@ -4166,11 +4210,19 @@
                     return;
                 }
 
-                if (absDiff > 0.004) {
-                    const maxOffset = absDiff > 0.12 ? 0.14 : (absDiff > 0.04 ? 0.075 : 0.03);
-                    const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * 0.95));
+                if (absDiff > 0.002) {
+                    let gain = 1.2;
+                    let maxOffset = 0.03;
+                    if (absDiff > 0.03) {
+                        gain = 2.6;
+                        maxOffset = 0.22;
+                    } else if (absDiff > 0.012) {
+                        gain = 1.9;
+                        maxOffset = 0.11;
+                    }
+                    const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * gain));
                     const nudgeRate = Math.max(0.25, Math.min(4, Math.round(targetRate * (1 + rawOffset) * 1000) / 1000));
-                    if (Math.abs(video.playbackRate - nudgeRate) >= 0.002) {
+                    if (Math.abs(video.playbackRate - nudgeRate) >= 0.001) {
                         video.playbackRate = nudgeRate;
                     }
                 } else {
@@ -4268,9 +4320,9 @@
             video.style.opacity = '1';
             if (isDualPlaying && !video.seeking && !audio.seeking && audio.readyState >= 2) {
                 const startDiff = audio.currentTime - video.currentTime;
-                if (Math.abs(startDiff) > 0.06 && Date.now() - lastHardSyncTime > 500) {
+                if (Math.abs(startDiff) > 0.035 && Date.now() - lastHardSyncTime > 300) {
                     lastHardSyncTime = Date.now();
-                    try { video.currentTime = Math.max(0, audio.currentTime + 0.02 * getTargetPlaybackRate()); } catch (e) {}
+                    try { video.currentTime = Math.max(0, audio.currentTime + 0.012 * getTargetPlaybackRate()); } catch (e) {}
                 }
             }
             updatePlayPauseUI();
@@ -4406,7 +4458,40 @@
             if (!document.hidden && isIntendedToPlay && !isScrubbing) {
                 updateTime();
             }
-        }, 50);
+        }, 40);
+
+        function rafSyncLoop() {
+            if (!document.hidden && isIntendedToPlay && !isRetrying && !isScrubbing) {
+                if (isDualPlaying && !isSeekingSync && !isAudioBufferingHold && !video.seeking && !audio.seeking && !video.paused && !audio.paused) {
+                    const targetRate = getTargetPlaybackRate();
+                    const diff = audio.currentTime - video.currentTime;
+                    const absDiff = Math.abs(diff);
+                    if (absDiff > 0.085 && Date.now() - lastHardSyncTime > 420) {
+                        lastHardSyncTime = Date.now();
+                        try { video.currentTime = Math.max(0, audio.currentTime + 0.012 * targetRate); } catch (e) {}
+                    } else if (absDiff > 0.002) {
+                        let gain = 1.2;
+                        let maxOffset = 0.03;
+                        if (absDiff > 0.03) {
+                            gain = 2.6;
+                            maxOffset = 0.22;
+                        } else if (absDiff > 0.012) {
+                            gain = 1.9;
+                            maxOffset = 0.11;
+                        }
+                        const rawOffset = Math.max(-maxOffset, Math.min(maxOffset, diff * gain));
+                        const nudgeRate = Math.max(0.25, Math.min(4, Math.round(targetRate * (1 + rawOffset) * 1000) / 1000));
+                        if (Math.abs(video.playbackRate - nudgeRate) >= 0.001) {
+                            video.playbackRate = nudgeRate;
+                        }
+                    } else if (Math.abs(video.playbackRate - targetRate) > 0.001) {
+                        video.playbackRate = targetRate;
+                    }
+                }
+            }
+            requestAnimationFrame(rafSyncLoop);
+        }
+        requestAnimationFrame(rafSyncLoop);
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
@@ -4429,11 +4514,11 @@
                     if (isDualPlaying) {
                         const targetRate = getTargetPlaybackRate();
                         const baseTarget = (Number.isFinite(audio.currentTime) && audio.currentTime > 0) ? audio.currentTime : pendingSeekTime;
-                        const compensatedTarget = !audio.paused ? (baseTarget + 0.06 * targetRate) : baseTarget;
+                        const compensatedTarget = !audio.paused ? (baseTarget + 0.04 * targetRate) : baseTarget;
                         if (video.readyState >= 1) {
                             videoSeekPending = false;
                             const diff = Math.abs(video.currentTime - baseTarget);
-                            if (diff > 0.12 && !audio.seeking) {
+                            if (diff > 0.05 && !audio.seeking) {
                                 lastHardSyncTime = Date.now();
                                 try { video.currentTime = compensatedTarget; } catch (e) {}
                             }
@@ -4450,7 +4535,7 @@
                     stepPlaybackSync();
                     updateTime();
                 } else {
-                    if (isDualPlaying && video.readyState >= 1 && Number.isFinite(audio.currentTime) && Math.abs(video.currentTime - audio.currentTime) > 0.1) {
+                    if (isDualPlaying && video.readyState >= 1 && Number.isFinite(audio.currentTime) && Math.abs(video.currentTime - audio.currentTime) > 0.05) {
                         try { video.currentTime = audio.currentTime; } catch (e) {}
                     }
                     checkReadyWhilePaused();
