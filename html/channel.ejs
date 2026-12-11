@@ -171,26 +171,312 @@ nav {
   
   .community {
     display: flex;
-flex-direction: column;
-align-items: center;
-border-radius: 30px;
-padding: 10px;
-  padding-bottom: 10px;
-width: fit-content;
-margin-top: 12px;
-margin-left: auto;
-margin-right: auto;
-padding-bottom: 32px;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    max-width: 852px;
+    margin: 20px auto 0 auto;
+    padding: 0 24px 32px 24px;
+    box-sizing: border-box;
   }
-.community-content {
-  margin-bottom: 1em;
-  margin-top: 1em;
-  padding: 13px;
-  text-align: left;
-  background: #111;
-  width:50.562em;
-  border-radius: 22px;
-}
+
+  .community-content {
+    width: 100%;
+    margin: 0;
+    padding: 16px 20px;
+    text-align: left;
+    background: #0f0f0f;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 12px;
+    box-sizing: border-box;
+  }
+
+  .post-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    width: 100%;
+  }
+
+  .post-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    overflow: hidden;
+    flex-shrink: 0;
+    display: block;
+    background: #181818;
+  }
+
+  .post-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+  }
+
+  .post-main {
+    flex: 1 1 0%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .post-header {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0 0 6px 0;
+  }
+
+  .post-author,
+  .post-author:visited {
+    color: #f1f1f1;
+    text-decoration: none;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+  }
+
+  .post-author:hover {
+    text-decoration: underline;
+    color: #ffffff;
+  }
+
+  .post-date {
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 18px;
+  }
+
+  .post-text {
+    margin: 0;
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.45;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .post-text a,
+  .post-text a:visited {
+    color: #3ea6ff;
+    text-decoration: none;
+  }
+
+  .post-text a:hover {
+    text-decoration: underline;
+  }
+
+  .post-attachment {
+    position: relative;
+    margin-top: 12px;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .post-media-frame {
+    position: relative;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #181818;
+  }
+
+  .post-carousel-slide {
+    display: none;
+    width: 100%;
+  }
+
+  .post-carousel-slide.active {
+    display: block;
+  }
+
+  .post-attachment-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 640px;
+    object-fit: cover;
+    border-radius: 12px;
+    background: #181818;
+  }
+
+  .post-attachment-badge {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 6px;
+    background: rgba(15, 15, 15, 0.86);
+    color: #ffffff;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    pointer-events: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+
+  .post-attachment-badge svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+    flex-shrink: 0;
+  }
+
+  .post-carousel-counter {
+    display: none;
+    padding-right: 2px;
+    letter-spacing: 0.2px;
+  }
+
+  .post-carousel.js-ready .post-carousel-counter {
+    display: inline;
+  }
+
+  .post-carousel-btn {
+    display: none;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(33, 33, 33, 0.92);
+    color: #ffffff;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+    transition: background-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .post-carousel-btn:hover {
+    background: rgba(60, 60, 60, 0.96);
+    transform: translateY(-50%) scale(1.05);
+  }
+
+  .post-carousel-btn svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+
+  .post-carousel-prev {
+    left: -20px;
+  }
+
+  .post-carousel-next {
+    right: -20px;
+  }
+
+  .post-carousel.js-ready .post-carousel-btn.visible {
+    display: inline-flex;
+  }
+
+  .post-video-card {
+    display: block;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #181818;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-decoration: none;
+    color: #f1f1f1;
+  }
+
+  .post-video-card:visited,
+  .post-video-card:hover {
+    color: #f1f1f1;
+    text-decoration: none;
+  }
+
+  .post-video-meta-bar {
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: #161616;
+  }
+
+  .post-video-title {
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .post-video-sub {
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+
+  .post-actions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-top: 12px;
+    padding: 0;
+    color: #f1f1f1;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .post-action-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    color: #f1f1f1;
+  }
+
+  .post-action-stat svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: #f1f1f1;
+  }
+
+  .post-action-stat span {
+    color: #aaaaaa;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  @media screen and (max-width: 768px) {
+    .post-carousel-prev {
+      left: 10px;
+    }
+
+    .post-carousel-next {
+      right: 10px;
+    }
+  }
   
    .community-attachment-video {
  
@@ -867,30 +1153,36 @@ color:#ea9999 !important;
                          
                          
 <style>
-  .community-content{ 
-  margin-bottom: 1em;
-  margin-top: 1em;
-  padding: 13px;
-   text-align: left;
-   background: #1a1a1a;
-  width: fit-content;
-  border-radius: 22px;
+  .community-content {
+    margin: 0;
+    padding: 14px;
+    text-align: left;
+    background: #141414;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    width: 100%;
+    border-radius: 12px;
+    box-sizing: border-box;
   }
-  
+
   .community {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border-radius: 30px;
-  padding: 10px;
-    padding-bottom: 10px;
-  padding-bottom: 10px;
-  margin-top: 12px;
-  margin-left: auto;
-  margin-right: auto;
-  padding-bottom: 32px;
-  max-width: 37em;
-}
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 12px 28px 12px;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .post-carousel-prev {
+    left: 10px;
+  }
+
+  .post-carousel-next {
+    right: 10px;
+  }
 
   .channel-info-container {
     background: #0f0f0f;
@@ -2558,62 +2850,18 @@ function authorVerifiedChecker4000() {
             
                        
     <% if (tab === "community") { %>
-    <%  if (Array?.isArray( c?.comments)) { %> 
+    <% if (Array?.isArray(c?.comments)) { %> 
  <div style="max-width: 800px;margin: 20px auto;padding: 20px;border-radius: 8px;display:none;background: linear-gradient( 135deg, #f97794 10%, #623aa2 100%, #8e6f7e 100% );box-shadow: 0 2px 4px rgba(0,0,0,0.1);margin-bottom: -1em;">
 <h1 style="color: #fff;font-family: 'PokeTube Flex';text-align: center !important;font-stretch: ultra-expanded;font-weight: 1000;">Welcoem to posts!!</h1>
 <p>in the future - u will be able to do some more stuff here,,,!! like pat catgirl- i mean um yeah... for now u can only see others's posts :c  </p>
     </div>
-<div class="community">
-  
-   <% c?.comments?.forEach (x =>  { %>
-     <div class="community-content">
-    
 
-                     <h5 style="display: flex;margin-top: -1em;padding-top: 10px;margin-bottom:10px"><div class="thumb">
-				<a href="/channel?id=<%- x.authorId	%>" class="avatar" style="width: 40px;height: 40px;">
-					<img src="/avatars/<%=cinv.authorThumbnails[4].url.replace("https://yt3.googleusercontent.com/", "")%>">
-				</a>
-                       
-            </div>
-                                                           
-
-                <p class="comments-author">
-                  				<a href="" style="color: var(--text-color);text-decoration: none;"><%=cinv.author%> 
-
-                                                                                                  </a>
-                            
-                            <span>
-                                <br>  Posted <%- x.publishedText %> <span>   
-        </span>   
-
-                            </span>
-
-                  
- 
-                                             
-
-                  
-                </p>
-
-              </h5>
-             <p>
-                      <%- x.contentHtml %>
-             <% if (x.attachment) { %>
-                      <% if (x.attachment.type === "video") { %>
-                <% } %>
-               <% } %>
-
-                            </p>
-
-             <% if (x.attachment) { %>
-                      <% if (x.attachment.type === "video") { %>
- <style>
+<style>
   .video-player-container {
     position: relative;
     width: 100%;
-    display: inline-block;
+    display: block;
     overflow: hidden;
-    border-radius: 16px;
     background-color: #000;
   }
 
@@ -2627,7 +2875,9 @@ function authorVerifiedChecker4000() {
   }
 
   .player {
-    width: calc(100% - 2px); 
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
     display: block;
     pointer-events: none;
     transition: filter 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -2638,21 +2888,22 @@ function authorVerifiedChecker4000() {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%) scale(1);
-    width: 68px;
-    height: 68px;
-    background-color: rgba(0, 0, 0, 0.5);
+    width: 64px;
+    height: 64px;
+    background-color: rgba(0, 0, 0, 0.65);
     border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 2;
-    opacity: 0;
+    opacity: 0.9;
     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .video-player-container:hover .play-button-overlay {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.1);
+    transform: translate(-50%, -50%) scale(1.08);
+    background-color: rgba(0, 0, 0, 0.85);
   }
 
   .video-player-container:hover .player {
@@ -2660,77 +2911,258 @@ function authorVerifiedChecker4000() {
   }
 
   .play-icon {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     fill: white;
-    margin-left: 2px;
+    margin-left: 3px;
   }
 
   .attachedvideoduration {
     position: absolute;
-    bottom: 8px;
-    right: 8px;
-    background-color: rgba(0, 0, 0, 0.8);
+    bottom: 10px;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background-color: rgba(15, 15, 15, 0.86);
     color: #fff;
-    padding: 1px 4px;
-    border-radius: 4px;
+    padding: 4px 7px;
+    border-radius: 6px;
     font-family: "PokeTube Flex", "Arial", sans-serif;
     font-size: 12px;
-    font-weight: 500;
-    line-height: 18px;
+    font-weight: 600;
+    line-height: 1;
     z-index: 3;
     pointer-events: none;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.3px;
+  }
+
+  .attachedvideoduration svg {
+    width: 14px;
+    height: 14px;
+    display: block;
   }
 </style>
 
-<div class="video-player-container">
-  <a href="/watch?v=<%=x.attachment.videoId%>" class="video-link-wrapper">
-    <video 
-      class="player" 
-      style="border-radius: 15px;" 
-      poster="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%=x.attachment.videoId%>/maxresdefault.jpg?v=607ddcd4">
-    </video>
-    
-    <div class="play-button-overlay">
-      <svg class="play-icon" viewBox="0 0 24 24">
-        <path d="M8 5v14l11-7z"></path>
-      </svg>
-    </div>
+<div class="community">
+   <%
+     const rawPostAvatar = cinv?.authorThumbnails?.[4]?.url || cinv?.authorThumbnails?.[cinv?.authorThumbnails?.length - 1]?.url || '';
+     const postAvatarPath = String(rawPostAvatar)
+       .replace(/^https?:\/\/yt3\.googleusercontent\.com\//, '')
+       .replace(/^\/\/yt3\.googleusercontent\.com\//, '');
+   %>
+   <% c?.comments?.forEach((x, postIdx) => { %>
+     <%
+       const att = x.attachment;
+       const multiImages = (att && att.type === "multiImage" && Array.isArray(att.images))
+         ? att.images.map(variants => {
+             if (Array.isArray(variants) && variants.length > 0) {
+               return variants[4]?.url || variants[variants.length - 1]?.url || '';
+             }
+             return variants?.url || '';
+           }).filter(Boolean)
+         : [];
+       const singleImageUrl = (att && att.type === "image" && Array.isArray(att.imageThumbnails) && att.imageThumbnails.length > 0)
+         ? (att.imageThumbnails[4]?.url || att.imageThumbnails[att.imageThumbnails.length - 1]?.url || '')
+         : '';
+     %>
+     <div class="community-content">
+       <div class="post-layout">
+         <a href="/channel?id=<%- x.authorId || ID %>" class="post-avatar">
+           <img src="/avatars/<%= postAvatarPath %>" alt="<%= x.author || cinv?.author || 'Channel Avatar' %>">
+         </a>
 
-    <div class="attachedvideoduration">
-      <%= turntomins(x.attachment.lengthSeconds) %>
-    </div>
-  </a>
+         <div class="post-main">
+           <div class="post-header">
+             <a href="/channel?id=<%- x.authorId || ID %>" class="post-author"><%= x.author || cinv?.author %></a>
+             <span class="post-date"><%- x.publishedText %><% if (x.isEdited) { %> (edited)<% } %></span>
+           </div>
+
+           <% if (x.contentHtml || x.content) { %>
+             <div class="post-text">
+               <% if (x.contentHtml) { %>
+                 <%- x.contentHtml %>
+               <% } else { %>
+                 <%= x.content %>
+               <% } %>
+             </div>
+           <% } %>
+
+           <% if (att) { %>
+             <% if (att.type === "multiImage" && multiImages.length > 0) { %>
+               <div class="post-attachment post-carousel" data-post-index="<%= postIdx %>">
+                 <div class="post-media-frame">
+                   <% multiImages.forEach((imgUrl, imgIdx) => { %>
+                     <div class="post-carousel-slide<%= imgIdx === 0 ? ' active' : '' %>">
+                       <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- imgUrl %>" alt="Post attachment <%= imgIdx + 1 %>">
+                     </div>
+                   <% }) %>
+
+                   <span class="post-attachment-badge" aria-label="<%= multiImages.length %> images">
+                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                       <rect x="7" y="3" width="14" height="14" rx="2"/>
+                       <path d="M10.5 13l2.5-3 2 2.2 1.8-2.2 2.2 3"/>
+                       <circle cx="11.2" cy="7.5" r="1" fill="currentColor" stroke="none"/>
+                       <path d="M3 8v11a2 2 0 0 0 2 2h11"/>
+                     </svg>
+                     <span class="post-carousel-counter">1/<%= multiImages.length %></span>
+                   </span>
+                 </div>
+
+                 <% if (multiImages.length > 1) { %>
+                   <button type="button" class="post-carousel-btn post-carousel-prev" aria-label="Previous attachment">
+                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                       <polyline points="15 18 9 12 15 6"/>
+                     </svg>
+                   </button>
+                   <button type="button" class="post-carousel-btn post-carousel-next" aria-label="Next attachment">
+                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                       <polyline points="9 18 15 12 9 6"/>
+                     </svg>
+                   </button>
+                 <% } %>
+               </div>
+             <% } else if (att.type === "image" && singleImageUrl) { %>
+               <div class="post-attachment">
+                 <div class="post-media-frame">
+                   <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- singleImageUrl %>" alt="Post image attachment">
+                   <span class="post-attachment-badge" aria-label="Image attachment">
+                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                       <rect x="3" y="4" width="18" height="16" rx="2"/>
+                       <circle cx="8.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"/>
+                       <path d="M21 16l-5-5-6 6-2.5-2.5L3 19"/>
+                     </svg>
+                   </span>
+                 </div>
+               </div>
+             <% } else if (att.type === "video" && att.videoId) { %>
+               <div class="post-attachment">
+                 <a href="/watch?v=<%= att.videoId %>" class="post-video-card">
+                   <div class="video-player-container">
+                     <img
+                       class="player"
+                       loading="lazy"
+                       onerror="this.src='<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= att.videoId %>/hqdefault.jpg'"
+                       src="<%- media_proxy_url %>/proxy?url=https://i.ytimg.com/vi/<%= att.videoId %>/maxresdefault.jpg"
+                       alt="<%= att.title || 'Attached video' %>">
+                     <div class="play-button-overlay">
+                       <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true">
+                         <path d="M8 5v14l11-7z"></path>
+                       </svg>
+                     </div>
+                     <div class="attachedvideoduration">
+                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                         <rect x="2.5" y="5" width="19" height="14" rx="2"/>
+                         <polygon points="10,9 15,12 10,15" fill="currentColor" stroke="none"/>
+                       </svg>
+                       <span><%= turntomins(att.lengthSeconds) %></span>
+                     </div>
+                   </div>
+                   <% if (att.title || att.viewCountText || att.publishedText) { %>
+                     <div class="post-video-meta-bar">
+                       <% if (att.title) { %>
+                         <span class="post-video-title"><%= att.title %></span>
+                       <% } %>
+                       <% if (att.viewCountText || att.publishedText) { %>
+                         <span class="post-video-sub">
+                           <% if (att.viewCountText) { %><%= att.viewCountText %><% } %><% if (att.viewCountText && att.publishedText) { %> • <% } %><% if (att.publishedText) { %><%= att.publishedText %><% } %>
+                         </span>
+                       <% } %>
+                     </div>
+                   <% } %>
+                 </a>
+               </div>
+             <% } %>
+           <% } %>
+
+           <div class="post-actions">
+             <span class="post-action-stat">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                 <path d="M7 10v11"/>
+                 <path d="M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/>
+               </svg>
+               <span><%- convert(x.likeCount) %></span>
+             </span>
+
+             <span class="post-action-stat">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                 <line x1="8" y1="9" x2="16" y2="9"/>
+                 <line x1="8" y1="13" x2="13" y2="13"/>
+               </svg>
+               <span><%- convert(x.replyCount) %></span>
+             </span>
+           </div>
+         </div>
+       </div>
+     </div>
+   <% }) %>
 </div>
-               <% } %>
-                                       <% if (x.attachment.type === "image") { %>
- 
-                                                                                 <% if (x.attachment.imageThumbnails[4] ) { %>
- 
-                                                                                   <img style="  width: 100%;
-  border-radius: 26px;" src="<%- media_proxy_url %>/proxy?url=<%- x.attachment.imageThumbnails[4].url%>">
-               <% } %>               <% } %>
 
-                 
-               <% } %>
-<p style="display:flex;align-items:center;gap:18px;margin:6px 0 0 0;padding:0;color:#f1f1f1;font-size:14px;font-weight:500;line-height:32px;">
-  <span style="display:inline-flex;align-items:center;gap:7px;height:32px;">
-    <i class="fa-light fa-thumbs-up" style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;font-size:22px;color:#f1f1f1;"></i>
-    <span style="color:#aaa;font-size:14px;font-weight:500;"><%- convert(x.likeCount) %></span>
-  </span>
+<% if (c?.continuation) { %>
+  <div class="pagination-buttons" style="border-top: none; justify-content: center;">
+    <a style="color:#fff" href="/channel?id=<%=ID%>&tab=community&continuation-post=<%=encodeURIComponent(c.continuation)%>">Next Page</a>
+  </div>
+<% } %>
 
-  <span style="display:inline-flex;align-items:center;gap:7px;height:32px;">
-    <i class="fa-light fa-reply" style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;font-size:22px;color:#f1f1f1;"></i>
-    <span style="color:#aaa;font-size:14px;font-weight:500;"><%- convert(x.replyCount) %></span>
-  </span>
-</p>
-              </div>
+<script>
+  (function () {
+    var carousels = document.querySelectorAll('.post-carousel');
+    carousels.forEach(function (carousel) {
+      var slides = carousel.querySelectorAll('.post-carousel-slide');
+      if (slides.length <= 1) return;
 
-                  
-    <% }) %>   
+      var prevBtn = carousel.querySelector('.post-carousel-prev');
+      var nextBtn = carousel.querySelector('.post-carousel-next');
+      var counter = carousel.querySelector('.post-carousel-counter');
+      var currentIndex = 0;
 
-                                                               <% } %>                                                               <% } %>
+      carousel.classList.add('js-ready');
+
+      function updateCarousel() {
+        slides.forEach(function (slide, idx) {
+          if (idx === currentIndex) {
+            slide.classList.add('active');
+          } else {
+            slide.classList.remove('active');
+          }
+        });
+
+        if (prevBtn) {
+          prevBtn.classList.toggle('visible', currentIndex > 0);
+        }
+        if (nextBtn) {
+          nextBtn.classList.toggle('visible', currentIndex < slides.length - 1);
+        }
+        if (counter) {
+          counter.textContent = (currentIndex + 1) + '/' + slides.length;
+        }
+      }
+
+      if (prevBtn) {
+        prevBtn.addEventListener('click', function () {
+          if (currentIndex > 0) {
+            currentIndex -= 1;
+            updateCarousel();
+          }
+        });
+      }
+
+      if (nextBtn) {
+        nextBtn.addEventListener('click', function () {
+          if (currentIndex < slides.length - 1) {
+            currentIndex += 1;
+            updateCarousel();
+          }
+        });
+      }
+
+      updateCarousel();
+    });
+  })();
+</script>
+    <% } %>
+    <% } %>
 
 
                                                                  
