@@ -1075,7 +1075,7 @@ const crypto = require("node:crypto");
 
       const checkToken = createCheckToken(id);
       const checkParam = checkToken ? `&check=${encodeURIComponent(checkToken)}` : "";
-      const url = `${config.invapi}/api/v1/storyboards/${encodeURIComponent(id)}?width=${encodeURIComponent(width)}&height=${encodeURIComponent(height)}${checkParam}`;
+      const url = `${config.invapi}/storyboards/${encodeURIComponent(id)}?width=${encodeURIComponent(width)}&height=${encodeURIComponent(height)}${checkParam}`;
 
       const maxAttempts = 3;
       const retryDelayMs = 300;
