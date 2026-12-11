@@ -3033,7 +3033,7 @@ function authorVerifiedChecker4000() {
          ? (att.imageThumbnails[4]?.url || att.imageThumbnails[att.imageThumbnails.length - 1]?.url || '')
          : '';
      %>
-     <div class="community-content"<% if (postHref) { %> data-post-url="<%= postHref %>"<% } %>>
+     <div class="community-content">
        <div class="post-layout">
          <a href="/channel?id=<%- postAuthorChannelId %>" class="post-avatar">
            <img src="<%= postAvatarSrc %>" alt="<%= x.author || cinv?.author || 'Channel Avatar' %>">
