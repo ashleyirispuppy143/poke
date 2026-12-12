@@ -309,6 +309,12 @@ nav {
     display: block;
   }
 
+  .post-attachment-img-link {
+    display: block;
+    width: 100%;
+    text-decoration: none;
+  }
+
   .post-attachment-img {
     display: block;
     width: 100%;
@@ -3009,7 +3015,7 @@ function authorVerifiedChecker4000() {
        const postCommentId = x.commentId || '';
        const postAuthorChannelId = x.authorId || ID || '';
        const postHref = postCommentId
-         ? `/posts?id=${encodeURIComponent(postCommentId)}${postAuthorChannelId ? `&ucid=${encodeURIComponent(postAuthorChannelId)}` : ''}`
+         ? `/post/${encodeURIComponent(postCommentId)}${postAuthorChannelId ? `?ucid=${encodeURIComponent(postAuthorChannelId)}` : ''}`
          : '';
 
        const att = x.attachment;
@@ -3057,7 +3063,13 @@ function authorVerifiedChecker4000() {
                  <div class="post-media-frame">
                    <% multiImages.forEach((imgUrl, imgIdx) => { %>
                      <div class="post-carousel-slide<%= imgIdx === 0 ? ' active' : '' %>">
-                       <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- imgUrl %>" alt="Post attachment <%= imgIdx + 1 %>">
+                       <% if (postCommentId) { %>
+                         <a href="/post/<%= encodeURIComponent(postCommentId) %>/photo<%= imgIdx + 1 %><%= postAuthorChannelId ? `?ucid=${encodeURIComponent(postAuthorChannelId)}` : '' %>" class="post-attachment-img-link">
+                           <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- imgUrl %>" alt="Post attachment <%= imgIdx + 1 %>">
+                         </a>
+                       <% } else { %>
+                         <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- imgUrl %>" alt="Post attachment <%= imgIdx + 1 %>">
+                       <% } %>
                      </div>
                    <% }) %>
 
@@ -3088,7 +3100,13 @@ function authorVerifiedChecker4000() {
              <% } else if (att.type === "image" && singleImageUrl) { %>
                <div class="post-attachment">
                  <div class="post-media-frame">
-                   <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- singleImageUrl %>" alt="Post image attachment">
+                   <% if (postHref) { %>
+                     <a href="<%= postHref %>" class="post-attachment-img-link">
+                       <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- singleImageUrl %>" alt="Post image attachment">
+                     </a>
+                   <% } else { %>
+                     <img class="post-attachment-img" loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%- singleImageUrl %>" alt="Post image attachment">
+                   <% } %>
                  </div>
                </div>
              <% } else if (att.type === "video" && att.videoId) { %>
@@ -3260,7 +3278,8 @@ function authorVerifiedChecker4000() {
 
       updateCarousel();
     });
-
+  })();
+</script>
     <% } %>
     <% } %>
 
@@ -3850,4 +3869,4 @@ document.addEventListener('keydown', function (event) {
  
    
  
-</html>
+</html> 
