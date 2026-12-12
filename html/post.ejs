@@ -18,96 +18,7 @@
     along with this program. If not, see https://www.gnu.org/licenses/.
 -->
 <!DOCTYPE html><html style="background: #000;"><head>
-<%
-  function normalizeMediaUrl(url) {
-    if (!url) return "";
-    let str = String(url).trim();
-    if (!str) return "";
-    if (str.startsWith("//")) str = "https:" + str;
-    return str;
-  }
-
-  function resolveAvatarSrc(thumbnails, singleUrl) {
-    let raw = "";
-    if (Array.isArray(thumbnails) && thumbnails.length > 0) {
-      raw = thumbnails[4]?.url || thumbnails[thumbnails.length - 1]?.url || thumbnails[0]?.url || "";
-    } else if (singleUrl) {
-      raw = singleUrl;
-    }
-    const normalized = normalizeMediaUrl(raw);
-    if (!normalized) return "/css/poke-icon-logo.svg?v=7";
-    if (/^https?:\/\/yt3\.googleusercontent\.com\//i.test(normalized)) {
-      return "/avatars/" + normalized.replace(/^https?:\/\/yt3\.googleusercontent\.com\//i, "");
-    }
-    if (normalized.startsWith("/ggpht")) {
-      return `${media_proxy_url}/proxy?url=https://yt3.ggpht.com${normalized.replace(/^\/ggpht/, "")}`;
-    }
-    if (normalized.startsWith("/")) {
-      return normalized;
-    }
-    return `${media_proxy_url}/proxy?url=${normalized}`;
-  }
-
-  function resolveProxySrc(rawUrl) {
-    const normalized = normalizeMediaUrl(rawUrl);
-    if (!normalized) return "";
-    if (normalized.startsWith("/")) return normalized;
-    return `${media_proxy_url}/proxy?url=${normalized}`;
-  }
-
-  function formatCount(val) {
-    const num = Number(val || 0);
-    if (Number.isNaN(num) || num <= 0) return "0";
-    const converted = typeof convert === "function" ? convert(num) : String(num);
-    return converted || "0";
-  }
-
-  const resolvedChannelId = ucid || post?.authorId || cinv?.authorId || "";
-  const pageAuthor = post?.author || cinv?.author || "Community Post";
-  const isVevoChannel = /VEVO$/i.test(String(pageAuthor || "").trim());
-  const hasValidSubs = !isVevoChannel && typeof subs !== "undefined" && subs && String(subs).trim() !== "" && String(subs).trim().toLowerCase() !== "none" && String(subs).trim().toLowerCase() !== "null";
-  const channelTabs = Array.isArray(cinv?.tabs) ? cinv.tabs.map(t => String(t).toLowerCase()) : [];
-  const isArtistChannel = channelTabs.includes("releases");
-  const isVerifiedChannel = Boolean(cinv?.authorVerified === true || post?.authorIsChannelOwner === true);
-
-  const postAvatarSrc = resolveAvatarSrc(
-    post?.authorThumbnails || cinv?.authorThumbnails,
-    post?.authorThumbnail
-  );
-
-  const att = post?.attachment || null;
-  const multiImages = (att && att.type === "multiImage" && Array.isArray(att.images))
-    ? att.images.map(variants => {
-        if (Array.isArray(variants) && variants.length > 0) {
-          return normalizeMediaUrl(variants[variants.length - 1]?.url || variants[4]?.url || variants[0]?.url || "");
-        }
-        return normalizeMediaUrl(variants?.url || "");
-      }).filter(Boolean)
-    : [];
-
-  const singleImageUrl = (att && att.type === "image" && Array.isArray(att.imageThumbnails) && att.imageThumbnails.length > 0)
-    ? normalizeMediaUrl(att.imageThumbnails[att.imageThumbnails.length - 1]?.url || att.imageThumbnails[4]?.url || att.imageThumbnails[0]?.url || "")
-    : "";
-
-  const metaDescription = post?.content
-    ? String(post.content).trim().slice(0, 260)
-    : (cinv?.description ? String(cinv.description).trim().slice(0, 260) : "Community post on Poke");
-
-  const metaImage = singleImageUrl || multiImages[0] || (att?.type === "video" && att?.videoId ? `https://i.ytimg.com/vi/${att.videoId}/hqdefault.jpg` : "") || normalizeMediaUrl(post?.authorThumbnails?.[post?.authorThumbnails?.length - 1]?.url || cinv?.authorThumbnails?.[5]?.url || "");
-  const pageTitle = post?.author || cinv?.author ? `${pageAuthor} - Post | Poke` : "Post | Poke";
-  const fullMetaTitle = `${pageAuthor} - Community Post - Poke`;
-
-  const commentList = Array.isArray(commentsData?.comments) ? commentsData.comments : [];
-  const totalCommentCount = commentsData?.commentCount !== undefined && commentsData?.commentCount !== null
-    ? Number(commentsData.commentCount)
-    : (post?.replyCount !== undefined && post?.replyCount !== null ? Number(post.replyCount) : commentList.length);
-  const currentSort = sort === "new" ? "new" : "top";
-  const backToChannelHref = resolvedChannelId
-    ? `/channel?id=${encodeURIComponent(resolvedChannelId)}&tab=community`
-    : "/home";
-%>
-
-<% if (resolvedChannelId === "UCFAiFyGs6oDiF1Nf-rRJpZA") { %>
+<% if (ucid === "UCFAiFyGs6oDiF1Nf-rRJpZA") { %>
   <!-- 🐷 🎗️ -->
   <title>Technoblade Never Dies! | Poke</title>
 <% } else { %>
@@ -116,8 +27,8 @@
 
 <link rel="manifest" href="/manifest.json">
 <link href="/css/poke-icon-logo.svg?v=7" rel="icon">
-<% if (resolvedChannelId) { %>
-  <link rel="alternate" type="application/rss+xml" href="/feeds/videos.xml?channel_id=<%= encodeURIComponent(resolvedChannelId) %>">
+<% if (ucid) { %>
+  <link rel="alternate" type="application/rss+xml" href="/feeds/videos.xml?channel_id=<%= encodeURIComponent(ucid) %>">
 <% } %>
 <meta name="viewport" content="width=device-width, initial-scale=1"> <!-- tells dark reader that the site has a dark theme and to turn itself off -->
 <meta name="darkreader-lock">
@@ -138,8 +49,7 @@
 <% if (typeof embedchannelsubsfeed !== "undefined" && embedchannelsubsfeed) { %>
 <style>
   nav,
-  .post-topbar,
-  .pagination-buttons {
+  .comments-pagination {
     display: none !important;
   }
 </style>
@@ -263,68 +173,6 @@
     text-align: left;
   }
 
-  .post-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-  }
-
-  .post-back-link,
-  .post-back-link:visited {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    background: #181818;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #f1f1f1;
-    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-  }
-
-  .post-back-link:hover {
-    background: #272727;
-    border-color: rgba(255, 255, 255, 0.24);
-    color: #ffffff;
-    text-decoration: none;
-  }
-
-  .post-topbar-actions {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .post-yt-link,
-  .post-yt-link:visited {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    background: #181818;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #aaaaaa;
-    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 13px;
-    font-weight: 500;
-    text-decoration: none;
-    transition: background-color 0.15s ease, color 0.15s ease;
-  }
-
-  .post-yt-link:hover {
-    background: #272727;
-    color: #ffffff;
-    text-decoration: none;
-  }
-
   .community-content.post-detail-card {
     width: 100%;
     margin: 0;
@@ -399,14 +247,6 @@
     color: #aaaaaa;
   }
 
-  .post-subline {
-    color: #aaaaaa;
-    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 13px;
-    font-weight: 400;
-    line-height: 18px;
-  }
-
   .post-date {
     color: #aaaaaa;
     font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -460,6 +300,12 @@
     display: block;
   }
 
+  .post-attachment-img-link {
+    display: block;
+    width: 100%;
+    text-decoration: none;
+  }
+
   .post-attachment-img {
     display: block;
     width: 100%;
@@ -498,7 +344,8 @@
     flex-shrink: 0;
   }
 
-  .post-carousel-btn {
+  .post-carousel-btn,
+  .post-carousel-btn:visited {
     display: none;
     position: absolute;
     top: 50%;
@@ -514,12 +361,19 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    text-decoration: none;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
     transition: background-color 0.15s ease, transform 0.15s ease;
   }
 
+  .post-carousel-btn.visible {
+    display: inline-flex;
+  }
+
   .post-carousel-btn:hover {
     background: rgba(60, 60, 60, 0.96);
+    color: #ffffff;
+    text-decoration: none;
     transform: translateY(-50%) scale(1.05);
   }
 
@@ -537,8 +391,49 @@
     right: 12px;
   }
 
-  .post-carousel.js-ready .post-carousel-btn.visible {
+  .post-carousel-thumbs {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .post-carousel-dot,
+  .post-carousel-dot:visited {
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: #1c1c1c;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #aaaaaa;
+    font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .post-carousel-dot.active,
+  .post-carousel-dot.active:visited {
+    background: #f1f1f1;
+    color: #0f0f0f;
+    border-color: #f1f1f1;
+  }
+
+  .post-carousel-dot:hover {
+    background: #2c2c2c;
+    color: #ffffff;
+    text-decoration: none;
+  }
+
+  .post-carousel-dot.active:hover {
+    background: #f1f1f1;
+    color: #0f0f0f;
   }
 
   .post-video-card {
@@ -733,7 +628,7 @@
   }
 
   .post-copy-btn {
-    display: inline-flex;
+    display: none;
     align-items: center;
     gap: 7px;
     height: 32px;
@@ -979,7 +874,8 @@
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.85));
   }
 
-  .comment-replies-btn {
+  .comment-replies-btn,
+  .comment-replies-btn:visited {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -992,11 +888,14 @@
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
+    text-decoration: none;
     transition: background-color 0.15s ease;
   }
 
   .comment-replies-btn:hover {
     background: rgba(62, 166, 255, 0.14);
+    color: #3ea6ff;
+    text-decoration: none;
   }
 
   .comment-replies-btn svg {
@@ -1034,8 +933,10 @@
     height: 28px;
   }
 
-  .comment-load-more-replies {
+  .comment-load-more-replies,
+  .comment-load-more-replies:visited {
     align-self: flex-start;
+    display: inline-block;
     padding: 5px 12px;
     border: 1px solid rgba(62, 166, 255, 0.35);
     border-radius: 999px;
@@ -1044,11 +945,14 @@
     font-family: "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     font-size: 12px;
     font-weight: 600;
+    text-decoration: none;
     cursor: pointer;
   }
 
   .comment-load-more-replies:hover {
     background: rgba(62, 166, 255, 0.12);
+    color: #3ea6ff;
+    text-decoration: none;
   }
 
   .comments-empty,
@@ -1066,10 +970,10 @@
   .comments-pagination {
     display: flex;
     justify-content: center;
+    gap: 10px;
     margin-top: 20px;
   }
 
-  .load-more-comments-btn,
   .load-more-comments-link,
   .load-more-comments-link:visited {
     display: inline-flex;
@@ -1089,7 +993,6 @@
     transition: background-color 0.15s ease;
   }
 
-  .load-more-comments-btn:hover,
   .load-more-comments-link:hover {
     background: #272727;
     color: #ffffff;
@@ -1194,8 +1097,8 @@
 <% if (isMobile) { %>
   <nav id="mobile-top-nav" style="background-color:#0f0f0f; display:flex; align-items:center; justify-content:space-between; padding: 8px 12px; box-sizing:border-box;">
     <div class="left" style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
-      <i onclick="if (window.history.length > 1) { window.history.back(); } else { window.location.href = '<%= backToChannelHref %>'; }" style="color:#fff;padding: 8px; font-size: 18px; cursor:pointer; flex-shrink:0;" class="fa-light fa-arrow-left"></i>
-      <span style="color:#f1f1f1; font-family:'PokeTube Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size:20px; font-weight:700; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><%= post?.author || cinv?.author || 'Post' %></span>
+      <a href="<%= ucid ? `/channel?id=${encodeURIComponent(ucid)}&tab=community` : '/home' %>" onclick="if (window.history.length > 1) { event.preventDefault(); window.history.back(); }" style="color:#fff;padding: 8px; font-size: 18px; flex-shrink:0; text-decoration:none;"><i class="fa-light fa-arrow-left"></i></a>
+      <span style="color:#f1f1f1; font-family:'PokeTube Flex', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size:20px; font-weight:700; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><%= pageAuthor %></span>
     </div>
     <div class="right" style="display:flex; align-items:center; gap:16px; flex-shrink:0;">
       <a href="/app?tab=search" id="mobile-search-open" style="color:#fff; text-decoration:none; padding:8px; font-size:18px;"><i class="fa-light fa-search"></i></a>
@@ -1220,19 +1123,6 @@
 <section class="youtube-video">
   <div class="post-page-wrap">
 
-    <div class="post-topbar">
-      <% if (resolvedChannelId) { %>
-        <a href="<%= backToChannelHref %>" class="post-back-link">
-          <i class="fa-light fa-arrow-left"></i>
-          <span>Back to <%= cinv?.author || post?.author || 'channel' %></span>
-        </a>
-      <% } else { %>
-        <a href="/home" class="post-back-link">
-          <i class="fa-light fa-arrow-left"></i>
-          <span>Home</span>
-        </a>
-      <% } %>
-
     <% if (postError && !post) { %>
       <p class="ban-reason">
         <%= postError %>
@@ -1243,13 +1133,13 @@
     <% if (post) { %>
       <article class="community-content post-detail-card">
         <div class="post-layout">
-          <a href="<%= resolvedChannelId ? `/channel?id=${encodeURIComponent(resolvedChannelId)}` : '#' %>" class="post-avatar">
+          <a href="<%= ucid ? `/channel?id=${encodeURIComponent(ucid)}` : '#' %>" class="post-avatar">
             <img src="<%= postAvatarSrc %>" alt="<%= pageAuthor %>">
           </a>
 
           <div class="post-main">
             <div class="post-header">
-              <a href="<%= resolvedChannelId ? `/channel?id=${encodeURIComponent(resolvedChannelId)}` : '#' %>" class="post-author">
+              <a href="<%= ucid ? `/channel?id=${encodeURIComponent(ucid)}` : '#' %>" class="post-author">
                 <span><%= pageAuthor %></span>
                 <% if (isArtistChannel) { %>
                   <i class="fa-light fa-music-note post-verified-icon" title="Verified Artist"></i>
@@ -1265,7 +1155,7 @@
             <% if (post.contentHtml || post.content) { %>
               <div class="post-text">
                 <% if (post.contentHtml) { %>
-                  <%- typeof channelurlfixer === 'function' ? channelurlfixer(post.contentHtml) : post.contentHtml %>
+                  <%- channelurlfixer(post.contentHtml) %>
                 <% } else { %>
                   <div style="white-space: pre-line;"><%= post.content %></div>
                 <% } %>
@@ -1277,13 +1167,16 @@
                 <div class="post-attachment post-carousel" data-post-index="0">
                   <div class="post-media-frame">
                     <% multiImages.forEach((imgUrl, imgIdx) => { %>
-                      <div class="post-carousel-slide<%= imgIdx === 0 ? ' active' : '' %>">
-                        <img
-                          class="post-attachment-img post-lightbox-trigger"
-                          loading="lazy"
-                          src="<%= resolveProxySrc(imgUrl) %>"
-                          data-full-src="<%= resolveProxySrc(imgUrl) %>"
-                          alt="Post attachment <%= imgIdx + 1 %>">
+                      <% const slideNum = imgIdx + 1; %>
+                      <div class="post-carousel-slide<%= slideNum === activePhoto ? ' active' : '' %>">
+                        <a href="<%= resolveProxySrc(imgUrl) %>" target="_blank" rel="noopener noreferrer" class="post-attachment-img-link">
+                          <img
+                            class="post-attachment-img post-lightbox-trigger"
+                            loading="lazy"
+                            src="<%= resolveProxySrc(imgUrl) %>"
+                            data-full-src="<%= resolveProxySrc(imgUrl) %>"
+                            alt="Post attachment <%= slideNum %>">
+                        </a>
                       </div>
                     <% }) %>
 
@@ -1294,33 +1187,53 @@
                           <circle cx="8.5" cy="9.5" r="1.3" fill="currentColor" stroke="none"></circle>
                           <path d="M21 16l-5-5-6 6-2.5-2.5L3 19"></path>
                         </svg>
-                        <span class="post-carousel-counter">1 / <%= multiImages.length %></span>
+                        <span class="post-carousel-counter"><%= activePhoto %> / <%= multiImages.length %></span>
                       </span>
                     <% } %>
                   </div>
 
                   <% if (multiImages.length > 1) { %>
-                    <button type="button" class="post-carousel-btn post-carousel-prev" aria-label="Previous image">
+                    <a
+                      href="/post/<%= encodeURIComponent(postId) %>/photo<%= activePhoto > 1 ? activePhoto - 1 : 1 %><%= photoQuerySuffix %>"
+                      class="post-carousel-btn post-carousel-prev<%= activePhoto > 1 ? ' visible' : '' %>"
+                      aria-label="Previous image">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="15 18 9 12 15 6"/>
                       </svg>
-                    </button>
-                    <button type="button" class="post-carousel-btn post-carousel-next" aria-label="Next image">
+                    </a>
+                    <a
+                      href="/post/<%= encodeURIComponent(postId) %>/photo<%= activePhoto < multiImages.length ? activePhoto + 1 : multiImages.length %><%= photoQuerySuffix %>"
+                      class="post-carousel-btn post-carousel-next<%= activePhoto < multiImages.length ? ' visible' : '' %>"
+                      aria-label="Next image">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="9 18 15 12 9 6"/>
                       </svg>
-                    </button>
+                    </a>
                   <% } %>
                 </div>
+
+                <% if (multiImages.length > 1) { %>
+                  <div class="post-carousel-thumbs">
+                    <% multiImages.forEach((_, imgIdx) => { %>
+                      <% const slideNum = imgIdx + 1; %>
+                      <a
+                        href="/post/<%= encodeURIComponent(postId) %>/photo<%= slideNum %><%= photoQuerySuffix %>"
+                        class="post-carousel-dot<%= slideNum === activePhoto ? ' active' : '' %>"
+                        data-slide-index="<%= imgIdx %>"><%= slideNum %></a>
+                    <% }) %>
+                  </div>
+                <% } %>
               <% } else if (att.type === "image" && singleImageUrl) { %>
                 <div class="post-attachment">
                   <div class="post-media-frame">
-                    <img
-                      class="post-attachment-img post-lightbox-trigger"
-                      loading="lazy"
-                      src="<%= resolveProxySrc(singleImageUrl) %>"
-                      data-full-src="<%= resolveProxySrc(singleImageUrl) %>"
-                      alt="Post image attachment">
+                    <a href="<%= resolveProxySrc(singleImageUrl) %>" target="_blank" rel="noopener noreferrer" class="post-attachment-img-link">
+                      <img
+                        class="post-attachment-img post-lightbox-trigger"
+                        loading="lazy"
+                        src="<%= resolveProxySrc(singleImageUrl) %>"
+                        data-full-src="<%= resolveProxySrc(singleImageUrl) %>"
+                        alt="Post image attachment">
+                    </a>
                   </div>
                 </div>
               <% } else if (att.type === "video" && att.videoId) { %>
@@ -1446,13 +1359,13 @@
           <% } %>
         </h2>
 
-        <% if (postId && resolvedChannelId) { %>
+        <% if (postId && ucid) { %>
           <div class="tags rec">
             <a
-              href="/posts?id=<%= encodeURIComponent(postId) %>&ucid=<%= encodeURIComponent(resolvedChannelId) %>&sort_by=top"
+              href="<%= postBasePath %>?ucid=<%= encodeURIComponent(ucid) %>&sort_by=top"
               class="tag <%= currentSort === 'top' ? 'active' : 'c' %>">Top</a>
             <a
-              href="/posts?id=<%= encodeURIComponent(postId) %>&ucid=<%= encodeURIComponent(resolvedChannelId) %>&sort_by=new"
+              href="<%= postBasePath %>?ucid=<%= encodeURIComponent(ucid) %>&sort_by=new"
               class="tag <%= currentSort === 'new' ? 'active' : 'c' %>">Newest</a>
           </div>
         <% } %>
@@ -1472,8 +1385,11 @@
                 ? resolveAvatarSrc(null, comment.creatorHeart.creatorThumbnail)
                 : '';
               const replyCountNum = Number(comment.replies?.replyCount || 0);
+              const isRepliesOpen = Boolean(replyTo && comment.commentId && replyTo === comment.commentId && Array.isArray(replyThreadData?.comments));
+              const openRepliesHref = `${postBasePath}?ucid=${encodeURIComponent(ucid)}&sort_by=${encodeURIComponent(currentSort)}${continuation ? `&continuation=${encodeURIComponent(continuation)}` : ''}&reply_to=${encodeURIComponent(comment.commentId || '')}&reply_continuation=${encodeURIComponent(comment.replies?.continuation || '')}#comment-${encodeURIComponent(comment.commentId || '')}`;
+              const closeRepliesHref = `${postBasePath}?ucid=${encodeURIComponent(ucid)}&sort_by=${encodeURIComponent(currentSort)}${continuation ? `&continuation=${encodeURIComponent(continuation)}` : ''}#comment-${encodeURIComponent(comment.commentId || '')}`;
             %>
-            <div class="comment-item" data-comment-id="<%= comment.commentId || '' %>">
+            <div class="comment-item" id="comment-<%= comment.commentId || '' %>" data-comment-id="<%= comment.commentId || '' %>">
               <a href="<%= commentAuthorHref %>" class="comment-avatar">
                 <img loading="lazy" src="<%= commentAvatarSrc %>" alt="<%= comment.author || 'Commenter' %>">
               </a>
@@ -1503,7 +1419,7 @@
 
                 <div class="comment-text">
                   <% if (comment.contentHtml) { %>
-                    <%- typeof channelurlfixer === 'function' ? channelurlfixer(comment.contentHtml) : comment.contentHtml %>
+                    <%- channelurlfixer(comment.contentHtml) %>
                   <% } else if (comment.content) { %>
                     <span style="white-space: pre-line;"><%= comment.content %></span>
                   <% } %>
@@ -1527,22 +1443,86 @@
                     </span>
                   <% } %>
 
-                  <% if (comment.replies && comment.replies.continuation && resolvedChannelId) { %>
-                    <button
-                      type="button"
-                      class="comment-replies-btn"
+                  <% if (comment.replies && comment.replies.continuation && ucid) { %>
+                    <a
+                      href="<%= isRepliesOpen ? closeRepliesHref : openRepliesHref %>"
+                      class="comment-replies-btn<%= isRepliesOpen ? ' open' : '' %>"
                       data-continuation="<%= comment.replies.continuation %>"
                       data-reply-count="<%= replyCountNum %>">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="6 9 12 15 18 9"/>
                       </svg>
                       <span><%= replyCountNum === 1 ? '1 reply' : `${formatCount(replyCountNum)} replies` %></span>
-                    </button>
+                    </a>
                   <% } %>
                 </div>
 
                 <% if (comment.replies && comment.replies.continuation) { %>
-                  <div class="comment-replies"></div>
+                  <div class="comment-replies<%= isRepliesOpen ? ' open' : '' %>" data-preloaded="<%= isRepliesOpen ? '1' : '0' %>">
+                    <% if (isRepliesOpen && Array.isArray(replyThreadData?.comments)) { %>
+                      <% if (replyThreadData.comments.length === 0) { %>
+                        <div class="comment-date">No replies found.</div>
+                      <% } else { %>
+                        <% replyThreadData.comments.forEach(reply => { %>
+                          <%
+                            const replyAvatarSrc = resolveAvatarSrc(reply.authorThumbnails, reply.authorThumbnail);
+                            const replyAuthorHref = reply.authorId ? `/channel?id=${encodeURIComponent(reply.authorId)}` : '#';
+                            const replyHeartAvatar = reply.creatorHeart?.creatorThumbnail
+                              ? resolveAvatarSrc(null, reply.creatorHeart.creatorThumbnail)
+                              : '';
+                          %>
+                          <div class="comment-reply-item" data-comment-id="<%= reply.commentId || '' %>">
+                            <a href="<%= replyAuthorHref %>" class="comment-avatar">
+                              <img loading="lazy" src="<%= replyAvatarSrc %>" alt="<%= reply.author || 'Commenter' %>">
+                            </a>
+                            <div class="comment-main">
+                              <div class="comment-header">
+                                <a href="<%= replyAuthorHref %>" class="comment-author<%= reply.authorIsChannelOwner ? ' comment-author-owner' : '' %>">
+                                  <%= reply.author || 'Unknown' %>
+                                </a>
+                                <% if (reply.isSponsor && reply.sponsorIconUrl) { %>
+                                  <img class="comment-sponsor-icon" src="<%= resolveProxySrc(reply.sponsorIconUrl) %>" alt="Member badge" title="Channel Member">
+                                <% } %>
+                                <% if (reply.publishedText) { %>
+                                  <span class="comment-date"><%= reply.publishedText %><% if (reply.isEdited) { %> (edited)<% } %></span>
+                                <% } %>
+                              </div>
+                              <div class="comment-text">
+                                <% if (reply.contentHtml) { %>
+                                  <%- channelurlfixer(reply.contentHtml) %>
+                                <% } else if (reply.content) { %>
+                                  <span style="white-space: pre-line;"><%= reply.content %></span>
+                                <% } %>
+                              </div>
+                              <div class="comment-actions">
+                                <span class="comment-like-stat">
+                                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M7 10v11"/>
+                                    <path d="M15 5.88L14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88z"/>
+                                  </svg>
+                                  <span><%= formatCount(reply.likeCount) %></span>
+                                </span>
+                                <% if (reply.creatorHeart && replyHeartAvatar) { %>
+                                  <span class="comment-heart" title="Hearted by <%= reply.creatorHeart.creatorName || pageAuthor %>">
+                                    <img class="comment-heart-avatar" src="<%= replyHeartAvatar %>" alt="<%= reply.creatorHeart.creatorName || pageAuthor %>">
+                                    <svg class="comment-heart-badge" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+                                    </svg>
+                                  </span>
+                                <% } %>
+                              </div>
+                            </div>
+                          </div>
+                        <% }) %>
+                      <% } %>
+                      <% if (replyThreadData.continuation) { %>
+                        <a
+                          href="<%= postBasePath %>?ucid=<%= encodeURIComponent(ucid) %>&sort_by=<%= encodeURIComponent(currentSort) %><%= continuation ? `&continuation=${encodeURIComponent(continuation)}` : '' %>&reply_to=<%= encodeURIComponent(comment.commentId || '') %>&reply_continuation=<%= encodeURIComponent(replyThreadData.continuation) %>#comment-<%= encodeURIComponent(comment.commentId || '') %>"
+                          class="comment-load-more-replies"
+                          data-continuation="<%= replyThreadData.continuation %>">Show more replies</a>
+                      <% } %>
+                    <% } %>
+                  </div>
                 <% } %>
               </div>
             </div>
@@ -1551,21 +1531,11 @@
 
         <% if (commentsData?.continuation) { %>
           <div class="comments-pagination" id="comments-pagination">
-            <button
-              type="button"
+            <a
+              href="<%= postBasePath %>?ucid=<%= encodeURIComponent(ucid) %>&sort_by=<%= encodeURIComponent(currentSort) %>&continuation=<%= encodeURIComponent(commentsData.continuation) %>"
               id="load-more-comments-btn"
-              class="load-more-comments-btn"
-              style="display: none;"
-              data-continuation="<%= commentsData.continuation %>">
-              Load more comments
-            </button>
-            <noscript>
-              <a
-                href="/posts?id=<%= encodeURIComponent(postId) %>&ucid=<%= encodeURIComponent(resolvedChannelId) %>&sort_by=<%= encodeURIComponent(currentSort) %>&continuation=<%= encodeURIComponent(commentsData.continuation) %>"
-                class="load-more-comments-link">
-                Next Page
-              </a>
-            </noscript>
+              class="load-more-comments-link"
+              data-continuation="<%= commentsData.continuation %>">Load more comments</a>
           </div>
         <% } %>
       <% } %>
@@ -1622,10 +1592,12 @@
  // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0-or-later  
   (function () {
     var POST_ID = <%- JSON.stringify(postId || "") %>;
-    var UCID = <%- JSON.stringify(resolvedChannelId || "") %>;
+    var UCID = <%- JSON.stringify(ucid || "") %>;
     var SORT_BY = <%- JSON.stringify(currentSort) %>;
     var MEDIA_PROXY = <%- JSON.stringify(media_proxy_url || "") %>;
     var PAGE_AUTHOR = <%- JSON.stringify(pageAuthor || "") %>;
+    var INITIAL_ACTIVE_PHOTO = <%- JSON.stringify(activePhoto || 1) %>;
+    var PHOTO_QUERY_SUFFIX = <%- JSON.stringify(photoQuerySuffix || "") %>;
 
     function normalizeMediaUrlClient(url) {
       if (!url) return "";
@@ -1729,7 +1701,10 @@
     function buildCommentElement(comment, isReply) {
       var item = document.createElement("div");
       item.className = isReply ? "comment-reply-item" : "comment-item";
-      if (comment.commentId) item.setAttribute("data-comment-id", comment.commentId);
+      if (comment.commentId) {
+        item.setAttribute("data-comment-id", comment.commentId);
+        if (!isReply) item.id = "comment-" + comment.commentId;
+      }
 
       var authorHref = comment.authorId ? "/channel?id=" + encodeURIComponent(comment.authorId) : "#";
       var avatarLink = document.createElement("a");
@@ -1831,9 +1806,14 @@
       if (hasReplies) {
         var rCount = Number(comment.replies.replyCount || 0);
         var rFormatted = comment.replyCountFormatted || String(rCount);
-        var replyBtn = document.createElement("button");
-        replyBtn.type = "button";
+        var replyBtn = document.createElement("a");
         replyBtn.className = "comment-replies-btn";
+        replyBtn.href = "/post/" + encodeURIComponent(POST_ID) +
+          "?ucid=" + encodeURIComponent(UCID) +
+          "&sort_by=" + encodeURIComponent(SORT_BY) +
+          "&reply_to=" + encodeURIComponent(comment.commentId || "") +
+          "&reply_continuation=" + encodeURIComponent(comment.replies.continuation) +
+          "#comment-" + encodeURIComponent(comment.commentId || "");
         replyBtn.setAttribute("data-continuation", comment.replies.continuation);
         replyBtn.setAttribute("data-reply-count", String(rCount));
         replyBtn.appendChild(createSvgIcon("0 0 24 24", '<polyline points="6 9 12 15 18 9"/>', {
@@ -1899,7 +1879,8 @@
     }
 
     document.querySelectorAll(".post-lightbox-trigger").forEach(function (imgEl) {
-      imgEl.addEventListener("click", function () {
+      imgEl.addEventListener("click", function (e) {
+        e.preventDefault();
         openImageLightbox(imgEl.getAttribute("data-full-src") || imgEl.src);
       });
     });
@@ -1911,54 +1892,83 @@
       var prevBtn = carousel.querySelector(".post-carousel-prev");
       var nextBtn = carousel.querySelector(".post-carousel-next");
       var counterEl = carousel.querySelector(".post-carousel-counter");
-      var currentIndex = 0;
+      var thumbDots = document.querySelectorAll(".post-carousel-dot");
+      var currentIndex = Math.max(0, Math.min(slides.length - 1, Number(INITIAL_ACTIVE_PHOTO || 1) - 1));
 
-      carousel.classList.add("js-ready");
+      function syncPhotoUrl(index) {
+        if (!window.history || !window.history.replaceState || !POST_ID) return;
+        var nextUrl = "/post/" + encodeURIComponent(POST_ID) + "/photo" + (index + 1) + PHOTO_QUERY_SUFFIX;
+        window.history.replaceState(null, "", nextUrl);
+      }
 
-      function updateCarousel() {
+      function updateCarousel(shouldUpdateUrl) {
         slides.forEach(function (slide, idx) {
           slide.classList.toggle("active", idx === currentIndex);
         });
-        if (prevBtn) prevBtn.classList.toggle("visible", currentIndex > 0);
-        if (nextBtn) nextBtn.classList.toggle("visible", currentIndex < slides.length - 1);
+        if (prevBtn) {
+          prevBtn.classList.toggle("visible", currentIndex > 0);
+          prevBtn.href = "/post/" + encodeURIComponent(POST_ID) + "/photo" + Math.max(1, currentIndex) + PHOTO_QUERY_SUFFIX;
+        }
+        if (nextBtn) {
+          nextBtn.classList.toggle("visible", currentIndex < slides.length - 1);
+          nextBtn.href = "/post/" + encodeURIComponent(POST_ID) + "/photo" + Math.min(slides.length, currentIndex + 2) + PHOTO_QUERY_SUFFIX;
+        }
         if (counterEl) counterEl.textContent = (currentIndex + 1) + " / " + slides.length;
+        thumbDots.forEach(function (dot, idx) {
+          dot.classList.toggle("active", idx === currentIndex);
+        });
+        if (shouldUpdateUrl) syncPhotoUrl(currentIndex);
       }
 
       if (prevBtn) {
-        prevBtn.addEventListener("click", function () {
+        prevBtn.addEventListener("click", function (e) {
+          e.preventDefault();
           if (currentIndex > 0) {
             currentIndex -= 1;
-            updateCarousel();
+            updateCarousel(true);
           }
         });
       }
 
       if (nextBtn) {
-        nextBtn.addEventListener("click", function () {
+        nextBtn.addEventListener("click", function (e) {
+          e.preventDefault();
           if (currentIndex < slides.length - 1) {
             currentIndex += 1;
-            updateCarousel();
+            updateCarousel(true);
           }
         });
       }
+
+      thumbDots.forEach(function (dot) {
+        dot.addEventListener("click", function (e) {
+          e.preventDefault();
+          var targetIdx = Number(dot.getAttribute("data-slide-index"));
+          if (!Number.isNaN(targetIdx) && targetIdx >= 0 && targetIdx < slides.length) {
+            currentIndex = targetIdx;
+            updateCarousel(true);
+          }
+        });
+      });
 
       document.addEventListener("keydown", function (e) {
         if (document.getElementById("post-image-lightbox")) return;
         if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
         if (e.key === "ArrowLeft" && currentIndex > 0) {
           currentIndex -= 1;
-          updateCarousel();
+          updateCarousel(true);
         } else if (e.key === "ArrowRight" && currentIndex < slides.length - 1) {
           currentIndex += 1;
-          updateCarousel();
+          updateCarousel(true);
         }
       });
 
-      updateCarousel();
+      updateCarousel(false);
     });
 
     var copyBtn = document.getElementById("copy-post-link-btn");
     if (copyBtn) {
+      copyBtn.style.display = "inline-flex";
       copyBtn.addEventListener("click", function () {
         var label = copyBtn.querySelector("span");
         var url = window.location.href;
@@ -1976,7 +1986,7 @@
     function fetchRepliesPage(continuationToken, repliesBox, moreBtn) {
       if (!POST_ID || !UCID || !continuationToken) return;
       if (moreBtn) {
-        moreBtn.disabled = true;
+        moreBtn.setAttribute("aria-disabled", "true");
         moreBtn.textContent = "Loading...";
       }
 
@@ -1997,11 +2007,12 @@
           });
 
           if (data && data.continuation) {
-            var nextRepliesBtn = document.createElement("button");
-            nextRepliesBtn.type = "button";
+            var nextRepliesBtn = document.createElement("a");
+            nextRepliesBtn.href = "#";
             nextRepliesBtn.className = "comment-load-more-replies";
             nextRepliesBtn.textContent = "Show more replies";
-            nextRepliesBtn.addEventListener("click", function () {
+            nextRepliesBtn.addEventListener("click", function (ev) {
+              ev.preventDefault();
               fetchRepliesPage(data.continuation, repliesBox, nextRepliesBtn);
             });
             repliesBox.appendChild(nextRepliesBtn);
@@ -2009,17 +2020,29 @@
         })
         .catch(function () {
           if (moreBtn) {
-            moreBtn.disabled = false;
+            moreBtn.removeAttribute("aria-disabled");
             moreBtn.textContent = "Retry loading replies";
           }
         });
     }
 
     function attachRepliesHandler(btn, repliesBox) {
-      var loaded = false;
+      var loaded = repliesBox.getAttribute("data-preloaded") === "1";
       var loading = false;
 
-      btn.addEventListener("click", function () {
+      var existingMoreBtn = repliesBox.querySelector(".comment-load-more-replies");
+      if (existingMoreBtn) {
+        var existingCont = existingMoreBtn.getAttribute("data-continuation");
+        if (existingCont) {
+          existingMoreBtn.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            fetchRepliesPage(existingCont, repliesBox, existingMoreBtn);
+          });
+        }
+      }
+
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
         if (loading) return;
         var isOpen = repliesBox.classList.contains("open");
 
@@ -2064,11 +2087,12 @@
             }
 
             if (data && data.continuation) {
-              var nextRepliesBtn = document.createElement("button");
-              nextRepliesBtn.type = "button";
+              var nextRepliesBtn = document.createElement("a");
+              nextRepliesBtn.href = "#";
               nextRepliesBtn.className = "comment-load-more-replies";
               nextRepliesBtn.textContent = "Show more replies";
-              nextRepliesBtn.addEventListener("click", function () {
+              nextRepliesBtn.addEventListener("click", function (ev) {
+                ev.preventDefault();
                 fetchRepliesPage(data.continuation, repliesBox, nextRepliesBtn);
               });
               repliesBox.appendChild(nextRepliesBtn);
@@ -2097,16 +2121,16 @@
     var paginationWrap = document.getElementById("comments-pagination");
 
     if (loadMoreBtn && commentsListEl) {
-      loadMoreBtn.style.display = "inline-flex";
       var loadingMore = false;
 
-      loadMoreBtn.addEventListener("click", function () {
+      loadMoreBtn.addEventListener("click", function (e) {
+        e.preventDefault();
         if (loadingMore) return;
         var token = loadMoreBtn.getAttribute("data-continuation");
         if (!token || !POST_ID || !UCID) return;
 
         loadingMore = true;
-        loadMoreBtn.disabled = true;
+        loadMoreBtn.setAttribute("aria-disabled", "true");
         loadMoreBtn.textContent = "Loading!!!!!";
 
         var apiUrl = "/api/post-comments?id=" + encodeURIComponent(POST_ID) +
@@ -2121,7 +2145,7 @@
           })
           .then(function (data) {
             loadingMore = false;
-            loadMoreBtn.disabled = false;
+            loadMoreBtn.removeAttribute("aria-disabled");
             loadMoreBtn.textContent = "Load more comments";
 
             var list = Array.isArray(data && data.comments) ? data.comments : [];
@@ -2131,13 +2155,17 @@
 
             if (data && data.continuation) {
               loadMoreBtn.setAttribute("data-continuation", data.continuation);
+              loadMoreBtn.href = "/post/" + encodeURIComponent(POST_ID) +
+                "?ucid=" + encodeURIComponent(UCID) +
+                "&sort_by=" + encodeURIComponent(SORT_BY) +
+                "&continuation=" + encodeURIComponent(data.continuation);
             } else if (paginationWrap && paginationWrap.parentNode) {
               paginationWrap.parentNode.removeChild(paginationWrap);
             }
           })
           .catch(function () {
             loadingMore = false;
-            loadMoreBtn.disabled = false;
+            loadMoreBtn.removeAttribute("aria-disabled");
             loadMoreBtn.textContent = "loading comments failed :< wanna try again?";
           });
       });
@@ -2148,3 +2176,4 @@
 
 </body>
 </html>
+ 
