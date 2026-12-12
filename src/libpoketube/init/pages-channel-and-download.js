@@ -1,3 +1,4 @@
+
 const {
   fetcher,
   core,
@@ -1116,7 +1117,21 @@ function normalizeFormat(fmt) {
     return resolved?.data?.ucid || resolved?.data?.browseId || "";
   }
 
-  function buildPostViewModel({ postId, resolvedUcid, post, commentsData, cinv, sort_by, continuation, requestedPhoto, replyTo, replyContinuation, replyThreadData, mediaProxyUrl }) {
+  function buildPostViewModel({
+    postId,
+    resolvedUcid,
+    post,
+    commentsData,
+    cinv,
+    sort_by,
+    continuation,
+    requestedPhoto,
+    isPhotoRoute,
+    replyTo,
+    replyContinuation,
+    replyThreadData,
+    mediaProxyUrl,
+  }) {
     const pageAuthor = post?.author || cinv?.author || "Community Post";
     const channelTabs = Array.isArray(cinv?.tabs) ? cinv.tabs.map((t) => String(t).toLowerCase()) : [];
     const isArtistChannel = channelTabs.includes("releases");
@@ -1168,12 +1183,21 @@ function normalizeFormat(fmt) {
         ? String(cinv.description).trim().slice(0, 260)
         : "Community post on Poke";
 
+    const fallbackAuthorImage = normalizeMediaUrl(
+      post?.authorThumbnails?.[post?.authorThumbnails?.length - 1]?.url || cinv?.authorThumbnails?.[5]?.url || ""
+    );
+
     const metaImage =
       singleImageUrl ||
       multiImages[activePhoto - 1] ||
       multiImages[0] ||
       (att?.type === "video" && att?.videoId ? `https://i.ytimg.com/vi/${att.videoId}/hqdefault.jpg` : "") ||
-      normalizeMediaUrl(post?.authorThumbnails?.[post?.authorThumbnails?.length - 1]?.url || cinv?.authorThumbnails?.[5]?.url || "");
+      fallbackAuthorImage;
+
+    const metaImages =
+      att && att.type === "multiImage" && multiImages.length > 0
+        ? (isPhotoRoute ? [multiImages[activePhoto - 1]] : multiImages)
+        : (metaImage ? [metaImage] : []);
 
     const pageTitle = post?.author || cinv?.author ? `${pageAuthor} - Post | Poke` : "Post | Poke";
     const fullMetaTitle = `${pageAuthor} - Community Post - Poke`;
@@ -1187,6 +1211,7 @@ function normalizeFormat(fmt) {
       multiImages,
       singleImageUrl,
       activePhoto,
+      isPhotoRoute: Boolean(isPhotoRoute),
       postBasePath,
       photoQuerySuffix,
       commentsData: commentsData || { comments: [] },
@@ -1199,6 +1224,7 @@ function normalizeFormat(fmt) {
       postAvatarSrc,
       metaDescription,
       metaImage,
+      metaImages,
       pageTitle,
       fullMetaTitle,
       currentSort,
@@ -1218,7 +1244,7 @@ function normalizeFormat(fmt) {
     };
   }
 
-  async function handlePostPage(req, res, requestedPhoto = 1) {
+  async function handlePostPage(req, res, requestedPhoto = 1, isPhotoRoute = false) {
     const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress;
     const nowTime = Date.now();
     const requestEpoch = currentEpoch;
@@ -1388,6 +1414,7 @@ function normalizeFormat(fmt) {
         sort_by,
         continuation,
         requestedPhoto,
+        isPhotoRoute,
         replyTo,
         replyContinuation,
         replyThreadData,
@@ -1415,6 +1442,7 @@ function normalizeFormat(fmt) {
         sort_by,
         continuation,
         requestedPhoto,
+        isPhotoRoute,
         replyTo,
         replyContinuation,
         replyThreadData: null,
@@ -1463,7 +1491,7 @@ function normalizeFormat(fmt) {
         isMobile: req.useragent?.isMobile,
       });
     }
-    return handlePostPage(req, res, photoNum);
+    return handlePostPage(req, res, photoNum, true);
   });
 
   app.get("/post/:id/:photo", (req, res) => {
@@ -1481,11 +1509,11 @@ function normalizeFormat(fmt) {
         isMobile: req.useragent?.isMobile,
       });
     }
-    return handlePostPage(req, res, photoNum);
+    return handlePostPage(req, res, photoNum, true);
   });
 
   app.get("/post/:id", (req, res) => {
-    return handlePostPage(req, res, 1);
+    return handlePostPage(req, res, 1, false);
   });
 
   app.get("/api/post-comments", async (req, res) => {
