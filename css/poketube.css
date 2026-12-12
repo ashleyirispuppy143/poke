@@ -733,6 +733,17 @@ a.new-button:hover {
   }
 }
 
+@media screen and (max-width: 730px) {
+    .new-button.download {
+    display:none
+  }
+}
+@media screen and (min-width: 730px) {
+  .new-button.download {
+  display:flex
+  }
+}
+
 .stats-for-nerds {
   color: var(--text-color);
   font-family: var(--text-font-primary);
