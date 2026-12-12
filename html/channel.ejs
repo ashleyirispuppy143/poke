@@ -3003,6 +3003,72 @@ function authorVerifiedChecker4000() {
 <div class="community">
    <%
      const fallbackRawAvatar = cinv?.authorThumbnails?.[4]?.url || cinv?.authorThumbnails?.[cinv?.authorThumbnails?.length - 1]?.url || '';
+
+     const getPollChoiceImageUrl = (imgField) => {
+       if (!imgField) return "";
+       if (typeof imgField === "string") return imgField.trim().replace(/^\/\//, "https://");
+       if (Array.isArray(imgField)) {
+         const valid = imgField.filter(item => item && typeof item.url === "string" && item.url.trim());
+         if (valid.length === 0) return "";
+         let best = valid[valid.length - 1];
+         for (let i = 0; i < valid.length; i++) {
+           if (Number(valid[i].width || 0) > Number(best.width || 0)) {
+             best = valid[i];
+           }
+         }
+         return best.url.trim().replace(/^\/\//, "https://");
+       }
+       if (typeof imgField === "object" && typeof imgField.url === "string") {
+         return imgField.url.trim().replace(/^\/\//, "https://");
+       }
+       return "";
+     };
+
+     const resolvePollProxySrc = (rawUrl) => {
+       if (!rawUrl) return "";
+       const normalized = String(rawUrl).trim().replace(/^\/\//, "https://");
+       if (!normalized) return "";
+       if (normalized.startsWith("/")) return normalized;
+       return `${media_proxy_url}/proxy?url=${normalized}`;
+     };
+
+     const formatPollVotes = (rawVotes) => {
+       if (rawVotes === null || rawVotes === undefined || rawVotes === "") return "";
+       if (typeof rawVotes === "string") {
+         const trimmed = rawVotes.trim();
+         if (!trimmed) return "";
+         if (/\bvotes?\b/i.test(trimmed)) return trimmed;
+         const parsed = Number(trimmed.replace(/,/g, ""));
+         if (Number.isNaN(parsed)) return `${trimmed} votes`;
+         rawVotes = parsed;
+       }
+       const n = Number(rawVotes);
+       if (!Number.isFinite(n) || n < 0) return "";
+       const roundedInt = Math.round(n);
+       if (roundedInt === 1) return "1 vote";
+       if (roundedInt < 1000) return `${roundedInt} votes`;
+
+       const formatCompact = (value, divisor, suffix) => {
+         const scaled = value / divisor;
+         if (scaled < 10) {
+           const oneDec = Math.round(scaled * 10) / 10;
+           return { num: oneDec, text: `${oneDec % 1 === 0 ? oneDec.toFixed(0) : oneDec.toFixed(1)}${suffix}` };
+         }
+         const whole = Math.round(scaled);
+         return { num: whole, text: `${whole}${suffix}` };
+       };
+
+       if (roundedInt < 1000000) {
+         const res = formatCompact(roundedInt, 1000, "k");
+         return res.num >= 1000 ? "1M votes" : `${res.text} votes`;
+       }
+       if (roundedInt < 1000000000) {
+         const res = formatCompact(roundedInt, 1000000, "M");
+         return res.num >= 1000 ? "1B votes" : `${res.text} votes`;
+       }
+       const res = formatCompact(roundedInt, 1000000000, "B");
+       return `${res.text} votes`;
+     };
    %>
    <% c?.comments?.forEach((x, postIdx) => { %>
      <%
@@ -3167,18 +3233,31 @@ function authorVerifiedChecker4000() {
                  </a>
                </div>
              <% } else if (att.type === "poll" && Array.isArray(att.choices)) { %>
+               <%
+                 const pollVotesText = formatPollVotes(att.totalVotes);
+                 const numericPollVotes = (att.totalVotes !== null && att.totalVotes !== undefined && att.totalVotes !== "")
+                   ? Number(String(att.totalVotes).replace(/,/g, ""))
+                   : NaN;
+                 const pollVotesTitle = Number.isFinite(numericPollVotes) && numericPollVotes >= 0
+                   ? `${Math.round(numericPollVotes).toLocaleString()} ${Math.round(numericPollVotes) === 1 ? 'vote' : 'votes'}`
+                   : pollVotesText;
+               %>
                <div class="post-attachment">
                  <div class="post-poll-card">
                    <% att.choices.forEach(choice => { %>
+                     <%
+                       const choiceImgUrl = getPollChoiceImageUrl(choice.image);
+                       const choiceImgSrc = choiceImgUrl ? resolvePollProxySrc(choiceImgUrl) : "";
+                     %>
                      <div class="post-poll-choice">
-                       <% if (choice.image) { %>
-                         <img src="<%- media_proxy_url %>/proxy?url=<%- choice.image %>" alt="">
+                       <% if (choiceImgSrc) { %>
+                         <img loading="lazy" src="<%= choiceImgSrc %>" alt="">
                        <% } %>
                        <span><%= choice.text %></span>
                      </div>
                    <% }) %>
-                   <% if (att.totalVotes) { %>
-                     <span class="post-poll-total"><%= att.totalVotes %></span>
+                   <% if (pollVotesText) { %>
+                     <span class="post-poll-total" title="<%= pollVotesTitle %>" aria-label="Vote count: <%= pollVotesText %>"><%= pollVotesText %></span>
                    <% } %>
                  </div>
                </div>
@@ -3869,4 +3948,4 @@ document.addEventListener('keydown', function (event) {
  
    
  
-</html> 
+</html>
