@@ -1,4 +1,3 @@
-
 const {
   fetcher,
   core,
@@ -1178,11 +1177,9 @@ function normalizeFormat(fmt) {
     const photoQuerySuffix = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
 
     const metaDescription = post?.content
-      ? String(post.content).trim().slice(0, 260)
-      : cinv?.description
-        ? String(cinv.description).trim().slice(0, 260)
-        : "Community post on Poke";
-
+    ? String(post.content).trim().slice(0, 260)
+    : "Community post on Poke";
+    
     const fallbackAuthorImage = normalizeMediaUrl(
       post?.authorThumbnails?.[post?.authorThumbnails?.length - 1]?.url || cinv?.authorThumbnails?.[5]?.url || ""
     );
