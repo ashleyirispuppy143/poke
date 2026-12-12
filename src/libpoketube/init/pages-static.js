@@ -909,21 +909,6 @@ module.exports = function (app, config, renderTemplate) {
     res.sendFile(fileId, { root: cssDir });
   });
 
-  app.get("/game-hub", function (req, res) {
-    const gameslist = ["pong", "tic-tac-toe", "sudoku", "snake", "breakout", "minesweeper", "match3"];
-    const requestedGame = req.query.game;
-
-    if (req.query.game && !gameslist.includes(requestedGame)) {
-      return renderTemplate(res, req, "404.ejs", {
-        isMobile: req.useragent?.isMobile,
-      });
-    }
-
-    renderTemplate(res, req, "gamehub.ejs", {
-      game: requestedGame,
-    });
-  });
-
   app.get("/static/:id", async (req, res) => {
     const id = req.params.id;
 
