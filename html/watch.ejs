@@ -1186,6 +1186,7 @@ Offical Discord Server! :3
               </div>
                                     -->                                                                                    
     </div>
+    
 <div id="<%=sha384(VideoData.videoId)%>" class="video-player-container">
 <% 
   let itag = null;
@@ -1354,9 +1355,7 @@ Offical Discord Server! :3
 
 <% if (!isFallbackTo18) { %>
 <noscript>
-  <div class="error-card">
-    <p>JavaScript is disabled, leading to no audio for HD quality and above. Manually change to Medium Definition for audio. </p>
-  </div>
+  <meta http-equiv="refresh" content="0;url=/watch?v=<%=VideoData.videoId%>&quality=medium">
 </noscript>
 <% } %>
 
@@ -1425,10 +1424,22 @@ Offical Discord Server! :3
   .quality-4k {
     display: flex;
   }
+
+  .quality-selector {
+    display: contents;
+  }
  
 
 </style>
+<noscript>
+<style>
+  .quality-selector {
+    display: none !important;
+  }
+</style>
+</noscript>
 
+<div class="quality-selector">
 <% if (qualityOptions.length === 0) { %>
   <a><i style="display: block;" title="Standard Quality [Current]" class="fa-solid fa-standard-definition"></i> Standard Quality</a>
 <% } else { %>
@@ -1460,6 +1471,7 @@ Offical Discord Server! :3
     </a>
   <% } %>
 <% } %>
+</div>
 
 
 <noscript>
