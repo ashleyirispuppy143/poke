@@ -95,7 +95,7 @@ module.exports = function (app, config, renderTemplate) {
     renderTemplate(res, req, "playerconfig.ejs");
   });
 
-app.get("/game-hub", function (req, res) {
+  app.get("/game-hub", function (req, res) {
     const gameslist = ["solitaire", "chess", "minesweeper", "snake"];
     const requestedGame = req.query.game;
 
@@ -113,7 +113,7 @@ app.get("/game-hub", function (req, res) {
       game: requestedGame || null,
     });
   });
-	
+
   app.get("/143", (req, res) => {
     const numberEasterEgg = getWholeRandom(1, 143);
 
@@ -934,7 +934,30 @@ app.get("/game-hub", function (req, res) {
     if (id.endsWith(".css")) {
       res.redirect("/css/" + id);
     } else if (id.endsWith(".js")) {
-      if (id.endsWith(".bundle.js")) {
+      if (id === "player.bundle.js") {
+        const jsFiles = ["base-player.js", "share.js", "sponsorblock.js"];
+        const combinedContent = jsFiles
+          .map((fileName) => {
+            const filePath = path.join(html_location, fileName);
+            return fs.existsSync(filePath)
+              ? fs.readFileSync(filePath, "utf-8")
+              : "";
+          })
+          .join(";\n\n");
+
+        const { code: minimizedJs } = await terserMinify(combinedContent);
+
+        res.header("Content-Type", "text/javascript");
+        res.send(
+          "// @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0-or-later" +
+            "\n" +
+            "// Includes base-player.js, share.js, and sponsorblock.js. Source code can be found for these three files in https://codeberg.org/ashleyirispuppy/poke/src/branch/main/css/" +
+            "\n" +
+            minimizedJs +
+            "\n" +
+            "// @license-end"
+        );
+      } else if (id.endsWith(".bundle.js")) {
         const jsFiles = ["app.js", "custom-css.js"];
         const combinedContent = jsFiles
           .map((fileName) => {
