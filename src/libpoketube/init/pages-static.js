@@ -95,6 +95,27 @@ module.exports = function (app, config, renderTemplate) {
     renderTemplate(res, req, "playerconfig.ejs");
   });
 
+   app.get("/game-hub", function (req, res) {
+	    const gameslist = ["snake"];
+	    const requestedGame = req.query.game;
+	
+	    if (req.query.game && !gameslist.includes(requestedGame)) {
+	      return renderTemplate(res, req, "404.ejs", {
+	        isMobile: req.useragent?.isMobile,
+	      });
+	    }
+     
+		  if (!req.query.game) {
+	      return renderTemplate(res, req, "404.ejs", {
+	        isMobile: req.useragent?.isMobile,
+	      });
+	    }
+	
+	    renderTemplate(res, req, "gamehub.ejs", {
+	      game: requestedGame,
+	    });
+	  });
+	
   app.get("/143", (req, res) => {
     const numberEasterEgg = getWholeRandom(1, 143);
 
