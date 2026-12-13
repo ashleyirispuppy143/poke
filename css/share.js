@@ -113,6 +113,16 @@
     }
   }
 
+  function getQualityFromUrl() {
+    try {
+      var qs = new URLSearchParams(window.location.search);
+      var q = (qs.get('quality') || '').trim();
+      return q;
+    } catch (_) {
+      return '';
+    }
+  }
+
   function getVideoTitle(rootEl) {
     var selectors = [
       'meta[name="title"]',
@@ -148,9 +158,13 @@
 
   function buildShareUrl(startAtSeconds) {
     var vid = extractVideoId();
+    var quality = getQualityFromUrl();
     var baseUrl = '';
     if (vid && window.location && window.location.origin && window.location.origin !== 'null') {
       baseUrl = window.location.origin + '/watch?v=' + encodeURIComponent(vid);
+      if (quality) {
+        baseUrl += '&quality=' + encodeURIComponent(quality);
+      }
     } else {
       try {
         var u = new URL(window.location.href);
