@@ -511,10 +511,13 @@
 document.documentElement.className = document.documentElement.className.replace("no-js", "js");
 
 var isMobileSplashViewport = window.matchMedia && window.matchMedia("(max-width: 560px)").matches;
-var hasSeenMobileSplash = localStorage.getItem("poke_mobile_splash_seen") === "true";
+var splashExpiryMs = 4 * 60 * 60 * 1000;
+var splashSeenAt = parseInt(localStorage.getItem("poke_mobile_splash_seen_at") || "0", 10);
+var hasFreshMobileSplash = splashSeenAt > 0 && (Date.now() - splashSeenAt) < splashExpiryMs;
+
 if (isMobileSplashViewport) {
   document.documentElement.classList.add("mobile-splash-active");
-  if (hasSeenMobileSplash) {
+  if (hasFreshMobileSplash) {
     document.documentElement.classList.add("mobile-splash-fast");
   }
 }
@@ -1990,11 +1993,11 @@ html.layout-nodiscover body .discover-wrap {
     justify-content: center;
     padding: 24px;
     opacity: 1;
-    transition: opacity 0.4s ease;
+    transition: opacity 0.36s ease;
   }
 
   html.mobile-splash-fast .mobile-loading-screen {
-    transition: opacity 0.26s ease;
+    transition: opacity 0.28s ease;
   }
 
   .mobile-loading-screen.is-hiding {
@@ -2002,56 +2005,73 @@ html.layout-nodiscover body .discover-wrap {
     pointer-events: none;
   }
 
+  .mobile-splash-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    gap: 24px;
+  }
+
   .mobile-splash-center {
     position: relative;
     width: 100%;
-    min-height: 96px;
+    min-height: 76px;
     display: flex;
     align-items: center;
     justify-content: center;
+    overflow: visible;
   }
 
-  .mobile-splash-tagline {
+  .mobile-splash-step {
     position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45em;
-    font-size: clamp(16px, 4.6vw, 22px);
-    font-weight: 700;
-    letter-spacing: 0.06em;
+    font-family: "PokeTube Flex", "PokeTubeFlex", "Roboto", Arial, sans-serif;
+    font-weight: 800;
+    font-stretch: 151%;
+    font-variation-settings: "wdth" 151, "wght" 800;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    font-stretch: expanded;
     color: var(--ptc-text-primary);
-    transform: scaleX(1.35);
     transform-origin: center;
     white-space: nowrap;
-    transition: opacity 0.32s ease, transform 0.32s ease;
-  }
-
-  html.mobile-splash-fast .mobile-splash-tagline {
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-
-  .mobile-splash-tagline.is-exiting {
     opacity: 0;
-    transform: scaleX(1.35) scale(0.94);
+    pointer-events: none;
+    transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .splash-word {
-    display: inline-block;
-    opacity: 0;
-    transform: translateY(10px);
-    transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  html.mobile-splash-fast .mobile-splash-step {
+    transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  html.mobile-splash-fast .splash-word {
-    transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  .mobile-splash-single {
+    font-size: clamp(16px, 4.6vw, 22px);
+    transform: scaleX(1.9) translateY(8px);
   }
 
-  .splash-word.is-visible {
+  .mobile-splash-single.is-visible {
     opacity: 1;
-    transform: translateY(0);
+    transform: scaleX(1.9) translateY(0);
+  }
+
+  .mobile-splash-single.is-exiting {
+    opacity: 0;
+    transform: scaleX(1.9) translateY(-8px);
+  }
+
+  .mobile-splash-full {
+    font-size: clamp(11px, 3vw, 15px);
+    transform: scaleX(1.85) translateY(8px);
+  }
+
+  .mobile-splash-full.is-visible {
+    opacity: 1;
+    transform: scaleX(1.85) translateY(0);
+  }
+
+  .mobile-splash-full.is-exiting {
+    opacity: 0;
+    transform: scaleX(1.85) scale(0.95);
   }
 
   .mobile-splash-logo-wrap {
@@ -2061,11 +2081,11 @@ html.layout-nodiscover body .discover-wrap {
     justify-content: center;
     opacity: 0;
     transform: scale(0.92);
-    transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: opacity 0.34s ease, transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   html.mobile-splash-fast .mobile-splash-logo-wrap {
-    transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: opacity 0.26s ease, transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   .mobile-splash-logo-wrap.is-visible {
@@ -2080,18 +2100,14 @@ html.layout-nodiscover body .discover-wrap {
   }
 
   .mobile-splash-loader-wrap {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(36px + env(safe-area-inset-bottom, 0px));
     display: flex;
     align-items: center;
     justify-content: center;
   }
 
   .mobile-splash-spinner {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border: 3px solid rgba(255, 255, 255, 0.22);
     border-top-color: #ffffff;
     border-radius: 50%;
@@ -2390,19 +2406,20 @@ html.layout-nodiscover body .discover-wrap {
 <body>
 
 <div id="mobile-loading-screen" class="mobile-loading-screen js-only" aria-hidden="true">
-  <div class="mobile-splash-center">
-    <div id="mobile-splash-tagline" class="mobile-splash-tagline" aria-label="liberate the web">
-      <span id="splash-word-1" class="splash-word">liberate</span>
-      <span id="splash-word-2" class="splash-word">the</span>
-      <span id="splash-word-3" class="splash-word">web</span>
+  <div class="mobile-splash-stack">
+    <div class="mobile-splash-center">
+      <div id="splash-step-1" class="mobile-splash-step mobile-splash-single">liberate</div>
+      <div id="splash-step-2" class="mobile-splash-step mobile-splash-single">the</div>
+      <div id="splash-step-3" class="mobile-splash-step mobile-splash-single">web</div>
+      <div id="splash-step-full" class="mobile-splash-step mobile-splash-full">liberate the web</div>
+      <div id="mobile-splash-logo-wrap" class="mobile-splash-logo-wrap">
+        <img src="/static/logo-poke.svg?v=956949" class="mobile-splash-logo" alt="Poke">
+      </div>
     </div>
-    <div id="mobile-splash-logo-wrap" class="mobile-splash-logo-wrap">
-      <img src="/static/logo-poke.svg?v=956949" class="mobile-splash-logo" alt="Poke">
-    </div>
-  </div>
 
-  <div class="mobile-splash-loader-wrap">
-    <div class="mobile-splash-spinner" aria-label="Loading"></div>
+    <div class="mobile-splash-loader-wrap">
+      <div class="mobile-splash-spinner" aria-label="Loading"></div>
+    </div>
   </div>
 </div>
 
@@ -2862,40 +2879,63 @@ html.layout-nodiscover body .discover-wrap {
   var mobileSplash = document.getElementById("mobile-loading-screen");
 
   if (mobileSplash && document.documentElement.classList.contains("mobile-splash-active")) {
-    var word1 = document.getElementById("splash-word-1");
-    var word2 = document.getElementById("splash-word-2");
-    var word3 = document.getElementById("splash-word-3");
-    var tagline = document.getElementById("mobile-splash-tagline");
+    var step1 = document.getElementById("splash-step-1");
+    var step2 = document.getElementById("splash-step-2");
+    var step3 = document.getElementById("splash-step-3");
+    var stepFull = document.getElementById("splash-step-full");
     var logoWrap = document.getElementById("mobile-splash-logo-wrap");
 
     var isFastSplash = document.documentElement.classList.contains("mobile-splash-fast");
     var timings = isFastSplash
       ? {
-          word1: 70,
-          word2: 270,
-          word3: 470,
-          taglineOut: 850,
-          logoIn: 1020,
-          finish: 1550,
-          fadeOut: 280
+          step1In: 80,
+          step1Out: 440,
+          step2In: 540,
+          step2Out: 860,
+          step3In: 960,
+          step3Out: 1320,
+          fullIn: 1440,
+          fullOut: 2060,
+          logoIn: 2220,
+          finish: 2820,
+          fadeOut: 300
         }
       : {
-          word1: 120,
-          word2: 520,
-          word3: 920,
-          taglineOut: 1550,
-          logoIn: 1820,
-          finish: 2650,
-          fadeOut: 420
+          step1In: 100,
+          step1Out: 560,
+          step2In: 680,
+          step2Out: 1080,
+          step3In: 1200,
+          step3Out: 1660,
+          fullIn: 1800,
+          fullOut: 2560,
+          logoIn: 2740,
+          finish: 3460,
+          fadeOut: 380
         };
 
     var splashDone = false;
+
+    function showSplashStep(el) {
+      if (!el) return;
+      el.classList.remove("is-exiting");
+      el.classList.add("is-visible");
+    }
+
+    function hideSplashStep(el) {
+      if (!el) return;
+      el.classList.remove("is-visible");
+      el.classList.add("is-exiting");
+    }
 
     function dismissMobileSplash() {
       if (splashDone) return;
       splashDone = true;
 
-      localStorage.setItem("poke_mobile_splash_seen", "true");
+      if (!isFastSplash) {
+        localStorage.setItem("poke_mobile_splash_seen_at", String(Date.now()));
+      }
+
       mobileSplash.classList.add("is-hiding");
 
       setTimeout(function () {
@@ -2905,20 +2945,36 @@ html.layout-nodiscover body .discover-wrap {
     }
 
     setTimeout(function () {
-      if (word1) word1.classList.add("is-visible");
-    }, timings.word1);
+      showSplashStep(step1);
+    }, timings.step1In);
 
     setTimeout(function () {
-      if (word2) word2.classList.add("is-visible");
-    }, timings.word2);
+      hideSplashStep(step1);
+    }, timings.step1Out);
 
     setTimeout(function () {
-      if (word3) word3.classList.add("is-visible");
-    }, timings.word3);
+      showSplashStep(step2);
+    }, timings.step2In);
 
     setTimeout(function () {
-      if (tagline) tagline.classList.add("is-exiting");
-    }, timings.taglineOut);
+      hideSplashStep(step2);
+    }, timings.step2Out);
+
+    setTimeout(function () {
+      showSplashStep(step3);
+    }, timings.step3In);
+
+    setTimeout(function () {
+      hideSplashStep(step3);
+    }, timings.step3Out);
+
+    setTimeout(function () {
+      showSplashStep(stepFull);
+    }, timings.fullIn);
+
+    setTimeout(function () {
+      hideSplashStep(stepFull);
+    }, timings.fullOut);
 
     setTimeout(function () {
       if (logoWrap) logoWrap.classList.add("is-visible");
