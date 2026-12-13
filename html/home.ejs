@@ -510,6 +510,15 @@
 <script>
 document.documentElement.className = document.documentElement.className.replace("no-js", "js");
 
+var isMobileSplashViewport = window.matchMedia && window.matchMedia("(max-width: 560px)").matches;
+var hasSeenMobileSplash = localStorage.getItem("poke_mobile_splash_seen") === "true";
+if (isMobileSplashViewport) {
+  document.documentElement.classList.add("mobile-splash-active");
+  if (hasSeenMobileSplash) {
+    document.documentElement.classList.add("mobile-splash-fast");
+  }
+}
+
 var savedLayout = localStorage.getItem("poke_layout");
 if (!savedLayout) {
   savedLayout = "mix";
@@ -560,7 +569,7 @@ if (showGameFeeds) {
   --container: min(1280px, 94vw);
 }
 
-* {
+- {
   box-sizing: border-box;
 }
 
@@ -598,7 +607,7 @@ button {
   cursor: pointer;
 }
 
-.mobile-top-bar, .mobile-search-form, .mobile-bottom-nav, .mobile-only {
+.mobile-top-bar, .mobile-search-form, .mobile-bottom-nav, .mobile-only, .mobile-loading-screen {
   display: none !important;
 }
 
@@ -1768,7 +1777,8 @@ html.layout-nodiscover body .discover-wrap {
   .mobile-top-bar,
   .mobile-search-form,
   .mobile-bottom-nav,
-  .mobile-only {
+  .mobile-only,
+  .mobile-loading-screen {
     display: none !important;
   }
 
@@ -1961,6 +1971,139 @@ html.layout-nodiscover body .discover-wrap {
 }
 
 @media (max-width: 560px) {
+  html.js.mobile-splash-active,
+  html.js.mobile-splash-active body {
+    overflow: hidden;
+  }
+
+  html.js.mobile-splash-active .mobile-loading-screen {
+    display: flex !important;
+  }
+
+  .mobile-loading-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: var(--ptc-bg);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 1;
+    transition: opacity 0.4s ease;
+  }
+
+  html.mobile-splash-fast .mobile-loading-screen {
+    transition: opacity 0.26s ease;
+  }
+
+  .mobile-loading-screen.is-hiding {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mobile-splash-center {
+    position: relative;
+    width: 100%;
+    min-height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mobile-splash-tagline {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
+    font-size: clamp(16px, 4.6vw, 22px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-stretch: expanded;
+    color: var(--ptc-text-primary);
+    transform: scaleX(1.35);
+    transform-origin: center;
+    white-space: nowrap;
+    transition: opacity 0.32s ease, transform 0.32s ease;
+  }
+
+  html.mobile-splash-fast .mobile-splash-tagline {
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .mobile-splash-tagline.is-exiting {
+    opacity: 0;
+    transform: scaleX(1.35) scale(0.94);
+  }
+
+  .splash-word {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  html.mobile-splash-fast .splash-word {
+    transition: opacity 0.18s ease, transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .splash-word.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .mobile-splash-logo-wrap {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transform: scale(0.92);
+    transition: opacity 0.38s ease, transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  html.mobile-splash-fast .mobile-splash-logo-wrap {
+    transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .mobile-splash-logo-wrap.is-visible {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .mobile-splash-logo {
+    width: 150px;
+    max-width: 60vw;
+    height: auto;
+  }
+
+  .mobile-splash-loader-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mobile-splash-spinner {
+    width: 28px;
+    height: 28px;
+    border: 3px solid rgba(255, 255, 255, 0.22);
+    border-top-color: #ffffff;
+    border-radius: 50%;
+    animation: pokeSplashSpin 0.8s linear infinite;
+  }
+
+  @keyframes pokeSplashSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
   html.layout-classic body .page {
     padding-top: 0 !important;
   }
@@ -2245,6 +2388,23 @@ html.layout-nodiscover body .discover-wrap {
 </head>
 
 <body>
+
+<div id="mobile-loading-screen" class="mobile-loading-screen js-only" aria-hidden="true">
+  <div class="mobile-splash-center">
+    <div id="mobile-splash-tagline" class="mobile-splash-tagline" aria-label="liberate the web">
+      <span id="splash-word-1" class="splash-word">liberate</span>
+      <span id="splash-word-2" class="splash-word">the</span>
+      <span id="splash-word-3" class="splash-word">web</span>
+    </div>
+    <div id="mobile-splash-logo-wrap" class="mobile-splash-logo-wrap">
+      <img src="/static/logo-poke.svg?v=956949" class="mobile-splash-logo" alt="Poke">
+    </div>
+  </div>
+
+  <div class="mobile-splash-loader-wrap">
+    <div class="mobile-splash-spinner" aria-label="Loading"></div>
+  </div>
+</div>
 
 <input type="checkbox" id="mobile-search-toggle" hidden>
 
@@ -2699,6 +2859,81 @@ html.layout-nodiscover body .discover-wrap {
 
 <script>
 (function () {
+  var mobileSplash = document.getElementById("mobile-loading-screen");
+
+  if (mobileSplash && document.documentElement.classList.contains("mobile-splash-active")) {
+    var word1 = document.getElementById("splash-word-1");
+    var word2 = document.getElementById("splash-word-2");
+    var word3 = document.getElementById("splash-word-3");
+    var tagline = document.getElementById("mobile-splash-tagline");
+    var logoWrap = document.getElementById("mobile-splash-logo-wrap");
+
+    var isFastSplash = document.documentElement.classList.contains("mobile-splash-fast");
+    var timings = isFastSplash
+      ? {
+          word1: 70,
+          word2: 270,
+          word3: 470,
+          taglineOut: 850,
+          logoIn: 1020,
+          finish: 1550,
+          fadeOut: 280
+        }
+      : {
+          word1: 120,
+          word2: 520,
+          word3: 920,
+          taglineOut: 1550,
+          logoIn: 1820,
+          finish: 2650,
+          fadeOut: 420
+        };
+
+    var splashDone = false;
+
+    function dismissMobileSplash() {
+      if (splashDone) return;
+      splashDone = true;
+
+      localStorage.setItem("poke_mobile_splash_seen", "true");
+      mobileSplash.classList.add("is-hiding");
+
+      setTimeout(function () {
+        document.documentElement.classList.remove("mobile-splash-active");
+        mobileSplash.style.display = "none";
+      }, timings.fadeOut);
+    }
+
+    setTimeout(function () {
+      if (word1) word1.classList.add("is-visible");
+    }, timings.word1);
+
+    setTimeout(function () {
+      if (word2) word2.classList.add("is-visible");
+    }, timings.word2);
+
+    setTimeout(function () {
+      if (word3) word3.classList.add("is-visible");
+    }, timings.word3);
+
+    setTimeout(function () {
+      if (tagline) tagline.classList.add("is-exiting");
+    }, timings.taglineOut);
+
+    setTimeout(function () {
+      if (logoWrap) logoWrap.classList.add("is-visible");
+    }, timings.logoIn);
+
+    setTimeout(function () {
+      if (document.readyState === "complete") {
+        dismissMobileSplash();
+      } else {
+        window.addEventListener("load", dismissMobileSplash, { once: true });
+        setTimeout(dismissMobileSplash, 1200);
+      }
+    }, timings.finish);
+  }
+
   var searchInput = document.getElementById("fname");
   var stickySearchInput = document.getElementById("sticky-fname");
   var bangIndicator = document.getElementById("bang-indicator");
