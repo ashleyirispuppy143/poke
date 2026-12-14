@@ -2893,9 +2893,6 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
 
             <div class="back-links">
                 <a href="" onclick="window.location.reload(); return false;">try again</a>
-                <span>&bull;</span>
-                <a href="/health">check server health</a>
-                <span>&bull;</span>
                 <span>or <a href="https://en.wikipedia.org/wiki/Grass" target="_blank" rel="noopener noreferrer">touch grass</a>!</span>
             </div>
         </div>
