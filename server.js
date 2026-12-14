@@ -38,6 +38,10 @@ function parseBooleanOff(value) {
   return /^(0|false|no|off)$/i.test(String(value || "").trim());
 }
 
+function parseBooleanOn(value) {
+  return /^(1|true|yes|on)$/i.test(String(value || "").trim());
+}
+
 function readTextFileQuietly(filePath) {
   try {
     return fsRoot.readFileSync(filePath, "utf8").trim();
@@ -2663,6 +2667,293 @@ summary{font-size:1.2rem;cursor:pointer;color:#0ab7f0;user-select:none;margin-bo
       });
 
       initlog(`[POKE-maintenance] Maintenance mode ACTIVE until: ${maintenanceUntilFallback}`);
+    }
+
+    const calmDownRaw = config.calm_down ?? config.calmdown ?? config.high_traffic;
+    const calmDownConfig =
+      calmDownRaw && typeof calmDownRaw === "object"
+        ? {
+            enabled: Boolean(calmDownRaw.enabled) || parseBooleanOn(process.env.POKE_CALM_DOWN),
+            until: calmDownRaw.until || config.calm_down_until || "",
+            retryAfter: parsePositiveInteger(
+              calmDownRaw.retry_after ?? calmDownRaw.retryAfter ?? config.calm_down_retry_after,
+              60
+            ),
+            message: typeof calmDownRaw.message === "string" ? calmDownRaw.message.trim() : ""
+          }
+        : {
+            enabled: Boolean(calmDownRaw) || parseBooleanOn(process.env.POKE_CALM_DOWN),
+            until: config.calm_down_until || "",
+            retryAfter: parsePositiveInteger(config.calm_down_retry_after, 60),
+            message: ""
+          };
+
+    if (calmDownConfig.enabled) {
+      const escapeCalmDownHtml = (value) =>
+        String(value || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+
+      const rawCalmDownUntil = String(calmDownConfig.until || "").trim();
+      const parsedCalmDownDate = rawCalmDownUntil ? new Date(rawCalmDownUntil) : null;
+      const hasValidCalmDownDate = Boolean(parsedCalmDownDate && !Number.isNaN(parsedCalmDownDate.getTime()));
+
+      const calmDownUntilIso = hasValidCalmDownDate
+        ? parsedCalmDownDate.toISOString()
+        : "";
+
+      const calmDownUntilFallback = hasValidCalmDownDate
+        ? new Intl.DateTimeFormat("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            timeZone: "UTC",
+            timeZoneName: "short"
+          }).format(parsedCalmDownDate)
+        : rawCalmDownUntil;
+
+      const calmDownUntilHtml = calmDownUntilFallback
+        ? ` we should be chilled out around <time id="calmdown-until" datetime="${escapeCalmDownHtml(calmDownUntilIso)}">${escapeCalmDownHtml(calmDownUntilFallback)}</time>.`
+        : " please check back in a little bit!";
+
+      const calmDownBodyMessage = calmDownConfig.message
+        ? `${escapeCalmDownHtml(calmDownConfig.message)}${calmDownUntilFallback ? calmDownUntilHtml : ""}`
+        : `whoa, slow down! poke is getting way too much traffic right now and needs a little breather to calm down :&gt;${calmDownUntilHtml}`;
+
+      const calmDownAllowedAssets = new Set([
+        "/favicon.ico",
+        "/static/robotoflex.ttf",
+        "/static/poke-mascot-new.webp",
+        "/css/yt-ukraine.svg",
+        "/css/poke-logo-pride.svg",
+        "/css/logo-poke.svg"
+      ]);
+
+      const calmDownHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TOO MUCH TRAFFIC - poke</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/css/yt-ukraine.svg?v=3" />
+    <style>
+        @font-face {
+            font-family: "PokeTube Flex";
+            src: url("/static/robotoflex.ttf");
+            font-style: normal;
+            font-stretch: 1% 800%;
+            font-display: swap;
+        }
+
+        :root {
+            --bg-color: #0f0f0f;
+            --text-primary: #f1f1f1;
+            --text-secondary: #aaaaaa;
+            --border-color: #303030;
+            --accent-color: #ffabcc;
+            --font-family: "PokeTube Flex", "Roboto", Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-family);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        a {
+            text-decoration: none;
+            color: var(--accent-color);
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .error-container {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 900px;
+            width: 100%;
+            gap: 60px;
+        }
+
+        .error-content {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            flex: 1;
+        }
+
+        .brand-logo {
+            height: 48px;
+            margin-bottom: 24px;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        .error-title {
+            font-size: clamp(44px, 6vw, 72px);
+            font-weight: 1000;
+            line-height: 0.95;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            font-stretch: 300%;
+            font-variation-settings: "wdth" 300;
+            text-transform: uppercase;
+        }
+
+        .error-message {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .back-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .error-mascot {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        .error-mascot img {
+            max-width: 320px;
+            height: auto;
+            object-fit: contain;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        @media (max-width: 768px) {
+            .error-container {
+                flex-direction: column-reverse;
+                text-align: center;
+                gap: 40px;
+            }
+
+            .error-content {
+                align-items: center;
+            }
+
+            .error-title {
+                font-size: 48px;
+            }
+
+            .back-links {
+                justify-content: center;
+            }
+
+            .error-mascot {
+                justify-content: center;
+            }
+
+            .error-mascot img {
+                max-width: 240px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="error-container">
+        <div class="error-content">
+            <img src="/css/poke-logo-pride.svg?v=5" alt="poke logo" class="brand-logo" title="poke">
+
+            <h1 class="error-title">TOO MUCH<br>TRAFFIC</h1>
+
+            <p class="error-message">
+                ${calmDownBodyMessage}
+            </p>
+
+            <div class="back-links">
+                <a href="" onclick="window.location.reload(); return false;">try again</a>
+                <span>&bull;</span>
+                <a href="/health">check server health</a>
+                <span>&bull;</span>
+                <span>or <a href="https://en.wikipedia.org/wiki/Grass" target="_blank" rel="noopener noreferrer">touch grass</a>!</span>
+            </div>
+        </div>
+
+        <div class="error-mascot">
+            <img src="/static/poke-mascot-new.webp?v=2" alt="Poke Mascot">
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const el = document.getElementById("calmdown-until");
+            if (!el) return;
+            const iso = el.getAttribute("datetime");
+            if (!iso) return;
+            const date = new Date(iso);
+            if (Number.isNaN(date.getTime())) return;
+            el.textContent = new Intl.DateTimeFormat(undefined, {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                timeZoneName: "short"
+            }).format(date);
+        })();
+    </script>
+</body>
+</html>`;
+
+      app.use(function pokeCalmDownMode(req, res, next) {
+        const pathname = (req.path || "/").toLowerCase();
+
+        if (calmDownAllowedAssets.has(pathname)) {
+          return next();
+        }
+
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("Retry-After", String(calmDownConfig.retryAfter));
+        res.setHeader("X-Poke-Calm-Down", "1");
+
+        const acceptHeader = String(req.headers.accept || "").toLowerCase();
+        if (acceptHeader.includes("application/json") && !acceptHeader.includes("text/html")) {
+          return res.status(503).json({
+            error: "too_much_traffic",
+            message: calmDownConfig.message || "Too much traffic right now, poke needs to calm down. Please retry shortly.",
+            retry_after: calmDownConfig.retryAfter,
+            until: calmDownUntilIso || null
+          });
+        }
+
+        return res.status(503).type("html").send(calmDownHtml);
+      });
+
+      initlog(
+        `[POKE-calmdown] Calm-down mode ACTIVE (Retry-After: ${calmDownConfig.retryAfter}s` +
+        `${calmDownUntilFallback ? `, until: ${calmDownUntilFallback}` : ""})`
+      );
     }
 
     initPokeTube();
