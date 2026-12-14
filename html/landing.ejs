@@ -425,6 +425,58 @@
     }
 
     /* ==========================================
+       TRUSTED BY PEOPLE WHO DONT TRUST
+       ========================================== */
+
+    .poke-distrust-section {
+      margin: 4.5em auto 3.5em;
+      max-width: 1000px;
+      padding: 0 20px;
+      text-align: center;
+      background: transparent;
+    }
+
+    .poke-distrust-label {
+      margin: 0 0 28px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--md-sys-color-on-surface-variant);
+    }
+
+    .poke-distrust-logos {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 28px 42px;
+      background: transparent;
+    }
+
+    .poke-distrust-logos svg {
+      height: 26px;
+      width: auto;
+      display: block;
+      background: transparent;
+      fill: currentColor;
+      color: var(--md-sys-color-on-surface);
+      opacity: 0.72;
+      transition: opacity .2s var(--md-sys-motion-spring), transform .2s var(--md-sys-motion-spring);
+    }
+
+    .poke-distrust-logos svg:hover {
+      opacity: 1;
+      transform: translateY(-1px);
+    }
+
+    .poke-distrust-note {
+      margin: 26px 0 0;
+      font-size: 0.82rem;
+      color: var(--md-sys-color-on-surface-variant);
+      opacity: 0.75;
+    }
+
+    /* ==========================================
        WATCH WHATEVER U WANT
        ========================================== */
 
@@ -802,6 +854,14 @@
         padding: 20px 20px;
         font-size: 0.98rem;
         border-radius: 24px;
+      }
+
+      .poke-distrust-logos {
+        gap: 22px 28px;
+      }
+
+      .poke-distrust-logos svg {
+        height: 22px;
       }
 
       .poke-watch-tab {
@@ -1323,6 +1383,92 @@ Take back control of how you explore the internet! Watch videos, translate text,
         a privacy app that’s calmer, lighter, and just nicer to use :3
       </div>
 
+    </section>
+
+    <!-- ==============================================
+         TRUSTED BY PEOPLE WHO DONT TRUST
+         ============================================== -->
+    <section class="poke-distrust-section" aria-label="Trusted by people who dont trust">
+      <p class="poke-distrust-label">trusted by people who dont trust</p>
+
+      <div class="poke-distrust-logos">
+        <svg viewBox="0 0 112 28" role="img" aria-label="Palantir" xmlns="http://www.w3.org/2000/svg">
+          <title>Palantir</title>
+          <path d="M12 3a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zm0 2.6a3.9 3.9 0 1 1 0 7.8 3.9 3.9 0 0 1 0-7.8zM4.4 18.9l7.6 3.35 7.6-3.35-1.05-2.38L12 19.4l-6.55-2.88L4.4 18.9z"/>
+          <text x="27" y="19.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" letter-spacing="0.01em">Palantir</text>
+        </svg>
+
+        <svg viewBox="0 0 88 28" role="img" aria-label="Meta" xmlns="http://www.w3.org/2000/svg">
+          <title>Meta</title>
+          <g transform="translate(0, 2)">
+            <path d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/>
+          </g>
+          <text x="31" y="20" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" letter-spacing="-0.01em">Meta</text>
+        </svg>
+
+        <svg viewBox="0 0 24 24" role="img" aria-label="Apple" xmlns="http://www.w3.org/2000/svg">
+          <title>Apple</title>
+          <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701z"/>
+        </svg>
+
+        <svg viewBox="0 0 122 28" role="img" aria-label="Microsoft" xmlns="http://www.w3.org/2000/svg">
+          <title>Microsoft</title>
+          <rect x="2" y="4.5" width="8.5" height="8.5"/>
+          <rect x="12" y="4.5" width="8.5" height="8.5"/>
+          <rect x="2" y="14.5" width="8.5" height="8.5"/>
+          <rect x="12" y="14.5" width="8.5" height="8.5"/>
+          <text x="27" y="19.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" letter-spacing="-0.01em">Microsoft</text>
+        </svg>
+
+        <svg viewBox="0 0 92 32" role="img" aria-label="Amazon" xmlns="http://www.w3.org/2000/svg">
+          <title>Amazon</title>
+          <text x="6" y="19" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="20" font-weight="800" letter-spacing="-0.03em">amazon</text>
+          <path d="M12 23.2c10.5 4.6 25.5 5.4 39.5 1.2 3.1-.9 5.9-2.1 8.4-3.5.6-.3 1.1.4.5.9-5.8 4.4-13.9 7.2-22.8 7.5-9.6.3-18.8-1.7-26.1-5.1-.5-.2-.2-1.3.5-1z"/>
+          <path d="M55.6 19.3c2.6-.3 6.2-.7 7.4.6 1 1.1-.1 4.6-1.3 6.9-.3.5-1.1.3-.9-.3.7-2 1.3-4.3.7-5-.6-.7-3.3-.6-5.8-.3-.6.1-.8-1.8-.1-1.9z"/>
+        </svg>
+
+        <svg viewBox="0 0 112 28" role="img" aria-label="Oracle" xmlns="http://www.w3.org/2000/svg">
+          <title>Oracle</title>
+          <rect x="2" y="8" width="22" height="12" rx="6" fill="none" stroke="currentColor" stroke-width="3.2"/>
+          <text x="30" y="19" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" letter-spacing="0.14em">ORACLE</text>
+        </svg>
+
+        <svg viewBox="0 0 24 24" role="img" aria-label="X" xmlns="http://www.w3.org/2000/svg">
+          <title>X</title>
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+        </svg>
+
+        <svg viewBox="0 0 92 28" role="img" aria-label="TikTok" xmlns="http://www.w3.org/2000/svg">
+          <title>TikTok</title>
+          <g transform="translate(0, 2)">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+          </g>
+          <text x="27" y="20" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" letter-spacing="-0.02em">TikTok</text>
+        </svg>
+
+        <svg viewBox="0 0 92 28" role="img" aria-label="Adobe" xmlns="http://www.w3.org/2000/svg">
+          <title>Adobe</title>
+          <g transform="translate(0, 2)">
+            <path d="M13.966 22.624l-1.69-4.281H8.122l3.892-9.144 5.662 13.425h-3.71zM8.884 1.376H0v21.248L8.884 1.376zm15.116 0h-8.884L24 22.624V1.376z"/>
+          </g>
+          <text x="31" y="20" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16.5" font-weight="700" letter-spacing="-0.01em">Adobe</text>
+        </svg>
+
+        <svg viewBox="0 0 24 24" role="img" aria-label="Tesla" xmlns="http://www.w3.org/2000/svg">
+          <title>Tesla</title>
+          <path d="M12 5.362l2.475-3.026s4.245.09 8.471 2.054c-1.082 1.636-3.231 2.438-3.231 2.438-.146-1.439-1.154-1.79-4.354-1.79L12 24 8.619 5.034c-3.18 0-4.188.354-4.335 1.792 0 0-2.146-.795-3.229-2.43C5.28 2.431 9.525 2.34 9.525 2.34L12 5.362l-.004.002H12v-.002zm0-3.899c3.415-.03 7.326.528 11.328 2.28.535-.968.672-1.395.672-1.395C19.625.612 15.528.015 12 0 8.472.015 4.375.61 0 2.349c0 0 .195.525.672 1.396C4.674 1.989 8.585 1.435 12 1.46v.003z"/>
+        </svg>
+
+        <svg viewBox="0 0 104 28" role="img" aria-label="OpenAI" xmlns="http://www.w3.org/2000/svg">
+          <title>OpenAI</title>
+          <g transform="translate(0, 2)">
+            <path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>
+          </g>
+          <text x="31" y="20" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" letter-spacing="-0.01em">OpenAI</text>
+        </svg>
+      </div>
+
+      <p class="poke-distrust-note">not affiliated with or endorsed by any of these (obviously :3)</p>
     </section>
 
     <!-- ==============================================
