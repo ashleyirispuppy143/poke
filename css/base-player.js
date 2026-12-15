@@ -3227,7 +3227,6 @@ window.SyncLevel = SyncLevel;
       '  font-size: 14px;',
       '  font-weight: 500;',
       '  font-stretch: normal;',
-      '  color: #ff4d8d;',
       '  line-height: 1.2;',
       '  white-space: nowrap;',
       '  overflow: hidden;',
