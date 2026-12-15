@@ -2499,6 +2499,15 @@ window.SyncLevel = SyncLevel;
       '  transform: translateY(-10px) scale(0.98);',
       '  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);',
       '}',
+      '.alabaster-fs-desc-drawer {',
+      '  background: rgba(15, 15, 15, 0.94);',
+      '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;',
+      '  font-stretch: normal;',
+      '  font-weight: 400;',
+      '  overscroll-behavior: contain;',
+      '  scrollbar-width: thin;',
+      '  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;',
+      '}',
       '.alabaster-fs-transcript-drawer {',
       '  overflow: hidden;',
       '}',
@@ -3158,6 +3167,10 @@ window.SyncLevel = SyncLevel;
       '  padding: 18px 18px 4px 20px;',
       '  flex-shrink: 0;',
       '}',
+      '.alabaster-fs-desc-drawer .alabaster-fs-desc-header {',
+      '  padding: 18px 16px 6px 20px;',
+      '  gap: 12px;',
+      '}',
       '.alabaster-fs-desc-header-info {',
       '  display: flex;',
       '  flex-direction: column;',
@@ -3165,6 +3178,9 @@ window.SyncLevel = SyncLevel;
       '  gap: 6px;',
       '  flex: 1 1 auto;',
       '  min-width: 0;',
+      '}',
+      '.alabaster-fs-desc-drawer .alabaster-fs-desc-header-info {',
+      '  gap: 10px;',
       '}',
       '.alabaster-fs-desc-heading {',
       '  font-size: 16px;',
@@ -3175,6 +3191,14 @@ window.SyncLevel = SyncLevel;
       '  margin: 0;',
       '  letter-spacing: -0.2px;',
       '  word-break: break-word;',
+      '}',
+      '.alabaster-fs-desc-drawer .alabaster-fs-desc-heading {',
+      '  font-size: 20px;',
+      '  font-weight: 700;',
+      '  font-stretch: normal;',
+      '  line-height: 1.28;',
+      '  color: #ffffff;',
+      '  letter-spacing: -0.2px;',
       '}',
       '.alabaster-fs-comments-sub {',
       '  font-size: 12.5px;',
@@ -3189,21 +3213,21 @@ window.SyncLevel = SyncLevel;
       '  align-items: center;',
       '  gap: 10px;',
       '  min-width: 0;',
-      '  margin-top: 4px;',
+      '  margin-top: 2px;',
       '}',
       '.alabaster-fs-desc-channel-avatar {',
-      '  width: 32px;',
-      '  height: 32px;',
+      '  width: 34px;',
+      '  height: 34px;',
       '  border-radius: 50%;',
       '  object-fit: cover;',
       '  flex-shrink: 0;',
       '  background: rgba(255, 255, 255, 0.08);',
       '}',
       '.alabaster-fs-desc-channel-name {',
-      '  font-size: 13px;',
-      '  font-weight: 600;',
-      '  font-stretch: expanded;',
-      '  color: #f1f1f1;',
+      '  font-size: 14px;',
+      '  font-weight: 500;',
+      '  font-stretch: normal;',
+      '  color: #ff4d8d;',
       '  line-height: 1.2;',
       '  white-space: nowrap;',
       '  overflow: hidden;',
@@ -3247,23 +3271,29 @@ window.SyncLevel = SyncLevel;
       '  margin-top: -2px;',
       '  transition: background 0.15s ease, color 0.15s ease;',
       '}',
+      '.alabaster-fs-desc-drawer .alabaster-fs-desc-close {',
+      '  width: 34px;',
+      '  height: 34px;',
+      '  color: #f1f1f1;',
+      '}',
       '.alabaster-fs-desc-close:hover {',
       '  background: rgba(255, 255, 255, 0.12);',
       '  color: #ffffff;',
       '}',
       '.alabaster-fs-desc-stats {',
       '  display: flex;',
-      '  align-items: center;',
+      '  align-items: flex-start;',
       '  justify-content: space-around;',
-      '  padding: 14px 16px;',
-      '  margin: 0 0 16px 0;',
-      '  background: rgba(255, 255, 255, 0.05);',
-      '  border-radius: 12px;',
-      '  border: 1px solid rgba(255, 255, 255, 0.06);',
+      '  gap: 8px;',
+      '  padding: 12px 4px 18px 4px;',
+      '  margin: 0;',
+      '  background: transparent;',
+      '  border: none;',
+      '  border-radius: 0;',
       '  text-align: center;',
       '  user-select: none;',
-      '  font-stretch: expanded;',
-      '  font-weight: 600;',
+      '  font-stretch: normal;',
+      '  font-weight: 400;',
       '}',
       '.alabaster-fs-desc-stat-item {',
       '  display: flex;',
@@ -3271,12 +3301,13 @@ window.SyncLevel = SyncLevel;
       '  align-items: center;',
       '  justify-content: center;',
       '  flex: 1 1 0;',
-      '  gap: 2px;',
+      '  gap: 3px;',
+      '  min-width: 0;',
       '}',
       '.alabaster-fs-desc-stat-val {',
-      '  font-size: 17px;',
-      '  font-weight: 600;',
-      '  font-stretch: expanded;',
+      '  font-size: 19px;',
+      '  font-weight: 700;',
+      '  font-stretch: normal;',
       '  color: #ffffff;',
       '  line-height: 1.2;',
       '  letter-spacing: -0.2px;',
@@ -3284,11 +3315,118 @@ window.SyncLevel = SyncLevel;
       '.alabaster-fs-desc-stat-lbl {',
       '  font-size: 12px;',
       '  font-weight: 600;',
-      '  font-stretch: expanded;',
-      '  color: #dcdcdc;',
+      '  font-stretch: normal;',
+      '  color: #cccccc;',
       '  line-height: 1.2;',
       '}',
-      '.alabaster-fs-desc-body, .alabaster-fs-comments-body {',
+      '.alabaster-fs-desc-body {',
+      '  padding: 6px 16px 22px 16px;',
+      '  font-size: 14px;',
+      '  font-weight: 400;',
+      '  font-stretch: normal;',
+      '  line-height: 1.5;',
+      '  color: #f1f1f1;',
+      '  word-break: break-word;',
+      '  overflow-wrap: anywhere;',
+      '  user-select: text;',
+      '  flex: 0 0 auto;',
+      '}',
+      '.alabaster-fs-desc-card {',
+      '  width: 100%;',
+      '  box-sizing: border-box;',
+      '  padding: 15px 16px;',
+      '  border-radius: 12px;',
+      '  background: rgba(255, 255, 255, 0.08);',
+      '  border: 1px solid rgba(255, 255, 255, 0.08);',
+      '  color: #f1f1f1;',
+      '  font-size: 14px;',
+      '  font-weight: 400;',
+      '  font-stretch: normal;',
+      '  line-height: 1.5;',
+      '  transition: background 0.15s ease;',
+      '}',
+      '.alabaster-fs-desc-card.is-collapsed.is-expandable {',
+      '  cursor: pointer;',
+      '}',
+      '.alabaster-fs-desc-card.is-collapsed.is-expandable:hover {',
+      '  background: rgba(255, 255, 255, 0.12);',
+      '}',
+      '.alabaster-fs-desc-card p {',
+      '  margin: 0 0 10px 0;',
+      '}',
+      '.alabaster-fs-desc-card p:last-child {',
+      '  margin-bottom: 0;',
+      '}',
+      '.alabaster-fs-desc-body a {',
+      '  color: #ff4d8d;',
+      '  text-decoration: none;',
+      '  font-weight: 400;',
+      '  font-stretch: normal;',
+      '}',
+      '.alabaster-fs-desc-body a:hover {',
+      '  text-decoration: underline;',
+      '}',
+      '.video-js .alabaster-fs-desc-more-btn, .alabaster-fs-desc-more-btn {',
+      '  display: inline !important;',
+      '  width: auto !important;',
+      '  height: auto !important;',
+      '  min-width: 0 !important;',
+      '  min-height: 0 !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  border: none !important;',
+      '  border-radius: 0 !important;',
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '  background-image: none !important;',
+      '  box-shadow: none !important;',
+      '  text-shadow: none !important;',
+      '  color: #ffffff !important;',
+      '  font-family: inherit !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 700 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: inherit !important;',
+      '  cursor: pointer !important;',
+      '  white-space: nowrap !important;',
+      '  vertical-align: baseline !important;',
+      '  user-select: none !important;',
+      '}',
+      '.video-js .alabaster-fs-desc-more-btn:hover, .alabaster-fs-desc-more-btn:hover {',
+      '  color: #d9d9d9 !important;',
+      '}',
+      '.alabaster-fs-desc-less-wrap {',
+      '  display: block;',
+      '  margin-top: 14px;',
+      '}',
+      '.video-js .alabaster-fs-desc-less-btn, .alabaster-fs-desc-less-btn {',
+      '  display: inline-block !important;',
+      '  width: auto !important;',
+      '  height: auto !important;',
+      '  min-width: 0 !important;',
+      '  min-height: 0 !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  border: none !important;',
+      '  border-radius: 0 !important;',
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '  background-image: none !important;',
+      '  box-shadow: none !important;',
+      '  text-shadow: none !important;',
+      '  color: #ffffff !important;',
+      '  font-family: inherit !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 700 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1.4 !important;',
+      '  cursor: pointer !important;',
+      '  user-select: none !important;',
+      '}',
+      '.video-js .alabaster-fs-desc-less-btn:hover, .alabaster-fs-desc-less-btn:hover {',
+      '  color: #d9d9d9 !important;',
+      '}',
+      '.alabaster-fs-comments-body {',
       '  padding: 12px 20px 22px 20px;',
       '  font-size: 14px;',
       '  font-weight: 600;',
@@ -3299,17 +3437,13 @@ window.SyncLevel = SyncLevel;
       '  user-select: text;',
       '  flex: 0 0 auto;',
       '}',
-      '.alabaster-fs-desc-body * {',
-      '  font-weight: 600;',
-      '  font-stretch: expanded;',
-      '}',
-      '.alabaster-fs-desc-body a, .alabaster-fs-comments-body a {',
+      '.alabaster-fs-comments-body a {',
       '  color: #3ea6ff;',
       '  text-decoration: none;',
       '  font-weight: 600;',
       '  font-stretch: expanded;',
       '}',
-      '.alabaster-fs-desc-body a:hover, .alabaster-fs-comments-body a:hover {',
+      '.alabaster-fs-comments-body a:hover {',
       '  text-decoration: underline;',
       '}',
       '.alabaster-fs-comments-drawer {',
@@ -5830,6 +5964,7 @@ window.SyncLevel = SyncLevel;
       var fsDescDrawer = null;
       var fsDescBody = null;
       var isFsDescOpen = false;
+      var isFsDescExpanded = false;
       var setDrawerState = null;
 
       var fsCommentsBtn = null;
@@ -6059,17 +6194,17 @@ window.SyncLevel = SyncLevel;
         fsDescClose.type = 'button';
         fsDescClose.className = 'alabaster-fs-desc-close';
         fsDescClose.setAttribute('aria-label', 'Close description');
-        fsDescClose.style.cssText = 'background:transparent;border:none;color:#aaaaaa;padding:0;border-radius:50%;cursor:pointer;transition:background 0.15s ease, color 0.15s ease;';
+        fsDescClose.style.cssText = 'background:transparent;border:none;color:#f1f1f1;padding:0;border-radius:50%;cursor:pointer;transition:background 0.15s ease, color 0.15s ease;';
         fsDescClose.addEventListener('mouseenter', function() {
           fsDescClose.style.background = 'rgba(255, 255, 255, 0.12)';
           fsDescClose.style.color = '#ffffff';
         });
         fsDescClose.addEventListener('mouseleave', function() {
           fsDescClose.style.background = 'transparent';
-          fsDescClose.style.color = '#aaaaaa';
+          fsDescClose.style.color = '#f1f1f1';
         });
         fsDescClose.innerHTML = [
-          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
+          '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">',
           '  <line x1="18" y1="6" x2="6" y2="18"></line>',
           '  <line x1="6" y1="6" x2="18" y2="18"></line>',
           '</svg>'
@@ -6083,6 +6218,138 @@ window.SyncLevel = SyncLevel;
 
         fsDescDrawer.appendChild(fsDescHeader);
         fsDescDrawer.appendChild(fsDescBody);
+
+        var countDescUnits = function(node) {
+          if (!node) return 0;
+          if (node.nodeType === 3) {
+            return (node.nodeValue || '').length;
+          }
+          if (node.nodeType === 1) {
+            var tag = node.tagName.toLowerCase();
+            if (tag === 'script' || tag === 'style') return 0;
+            if (tag === 'br' || tag === 'img') return 1;
+            var total = 0;
+            for (var i = 0; i < node.childNodes.length; i++) {
+              total += countDescUnits(node.childNodes[i]);
+            }
+            return total;
+          }
+          return 0;
+        };
+
+        var trimTrailingDescNodes = function(root) {
+          while (root.lastChild) {
+            var lc = root.lastChild;
+            if (lc.nodeType === 3) {
+              var trimmed = (lc.nodeValue || '').replace(/\s+$/, '');
+              if (!trimmed) {
+                root.removeChild(lc);
+              } else {
+                lc.nodeValue = trimmed;
+                break;
+              }
+            } else if (lc.nodeType === 1) {
+              var tag = lc.tagName.toLowerCase();
+              if (tag === 'br') {
+                root.removeChild(lc);
+              } else {
+                trimTrailingDescNodes(lc);
+                if (lc.childNodes.length === 0 && tag !== 'img') {
+                  root.removeChild(lc);
+                } else {
+                  break;
+                }
+              }
+            } else {
+              root.removeChild(lc);
+            }
+          }
+        };
+
+        var appendInlineMoreTrigger = function(container, moreEl) {
+          var blockTags = { p: 1, div: 1, li: 1, blockquote: 1, pre: 1, section: 1, article: 1 };
+          var target = container;
+          while (target.lastChild && target.lastChild.nodeType === 1) {
+            var tag = target.lastChild.tagName.toLowerCase();
+            if (blockTags[tag]) {
+              target = target.lastChild;
+            } else {
+              break;
+            }
+          }
+          target.appendChild(document.createTextNode(' '));
+          target.appendChild(moreEl);
+        };
+
+        var buildTruncatedDescDom = function(sourceRoot, maxUnits) {
+          var tracker = { used: 0, truncated: false };
+          var cloneNodeLimited = function(node) {
+            if (tracker.truncated || !node) return null;
+            if (node.nodeType === 3) {
+              var raw = node.nodeValue || '';
+              if (!raw) return null;
+              var rem = maxUnits - tracker.used;
+              if (raw.length <= rem) {
+                tracker.used += raw.length;
+                return document.createTextNode(raw);
+              }
+              tracker.truncated = true;
+              if (rem <= 0) return null;
+              var cut = raw.slice(0, rem);
+              if (rem < raw.length && !/\s/.test(raw.charAt(rem))) {
+                var lastWs = cut.search(/\s[^\s]*$/);
+                if (lastWs > 0) {
+                  cut = cut.slice(0, lastWs);
+                }
+              }
+              cut = cut.replace(/\s+$/, '');
+              tracker.used = maxUnits;
+              if (!cut) return null;
+              return document.createTextNode(cut);
+            }
+            if (node.nodeType === 1) {
+              var tag = node.tagName.toLowerCase();
+              if (tag === 'script' || tag === 'style') return null;
+              if (tag === 'br') {
+                if (tracker.used >= maxUnits) {
+                  tracker.truncated = true;
+                  return null;
+                }
+                tracker.used += 1;
+                return document.createElement('br');
+              }
+              if (tag === 'img') {
+                if (tracker.used >= maxUnits) {
+                  tracker.truncated = true;
+                  return null;
+                }
+                tracker.used += 1;
+                return node.cloneNode(false);
+              }
+              var elClone = node.cloneNode(false);
+              for (var i = 0; i < node.childNodes.length; i++) {
+                var childRes = cloneNodeLimited(node.childNodes[i]);
+                if (childRes) elClone.appendChild(childRes);
+                if (tracker.truncated) break;
+              }
+              if (elClone.childNodes.length === 0) return null;
+              return elClone;
+            }
+            return null;
+          };
+
+          var outWrap = document.createElement('div');
+          for (var i = 0; i < sourceRoot.childNodes.length; i++) {
+            var cloned = cloneNodeLimited(sourceRoot.childNodes[i]);
+            if (cloned) outWrap.appendChild(cloned);
+            if (tracker.truncated) break;
+          }
+          trimTrailingDescNodes(outWrap);
+          return {
+            node: outWrap,
+            truncated: tracker.truncated
+          };
+        };
 
         var populateDescriptionVerbatim = function() {
           var freshMeta = metadataParser.read();
@@ -6179,6 +6446,8 @@ window.SyncLevel = SyncLevel;
             }
           }
 
+          trimTrailingDescNodes(tempContainer);
+
           fsDescBody.innerHTML = '';
 
           var showDislikes = isStorageFlagEnabled('show_dislikes_fs_desc');
@@ -6186,8 +6455,9 @@ window.SyncLevel = SyncLevel;
           var thirdVal = showDislikes ? freshMeta.dislikes : pubDateFormatted.top;
           var thirdLabel = showDislikes ? 'Dislikes' : pubDateFormatted.bottom;
 
-          if (freshMeta.views || freshMeta.likes || thirdVal) {
-            var statsBar = document.createElement('div');
+          var statsBar = null;
+          if (freshMeta.likes || freshMeta.views || thirdVal) {
+            statsBar = document.createElement('div');
             statsBar.className = 'alabaster-fs-desc-stats';
 
             var addStatCol = function(val, label) {
@@ -6205,16 +6475,153 @@ window.SyncLevel = SyncLevel;
               statsBar.appendChild(item);
             };
 
-            addStatCol(freshMeta.views, 'Views');
             addStatCol(freshMeta.likes, 'Likes');
+            addStatCol(freshMeta.views, 'Views');
             addStatCol(thirdVal, thirdLabel);
 
             fsDescBody.appendChild(statsBar);
           }
 
-          var contentWrapper = document.createElement('div');
-          contentWrapper.innerHTML = tempContainer.innerHTML;
-          fsDescBody.appendChild(contentWrapper);
+          var hasDescContent = Boolean((tempContainer.textContent || '').trim() || tempContainer.querySelector('img'));
+          if (hasDescContent) {
+            var descCard = document.createElement('div');
+            descCard.className = 'alabaster-fs-desc-card';
+
+            var collapsedWrap = document.createElement('div');
+            collapsedWrap.className = 'alabaster-fs-desc-collapsed';
+            collapsedWrap.style.display = 'none';
+
+            var expandedWrap = document.createElement('div');
+            expandedWrap.className = 'alabaster-fs-desc-expanded';
+            expandedWrap.innerHTML = tempContainer.innerHTML;
+
+            descCard.appendChild(collapsedWrap);
+            descCard.appendChild(expandedWrap);
+            fsDescBody.appendChild(descCard);
+
+            var drawerH = fsDescDrawer ? (fsDescDrawer.clientHeight || 0) : 0;
+            var canMeasure = drawerH > 0 && expandedWrap.offsetHeight > 0;
+            var maxCardContentH = 440;
+            var shouldTruncate = false;
+
+            if (canMeasure) {
+              var headerH = fsDescHeader ? fsDescHeader.offsetHeight : 0;
+              var statsH = statsBar ? statsBar.offsetHeight : 0;
+              var availH = drawerH - headerH - statsH - 44;
+              maxCardContentH = Math.max(130, Math.min(460, availH - 36, Math.round(drawerH * 0.56)));
+              shouldTruncate = expandedWrap.offsetHeight > maxCardContentH + 34;
+            } else {
+              var plainLen = (tempContainer.textContent || '').trim().length;
+              var brLen = tempContainer.querySelectorAll('br').length;
+              shouldTruncate = plainLen > 520 || brLen > 12;
+            }
+
+            if (shouldTruncate) {
+              var moreBtn = document.createElement('button');
+              moreBtn.type = 'button';
+              moreBtn.className = 'alabaster-fs-desc-more-btn';
+              moreBtn.textContent = '...more';
+
+              var lessWrap = document.createElement('div');
+              lessWrap.className = 'alabaster-fs-desc-less-wrap';
+              var lessBtn = document.createElement('button');
+              lessBtn.type = 'button';
+              lessBtn.className = 'alabaster-fs-desc-less-btn';
+              lessBtn.textContent = 'Show less';
+              lessWrap.appendChild(lessBtn);
+
+              var totalUnits = countDescUnits(tempContainer);
+              var bestUnits = 0;
+
+              if (canMeasure && totalUnits > 1) {
+                expandedWrap.style.display = 'none';
+                collapsedWrap.style.display = 'block';
+                var lo = 1;
+                var hi = Math.min(totalUnits - 1, 2200);
+                while (lo <= hi) {
+                  var mid = (lo + hi) >> 1;
+                  var attempt = buildTruncatedDescDom(tempContainer, mid);
+                  collapsedWrap.innerHTML = '';
+                  while (attempt.node.firstChild) {
+                    collapsedWrap.appendChild(attempt.node.firstChild);
+                  }
+                  if (!collapsedWrap.childNodes.length) {
+                    lo = mid + 1;
+                    continue;
+                  }
+                  appendInlineMoreTrigger(collapsedWrap, moreBtn);
+                  if (collapsedWrap.offsetHeight <= maxCardContentH) {
+                    bestUnits = mid;
+                    lo = mid + 1;
+                  } else {
+                    hi = mid - 1;
+                  }
+                }
+              } else if (totalUnits > 1) {
+                bestUnits = Math.min(480, totalUnits - 1);
+              }
+
+              var didTruncate = false;
+              if (bestUnits > 0) {
+                var finalTrunc = buildTruncatedDescDom(tempContainer, bestUnits);
+                collapsedWrap.innerHTML = '';
+                while (finalTrunc.node.firstChild) {
+                  collapsedWrap.appendChild(finalTrunc.node.firstChild);
+                }
+                if (finalTrunc.truncated && collapsedWrap.childNodes.length > 0) {
+                  appendInlineMoreTrigger(collapsedWrap, moreBtn);
+                  didTruncate = true;
+                }
+              }
+
+              if (didTruncate) {
+                expandedWrap.appendChild(lessWrap);
+                descCard.classList.add('is-expandable');
+
+                var applyDescExpandState = function(expanded) {
+                  isFsDescExpanded = Boolean(expanded);
+                  if (isFsDescExpanded) {
+                    collapsedWrap.style.display = 'none';
+                    expandedWrap.style.display = 'block';
+                    descCard.classList.remove('is-collapsed');
+                  } else {
+                    expandedWrap.style.display = 'none';
+                    collapsedWrap.style.display = 'block';
+                    descCard.classList.add('is-collapsed');
+                  }
+                };
+
+                moreBtn.addEventListener('click', function(evt) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  applyDescExpandState(true);
+                });
+
+                lessBtn.addEventListener('click', function(evt) {
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  applyDescExpandState(false);
+                  if (fsDescDrawer) fsDescDrawer.scrollTop = 0;
+                });
+
+                descCard.addEventListener('click', function(evt) {
+                  if (isFsDescExpanded) return;
+                  if (evt.target && evt.target.closest && evt.target.closest('a, button')) return;
+                  if (window.getSelection && String(window.getSelection()).trim().length > 0) return;
+                  evt.preventDefault();
+                  evt.stopPropagation();
+                  applyDescExpandState(true);
+                });
+
+                applyDescExpandState(isFsDescExpanded);
+              } else {
+                collapsedWrap.innerHTML = '';
+                collapsedWrap.style.display = 'none';
+                expandedWrap.style.display = 'block';
+                descCard.classList.remove('is-collapsed', 'is-expandable');
+              }
+            }
+          }
 
           return true;
         };
@@ -6235,18 +6642,22 @@ window.SyncLevel = SyncLevel;
 
           if (!fsDescDrawer) return;
           if (isFsDescOpen) {
-            populateDescriptionVerbatim();
+            isFsDescExpanded = false;
             if (fsDescToggle) {
               fsDescToggle.classList.add('is-expanded');
               fsDescToggle.classList.remove('is-controls-hidden');
               fsDescToggle.setAttribute('aria-expanded', 'true');
             }
             fsDescDrawer.style.display = 'flex';
+            populateDescriptionVerbatim();
             fsDescDrawer.scrollTop = 0;
             compat.raf(function() {
-              fsDescDrawer.classList.add('is-visible');
+              if (isFsDescOpen && fsDescDrawer) {
+                fsDescDrawer.classList.add('is-visible');
+              }
             });
           } else {
+            isFsDescExpanded = false;
             if (fsDescToggle) {
               fsDescToggle.classList.remove('is-expanded');
               fsDescToggle.setAttribute('aria-expanded', 'false');
@@ -16690,6 +17101,7 @@ window.SyncLevel = SyncLevel;
 
         if (!isFs) {
           isFsDescOpen = false;
+          isFsDescExpanded = false;
           isFsCommentsOpen = false;
         }
 
@@ -16785,6 +17197,7 @@ window.SyncLevel = SyncLevel;
           }
 
           if (!isFs || !hasDescriptionNode) {
+            isFsDescExpanded = false;
             fsDescDrawer.classList.remove('is-visible');
             fsDescDrawer.style.display = 'none';
             if (fsDescBody) fsDescBody.innerHTML = '';
