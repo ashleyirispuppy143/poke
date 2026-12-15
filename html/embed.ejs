@@ -3432,43 +3432,153 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
 
     <% if (!isShowHow && !isMobileType && (typeof VideoError === 'undefined' || !VideoError)) { %>
     <script>
-        (function() {
-            var params = new URLSearchParams(window.location.search);
-            if (params.get('type') === 'mobile') {
-                document.body.classList.add('mode-mobile');
-                window._failsBotCheck = false;
-                return;
-            }
+     (function() {
+    var params = new URLSearchParams(window.location.search);
+    if (params.get('type') === 'mobile') {
+        document.body.classList.add('mode-mobile');
+        window._failsBotCheck = false;
+        return;
+    }
 
-            window._failsBotCheck = false;
-            try {
-                if (window.self !== window.top && (window.innerWidth < 10 || window.innerHeight < 10)) {
-                    window._failsBotCheck = true;
-                }
-            } catch(e) {
-                window._failsBotCheck = true;
-            }
+    var _isDir = false;
+    try {
+        _isDir = window.self === window.top;
+    } catch (e) {
+        _isDir = false;
+    }
 
-            var _isDir = window.self === window.top;
+    var style = document.createElement('style');
+    style.textContent =
+        'html.pt-blocked body { background-color: #0f0f0f; }' +
+        'html.pt-blocked .video-wrapper, html.pt-blocked .audio-wrapper { display: none !important; }';
+    (document.head || document.documentElement).appendChild(style);
 
-            if (_isDir || window._failsBotCheck) {
-                document.write('<style>body { background-color: #0f0f0f; } .video-wrapper, .audio-wrapper { display: none !important; }</style>');
-                if (_isDir) {
-                    document.write(`
-                        <div class="pt-cfg-error">
-                            <div class="pt-cfg-content">
-                                <a href="/" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: inline-block;">
-                                    <img src="/css/logo-poke.svg?v=10112026" alt="Poke" class="pt-cfg-logo">
-                                </a>
-                                <div class="pt-cfg-title">Video player configuration error</div>
-                                <div class="pt-cfg-sub">Error 153 - The Embed needs to be inside a iframe :3</div>
-                                <a href="/watch?v=<%- encodeURIComponent(v) %>" target="_blank" rel="noopener noreferrer" class="pt-cfg-btn">Watch video on Poke</a>
-                            </div>
-                        </div>
-                    `);
-                }
+    function onBodyReady(fn) {
+        if (document.body) {
+            fn();
+        } else {
+            document.addEventListener('DOMContentLoaded', fn, { once: true });
+        }
+    }
+
+    function createErrorOverlay(opts) {
+        var wrap = document.createElement('div');
+        wrap.innerHTML = `
+            <div class="pt-cfg-error" id="${opts.id}">
+                <div class="pt-cfg-content">
+                    <a href="/" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: inline-block;">
+                        <img src="/css/logo-poke.svg?v=10112026" alt="Poke" class="pt-cfg-logo">
+                    </a>
+                    <div class="pt-cfg-title">${opts.title}</div>
+                    <div class="pt-cfg-sub">${opts.subtitle}</div>
+                    <a href="${opts.btnHref}" ${opts.external ? 'target="_blank" rel="noopener noreferrer"' : ''} class="pt-cfg-btn">${opts.btnText}</a>
+                </div>
+            </div>
+        `;
+        var el = wrap.firstElementChild;
+        if (opts.onBtnClick) {
+            el.querySelector('.pt-cfg-btn').addEventListener('click', opts.onBtnClick);
+        }
+        return el;
+    }
+
+    if (_isDir) {
+        window._failsBotCheck = false;
+        document.documentElement.classList.add('pt-blocked');
+        onBodyReady(function() {
+            if (!document.getElementById('pt-dir-error')) {
+                document.body.appendChild(createErrorOverlay({
+                    id: 'pt-dir-error',
+                    title: 'Video player configuration error',
+                    subtitle: 'Error 153 - The Embed needs to be inside a iframe :3',
+                    btnText: 'Watch video on Poke',
+                    btnHref: '/watch?v=<%- encodeURIComponent(v) %>',
+                    external: true
+                }));
             }
-        })();
+        });
+        return;
+    }
+
+    var MIN_SIZE = 10;
+    var isAutomated = Boolean(navigator.webdriver);
+    window._failsBotCheck = isAutomated;
+
+    function toggleBotOverlay(show) {
+        onBodyReady(function() {
+            var existing = document.getElementById('pt-bot-error');
+            if (show && !existing) {
+                document.body.appendChild(createErrorOverlay({
+                    id: 'pt-bot-error',
+                    title: 'Bot check failed',
+                    subtitle: 'Refresh the page to confirm you are not a bot',
+                    btnText: 'Refresh page',
+                    btnHref: '#',
+                    external: false,
+                    onBtnClick: function(e) {
+                        e.preventDefault();
+                        window.location.reload();
+                    }
+                }));
+            } else if (!show && existing) {
+                existing.remove();
+            }
+        });
+    }
+
+    function applyBlockState(blocked) {
+        window._failsBotCheck = blocked;
+        document.documentElement.classList.toggle('pt-blocked', blocked);
+        toggleBotOverlay(blocked);
+
+        if (blocked) {
+            document.querySelectorAll('video, audio').forEach(function(media) {
+                if (!media.paused) media.pause();
+            });
+        }
+    }
+
+    function evaluateViewport() {
+        if (isAutomated) {
+            applyBlockState(true);
+            return;
+        }
+
+        if (document.visibilityState === 'hidden') {
+            return;
+        }
+
+        var rect = document.documentElement.getBoundingClientRect();
+        var w = Math.max(window.innerWidth || 0, rect.width || 0);
+        var h = Math.max(window.innerHeight || 0, rect.height || 0);
+
+        applyBlockState(w < MIN_SIZE || h < MIN_SIZE);
+    }
+
+    if (isAutomated) {
+        applyBlockState(true);
+        return;
+    }
+
+    function scheduleInitialCheck() {
+        requestAnimationFrame(function() {
+            requestAnimationFrame(evaluateViewport);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', scheduleInitialCheck, { once: true });
+    } else {
+        scheduleInitialCheck();
+    }
+
+    window.addEventListener('resize', evaluateViewport);
+    document.addEventListener('visibilitychange', evaluateViewport);
+
+    if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(evaluateViewport).observe(document.documentElement);
+    }
+})();
     </script>
     <% } %>
 
