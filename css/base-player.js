@@ -85,7 +85,8 @@ window.SyncLevel = SyncLevel;
     { id: 'repeat_color_mode', key: 'alabaster_repeat_section_color_mode', legacy: null },
     { id: 'repeat_custom_color', key: 'alabaster_repeat_section_custom_color', legacy: null },
     { id: 'disable_storyboards', key: 'alabaster_disable_storyboards', legacy: null },
-    { id: 'storyboard_size', key: 'alabaster_storyboard_size', legacy: null }
+    { id: 'storyboard_size', key: 'alabaster_storyboard_size', legacy: null },
+    { id: 'disable_keyboard_hints', key: 'alabaster_disable_keyboard_hints', legacy: null }
   ];
 
   function findStorageKeyEntry(idOrKey) {
@@ -350,6 +351,7 @@ window.SyncLevel = SyncLevel;
     _showLoopedIndicator: null,
     _hideLoopedIndicator: null,
     _setSyncedPlaybackRate: null,
+    _showPlayPauseHint: null,
     _repeatSection: null,
     _gifMakerOpen: false,
     _lyricShareOpen: false,
@@ -2183,10 +2185,26 @@ window.SyncLevel = SyncLevel;
       '.alabaster-upnext-card:hover .alabaster-upnext-thumb {',
       '  transform: scale(1.03) !important;',
       '}',
+      '.alabaster-upnext-progress-track {',
+      '  position: absolute !important;',
+      '  left: 0 !important;',
+      '  right: 0 !important;',
+      '  bottom: 0 !important;',
+      '  height: 3px !important;',
+      '  background: rgba(255, 255, 255, 0.22) !important;',
+      '  pointer-events: none !important;',
+      '  z-index: 2 !important;',
+      '}',
+      '.alabaster-upnext-progress-fill {',
+      '  height: 100% !important;',
+      '  width: 0%;',
+      '  background: #ffffff !important;',
+      '  transition: width 0.1s linear !important;',
+      '}',
       '.alabaster-upnext-duration {',
       '  position: absolute !important;',
       '  right: 10px !important;',
-      '  bottom: 8px !important;',
+      '  bottom: 10px !important;',
       '  padding: 2px 8px !important;',
       '  border-radius: 999px !important;',
       '  background: rgba(0, 0, 0, 0.85) !important;',
@@ -2198,7 +2216,7 @@ window.SyncLevel = SyncLevel;
       '}',
       '.vjs-fullscreen .alabaster-upnext-duration {',
       '  right: 14px !important;',
-      '  bottom: 12px !important;',
+      '  bottom: 14px !important;',
       '  padding: 4px 11px !important;',
       '  font-size: 14.5px !important;',
       '}',
@@ -2507,6 +2525,22 @@ window.SyncLevel = SyncLevel;
       '  overscroll-behavior: contain;',
       '  scrollbar-width: thin;',
       '  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;',
+      '}',
+      '.alabaster-fs-desc-drawer ::selection,',
+      '.alabaster-fs-desc-drawer::selection,',
+      '.alabaster-fs-comments-drawer ::selection,',
+      '.alabaster-fs-comments-drawer::selection {',
+      '  background: rgba(255, 77, 141, 0.44) !important;',
+      '  color: #ffffff !important;',
+      '  text-shadow: none !important;',
+      '}',
+      '.alabaster-fs-desc-drawer ::-moz-selection,',
+      '.alabaster-fs-desc-drawer::-moz-selection,',
+      '.alabaster-fs-comments-drawer ::-moz-selection,',
+      '.alabaster-fs-comments-drawer::-moz-selection {',
+      '  background: rgba(255, 77, 141, 0.44) !important;',
+      '  color: #ffffff !important;',
+      '  text-shadow: none !important;',
       '}',
       '.alabaster-fs-transcript-drawer {',
       '  overflow: hidden;',
@@ -4069,6 +4103,200 @@ window.SyncLevel = SyncLevel;
       '  pointer-events: auto !important;',
       '  transform: translateY(0) scale(1) !important;',
       '}',
+      '.video-js .alabaster-context-menu, .alabaster-context-menu {',
+      '  position: absolute !important;',
+      '  top: 0;',
+      '  left: 0;',
+      '  min-width: 248px !important;',
+      '  max-width: min(312px, calc(100% - 16px)) !important;',
+      '  max-height: calc(100% - 16px) !important;',
+      '  z-index: 47 !important;',
+      '  display: none;',
+      '  flex-direction: column !important;',
+      '  background: rgba(22, 22, 22, 0.94) !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.08) !important;',
+      '  border-radius: 12px !important;',
+      '  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.72) !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  user-select: none !important;',
+      '  pointer-events: auto !important;',
+      '  overflow-y: auto !important;',
+      '  overflow-x: hidden !important;',
+      '  padding: 8px 0 !important;',
+      '  box-sizing: border-box !important;',
+      '  opacity: 0;',
+      '  transform: scale(0.97);',
+      '  transform-origin: top left;',
+      '  transition: opacity 0.14s cubic-bezier(0.22, 1, 0.36, 1), transform 0.14s cubic-bezier(0.22, 1, 0.36, 1) !important;',
+      '}',
+      '.video-js .alabaster-context-menu.is-visible,',
+      '.alabaster-context-menu.is-visible,',
+      '.vjs-user-inactive.vjs-playing .alabaster-context-menu.is-visible {',
+      '  opacity: 1 !important;',
+      '  visibility: visible !important;',
+      '  pointer-events: auto !important;',
+      '  transform: scale(1) !important;',
+      '}',
+      '.video-js .alabaster-context-menu-item, .alabaster-context-menu-item {',
+      '  display: flex !important;',
+      '  flex-direction: row !important;',
+      '  flex-wrap: nowrap !important;',
+      '  align-items: center !important;',
+      '  justify-content: space-between !important;',
+      '  gap: 12px !important;',
+      '  padding: 9px 18px !important;',
+      '  margin: 0 !important;',
+      '  min-height: 40px !important;',
+      '  width: 100% !important;',
+      '  box-sizing: border-box !important;',
+      '  cursor: pointer !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 500 !important;',
+      '  line-height: 1.3 !important;',
+      '  background: transparent !important;',
+      '  border: none !important;',
+      '  border-radius: 0 !important;',
+      '  box-shadow: none !important;',
+      '  text-align: left !important;',
+      '  transition: background 0.12s ease !important;',
+      '}',
+      '.video-js .alabaster-context-menu-item:not(.is-disabled):hover, .alabaster-context-menu-item:not(.is-disabled):hover {',
+      '  background: rgba(255, 255, 255, 0.1) !important;',
+      '}',
+      '.video-js .alabaster-context-menu-item.is-disabled, .alabaster-context-menu-item.is-disabled {',
+      '  opacity: 0.42 !important;',
+      '  cursor: default !important;',
+      '}',
+      '.alabaster-context-menu-left {',
+      '  display: flex !important;',
+      '  flex-direction: row !important;',
+      '  align-items: center !important;',
+      '  gap: 14px !important;',
+      '  min-width: 0 !important;',
+      '  flex: 1 1 auto !important;',
+      '}',
+      '.alabaster-context-menu-icon {',
+      '  width: 22px !important;',
+      '  height: 22px !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  color: #ffffff !important;',
+      '  flex-shrink: 0 !important;',
+      '}',
+      '.alabaster-context-menu-label {',
+      '  font-size: 14px !important;',
+      '  font-weight: 500 !important;',
+      '  color: #f1f1f1 !important;',
+      '  white-space: nowrap !important;',
+      '  overflow: hidden !important;',
+      '  text-overflow: ellipsis !important;',
+      '}',
+      '.alabaster-context-menu-check {',
+      '  width: 18px !important;',
+      '  height: 18px !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  color: #ffffff !important;',
+      '  opacity: 0 !important;',
+      '  flex-shrink: 0 !important;',
+      '}',
+      '.alabaster-context-menu-item.is-checked .alabaster-context-menu-check {',
+      '  opacity: 1 !important;',
+      '}',
+      '.video-js .alabaster-bezel-vol-pill, .alabaster-bezel-vol-pill {',
+      '  position: absolute !important;',
+      '  top: 10% !important;',
+      '  left: 50% !important;',
+      '  transform: translateX(-50%) !important;',
+      '  z-index: 44 !important;',
+      '  padding: 6px 16px !important;',
+      '  border-radius: 5px !important;',
+      '  background: rgba(0, 0, 0, 0.65) !important;',
+      '  color: #ffffff !important;',
+      '  font-family: Roboto, "poketube flex", "PokeTube Flex", Arial, sans-serif !important;',
+      '  font-size: 18px !important;',
+      '  font-weight: 500 !important;',
+      '  font-variant-numeric: tabular-nums !important;',
+      '  line-height: 1.25 !important;',
+      '  letter-spacing: 0.2px !important;',
+      '  white-space: nowrap !important;',
+      '  pointer-events: none !important;',
+      '  user-select: none !important;',
+      '  opacity: 0 !important;',
+      '  visibility: hidden !important;',
+      '  transition: opacity 0.18s ease, visibility 0.18s ease !important;',
+      '}',
+      '.vjs-fullscreen .alabaster-bezel-vol-pill {',
+      '  padding: 8px 20px !important;',
+      '  font-size: 22px !important;',
+      '  border-radius: 6px !important;',
+      '}',
+      '.video-js .alabaster-bezel-vol-pill.is-visible, .alabaster-bezel-vol-pill.is-visible {',
+      '  opacity: 1 !important;',
+      '  visibility: visible !important;',
+      '}',
+      '.video-js .alabaster-bezel-circle, .alabaster-bezel-circle {',
+      '  position: absolute !important;',
+      '  top: 50% !important;',
+      '  left: 50% !important;',
+      '  width: 72px !important;',
+      '  height: 72px !important;',
+      '  border-radius: 50% !important;',
+      '  background: rgba(0, 0, 0, 0.52) !important;',
+      '  color: #ffffff !important;',
+      '  z-index: 44 !important;',
+      '  display: flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  pointer-events: none !important;',
+      '  user-select: none !important;',
+      '  opacity: 0;',
+      '  visibility: hidden;',
+      '  transform: translate(-50%, -50%) scale(0.86);',
+      '  will-change: transform, opacity;',
+      '}',
+      '.vjs-fullscreen .alabaster-bezel-circle {',
+      '  width: 88px !important;',
+      '  height: 88px !important;',
+      '}',
+      '.alabaster-bezel-circle svg {',
+      '  width: 36px !important;',
+      '  height: 36px !important;',
+      '  display: block !important;',
+      '  pointer-events: none !important;',
+      '}',
+      '.vjs-fullscreen .alabaster-bezel-circle svg {',
+      '  width: 44px !important;',
+      '  height: 44px !important;',
+      '}',
+      '@keyframes alabasterBezelPop {',
+      '  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.82); }',
+      '  20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }',
+      '  68% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }',
+      '  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.24); }',
+      '}',
+      '.video-js .alabaster-bezel-circle.is-animating, .alabaster-bezel-circle.is-animating {',
+      '  visibility: visible !important;',
+      '  animation: alabasterBezelPop 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;',
+      '}',
+      '.video-js .alabaster-bezel-circle.is-holding, .alabaster-bezel-circle.is-holding {',
+      '  visibility: visible !important;',
+      '  opacity: 1 !important;',
+      '  transform: translate(-50%, -50%) scale(1) !important;',
+      '  animation: none !important;',
+      '  transition: opacity 0.16s ease, transform 0.16s ease !important;',
+      '}',
+      '.video-js .alabaster-bezel-circle.is-holding-fade, .alabaster-bezel-circle.is-holding-fade {',
+      '  visibility: visible !important;',
+      '  opacity: 0 !important;',
+      '  transform: translate(-50%, -50%) scale(1.18) !important;',
+      '  animation: none !important;',
+      '  transition: opacity 0.22s ease, transform 0.22s ease !important;',
+      '}',
       '.video-js .alabaster-settings-panel, .alabaster-settings-panel {',
       '  display: none !important;',
       '  flex-direction: column !important;',
@@ -5516,13 +5744,6 @@ window.SyncLevel = SyncLevel;
       '  visibility: visible !important;',
       '  transform: translateX(-50%) translateY(0) scale(1) !important;',
       '}',
-      '@keyframes alabaster2xPulse {',
-      '  0%, 100% { transform: translateX(0); opacity: 0.85; }',
-      '  50% { transform: translateX(2.5px); opacity: 1; }',
-      '}',
-      '.alabaster-hold-2x-pill.is-visible svg {',
-      '  animation: alabaster2xPulse 0.9s infinite ease-in-out !important;',
-      '}',
       '.video-js .alabaster-stats-for-nerds, .alabaster-stats-for-nerds {',
       '  position: absolute !important;',
       '  top: 10px !important;',
@@ -6001,6 +6222,16 @@ window.SyncLevel = SyncLevel;
       var syncYoutubeCaptionsUI = null;
       var toggleCaptionsByUser = null;
 
+      var ctxMenuEl = null;
+      var isContextMenuOpen = false;
+      var setContextMenuState = null;
+
+      var showBezelIcon = null;
+      var showBezelVolume = null;
+      var showPlayPauseHint = null;
+      var showCaptionsHint = null;
+      var showLinkCopiedHint = null;
+
       var recDrawer = null;
       var recScroll = null;
       var recGrid = null;
@@ -6031,6 +6262,284 @@ window.SyncLevel = SyncLevel;
 
       var syncStoryboardStorageState = null;
       var hideStoryboardPreview = null;
+
+      if (rootEl && !rootEl.querySelector('.alabaster-bezel-circle')) {
+        (function setupBezelHints() {
+          var bezelCircle = document.createElement('div');
+          bezelCircle.className = 'alabaster-bezel-circle';
+
+          var bezelVolPill = document.createElement('div');
+          bezelVolPill.className = 'alabaster-bezel-vol-pill';
+          bezelVolPill.textContent = '100%';
+
+          rootEl.appendChild(bezelVolPill);
+          rootEl.appendChild(bezelCircle);
+
+          var BEZEL_SVGS = {
+            play: '<svg viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px;"><path d="M7.5 5.25c0-.96 1.05-1.55 1.87-1.05l10.2 6.25c.78.48.78 1.62 0 2.1l-10.2 6.25c-.82.5-1.87-.09-1.87-1.05V5.25z"></path></svg>',
+            pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4"></rect><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4"></rect></svg>',
+            link: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"></path></svg>',
+            volHigh: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"></path></svg>',
+            volLow: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 9v6h4l5 5V4L9 9H5zm11.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"></path></svg>',
+            volMute: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"></path></svg>',
+            ccOn: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z"></path></svg>',
+            ccOff: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.83 4H19c1.1 0 2 .9 2 2v12c0 .05-.01.1-.02.16L17.83 15H18v-2h-1.5v.5h-.17l-1.83-1.83V10.5h2v.5H18v-1c0-.55-.45-1-1-1h-3c-.55 0-1 .45-1 1v.17L6.83 4zm12.95 18.61L17.17 20H5c-1.11 0-2-.9-2-2V6c0-.05.01-.1.02-.16L1.39 4.22 2.8 2.81l18.38 18.38-1.4 1.42zM11 13.83L10.17 13H9.5v.5h-2v-3h.17L6.4 9.22C6.16 9.41 6 9.68 6 10v4c0 .55.45 1 1 1h3c.55 0 1-.45 1-1v-.17z"></path></svg>'
+          };
+
+          var bezelPopTimer = 0;
+          var bezelHoldTimer = 0;
+          var bezelFadeTimer = 0;
+          var bezelHolding = false;
+          var volBoundaryTimer = 0;
+          var hintInitReadyAt = compat.now() + 260;
+
+          var lastKeySeq = 0;
+          var lastKeyForVolAt = 0;
+          var lastVolShownSeq = -1;
+          var lastVolShownAt = 0;
+          var lastVolShownKey = '';
+          var lastPointerOnControlsAt = 0;
+          var lastPlayPauseKeyAt = 0;
+          var lastExplicitPlayPauseAt = 0;
+
+          var clearBezelTimers = function() {
+            if (bezelPopTimer) {
+              clearTimeout(bezelPopTimer);
+              bezelPopTimer = 0;
+            }
+            if (bezelHoldTimer) {
+              clearTimeout(bezelHoldTimer);
+              bezelHoldTimer = 0;
+            }
+            if (bezelFadeTimer) {
+              clearTimeout(bezelFadeTimer);
+              bezelFadeTimer = 0;
+            }
+          };
+
+          showBezelIcon = function(iconKey) {
+            if (isStorageFlagEnabled('disable_keyboard_hints')) return;
+            var svgHtml = BEZEL_SVGS[iconKey];
+            if (!svgHtml) return;
+            clearBezelTimers();
+            bezelHolding = false;
+            bezelVolPill.classList.remove('is-visible');
+            bezelCircle.classList.remove('is-animating', 'is-holding', 'is-holding-fade');
+            bezelCircle.innerHTML = svgHtml;
+            void bezelCircle.offsetWidth;
+            bezelCircle.classList.add('is-animating');
+            bezelPopTimer = setTimeout(function() {
+              bezelPopTimer = 0;
+              bezelCircle.classList.remove('is-animating');
+            }, 600);
+          };
+
+          showBezelVolume = function(pctVal, isMutedNow) {
+            if (isStorageFlagEnabled('disable_keyboard_hints')) return;
+            var pct = isMutedNow ? 0 : Math.max(0, Math.min(100, Math.round(Number(pctVal) || 0)));
+            var iconKey = (isMutedNow || pct <= 0) ? 'volMute' : (pct < 50 ? 'volLow' : 'volHigh');
+            var svgHtml = BEZEL_SVGS[iconKey];
+
+            clearBezelTimers();
+            bezelVolPill.textContent = pct + '%';
+            bezelVolPill.classList.add('is-visible');
+            bezelCircle.innerHTML = svgHtml;
+
+            if (!bezelHolding) {
+              bezelCircle.classList.remove('is-animating', 'is-holding-fade');
+              void bezelCircle.offsetWidth;
+              bezelCircle.classList.add('is-holding');
+              bezelHolding = true;
+            } else {
+              bezelCircle.classList.remove('is-animating', 'is-holding-fade');
+              bezelCircle.classList.add('is-holding');
+            }
+
+            bezelHoldTimer = setTimeout(function() {
+              bezelHoldTimer = 0;
+              bezelVolPill.classList.remove('is-visible');
+              bezelCircle.classList.remove('is-holding');
+              bezelCircle.classList.add('is-holding-fade');
+              bezelFadeTimer = setTimeout(function() {
+                bezelFadeTimer = 0;
+                bezelHolding = false;
+                bezelCircle.classList.remove('is-holding-fade');
+              }, 240);
+            }, 520);
+          };
+
+          showPlayPauseHint = function(isPlaying) {
+            lastExplicitPlayPauseAt = compat.now();
+            lastPlayPauseKeyAt = 0;
+            showBezelIcon(isPlaying ? 'play' : 'pause');
+          };
+
+          showCaptionsHint = function(enabled) {
+            showBezelIcon(enabled ? 'ccOn' : 'ccOff');
+          };
+
+          showLinkCopiedHint = function() {
+            showBezelIcon('link');
+          };
+
+          window.Alabaster._showPlayPauseHint = showPlayPauseHint;
+
+          var isEditableHintTarget = function(el) {
+            if (!el) return false;
+            var tag = el.tagName ? el.tagName.toLowerCase() : '';
+            return tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(el.isContentEditable);
+          };
+
+          var getCustomKeybindsObj = function() {
+            try {
+              var saved = JSON.parse(localStorage.getItem('AlabasterCustomKeybinds') || '{}');
+              return (saved && typeof saved === 'object') ? saved : {};
+            } catch (_) {
+              return {};
+            }
+          };
+
+          var readCurrentVolumeState = function() {
+            var vNode = (rootEl && rootEl.querySelector('video')) || document.querySelector('video.video-js, video');
+            var curMuted = Boolean(typeof player.muted === 'function' ? player.muted() : (vNode ? vNode.muted : false));
+            var rawVol = typeof player.volume === 'function' ? player.volume() : (vNode ? vNode.volume : 1);
+            var curVol = (typeof rawVol === 'number' && !isNaN(rawVol) && isFinite(rawVol)) ? Math.max(0, Math.min(1, rawVol)) : 1;
+            var pct = curMuted ? 0 : Math.round(curVol * 100);
+            return { vol: curVol, muted: curMuted, pct: pct };
+          };
+
+          var onVolumeChangeForHint = function() {
+            var now = compat.now();
+            if (now < hintInitReadyAt || now < (window.Alabaster._suppressVolumePersistUntil || 0)) return;
+            if (now - lastPointerOnControlsAt < 350) return;
+            if (now - lastKeyForVolAt > 240) return;
+            var st = readCurrentVolumeState();
+            var dedupKey = st.pct + ':' + (st.muted ? '1' : '0');
+            if (lastVolShownSeq === lastKeySeq && lastVolShownKey === dedupKey && (now - lastVolShownAt) < 120) {
+              return;
+            }
+            lastVolShownSeq = lastKeySeq;
+            lastVolShownAt = now;
+            lastVolShownKey = dedupKey;
+            showBezelVolume(st.pct, st.muted);
+          };
+
+          var onHintKeyDown = function(evt) {
+            if (!evt || !evt.isTrusted) return;
+            if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
+            if (evt.ctrlKey || evt.altKey || evt.metaKey) return;
+            if (isEditableHintTarget(document.activeElement) || isEditableHintTarget(evt.target)) return;
+
+            var now = compat.now();
+            var rawKey = evt.key || '';
+            var normKey = rawKey.length === 1 ? (evt.shiftKey ? rawKey : rawKey.toLowerCase()) : rawKey.toLowerCase();
+
+            var isSpace = evt.code === 'Space' || rawKey === ' ';
+            if (!isSpace && (isPlayPauseShortcutKey(evt) || rawKey === 'MediaPlayPause')) {
+              if (!evt.repeat) {
+                lastPlayPauseKeyAt = now;
+              }
+              return;
+            }
+
+            if (rawKey === 'Escape' || rawKey === 'Tab' || rawKey === 'Enter') return;
+
+            lastKeySeq++;
+            var seqSnap = lastKeySeq;
+            lastKeyForVolAt = now;
+
+            var binds = getCustomKeybindsObj();
+            var volUpKey = (typeof binds.volumeUp === 'string' && binds.volumeUp.length > 0) ? binds.volumeUp.toLowerCase() : 'arrowup';
+            var volDownKey = (typeof binds.volumeDown === 'string' && binds.volumeDown.length > 0) ? binds.volumeDown.toLowerCase() : 'arrowdown';
+
+            var isVolUp = normKey === volUpKey || rawKey === 'ArrowUp' || rawKey === 'AudioVolumeUp';
+            var isVolDown = normKey === volDownKey || rawKey === 'ArrowDown' || rawKey === 'AudioVolumeDown';
+
+            if (isVolUp || isVolDown) {
+              if (volBoundaryTimer) {
+                clearTimeout(volBoundaryTimer);
+                volBoundaryTimer = 0;
+              }
+              volBoundaryTimer = setTimeout(function() {
+                volBoundaryTimer = 0;
+                if (lastVolShownSeq === seqSnap) return;
+                if (compat.now() - lastPointerOnControlsAt < 350) return;
+                var playerFocusedOrHandled = Boolean(
+                  evt.defaultPrevented ||
+                  checkIsPlayerFullscreen() ||
+                  (rootEl && document.activeElement && rootEl.contains(document.activeElement))
+                );
+                if (!playerFocusedOrHandled) return;
+                var st = readCurrentVolumeState();
+                if (isVolUp && !st.muted && st.pct >= 100) {
+                  lastVolShownSeq = seqSnap;
+                  lastVolShownAt = compat.now();
+                  lastVolShownKey = '100:0';
+                  showBezelVolume(100, false);
+                } else if (isVolDown && (st.muted || st.pct <= 0)) {
+                  lastVolShownSeq = seqSnap;
+                  lastVolShownAt = compat.now();
+                  lastVolShownKey = '0:1';
+                  showBezelVolume(0, true);
+                }
+              }, 32);
+            }
+          };
+
+          var onControlsPointer = function(evt) {
+            var target = evt && evt.target;
+            if (target && target.closest && target.closest('.vjs-control-bar')) {
+              lastPointerOnControlsAt = compat.now();
+            }
+          };
+
+          var onPlayerPlayForHint = function() {
+            var now = compat.now();
+            if (now - lastPlayPauseKeyAt < 250 && now - lastExplicitPlayPauseAt > 120) {
+              lastPlayPauseKeyAt = 0;
+              lastExplicitPlayPauseAt = now;
+              showBezelIcon('play');
+            }
+          };
+
+          var onPlayerPauseForHint = function() {
+            var now = compat.now();
+            if (now - lastPlayPauseKeyAt < 250 && now - lastExplicitPlayPauseAt > 120) {
+              lastPlayPauseKeyAt = 0;
+              lastExplicitPlayPauseAt = now;
+              showBezelIcon('pause');
+            }
+          };
+
+          var vElForHint = (rootEl && rootEl.querySelector('video')) || document.querySelector('video.video-js, video');
+          window.addEventListener('keydown', onHintKeyDown, true);
+          rootEl.addEventListener('mousedown', onControlsPointer, true);
+          rootEl.addEventListener('pointerdown', onControlsPointer, true);
+          rootEl.addEventListener('touchstart', onControlsPointer, { capture: true, passive: true });
+          rootEl.addEventListener('click', onControlsPointer, true);
+          player.on('volumechange', onVolumeChangeForHint);
+          player.on('play', onPlayerPlayForHint);
+          player.on('pause', onPlayerPauseForHint);
+          if (vElForHint) {
+            vElForHint.addEventListener('volumechange', onVolumeChangeForHint, false);
+          }
+
+          player.on('dispose', function() {
+            clearBezelTimers();
+            if (volBoundaryTimer) {
+              clearTimeout(volBoundaryTimer);
+              volBoundaryTimer = 0;
+            }
+            window.removeEventListener('keydown', onHintKeyDown, true);
+            if (vElForHint) {
+              vElForHint.removeEventListener('volumechange', onVolumeChangeForHint, false);
+            }
+            if (window.Alabaster._showPlayPauseHint === showPlayPauseHint) {
+              window.Alabaster._showPlayPauseHint = null;
+            }
+          });
+        })();
+      }
 
       var getTitleElements = function() {
         if (!rootEl) return [];
@@ -6635,6 +7144,9 @@ window.SyncLevel = SyncLevel;
           }
           if (isFsDescOpen && isFsSettingsOpen && typeof setSettingsPopupState === 'function') {
             setSettingsPopupState(false);
+          }
+          if (isFsDescOpen && isContextMenuOpen && typeof setContextMenuState === 'function') {
+            setContextMenuState(false);
           }
           var isFsNow = checkIsPlayerFullscreen();
           updateTitleBarDescVisibility(isFsNow);
@@ -7558,6 +8070,9 @@ window.SyncLevel = SyncLevel;
           if (isFsCommentsOpen && isFsSettingsOpen && typeof setSettingsPopupState === 'function') {
             setSettingsPopupState(false);
           }
+          if (isFsCommentsOpen && isContextMenuOpen && typeof setContextMenuState === 'function') {
+            setContextMenuState(false);
+          }
           var isFsNow = checkIsPlayerFullscreen();
           updateTitleBarDescVisibility(isFsNow);
 
@@ -8024,6 +8539,73 @@ window.SyncLevel = SyncLevel;
             v: vidVal,
             src: srcUrl
           };
+        };
+
+        var getCurrentVideoId = function() {
+          var vidVal = (qs.get('v') || qs.get('id') || '').trim();
+          if (!vidVal) {
+            var pathMatch = (window.location.pathname || '').match(/\/(?:watch|embed|v)\/([a-zA-Z0-9_-]{11})/);
+            if (pathMatch && pathMatch[1]) vidVal = pathMatch[1];
+          }
+          if (!vidVal) {
+            var ogUrl = compat.getMeta('meta[property="og:url"]') || compat.getMeta('meta[property="og:image"]') || compat.getMeta('meta[name="twitter:image"]') || '';
+            var metaMatch = ogUrl.match(/[?&]v=([a-zA-Z0-9_-]{11})/) || ogUrl.match(/\/vi\/([a-zA-Z0-9_-]{11})\//);
+            if (metaMatch && metaMatch[1]) vidVal = metaMatch[1];
+          }
+          if (!vidVal) {
+            var vNode = getVideoElementNode();
+            if (vNode) {
+              var allDomTracks = vNode.querySelectorAll('track');
+              for (var i = 0; i < allDomTracks.length; i++) {
+                var tSrc = (allDomTracks[i].getAttribute('src') || allDomTracks[i].src || '').trim();
+                if (!tSrc) continue;
+                try {
+                  var pUrl = new URL(tSrc, window.location.href);
+                  var pv = (pUrl.searchParams.get('v') || '').trim();
+                  if (pv) {
+                    vidVal = pv;
+                    break;
+                  }
+                } catch (_) {}
+              }
+            }
+          }
+          return vidVal;
+        };
+
+        var copyTextToClipboard = function(text) {
+          var str = String(text || '');
+          if (!str) return false;
+          var fallbackCopy = function() {
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = str;
+              ta.setAttribute('readonly', '');
+              ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
+              var host = getNativeFsElement() || rootEl || document.body;
+              host.appendChild(ta);
+              ta.focus();
+              ta.select();
+              ta.setSelectionRange(0, str.length);
+              var ok = document.execCommand('copy');
+              if (ta.parentNode) ta.parentNode.removeChild(ta);
+              return ok;
+            } catch (_) {
+              return false;
+            }
+          };
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            try {
+              var p = navigator.clipboard.writeText(str);
+              if (p && typeof p.catch === 'function') {
+                p.catch(function() { fallbackCopy(); });
+              }
+              return true;
+            } catch (_) {
+              return fallbackCopy();
+            }
+          }
+          return fallbackCopy();
         };
 
         var isAutoGeneratedCaptionTrack = function(track) {
@@ -8820,14 +9402,20 @@ window.SyncLevel = SyncLevel;
           return (saveSubsOn ? findSavedSourceTrack(origTracks) : null) || getDefaultCaptionTrack(origTracks) || origTracks[0];
         };
 
-        toggleCaptionsByUser = function() {
+        toggleCaptionsByUser = function(fromKeyboard) {
           var tracks = getCaptionTracks();
           if (!tracks.length) return false;
           var active = getActiveCaptionTrack(tracks);
           if (active) {
             selectCaptionTrack(null, true);
+            if (fromKeyboard && typeof showCaptionsHint === 'function') {
+              showCaptionsHint(false);
+            }
           } else if (lastSelectedCaptionTrack && tracks.indexOf(lastSelectedCaptionTrack) !== -1) {
             selectCaptionTrack(lastSelectedCaptionTrack, true);
+            if (fromKeyboard && typeof showCaptionsHint === 'function') {
+              showCaptionsHint(true);
+            }
           } else {
             var origTracks = getOriginalCaptionTracks();
             var saveSubsOn = !isStorageFlagEnabled('disable_yt_captions') && !isStorageFlagEnabled('disable_save_subtitle');
@@ -8840,12 +9428,18 @@ window.SyncLevel = SyncLevel;
                 var nextMeta = extractCaptionTrackMeta(nextTrack);
                 if (!isSameLanguageAsTrack(nextTrack, nextMeta.h, savedAutoLang)) {
                   if (applyAutoTranslate(savedAutoLang, true, nextTrack)) {
+                    if (fromKeyboard && typeof showCaptionsHint === 'function') {
+                      showCaptionsHint(true);
+                    }
                     return true;
                   }
                 }
               }
             }
             selectCaptionTrack(nextTrack, true);
+            if (fromKeyboard && typeof showCaptionsHint === 'function') {
+              showCaptionsHint(true);
+            }
           }
           return true;
         };
@@ -9151,22 +9745,6 @@ window.SyncLevel = SyncLevel;
           })(storyboardSizeModes[sbIdx]);
         }
 
-        var snapshotMenuRow = document.createElement('div');
-        snapshotMenuRow.className = 'alabaster-settings-item';
-        snapshotMenuRow.setAttribute('role', 'button');
-        snapshotMenuRow.tabIndex = 0;
-        snapshotMenuRow.innerHTML = [
-          '<div class="alabaster-settings-item-left">',
-          '  <span class="alabaster-settings-icon">',
-          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
-          '      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>',
-          '      <circle cx="12" cy="13" r="4"></circle>',
-          '    </svg>',
-          '  </span>',
-          '  <span class="alabaster-settings-label">Snapshot</span>',
-          '</div>'
-        ].join('');
-
         var gifMakerMenuRow = document.createElement('div');
         gifMakerMenuRow.className = 'alabaster-settings-item';
         gifMakerMenuRow.setAttribute('role', 'button');
@@ -9211,51 +9789,13 @@ window.SyncLevel = SyncLevel;
           '</div>'
         ].join('');
 
-        var reportProblemRow = document.createElement('div');
-        reportProblemRow.className = 'alabaster-settings-item';
-        reportProblemRow.setAttribute('role', 'button');
-        reportProblemRow.tabIndex = 0;
-        reportProblemRow.innerHTML = [
-          '<div class="alabaster-settings-item-left">',
-          '  <span class="alabaster-settings-icon">',
-          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
-          '      <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>',
-          '      <line x1="4" y1="22" x2="4" y2="15"></line>',
-          '    </svg>',
-          '  </span>',
-          '  <span class="alabaster-settings-label">report a problemo</span>',
-          '</div>'
-        ].join('');
-
-        var statsForNerdsRow = document.createElement('div');
-        statsForNerdsRow.className = 'alabaster-settings-item';
-        statsForNerdsRow.setAttribute('role', 'button');
-        statsForNerdsRow.tabIndex = 0;
-        var statsMenuLabelEl = document.createElement('span');
-        statsMenuLabelEl.className = 'alabaster-settings-label';
-        statsMenuLabelEl.textContent = 'Stats for nerds';
-        statsForNerdsRow.innerHTML = [
-          '<div class="alabaster-settings-item-left">',
-          '  <span class="alabaster-settings-icon">',
-          '    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">',
-          '      <polyline points="4 17 10 11 4 5"></polyline>',
-          '      <line x1="12" y1="19" x2="20" y2="19"></line>',
-          '    </svg>',
-          '  </span>',
-          '</div>'
-        ].join('');
-        statsForNerdsRow.querySelector('.alabaster-settings-item-left').appendChild(statsMenuLabelEl);
-
         mainPanel.appendChild(loopSectionMenuRow);
         mainPanel.appendChild(speedMenuRow);
         mainPanel.appendChild(audioMenuRow);
         mainPanel.appendChild(subtitlesMenuRow);
         mainPanel.appendChild(storyboardsSectionMenuRow);
-        mainPanel.appendChild(snapshotMenuRow);
         mainPanel.appendChild(gifMakerMenuRow);
         mainPanel.appendChild(configPlayerRow);
-        mainPanel.appendChild(reportProblemRow);
-        mainPanel.appendChild(statsForNerdsRow);
 
         statsOverlayEl = document.createElement('div');
         statsOverlayEl.className = 'alabaster-stats-for-nerds';
@@ -9440,7 +9980,7 @@ window.SyncLevel = SyncLevel;
           }
         };
 
-        var setStatsOverlayState = function(open) {
+        var setStatsOverlayState = function(open, titleLabelText) {
           isStatsOpen = Boolean(open);
           if (statsIntervalId) {
             clearInterval(statsIntervalId);
@@ -9448,7 +9988,7 @@ window.SyncLevel = SyncLevel;
           }
           if (!statsOverlayEl) return;
           if (isStatsOpen) {
-            statsTitleSpan.textContent = statsMenuLabelEl.textContent;
+            statsTitleSpan.textContent = titleLabelText || 'Stats for nerds';
             statsOverlayEl.classList.add('is-visible');
             updateStatsOverlayContent();
             statsIntervalId = setInterval(updateStatsOverlayContent, 500);
@@ -9464,16 +10004,44 @@ window.SyncLevel = SyncLevel;
           setStatsOverlayState(false);
         });
 
-        statsForNerdsRow.addEventListener('click', function(evt) {
-          evt.preventDefault();
-          evt.stopPropagation();
-          setSettingsPopupState(false);
-          setStatsOverlayState(!isStatsOpen);
-        });
-
         player.on('dispose', function() {
           if (statsIntervalId) clearInterval(statsIntervalId);
         });
+
+        var takeVideoSnapshot = function() {
+          var vNode = getVideoElementNode();
+          if (!vNode || !vNode.videoWidth || !vNode.videoHeight) return;
+          try {
+            var canvas = document.createElement('canvas');
+            canvas.width = vNode.videoWidth;
+            canvas.height = vNode.videoHeight;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(vNode, 0, 0, canvas.width, canvas.height);
+
+            var freshMeta = metadataParser.read();
+            var rawTitle = (freshMeta.title || info.title || document.title || 'Video').trim();
+            var cleanTitle = rawTitle.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'Video';
+
+            var curSec = Math.max(0, Math.floor(Number(player.currentTime ? player.currentTime() : vNode.currentTime) || 0));
+            var hrs = Math.floor(curSec / 3600);
+            var mins = Math.floor((curSec % 3600) / 60);
+            var secs = curSec % 60;
+            var timeStamp = hrs > 0
+              ? (hrs + 'h' + mins + 'm' + secs + 's')
+              : (mins + 'm' + secs + 's');
+
+            var fileName = cleanTitle + ' at ' + timeStamp + '.png';
+            var dataUrl = canvas.toDataURL('image/png');
+            canvas.width = 0;
+            canvas.height = 0;
+            var dlLink = document.createElement('a');
+            dlLink.href = dataUrl;
+            dlLink.download = fileName;
+            document.body.appendChild(dlLink);
+            dlLink.click();
+            document.body.removeChild(dlLink);
+          } catch (_) {}
+        };
 
         var repeatColorPresets = {
           pink: '#ff4d8d',
@@ -10353,8 +10921,8 @@ window.SyncLevel = SyncLevel;
           } else {
             storyboardsParentPanel = mainPanel;
             storyboardsSectionMenuRow.classList.remove('alabaster-subtitles-storyboards-row');
-            if (storyboardsSectionMenuRow.parentNode !== mainPanel || storyboardsSectionMenuRow.nextSibling !== snapshotMenuRow) {
-              mainPanel.insertBefore(storyboardsSectionMenuRow, snapshotMenuRow);
+            if (storyboardsSectionMenuRow.parentNode !== mainPanel || storyboardsSectionMenuRow.nextSibling !== gifMakerMenuRow) {
+              mainPanel.insertBefore(storyboardsSectionMenuRow, gifMakerMenuRow);
             }
           }
         };
@@ -11453,6 +12021,7 @@ window.SyncLevel = SyncLevel;
           var activeSong = getActiveVerifiedSongData();
           if (!selectedLines || !selectedLines.length || !transcriptCanUseLyrics || !activeSong) return;
           if (typeof hideStoryboardPreview === 'function') hideStoryboardPreview();
+          if (isContextMenuOpen && typeof setContextMenuState === 'function') setContextMenuState(false);
           var myToken = ++lyricCardRenderToken;
           revokeLyricCardExportUrl();
           lyricCardModalOpen = true;
@@ -12018,6 +12587,9 @@ window.SyncLevel = SyncLevel;
           if (isFsTranscriptOpen && isFsSettingsOpen && typeof setSettingsPopupState === 'function') {
             setSettingsPopupState(false);
           }
+          if (isFsTranscriptOpen && isContextMenuOpen && typeof setContextMenuState === 'function') {
+            setContextMenuState(false);
+          }
           var isFsNow = checkIsPlayerFullscreen();
           updateTitleBarDescVisibility(isFsNow);
           syncTranscriptHideSubtitlesClass();
@@ -12529,6 +13101,21 @@ window.SyncLevel = SyncLevel;
           return Boolean((vNode && (vNode.loop || vNode.hasAttribute('loop'))) || (typeof player.loop === 'function' && player.loop()));
         };
 
+        var toggleVideoLoopState = function() {
+          if (repeatState.active) return;
+          var vNode = getVideoElementNode();
+          var nextLoop = !isLoopCurrentlyEnabled();
+          if (vNode) {
+            vNode.loop = nextLoop;
+            if (nextLoop) vNode.setAttribute('loop', '');
+            else vNode.removeAttribute('loop');
+          }
+          if (typeof player.loop === 'function') {
+            player.loop(nextLoop);
+          }
+          refreshSettingsUI();
+        };
+
         var applyPlaybackRate = function(rateVal) {
           var clamped = Math.max(0.25, Math.min(2, Math.round(Number(rateVal) * 20) / 20));
           if (typeof window.Alabaster._setSyncedPlaybackRate === 'function') {
@@ -12613,18 +13200,7 @@ window.SyncLevel = SyncLevel;
         loopMenuRow.addEventListener('click', function(evt) {
           evt.preventDefault();
           evt.stopPropagation();
-          if (repeatState.active) return;
-          var vNode = getVideoElementNode();
-          var nextLoop = !isLoopCurrentlyEnabled();
-          if (vNode) {
-            vNode.loop = nextLoop;
-            if (nextLoop) vNode.setAttribute('loop', '');
-            else vNode.removeAttribute('loop');
-          }
-          if (typeof player.loop === 'function') {
-            player.loop(nextLoop);
-          }
-          refreshSettingsUI();
+          toggleVideoLoopState();
         });
 
         speedMenuRow.addEventListener('click', function(evt) {
@@ -12758,43 +13334,305 @@ window.SyncLevel = SyncLevel;
           applyPlaybackRate(Number(speedRange.value));
         });
 
-        snapshotMenuRow.addEventListener('click', function(evt) {
-          evt.preventDefault();
-          evt.stopPropagation();
-          var vNode = getVideoElementNode();
-          if (!vNode || !vNode.videoWidth || !vNode.videoHeight) return;
-          try {
-            var canvas = document.createElement('canvas');
-            canvas.width = vNode.videoWidth;
-            canvas.height = vNode.videoHeight;
-            var ctx = canvas.getContext('2d');
-            ctx.drawImage(vNode, 0, 0, canvas.width, canvas.height);
+        (function setupPlayerContextMenu() {
+          if (!rootEl || rootEl.querySelector('.alabaster-context-menu')) return;
 
-            var freshMeta = metadataParser.read();
-            var rawTitle = (freshMeta.title || info.title || document.title || 'Video').trim();
-            var cleanTitle = rawTitle.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim() || 'Video';
+          ctxMenuEl = document.createElement('div');
+          ctxMenuEl.className = 'alabaster-context-menu';
+          ctxMenuEl.setAttribute('role', 'menu');
 
-            var curSec = Math.max(0, Math.floor(Number(player.currentTime ? player.currentTime() : vNode.currentTime) || 0));
-            var hrs = Math.floor(curSec / 3600);
-            var mins = Math.floor((curSec % 3600) / 60);
-            var secs = curSec % 60;
-            var timeStamp = hrs > 0
-              ? (hrs + 'h' + mins + 'm' + secs + 's')
-              : (mins + 'm' + secs + 's');
+          var makeCtxRow = function(iconSvg, labelText, withCheck) {
+            var row = document.createElement('div');
+            row.className = 'alabaster-context-menu-item';
+            row.setAttribute('role', 'menuitem');
+            row.tabIndex = 0;
 
-            var fileName = cleanTitle + ' at ' + timeStamp + '.png';
-            var dataUrl = canvas.toDataURL('image/png');
-            canvas.width = 0;
-            canvas.height = 0;
-            var dlLink = document.createElement('a');
-            dlLink.href = dataUrl;
-            dlLink.download = fileName;
-            document.body.appendChild(dlLink);
-            dlLink.click();
-            document.body.removeChild(dlLink);
-          } catch (_) {}
-          setSettingsPopupState(false);
-        });
+            var left = document.createElement('div');
+            left.className = 'alabaster-context-menu-left';
+
+            var iconSpan = document.createElement('span');
+            iconSpan.className = 'alabaster-context-menu-icon';
+            iconSpan.innerHTML = iconSvg;
+
+            var labelSpan = document.createElement('span');
+            labelSpan.className = 'alabaster-context-menu-label';
+            labelSpan.textContent = labelText;
+
+            left.appendChild(iconSpan);
+            left.appendChild(labelSpan);
+            row.appendChild(left);
+
+            if (withCheck) {
+              var checkSpan = document.createElement('span');
+              checkSpan.className = 'alabaster-context-menu-check';
+              checkSpan.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+              row.appendChild(checkSpan);
+            }
+
+            return { row: row, labelEl: labelSpan };
+          };
+
+          var ctxLoop = makeCtxRow(
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>',
+            'Loop',
+            true
+          );
+
+          var linkIconSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"></path></svg>';
+
+          var ctxCopyUrl = makeCtxRow(linkIconSvg, 'Copy video URL', false);
+          var ctxCopyUrlTime = makeCtxRow(linkIconSvg, 'Copy video URL at current time', false);
+
+          var ctxCopyEmbed = makeCtxRow(
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>',
+            'Copy embed code',
+            false
+          );
+
+          var ctxReport = makeCtxRow(
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>',
+            'report a problemo',
+            false
+          );
+
+          var ctxStats = makeCtxRow(
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
+            'Stats for nerds',
+            false
+          );
+
+          var ctxSnapshot = makeCtxRow(
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>',
+            'Take snapshot',
+            false
+          );
+
+          ctxMenuEl.appendChild(ctxLoop.row);
+          ctxMenuEl.appendChild(ctxCopyUrl.row);
+          ctxMenuEl.appendChild(ctxCopyUrlTime.row);
+          ctxMenuEl.appendChild(ctxCopyEmbed.row);
+          ctxMenuEl.appendChild(ctxReport.row);
+          ctxMenuEl.appendChild(ctxStats.row);
+          ctxMenuEl.appendChild(ctxSnapshot.row);
+          rootEl.appendChild(ctxMenuEl);
+
+          var buildCleanVideoUrl = function(withCurrentTime) {
+            var vid = getCurrentVideoId();
+            var curSec = 0;
+            if (withCurrentTime) {
+              var vNode = getVideoElementNode();
+              curSec = Math.max(0, Math.floor(Number(player.currentTime ? player.currentTime() : (vNode ? vNode.currentTime : 0)) || 0));
+            }
+            if (vid) {
+              var base = window.location.origin + '/watch?v=' + encodeURIComponent(vid);
+              return withCurrentTime ? (base + '&t=' + curSec) : base;
+            }
+            try {
+              var parsed = new URL(window.location.href);
+              if (withCurrentTime) {
+                parsed.searchParams.set('t', String(curSec));
+              } else {
+                parsed.searchParams.delete('t');
+              }
+              return parsed.href;
+            } catch (_) {
+              return window.location.href;
+            }
+          };
+
+          var ctxHideTimer = 0;
+
+          setContextMenuState = function(open, clientX, clientY) {
+            if (ctxHideTimer) {
+              clearTimeout(ctxHideTimer);
+              ctxHideTimer = 0;
+            }
+            isContextMenuOpen = Boolean(open);
+            if (!ctxMenuEl) return;
+
+            if (isContextMenuOpen) {
+              if (typeof hideStoryboardPreview === 'function') hideStoryboardPreview();
+              if (isFsSettingsOpen && typeof setSettingsPopupState === 'function') {
+                setSettingsPopupState(false);
+              }
+
+              var loopDisabled = Boolean(repeatState.active);
+              var loopOn = isLoopCurrentlyEnabled();
+              ctxLoop.row.classList.toggle('is-disabled', loopDisabled);
+              ctxLoop.row.setAttribute('aria-disabled', loopDisabled ? 'true' : 'false');
+              ctxLoop.row.classList.toggle('is-checked', !loopDisabled && loopOn);
+
+              ctxStats.labelEl.textContent = Math.floor(Math.random() * 50) === 0 ? 'stats for puppies' : 'Stats for nerds';
+
+              ctxMenuEl.style.display = 'flex';
+              ctxMenuEl.style.visibility = 'hidden';
+              ctxMenuEl.classList.remove('is-visible');
+
+              var rootRect = rootEl.getBoundingClientRect();
+              var menuW = ctxMenuEl.offsetWidth || 260;
+              var menuH = ctxMenuEl.offsetHeight || 296;
+              var relX = (typeof clientX === 'number' ? clientX : rootRect.left + rootRect.width * 0.5) - rootRect.left;
+              var relY = (typeof clientY === 'number' ? clientY : rootRect.top + rootRect.height * 0.5) - rootRect.top;
+
+              var pad = 8;
+              var maxX = Math.max(pad, rootRect.width - menuW - pad);
+              var maxY = Math.max(pad, rootRect.height - menuH - pad);
+              var posX = Math.max(pad, Math.min(maxX, Math.round(relX)));
+              var posY = Math.max(pad, Math.min(maxY, Math.round(relY)));
+
+              ctxMenuEl.style.left = posX + 'px';
+              ctxMenuEl.style.top = posY + 'px';
+              ctxMenuEl.style.visibility = '';
+              compat.raf(function() {
+                if (isContextMenuOpen && ctxMenuEl) {
+                  ctxMenuEl.classList.add('is-visible');
+                }
+              });
+            } else {
+              ctxMenuEl.classList.remove('is-visible');
+              ctxHideTimer = setTimeout(function() {
+                ctxHideTimer = 0;
+                if (!isContextMenuOpen && ctxMenuEl) {
+                  ctxMenuEl.style.display = 'none';
+                }
+              }, 160);
+            }
+          };
+
+          ['click', 'mousedown', 'pointerdown', 'touchstart', 'touchend', 'wheel'].forEach(function(evName) {
+            ctxMenuEl.addEventListener(evName, function(evt) {
+              evt.stopPropagation();
+            }, false);
+          });
+
+          ctxMenuEl.addEventListener('contextmenu', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+          }, false);
+
+          ctxLoop.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            if (repeatState.active) return;
+            toggleVideoLoopState();
+            setContextMenuState(false);
+          });
+
+          ctxCopyUrl.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            copyTextToClipboard(buildCleanVideoUrl(false));
+            setContextMenuState(false);
+            if (typeof showLinkCopiedHint === 'function') {
+              showLinkCopiedHint();
+            }
+          });
+
+          ctxCopyUrlTime.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            copyTextToClipboard(buildCleanVideoUrl(true));
+            setContextMenuState(false);
+            if (typeof showLinkCopiedHint === 'function') {
+              showLinkCopiedHint();
+            }
+          });
+
+          ctxCopyEmbed.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            var vid = getCurrentVideoId();
+            if (vid) {
+              var embedIframe = '<iframe width="560" height="315" src="' + window.location.origin + '/embed/' + encodeURIComponent(vid) + '" frameborder="0" allowfullscreen></iframe>';
+              copyTextToClipboard(embedIframe);
+            }
+            setContextMenuState(false);
+            if (typeof showLinkCopiedHint === 'function') {
+              showLinkCopiedHint();
+            }
+            if (vid) {
+              var embedPageUrl = '/embed/' + encodeURIComponent(vid) + '?showHow=true';
+              setTimeout(function() {
+                window.location.href = embedPageUrl;
+              }, 150);
+            }
+          });
+
+          ctxReport.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            setContextMenuState(false);
+            window.open('https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fplayer-bug.yml', '_blank');
+          });
+
+          ctxStats.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            var labelNow = ctxStats.labelEl.textContent || 'Stats for nerds';
+            setContextMenuState(false);
+            setStatsOverlayState(!isStatsOpen, labelNow);
+          });
+
+          ctxSnapshot.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            setContextMenuState(false);
+            takeVideoSnapshot();
+          });
+
+          var shouldAllowNativeContextMenu = function(target) {
+            if (!target || !target.closest) return false;
+            var tag = target.tagName ? target.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable) {
+              return true;
+            }
+            if (target.closest('a, .alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer, .alabaster-fs-transcript-drawer, .alabaster-stats-for-nerds, .alabaster-gif-backdrop, .alabaster-lyric-card-backdrop, .vjs-alabaster-error-overlay')) {
+              return true;
+            }
+            return false;
+          };
+
+          var onPlayerContextMenu = function(evt) {
+            if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
+            if (shouldAllowNativeContextMenu(evt.target)) return;
+            evt.preventDefault();
+            evt.stopPropagation();
+            setContextMenuState(true, evt.clientX, evt.clientY);
+          };
+
+          var onDocOutsideContextMenu = function(evt) {
+            if (!isContextMenuOpen || !ctxMenuEl) return;
+            var target = evt && evt.target;
+            if (target && (ctxMenuEl === target || ctxMenuEl.contains(target))) return;
+            if (target && rootEl && rootEl.contains(target)) return;
+            setContextMenuState(false);
+          };
+
+          var onContextMenuAutoClose = function() {
+            if (isContextMenuOpen) {
+              setContextMenuState(false);
+            }
+          };
+
+          rootEl.addEventListener('contextmenu', onPlayerContextMenu, false);
+          document.addEventListener('mousedown', onDocOutsideContextMenu, true);
+          document.addEventListener('touchstart', onDocOutsideContextMenu, { capture: true, passive: true });
+          window.addEventListener('blur', onContextMenuAutoClose, false);
+          window.addEventListener('resize', onContextMenuAutoClose, false);
+          player.on('fullscreenchange', onContextMenuAutoClose);
+
+          player.on('dispose', function() {
+            if (ctxHideTimer) {
+              clearTimeout(ctxHideTimer);
+              ctxHideTimer = 0;
+            }
+            rootEl.removeEventListener('contextmenu', onPlayerContextMenu, false);
+            document.removeEventListener('mousedown', onDocOutsideContextMenu, true);
+            document.removeEventListener('touchstart', onDocOutsideContextMenu, true);
+            window.removeEventListener('blur', onContextMenuAutoClose, false);
+            window.removeEventListener('resize', onContextMenuAutoClose, false);
+          });
+        })();
 
         (function setupGifMakerModal() {
           var MAX_GIF_SEC = 5;
@@ -14477,6 +15315,7 @@ window.SyncLevel = SyncLevel;
             if (!vNode) return;
             if (typeof hideStoryboardPreview === 'function') hideStoryboardPreview();
             setSettingsPopupState(false);
+            if (isContextMenuOpen && typeof setContextMenuState === 'function') setContextMenuState(false);
             if (isFsDescOpen && typeof setDrawerState === 'function') setDrawerState(false);
             if (isFsCommentsOpen && typeof setCommentsDrawerState === 'function') setCommentsDrawerState(false);
             if (isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') setTranscriptDrawerState(false);
@@ -14662,13 +15501,6 @@ window.SyncLevel = SyncLevel;
           window.open('/player-settings', '_blank');
         });
 
-        reportProblemRow.addEventListener('click', function(evt) {
-          evt.preventDefault();
-          evt.stopPropagation();
-          setSettingsPopupState(false);
-          window.open('https://codeberg.org/ashleyirispuppy/poke/issues/new?template=issue_template%2fplayer-bug.yml', '_blank');
-        });
-
         setSettingsPopupState = function(open) {
           repeatOpenedFromBadge = false;
           isFsSettingsOpen = Boolean(open);
@@ -14681,10 +15513,12 @@ window.SyncLevel = SyncLevel;
           if (isFsSettingsOpen && isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') {
             setTranscriptDrawerState(false);
           }
+          if (isFsSettingsOpen && isContextMenuOpen && typeof setContextMenuState === 'function') {
+            setContextMenuState(false);
+          }
 
           if (!fsSettingsPopup) return;
           if (isFsSettingsOpen) {
-            statsMenuLabelEl.textContent = Math.floor(Math.random() * 50) === 0 ? 'stats for puppies' : 'Stats for nerds';
             showSettingsPanel(mainPanel);
             refreshRepeatInputsToCurrentTime();
             refreshSettingsUI();
@@ -14738,7 +15572,7 @@ window.SyncLevel = SyncLevel;
             evt.stopImmediatePropagation();
             var menuEl = ccBtn.querySelector('.vjs-menu');
             if (menuEl) menuEl.classList.remove('vjs-lock-showing');
-            toggleCaptionsByUser();
+            toggleCaptionsByUser(false);
           }, true);
         }
 
@@ -14905,7 +15739,7 @@ window.SyncLevel = SyncLevel;
             evt.preventDefault();
             evt.stopPropagation();
             if (typeof clearUpNextTimer === 'function') {
-              clearUpNextTimer();
+              clearUpNextTimer(true);
             }
             var nextOn = !isStorageFlagEnabled('play_next_video');
             setStorageValue('play_next_video', nextOn ? 'true' : 'false');
@@ -15521,6 +16355,7 @@ window.SyncLevel = SyncLevel;
               window.Alabaster._gifMakerOpen ||
               window.Alabaster._lyricShareOpen ||
               window.Alabaster._playOverlayPending ||
+              isContextMenuOpen ||
               (!sbState.hovering && !sbState.dragging)
             ) {
               hideStoryboardPreview();
@@ -16322,7 +17157,13 @@ window.SyncLevel = SyncLevel;
             (!repeatBarBadge || !repeatBarBadge.contains(target))
           );
 
-          if (!clickedOutsideRec && !clickedOutsideDesc && !clickedOutsideComments && !clickedOutsideTranscript && !clickedOutsideSettings) return;
+          var clickedOutsideContextMenu = Boolean(
+            isContextMenuOpen &&
+            ctxMenuEl &&
+            !ctxMenuEl.contains(target)
+          );
+
+          if (!clickedOutsideRec && !clickedOutsideDesc && !clickedOutsideComments && !clickedOutsideTranscript && !clickedOutsideSettings && !clickedOutsideContextMenu) return;
 
           if (clickedOutsideRec && typeof applyRecStage === 'function') {
             applyRecStage(0);
@@ -16338,6 +17179,9 @@ window.SyncLevel = SyncLevel;
           }
           if (clickedOutsideSettings && typeof setSettingsPopupState === 'function') {
             setSettingsPopupState(false);
+          }
+          if (clickedOutsideContextMenu && typeof setContextMenuState === 'function') {
+            setContextMenuState(false);
           }
 
           if (!isInsideControlBar && !isTargetInsideTitle(target)) {
@@ -16364,6 +17208,7 @@ window.SyncLevel = SyncLevel;
               closeGifMaker();
               return;
             }
+            if (isContextMenuOpen && typeof setContextMenuState === 'function') setContextMenuState(false);
             if (recStage !== 0) applyRecStage(0);
             if (isFsCommentsOpen && typeof setCommentsDrawerState === 'function') setCommentsDrawerState(false);
             if (isFsTranscriptOpen && typeof setTranscriptDrawerState === 'function') setTranscriptDrawerState(false);
@@ -16383,7 +17228,7 @@ window.SyncLevel = SyncLevel;
           }
 
           if (evt.key === 'c' || evt.key === 'C') {
-            if (typeof toggleCaptionsByUser === 'function' && toggleCaptionsByUser()) {
+            if (typeof toggleCaptionsByUser === 'function' && toggleCaptionsByUser(true)) {
               evt.preventDefault();
               evt.stopPropagation();
             }
@@ -16582,13 +17427,25 @@ window.SyncLevel = SyncLevel;
         rootEl.appendChild(endscreenOverlay);
 
         var upNextIntervalId = 0;
+        var upNextNavTimerId = 0;
         var upNextSessionToken = 0;
+        var upNextNavigating = false;
 
-        clearUpNextTimer = function() {
+        clearUpNextTimer = function(abortNavigation) {
           upNextSessionToken++;
           if (upNextIntervalId) {
             clearInterval(upNextIntervalId);
             upNextIntervalId = 0;
+          }
+          if (upNextNavTimerId) {
+            clearTimeout(upNextNavTimerId);
+            upNextNavTimerId = 0;
+          }
+          if (abortNavigation && upNextNavigating) {
+            upNextNavigating = false;
+            try { window.stop(); } catch (_) {}
+          } else {
+            upNextNavigating = false;
           }
         };
 
@@ -16733,19 +17590,24 @@ window.SyncLevel = SyncLevel;
           var redirectUrl = buildRedirectWatchUrl(nextItem);
           if (!redirectUrl) return false;
 
-          clearUpNextTimer();
+          clearUpNextTimer(true);
           var userToken = upNextSessionToken;
           upnextWrap.innerHTML = '';
+
+          var AUTOPLAY_TOTAL_MS = 8000;
+          var remainingMs = AUTOPLAY_TOTAL_MS;
+          var lastTickAt = compat.now();
 
           var headerRow = document.createElement('div');
           headerRow.className = 'alabaster-upnext-header';
 
           var labelEl = document.createElement('div');
           labelEl.className = 'alabaster-upnext-label';
-          labelEl.appendChild(document.createTextNode('Up next in '));
+          var labelPrefix = document.createTextNode('Up next in ');
           var countSpan = document.createElement('span');
           countSpan.className = 'alabaster-upnext-count';
-          countSpan.textContent = '3';
+          countSpan.textContent = '8';
+          labelEl.appendChild(labelPrefix);
           labelEl.appendChild(countSpan);
 
           var cancelBtn = document.createElement('button');
@@ -16798,6 +17660,13 @@ window.SyncLevel = SyncLevel;
             thumbBox.appendChild(durBadge);
           }
 
+          var progressTrack = document.createElement('div');
+          progressTrack.className = 'alabaster-upnext-progress-track';
+          var progressFill = document.createElement('div');
+          progressFill.className = 'alabaster-upnext-progress-fill';
+          progressTrack.appendChild(progressFill);
+          thumbBox.appendChild(progressTrack);
+
           var metaBox = document.createElement('div');
           metaBox.className = 'alabaster-upnext-meta';
 
@@ -16825,10 +17694,14 @@ window.SyncLevel = SyncLevel;
             }, false);
           });
 
+          cardLink.addEventListener('click', function() {
+            clearUpNextTimer(false);
+          }, false);
+
           cancelBtn.addEventListener('click', function(evt) {
             evt.preventDefault();
             evt.stopPropagation();
-            clearUpNextTimer();
+            clearUpNextTimer(true);
             if (!isStorageFlagEnabled('disable_endscreen_rec') && buildEndscreenCards()) {
               upnextWrap.style.setProperty('display', 'none', 'important');
               endscreenGrid.style.setProperty('display', 'grid', 'important');
@@ -16837,32 +17710,57 @@ window.SyncLevel = SyncLevel;
             }
           });
 
-          var remainingSeconds = 3;
           upNextIntervalId = setInterval(function() {
             if (userToken !== upNextSessionToken || !isEndscreenVisible || !isStorageFlagEnabled('play_next_video')) {
-              clearUpNextTimer();
+              clearUpNextTimer(false);
               return;
             }
-            remainingSeconds--;
-            if (remainingSeconds <= 0) {
-              if (userToken !== upNextSessionToken || !isEndscreenVisible || !isStorageFlagEnabled('play_next_video')) {
-                clearUpNextTimer();
-                return;
+            var now = compat.now();
+            var pausedByUi = Boolean(
+              isFsSettingsOpen ||
+              isContextMenuOpen ||
+              window.Alabaster._gifMakerOpen ||
+              window.Alabaster._lyricShareOpen ||
+              isFsDescOpen ||
+              isFsCommentsOpen ||
+              isFsTranscriptOpen
+            );
+            if (!pausedByUi) {
+              var dt = Math.min(350, Math.max(0, now - lastTickAt));
+              remainingMs = Math.max(0, remainingMs - dt);
+            }
+            lastTickAt = now;
+
+            var pct = Math.max(0, Math.min(100, ((AUTOPLAY_TOTAL_MS - remainingMs) / AUTOPLAY_TOTAL_MS) * 100));
+            progressFill.style.width = pct + '%';
+
+            if (remainingMs <= 0) {
+              if (upNextIntervalId) {
+                clearInterval(upNextIntervalId);
+                upNextIntervalId = 0;
               }
               countSpan.textContent = '0';
-              clearUpNextTimer();
-              window.location.href = redirectUrl;
+              progressFill.style.width = '100%';
+              upNextNavTimerId = setTimeout(function() {
+                upNextNavTimerId = 0;
+                if (userToken !== upNextSessionToken || !isEndscreenVisible || !isStorageFlagEnabled('play_next_video')) {
+                  return;
+                }
+                upNextNavigating = true;
+                labelEl.textContent = 'Loading next video...';
+                window.location.href = redirectUrl;
+              }, 350);
             } else {
-              countSpan.textContent = String(remainingSeconds);
+              countSpan.textContent = String(Math.ceil(remainingMs / 1000));
             }
-          }, 1000);
+          }, 100);
 
           return true;
         };
 
         showEndscreen = function() {
           if (!endscreenOverlay || !rootEl) return;
-          clearUpNextTimer();
+          clearUpNextTimer(true);
           if (window.Alabaster._repeatSection && window.Alabaster._repeatSection.active) {
             hideEndscreen();
             return;
@@ -16916,7 +17814,7 @@ window.SyncLevel = SyncLevel;
         };
 
         hideEndscreen = function() {
-          clearUpNextTimer();
+          clearUpNextTimer(true);
           var wasVisible = isEndscreenVisible;
           isEndscreenVisible = false;
           if (rootEl) rootEl.classList.remove('alabaster-endscreen-active');
@@ -16956,7 +17854,7 @@ window.SyncLevel = SyncLevel;
         player.on('seeked', hideEndscreenIfNotEnded);
         player.on('timeupdate', hideEndscreenIfNotEnded);
         player.on('dispose', function() {
-          clearUpNextTimer();
+          clearUpNextTimer(false);
           if (window.Alabaster._hideEndscreen === hideEndscreen) {
             window.Alabaster._hideEndscreen = null;
           }
@@ -17128,13 +18026,13 @@ window.SyncLevel = SyncLevel;
 
         if (skipEndscreenSync !== true && isEndscreenVisible && !isStorageFlagEnabled('play_next_video')) {
           if (isStorageFlagEnabled('disable_endscreen_rec')) {
-            if (typeof clearUpNextTimer === 'function') clearUpNextTimer();
+            if (typeof clearUpNextTimer === 'function') clearUpNextTimer(true);
             if (typeof hideEndscreen === 'function') {
               hideEndscreen();
               return;
             }
           } else if (upnextWrap && upnextWrap.style.display !== 'none') {
-            if (typeof clearUpNextTimer === 'function') clearUpNextTimer();
+            if (typeof clearUpNextTimer === 'function') clearUpNextTimer(true);
             if (typeof showEndscreen === 'function') {
               showEndscreen();
               return;
@@ -17407,7 +18305,7 @@ window.SyncLevel = SyncLevel;
         var isInteractivePlayerUI = function(target) {
           if (!target || !target.closest) return false;
           return Boolean(target.closest(
-            '.vjs-control-bar, .alabaster-autoplay-overlay, .alabaster-endscreen-card, .alabaster-upnext-wrap, .alabaster-fs-settings-popup, .alabaster-stats-for-nerds, .alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer, .alabaster-fs-transcript-drawer, .alabaster-rec-drawer, .alabaster-fs-desc-toggle, .alabaster-gif-backdrop, .alabaster-lyric-card-backdrop, .vjs-title-bar-title, .vjs-big-play-button, button, a, input'
+            '.vjs-control-bar, .alabaster-autoplay-overlay, .alabaster-endscreen-card, .alabaster-upnext-wrap, .alabaster-fs-settings-popup, .alabaster-context-menu, .alabaster-stats-for-nerds, .alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer, .alabaster-fs-transcript-drawer, .alabaster-rec-drawer, .alabaster-fs-desc-toggle, .alabaster-gif-backdrop, .alabaster-lyric-card-backdrop, .vjs-title-bar-title, .vjs-big-play-button, button, a, input'
           ));
         };
 
@@ -17428,9 +18326,11 @@ window.SyncLevel = SyncLevel;
             if (nodesNow.v) {
               if (isCurrentlyPlaying()) {
                 window.Alabaster._forceUserPause = true;
+                if (typeof showPlayPauseHint === 'function') showPlayPauseHint(false);
                 nodesNow.v.pause();
               } else {
                 unlockManualStart();
+                if (typeof showPlayPauseHint === 'function') showPlayPauseHint(true);
                 compat.safePlay(function() { return nodesNow.v.play(); });
               }
             }
@@ -17507,9 +18407,11 @@ window.SyncLevel = SyncLevel;
             if (nodes.v) {
               if (isCurrentlyPlaying()) {
                 window.Alabaster._forceUserPause = true;
+                if (typeof showPlayPauseHint === 'function') showPlayPauseHint(false);
                 nodes.v.pause();
               } else {
                 unlockManualStart();
+                if (typeof showPlayPauseHint === 'function') showPlayPauseHint(true);
                 compat.safePlay(function() { return nodes.v.play(); });
               }
             }
@@ -18875,8 +19777,14 @@ window.SyncLevel = SyncLevel;
           if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
           if (videoEl.paused) {
             unlockManualStart();
+            if (typeof window.Alabaster._showPlayPauseHint === 'function') {
+              window.Alabaster._showPlayPauseHint(true);
+            }
             compat.safePlay(function() { return videoEl.play(); });
           } else {
+            if (typeof window.Alabaster._showPlayPauseHint === 'function') {
+              window.Alabaster._showPlayPauseHint(false);
+            }
             videoEl.pause();
           }
         });
@@ -22707,10 +23615,16 @@ window.SyncLevel = SyncLevel;
           state.lastTapAt = 0;
           if (state.wantPlaying) {
             markExplicitUserPause(evt);
+            if (typeof window.Alabaster._showPlayPauseHint === 'function') {
+              window.Alabaster._showPlayPauseHint(false);
+            }
             videoEl.pause();
           } else {
             state.initialAutoplayAttempt = false;
             unlockManualStart();
+            if (typeof window.Alabaster._showPlayPauseHint === 'function') {
+              window.Alabaster._showPlayPauseHint(true);
+            }
             videoEl.play();
           }
           return;
@@ -22732,10 +23646,16 @@ window.SyncLevel = SyncLevel;
         }
         if (state.wantPlaying) {
           markExplicitUserPause(evt);
+          if (typeof window.Alabaster._showPlayPauseHint === 'function') {
+            window.Alabaster._showPlayPauseHint(false);
+          }
           videoEl.pause();
         } else {
           state.initialAutoplayAttempt = false;
           unlockManualStart();
+          if (typeof window.Alabaster._showPlayPauseHint === 'function') {
+            window.Alabaster._showPlayPauseHint(true);
+          }
           videoEl.play();
         }
       }, true);
@@ -24196,396 +25116,12 @@ window.SyncLevel = SyncLevel;
 })();
 
 
-// https://codeberg.org/ashleyirispuppy/poke/src/branch/main/src/libpoketube/libpoketube-youtubei-objects.json
-
+ 
 var _boobs = "boobs"
 
- const FORMATS = {
-    "5": { ext: "flv", width: 400, height: 240, acodec: "mp3", abr: 64, vcodec: "h263" },
-    "6": { ext: "flv", width: 450, height: 270, acodec: "mp3", abr: 64, vcodec: "h263" },
-    "13": { ext: "3gp", acodec: "aac", vcodec: "mp4v" },
-    "17": { ext: "3gp", width: 176, height: 144, acodec: "aac", abr: 24, vcodec: "mp4v" },
-    "18": { ext: "mp4", width: 640, height: 360, acodec: "aac", abr: 96, vcodec: "h264" },
-    "34": { ext: "flv", width: 640, height: 360, acodec: "aac", abr: 128, vcodec: "h264" },
-    "35": { ext: "flv", width: 854, height: 480, acodec: "aac", abr: 128, vcodec: "h264" },
-    "36": { ext: "3gp", width: 320, acodec: "aac", vcodec: "mp4v" },
-    "37": { ext: "mp4", width: 1920, height: 1080, acodec: "aac", abr: 192, vcodec: "h264" },
-    "38": { ext: "mp4", width: 4096, height: 3072, acodec: "aac", abr: 192, vcodec: "h264" },
-    "43": { ext: "webm", width: 640, height: 360, acodec: "vorbis", abr: 128, vcodec: "vp8" },
-    "44": { ext: "webm", width: 854, height: 480, acodec: "vorbis", abr: 128, vcodec: "vp8" },
-    "45": { ext: "webm", width: 1280, height: 720, acodec: "vorbis", abr: 192, vcodec: "vp8" },
-    "46": { ext: "webm", width: 1920, height: 1080, acodec: "vorbis", abr: 192, vcodec: "vp8" },
-    "59": { ext: "mp4", width: 854, height: 480, acodec: "aac", abr: 128, vcodec: "h264" },
-    "78": { ext: "mp4", width: 854, height: 480, acodec: "aac", abr: 128, vcodec: "h264" },
-    
-    // 3D videos
-    "82": { ext: "mp4", height: 360, format: "3D", acodec: "aac", abr: 128, vcodec: "h264" },
-    "83": { ext: "mp4", height: 480, format: "3D", acodec: "aac", abr: 128, vcodec: "h264" },
-    "84": { ext: "mp4", height: 720, format: "3D", acodec: "aac", abr: 192, vcodec: "h264" },
-    "85": { ext: "mp4", height: 1080, format: "3D", acodec: "aac", abr: 192, vcodec: "h264" },
-    "100": { ext: "webm", height: 360, format: "3D", acodec: "vorbis", abr: 128, vcodec: "vp8" },
-    "101": { ext: "webm", height: 480, format: "3D", acodec: "vorbis", abr: 192, vcodec: "vp8" },
-    "102": { ext: "webm", height: 720, format: "3D", acodec: "vorbis", abr: 192, vcodec: "vp8" },
-
-    // Apple HTTP Live Streaming
-    "91": { ext: "mp4", height: 144, format: "HLS", acodec: "aac", abr: 48, vcodec: "h264" },
-    "92": { ext: "mp4", height: 240, format: "HLS", acodec: "aac", abr: 48, vcodec: "h264" },
-    "93": { ext: "mp4", height: 360, format: "HLS", acodec: "aac", abr: 128, vcodec: "h264" },
-    "94": { ext: "mp4", height: 480, format: "HLS", acodec: "aac", abr: 128, vcodec: "h264" },
-    "95": { ext: "mp4", height: 720, format: "HLS", acodec: "aac", abr: 256, vcodec: "h264" },
-    "96": { ext: "mp4", height: 1080, format: "HLS", acodec: "aac", abr: 256, vcodec: "h264" },
-    "132": { ext: "mp4", height: 240, format: "HLS", acodec: "aac", abr: 48, vcodec: "h264" },
-    "151": { ext: "mp4", height: 72, format: "HLS", acodec: "aac", abr: 24, vcodec: "h264" },
-
-    // DASH mp4 video
-    "133": { ext: "mp4", height: 240, format: "DASH video", vcodec: "h264" },
-    "134": { ext: "mp4", height: 360, format: "DASH video", vcodec: "h264" },
-    "135": { ext: "mp4", height: 480, format: "DASH video", vcodec: "h264" },
-    "136": { ext: "mp4", height: 720, format: "DASH video", vcodec: "h264" },
-    "137": { ext: "mp4", height: 1080, format: "DASH video", vcodec: "h264" },
-    "138": { ext: "mp4", format: "DASH video", vcodec: "h264" }, // Height can vary
-    "160": { ext: "mp4", height: 144, format: "DASH video", vcodec: "h264" },
-    "212": { ext: "mp4", height: 480, format: "DASH video", vcodec: "h264" },
-    "264": { ext: "mp4", height: 1440, format: "DASH video", vcodec: "h264" },
-    "298": { ext: "mp4", height: 720, format: "DASH video", vcodec: "h264", fps: 60 },
-    "299": { ext: "mp4", height: 1080, format: "DASH video", vcodec: "h264", fps: 60 },
-    "266": { ext: "mp4", height: 2160, format: "DASH video", vcodec: "h264" },
-
-    // Dash mp4 audio
-    "139": { ext: "m4a", format: "DASH audio", acodec: "aac", abr: 48, container: "m4a_dash" },
-    "140": { ext: "m4a", format: "DASH audio", acodec: "aac", abr: 128, container: "m4a_dash" },
-    "141": { ext: "m4a", format: "DASH audio", acodec: "aac", abr: 256, container: "m4a_dash" },
-    "256": { ext: "m4a", format: "DASH audio", acodec: "aac", container: "m4a_dash" },
-    "258": { ext: "m4a", format: "DASH audio", acodec: "aac", container: "m4a_dash" },
-    "325": { ext: "m4a", format: "DASH audio", acodec: "dtse", container: "m4a_dash" },
-    "328": { ext: "m4a", format: "DASH audio", acodec: "ec-3", container: "m4a_dash" },
-
-    // Dash webm
-    "167": { ext: "webm", height: 360, width: 640, vcodec: "vp9", acodec: "vorbis" },
-    "171": { ext: "webm", height: 480, width: 854, vcodec: "vp9", acodec: "vorbis" },
-    "172": { ext: "webm", height: 720, width: 1280, vcodec: "vp9", acodec: "vorbis" },
-    "248": { ext: "webm", height: 1080, width: 1920, vcodec: "vp9", acodec: "vorbis" },
-    "249": { ext: "webm", height: 1440, width: 2560, vcodec: "vp9", acodec: "vorbis" },
-    "250": { ext: "webm", height: 2160, width: 3840, vcodec: "vp9", acodec: "vorbis" },
-
-    // Extra formats
-    "264": { ext: "mp4", height: 1440, vcodec: "h264" }
-};
 
 
-
-// youtube client stuff 
- const YoutubeAPI = {
-  DEFAULT_API_KEY: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-  ANDROID_API_KEY: "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
-
-  ANDROID_APP_VERSION: "20.20.41",
-  ANDROID_USER_AGENT:
-    "com.google.android.youtube/20.20.41 (Linux; U; Android 16; en_US; SM-S908E Build/TP1A.220624.014) gzip",
-  ANDROID_SDK_VERSION: 36,
-  ANDROID_VERSION: "16",
-
-  ANDROID_TS_APP_VERSION: "1.9",
-  ANDROID_TS_USER_AGENT:
-    "com.google.android.youtube/1.9 (Linux; U; Android 16; US) gzip",
-
-  IOS_APP_VERSION: "20.11.6",
-  IOS_USER_AGENT:
-    "com.google.ios.youtube/20.11.6 (iPhone14,5; U; CPU iOS 18_5 like Mac OS X;)",
-  IOS_VERSION: "18.5.0.22F76",
-
-  WINDOWS_VERSION: "10.0",
-
-  ClientType: {
-    web: "Web",
-    web_embedded_player: "WebEmbeddedPlayer",
-    web_mobile: "WebMobile",
-    web_screen_embed: "WebScreenEmbed",
-    android: "Android",
-    android_embedded_player: "AndroidEmbeddedPlayer",
-    android_screen_embed: "AndroidScreenEmbed",
-    android_test_suite: "AndroidTestSuite",
-    ios: "IOS",
-    ios_embedded: "IOSEmbedded",
-    ios_music: "IOSMusic",
-    tv_html5: "TvHtml5",
-    tv_html5_screen_embed: "TvHtml5ScreenEmbed"
-  },
-
-  HARDCODED_CLIENTS: {
-    // Web
-    web: {
-      name: "WEB",
-      name_proto: "1",
-      version: "2.20250917.02.00",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-      screen: "WATCH_FULL_SCREEN",
-      os_name: "Windows",
-      os_version: "10.0",
-      platform: "DESKTOP"
-    },
-    web_embedded_player: {
-      name: "WEB_EMBEDDED_PLAYER",
-      name_proto: "56",
-      version: "1.20250907.01.00",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-      screen: "EMBED",
-      os_name: "Windows",
-      os_version: "10.0",
-      platform: "DESKTOP"
-    },
-    web_mobile: {
-      name: "MWEB",
-      name_proto: "2",
-      version: "2.20250909.02.00",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-      os_name: "Android",
-      os_version: "16",
-      platform: "MOBILE"
-    },
-    web_screen_embed: {
-      name: "WEB",
-      name_proto: "1",
-      version: "2.20250917.02.00",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-      screen: "EMBED",
-      os_name: "Windows",
-      os_version: "10.0",
-      platform: "DESKTOP"
-    },
-
-    // Android
-    android: {
-      name: "ANDROID",
-      name_proto: "3",
-      version: "20.20.41",
-      api_key: "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
-      android_sdk_version: 36,
-      user_agent:
-        "com.google.android.youtube/20.20.41 (Linux; U; Android 16; en_US; SM-S908E Build/TP1A.220624.014) gzip",
-      os_name: "Android",
-      os_version: "16",
-      platform: "MOBILE"
-    },
-    android_embedded_player: {
-      name: "ANDROID_EMBEDDED_PLAYER",
-      name_proto: "55",
-      version: "20.20.41",
-      api_key: "AIzaSyCjc_pVEDi4qsv5MtC2dMXzpIaDoRFLsxw"
-    },
-    android_screen_embed: {
-      name: "ANDROID",
-      name_proto: "3",
-      version: "20.20.41",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-      screen: "EMBED",
-      android_sdk_version: 36,
-      user_agent:
-        "com.google.android.youtube/20.20.41 (Linux; U; Android 16; en_US; SM-S908E Build/TP1A.220624.014) gzip",
-      os_name: "Android",
-      os_version: "16",
-      platform: "MOBILE"
-    },
-    android_test_suite: {
-      name: "ANDROID_TESTSUITE",
-      name_proto: "30",
-      version: "1.9",
-      api_key: "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w",
-      android_sdk_version: 36,
-      user_agent:
-        "com.google.android.youtube/1.9 (Linux; U; Android 16; US) gzip",
-      os_name: "Android",
-      os_version: "16",
-      platform: "MOBILE"
-    },
-
-    // iOS
-    ios: {
-      name: "IOS",
-      name_proto: "5",
-      version: "20.11.6",
-      api_key: "AIzaSyB-63vPrdThhKuerbB2N_l7Kwwcxj6yUAc",
-      user_agent:
-        "com.google.ios.youtube/20.11.6 (iPhone14,5; U; CPU iOS 18_5 like Mac OS X;)",
-      device_make: "Apple",
-      device_model: "iPhone14,5",
-      os_name: "iPhone",
-      os_version: "18.5.0.22F76",
-      platform: "MOBILE"
-    },
-    ios_embedded: {
-      name: "IOS_MESSAGES_EXTENSION",
-      name_proto: "66",
-      version: "20.11.6",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-      user_agent:
-        "com.google.ios.youtube/20.11.6 (iPhone14,5; U; CPU iOS 18_5 like Mac OS X;)",
-      device_make: "Apple",
-      device_model: "iPhone14,5",
-      os_name: "iPhone",
-      os_version: "18.5.0.22F76",
-      platform: "MOBILE"
-    },
-    ios_music: {
-      name: "IOS_MUSIC",
-      name_proto: "26",
-      version: "7.14",
-      api_key: "AIzaSyBAETezhkwP0ZWA02RsqT1zu78Fpt0bC_s",
-      user_agent:
-        "com.google.ios.youtubemusic/7.14 (iPhone14,5; U; CPU iOS 17_6 like Mac OS X;)",
-      device_make: "Apple",
-      device_model: "iPhone14,5",
-      os_name: "iPhone",
-      os_version: "18.5.0.22F76",
-      platform: "MOBILE"
-    },
-
-    // TV
-    tv_html5: {
-      name: "TVHTML5",
-      name_proto: "7",
-      version: "7.20250219.14.00",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
-    },
-    tv_html5_screen_embed: {
-      name: "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-      name_proto: "85",
-      version: "2.0",
-      api_key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8",
-      screen: "EMBED"
-    }
-  },
-
-  DEFAULT_CLIENT_CONFIG: {
-    client_type: "web",
-    region: "US"
-  }
-};
-
-
-
-// player base 
-const hey = " please dont use the above player base stuff!! tyyyyyyyy <3 "
-const youtubeobjects = "https://codeberg.org/ashleyirispuppy/poke/raw/branch/main/src/libpoketube/libpoketube-youtubei-objects.json"
-const watchURl = "https://youtube.com/watch"
-const base_player = "https://www.youtube.com/s/player/f4280e43/player_ias.vflset/en_US/base.js";
-const base_player_poketube = "https://poketube.fun/s/player/f4280e43/player_ias.vflset/en_US/base.js";
-
-function extractPlayerData(playerUrl) {
-    const segments = playerUrl.split('/');
-    const domain = segments[2];
-    const version = segments[segments.length - 2];
-    const fileName = segments[segments.length - 1];
-    const key = generateKey(domain, version, fileName);
-
-    return {
-        domain,
-        version,
-        fileName,
-        key,
-        timestamp: Date.now(),
-    };
-}
-
-function generateKey(domain, version, fileName) {
-    const rawString = `${domain}|${version}|${fileName}|${Date.now()}`;
-    return Array.from(rawString)
-        .map((char) => char.charCodeAt(0) * 3)
-        .reduce((acc, val) => (acc + val) % 997, 1)
-        .toString(36);
-}
-
-function initializePlayer(data) {
-    const context = createPlayerContext(data.key, data.version);
-    const frameData = calculateFrames(data.timestamp, data.fileName);
-
-    const playerObject = {
-        context,
-        frameData,
-        ready: false,
-    };
-
-    if (validatePlayerObject(playerObject)) {
-        playerObject.ready = true;
-    }
-
-    return playerObject;
-}
-
-function createPlayerContext(key, version) {
-    const contextMap = new Map();
-    const modifiers = key.length + version.length;
-
-    contextMap.set("encryptionLevel", modifiers % 5);
-    contextMap.set("versionHash", Array.from(version).reduce((acc, char) => acc + char.charCodeAt(0), 0));
-    contextMap.set("keyWeight", key.split('').reduce((acc, char) => acc * char.charCodeAt(0), 1));
-
-    return contextMap;
-}
-
-function calculateFrames(timestamp, fileName) {
-    const base = fileName.split('_').length + timestamp.toString().length;
-    const frameCount = base % 128 + 10;
-
-    return Array.from({ length: frameCount }, (_, index) => ({
-        frame: index,
-        delay: (timestamp % (index + 1)) + 20,
-    }));
-}
-
-function validatePlayerObject(player) {
-    const { context, frameData } = player;
-    const frameHash = frameData.reduce((acc, frame) => acc + frame.frame * frame.delay, 0);
-    const contextHash = Array.from(context.values()).reduce((acc, value) => acc + value, 0);
-
-    return (frameHash + contextHash) % 13 === 0;
-}
-
-const extractedData = extractPlayerData(base_player_poketube);
-const initializedPlayer = initializePlayer(extractedData);
-
-const POKEPLAYEROBJECTS = {
-  base_player_old_old: "https://www.youtube.com/s/player/a87a9450/player_ias.vflset/en_US/base.js",
-  base_player_old: "https://www.youtube.com/s/player/2d24ba15/player_ias.vflset/en_US/base.js",
-  base_player_broken: "https://www.youtube.com/s/player/6740c111/player_ias.vflset/en_US/base.js",
-  base_player: "https://www.youtube.com/s/player/0004de42/player_ias.vflset/en_US/base.js",
-  base_player_poketube: "https://poketube.fun/s/player/0004de42/player_ias.vflset/en_US/base.js",
-  youtubeobjects: "https://codeberg.org/ashleyirispuppy/poke/raw/branch/main/src/libpoketube/libpoketube-youtubei-objects.json",
-  watchURL: "https://youtube.com/watch",
-  youtube_home: "https://www.youtube.com/",
-  youtube_trending: "https://www.youtube.com/feed/trending",
-  youtube_music: "https://music.youtube.com/",
-  youtube_shorts: "https://www.youtube.com/shorts/",
-  youtube_subscriptions: "https://www.youtube.com/feed/subscriptions",
-  youtube_api_v1: "https://www.youtube.com/youtubei/v1/player",
-  youtube_embed: "https://www.youtube.com/embed/",
-  youtube_channel: "https://www.youtube.com/channel/",
-  youtube_search: "https://www.youtube.com/results?search_query=",
-  youtube_feed: "https://www.youtube.com/feeds/videos.xml?channel_id="
-};
-
-try {
-  console.log("[POKE PLAYER] initializing player configuration...");
-
-  for (const [name, url] of Object.entries(POKEPLAYEROBJECTS)) {
-    if (!url.startsWith("http")) {
-      console.log(`[POKE PLAYER] skipped ${name}`);
-      continue;
-    }
-
-    if (name === "base_player") {
-      const id = (url.match(/player\/([^/]+)/) || [])[1] || "unknown";
-      console.log(`[POKE PLAYER] USING PLAYER [${id}]`);
-    } else {
-      console.log(`[POKE PLAYER] loaded ${name}`);
-    }
-  }
-
-  console.log("[POKE PLAYER] all URLs registered successfully!");
-} catch (err) {
-  console.error("[POKE PLAYER] initialization error:", err.message);
-}
-
+ 
 
 // custom video.js ui for POKE PLAYER 
 // if u dont want it, u can use DisableCustomPlayerUI localstroage variable :3
@@ -24605,999 +25141,5 @@ let shouldUseCustomVideoJsUI = true;
 }`;
 
   document.head.appendChild(customVideoJsUI);
-
-
-window.pokePlayer = {
-    ver:`21-6740c111-vjs-${videojs.VERSION}`,
-    canHasAmbientMode:true,
-    videoID:new URLSearchParams(window.location.search).get('v'),
-    supported_itag_list:["22","136", "140", "298", "18", "400", "401", "313", "271"],
-    formats:["SD", "HD", "4K", "2K", "UHD", "FHD"],
-	YoutubeAPI,
-    clientVideoPlayerID:"0004de42",
-}
-
-
-/* video js plugins */
-
-
-
-
-
-
-
-
-
-/*  github: https://github.com/afrmtbl/videojs-youtube-annotations */
-// sadly..doesnt work anymore :<
-class AnnotationParser {
-	static get defaultAppearanceAttributes() {
-		return {
-			bgColor: 0xFFFFFF,
-			bgOpacity: 0.80,
-			fgColor: 0,
-			textSize: 3.15
-		};
-	}
-
-	static get attributeMap() {
-		return {
-			type: "tp",
-			style: "s",
-			x: "x",
-			y: "y",
-			width: "w",
-			height: "h",
-
-			sx: "sx",
-			sy: "sy",
-
-			timeStart: "ts",
-			timeEnd: "te",
-			text: "t",
-
-			actionType: "at",
-			actionUrl: "au",
-			actionUrlTarget: "aut",
-			actionSeconds: "as",
-
-			bgOpacity: "bgo",
-			bgColor: "bgc",
-			fgColor: "fgc",
-			textSize: "txsz"
-		};
-	}
-
-	/* AR ANNOTATION FORMAT */
-	deserializeAnnotation(serializedAnnotation) {
-		const map = this.constructor.attributeMap;
-		const attributes = serializedAnnotation.split(",");
-		const annotation = {};
-		for (const attribute of attributes) {
-			const [ key, value ] = attribute.split("=");
-			const mappedKey = this.getKeyByValue(map, key);
-
-			let finalValue = "";
-
-			if (["text", "actionType", "actionUrl", "actionUrlTarget", "type", "style"].indexOf(mappedKey) > -1) {
-				finalValue = decodeURIComponent(value);
-			}
-			else {
-				finalValue = parseFloat(value, 10);
-			}
-			annotation[mappedKey] = finalValue;
-		}
-		return annotation;
-	}
-	serializeAnnotation(annotation) {
-		const map = this.constructor.attributeMap;
-		let serialized = "";
-		for (const key in annotation) {
-			const mappedKey = map[key];
-			if ((["text", "actionType", "actionUrl", "actionUrlTarget"].indexOf(key) > -1) && mappedKey && annotation.hasOwnProperty(key)) {
-				let text = encodeURIComponent(annotation[key]);
-				serialized += `${mappedKey}=${text},`;
-			}
-			else if ((["text", "actionType", "actionUrl", "actionUrlTarget"].indexOf("key") === -1) && mappedKey && annotation.hasOwnProperty(key)) {
-				serialized += `${mappedKey}=${annotation[key]},`;
-			}
-		}
-		// remove trailing comma
-		return serialized.substring(0, serialized.length - 1);
-	}
-
-	deserializeAnnotationList(serializedAnnotationString) {
-		const serializedAnnotations = serializedAnnotationString.split(";");
-		serializedAnnotations.length = serializedAnnotations.length - 1;
-		const annotations = [];
-		for (const annotation of serializedAnnotations) {
-			annotations.push(this.deserializeAnnotation(annotation));
-		}
-		return annotations;
-	}
-	serializeAnnotationList(annotations) {
-		let serialized = "";
-		for (const annotation of annotations) {
-			serialized += this.serializeAnnotation(annotation) + ";";
-		}
-		return serialized;
-	}
-
-	/* PARSING YOUTUBE'S ANNOTATION FORMAT */
-	xmlToDom(xml) {
-		const parser = new DOMParser();
-		const dom = parser.parseFromString(xml, "application/xml");
-		return dom;
-	}
-	getAnnotationsFromXml(xml) {
-		const dom = this.xmlToDom(xml);
-		return dom.getElementsByTagName("annotation");
-	}
-	parseYoutubeAnnotationList(annotationElements) {
-		const annotations = [];
-		for (const el of annotationElements) {
-			const parsedAnnotation = this.parseYoutubeAnnotation(el);
-			if (parsedAnnotation) annotations.push(parsedAnnotation);
-		}
-		return annotations;
-	}
-	parseYoutubeAnnotation(annotationElement) {
-		const base = annotationElement;
-		const attributes = this.getAttributesFromBase(base);
-		if (!attributes.type || attributes.type === "pause") return null;
-
-		const text = this.getTextFromBase(base);
-		const action = this.getActionFromBase(base);
-
-		const backgroundShape = this.getBackgroundShapeFromBase(base);
-		if (!backgroundShape) return null;
-		const timeStart = backgroundShape.timeRange.start;
-		const timeEnd = backgroundShape.timeRange.end;
-
-		if (isNaN(timeStart) || isNaN(timeEnd) || timeStart === null || timeEnd === null) {
-			return null;
-		}
-
-		const appearance = this.getAppearanceFromBase(base);
-
-		// properties the renderer needs
-		let annotation = {
-			// possible values: text, highlight, pause, branding
-			type: attributes.type,
-			// x, y, width, and height as percent of video size
-			x: backgroundShape.x, 
-			y: backgroundShape.y, 
-			width: backgroundShape.width, 
-			height: backgroundShape.height,
-			// what time the annotation is shown in seconds
-			timeStart,
-			timeEnd
-		};
-		// properties the renderer can work without
-		if (attributes.style) annotation.style = attributes.style;
-		if (text) annotation.text = text;
-		if (action) annotation = Object.assign(action, annotation);
-		if (appearance) annotation = Object.assign(appearance, annotation);
-
-		if (backgroundShape.hasOwnProperty("sx")) annotation.sx = backgroundShape.sx;
-		if (backgroundShape.hasOwnProperty("sy")) annotation.sy = backgroundShape.sy;
-
-		return annotation;
-	}
-	getBackgroundShapeFromBase(base) {
-		const movingRegion = base.getElementsByTagName("movingRegion")[0];
-		if (!movingRegion) return null;
-		const regionType = movingRegion.getAttribute("type");
-
-		const regions = movingRegion.getElementsByTagName(`${regionType}Region`);
-		const timeRange = this.extractRegionTime(regions);
-
-		const shape = {
-			type: regionType,
-			x: parseFloat(regions[0].getAttribute("x"), 10),
-			y: parseFloat(regions[0].getAttribute("y"), 10),
-			width: parseFloat(regions[0].getAttribute("w"), 10),
-			height: parseFloat(regions[0].getAttribute("h"), 10),
-			timeRange
-		}
-
-		const sx = regions[0].getAttribute("sx");
-		const sy = regions[0].getAttribute("sy");
-
-		if (sx) shape.sx = parseFloat(sx, 10);
-		if (sy) shape.sy = parseFloat(sy, 10);
-		
-		return shape;
-	}
-	getAttributesFromBase(base) {
-		const attributes = {};
-		attributes.type = base.getAttribute("type");
-		attributes.style = base.getAttribute("style");
-		return attributes;
-	}
-	getTextFromBase(base) {
-		const textElement = base.getElementsByTagName("TEXT")[0];
-		if (textElement) return textElement.textContent;
-	}
-	getActionFromBase(base) {
-		const actionElement = base.getElementsByTagName("action")[0];
-		if (!actionElement) return null;
-		const typeAttr = actionElement.getAttribute("type");
-
-		const urlElement = actionElement.getElementsByTagName("url")[0];
-		if (!urlElement) return null;
-		const actionUrlTarget = urlElement.getAttribute("target");
-		const href = urlElement.getAttribute("value");
-		// only allow links to youtube
-		// can be changed in the future
-		if (href.startsWith("https://www.youtube.com/")) {
-			const url = new URL(href);
-			const srcVid = url.searchParams.get("src_vid");
-			const toVid = url.searchParams.get("v");
-
-			return this.linkOrTimestamp(url, srcVid, toVid, actionUrlTarget);
-		}
-	}
-	linkOrTimestamp(url, srcVid, toVid, actionUrlTarget) {
-		// check if it's a link to a new video
-		// or just a timestamp
-		if (srcVid && toVid && srcVid === toVid) {
-			let seconds = 0;
-			const hash = url.hash;
-			if (hash && hash.startsWith("#t=")) {
-				const timeString = url.hash.split("#t=")[1];
-				seconds = this.timeStringToSeconds(timeString);
-			}
-			return {actionType: "time", actionSeconds: seconds}
-		}
-		else {
-			return {actionType: "url", actionUrl: url.href, actionUrlTarget};
-		}
-	}
-	getAppearanceFromBase(base) {
-		const appearanceElement = base.getElementsByTagName("appearance")[0];
-		const styles = this.constructor.defaultAppearanceAttributes;
-
-		if (appearanceElement) {
-			const bgOpacity = appearanceElement.getAttribute("bgAlpha");
-			const bgColor = appearanceElement.getAttribute("bgColor");
-			const fgColor = appearanceElement.getAttribute("fgColor");
-			const textSize = appearanceElement.getAttribute("textSize");
-			// not yet sure what to do with effects 
-			// const effects = appearanceElement.getAttribute("effects");
-
-			// 0.00 to 1.00
-			if (bgOpacity) styles.bgOpacity = parseFloat(bgOpacity, 10);
-			// 0 to 256 ** 3
-			if (bgColor) styles.bgColor = parseInt(bgColor, 10);
-			if (fgColor) styles.fgColor = parseInt(fgColor, 10);
-			// 0.00 to 100.00?
-			if (textSize) styles.textSize = parseFloat(textSize, 10);
-		}
-
-		return styles;
-	}
-
-	/* helper functions */
-	extractRegionTime(regions) {
-		let timeStart = regions[0].getAttribute("t");
-		timeStart = this.hmsToSeconds(timeStart);
-
-		let timeEnd = regions[regions.length - 1].getAttribute("t");
-		timeEnd = this.hmsToSeconds(timeEnd);
-
-		return {start: timeStart, end: timeEnd}
-	}
-	// https://stackoverflow.com/a/9640417/10817894
-	hmsToSeconds(hms) {
-	    let p = hms.split(":");
-	    let s = 0;
-	    let m = 1;
-
-	    while (p.length > 0) {
-	        s += m * parseFloat(p.pop(), 10);
-	        m *= 60;
-	    }
-	    return s;
-	}
-	timeStringToSeconds(time) {
-		let seconds = 0;
-
-		const h = time.split("h");
-	  	const m = (h[1] || time).split("m");
-	  	const s = (m[1] || time).split("s");
-		  
-	  	if (h[0] && h.length === 2) seconds += parseInt(h[0], 10) * 60 * 60;
-	  	if (m[0] && m.length === 2) seconds += parseInt(m[0], 10) * 60;
-	  	if (s[0] && s.length === 2) seconds += parseInt(s[0], 10);
-
-		return seconds;
-	}
-	getKeyByValue(obj, value) {
-		for (const key in obj) {
-			if (obj.hasOwnProperty(key)) {
-				if (obj[key] === value) {
-					return key;
-				}
-			}
-		}
-	}
-}
-class AnnotationRenderer {
-	constructor(annotations, container, playerOptions, updateInterval = 1000) {
-		if (!annotations) throw new Error("Annotation objects must be provided");
-		if (!container) throw new Error("An element to contain the annotations must be provided");
-
-		if (playerOptions && playerOptions.getVideoTime && playerOptions.seekTo) {
-			this.playerOptions = playerOptions;
-		}
-		else {
-			console.info("AnnotationRenderer is running without a player. The update method will need to be called manually.");
-		}
-
-		this.annotations = annotations;
-		this.container = container;
-
-		this.annotationsContainer = document.createElement("div");
-		this.annotationsContainer.classList.add("__cxt-ar-annotations-container__");
-		this.annotationsContainer.setAttribute("data-layer", "4");
-		this.annotationsContainer.addEventListener("click", e => {
-			this.annotationClickHandler(e);
-		});
-		this.container.prepend(this.annotationsContainer);
-
-		this.createAnnotationElements();
-
-		// in case the dom already loaded
-		this.updateAllAnnotationSizes();
-		window.addEventListener("DOMContentLoaded", e => {
-			this.updateAllAnnotationSizes();
-		});
-
-		this.updateInterval = updateInterval;
-		this.updateIntervalId = null;
-	}
-	changeAnnotationData(annotations) {
-		this.stop();
-		this.removeAnnotationElements();
-		this.annotations = annotations;
-		this.createAnnotationElements();
-		this.start();
-	}
-	createAnnotationElements() {
-		for (const annotation of this.annotations) {
-			const el = document.createElement("div");
-			el.classList.add("__cxt-ar-annotation__");
-
-			annotation.__element = el;
-			el.__annotation = annotation;
-
-			// close button
-			const closeButton = this.createCloseElement();
-			closeButton.addEventListener("click", e => {
-				el.setAttribute("hidden", "");
-				el.setAttribute("data-ar-closed", "");
-				if (el.__annotation.__speechBubble) {
-					const speechBubble = el.__annotation.__speechBubble;
-					speechBubble.style.display = "none";
-				}
-			});
-			el.append(closeButton);
-
-			if (annotation.text) {
-				const textNode = document.createElement("span");
-				textNode.textContent = annotation.text;
-				el.append(textNode);
-				el.setAttribute("data-ar-has-text", "");
-			}
-
-			if (annotation.style === "speech") {
-				const containerDimensions = this.container.getBoundingClientRect();
-				const speechX = this.percentToPixels(containerDimensions.width, annotation.x);
-				const speechY = this.percentToPixels(containerDimensions.height, annotation.y);
-
-				const speechWidth = this.percentToPixels(containerDimensions.width, annotation.width);
-				const speechHeight = this.percentToPixels(containerDimensions.height, annotation.height);
-
-				const speechPointX = this.percentToPixels(containerDimensions.width, annotation.sx);
-				const speechPointY = this.percentToPixels(containerDimensions.height, annotation.sy);
-
-				const bubbleColor = this.getFinalAnnotationColor(annotation, false);
-				const bubble = this.createSvgSpeechBubble(speechX, speechY, speechWidth, speechHeight, speechPointX, speechPointY, bubbleColor, annotation.__element);
-				bubble.style.display = "none";
-				bubble.style.overflow = "visible";
-				el.style.pointerEvents = "none";
-				bubble.__annotationEl = el;
-				annotation.__speechBubble = bubble;
-
-				const path = bubble.getElementsByTagName("path")[0];
-				path.addEventListener("mouseover", () => {
-					closeButton.style.display = "block";
-					// path.style.cursor = "pointer";
-					closeButton.style.cursor = "pointer";
-					path.setAttribute("fill", this.getFinalAnnotationColor(annotation, true));
-				});
-				path.addEventListener("mouseout", e => {
-					if (!e.relatedTarget.classList.contains("__cxt-ar-annotation-close__")) {
-						closeButton.style.display ="none";
-						// path.style.cursor = "default";
-						closeButton.style.cursor = "default";
-						path.setAttribute("fill", this.getFinalAnnotationColor(annotation, false));
-					}
-				});
-
-				closeButton.addEventListener("mouseleave", () => {
-					closeButton.style.display = "none";
-					path.style.cursor = "default";
-					closeButton.style.cursor = "default";
-					path.setAttribute("fill", this.getFinalAnnotationColor(annotation, false));
-				});
-
-				el.prepend(bubble);
-			}
-			else if (annotation.type === "highlight") {
-				el.style.backgroundColor = "";
-				el.style.border = `2.5px solid ${this.getFinalAnnotationColor(annotation, false)}`;
-				if (annotation.actionType === "url")
-					el.style.cursor = "pointer";
-			}
-			else if (annotation.style !== "title") {
-				el.style.backgroundColor = this.getFinalAnnotationColor(annotation);
-				el.addEventListener("mouseenter", () => {
-					el.style.backgroundColor = this.getFinalAnnotationColor(annotation, true);
-				});
-				el.addEventListener("mouseleave", () => {
-					el.style.backgroundColor = this.getFinalAnnotationColor(annotation, false);
-				});
-				if (annotation.actionType === "url")
-					el.style.cursor = "pointer";
-			}
-
-			el.style.color = `#${this.decimalToHex(annotation.fgColor)}`;
-
-			el.setAttribute("data-ar-type", annotation.type);
-			el.setAttribute("hidden", "");
-			this.annotationsContainer.append(el);
-		}
-	}
-	createCloseElement() {
-		const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-		svg.setAttribute("viewBox", "0 0 100 100")
-		svg.classList.add("__cxt-ar-annotation-close__");
-
-		const path = document.createElementNS(svg.namespaceURI, "path");
-		path.setAttribute("d", "M25 25 L 75 75 M 75 25 L 25 75");
-		path.setAttribute("stroke", "#bbb");
-		path.setAttribute("stroke-width", 10)
-		path.setAttribute("x", 5);
-		path.setAttribute("y", 5);
-
-		const circle = document.createElementNS(svg.namespaceURI, "circle");
-		circle.setAttribute("cx", 50);
-		circle.setAttribute("cy", 50);
-		circle.setAttribute("r", 50);
-
-		svg.append(circle, path);
-		return svg;
-	}
-	createSvgSpeechBubble(x, y, width, height, pointX, pointY, color = "white", element, svg) {
-
-		const horizontalBaseStartMultiplier = 0.17379070765180116;
-		const horizontalBaseEndMultiplier = 0.14896346370154384;
-
-		const verticalBaseStartMultiplier = 0.12;
-		const verticalBaseEndMultiplier = 0.3;
-
-		let path;
-
-		if (!svg) {
-			svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-			svg.classList.add("__cxt-ar-annotation-speech-bubble__");
-
-			path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-			path.setAttribute("fill", color);
-			svg.append(path);
-		}
-		else {
-			path = svg.children[0];
-		}
-
-		svg.style.position = "absolute";
-		svg.setAttribute("width", "100%");
-		svg.setAttribute("height", "100%");
-		svg.style.left = "0";
-		svg.style.top = "0";
-
-		let positionStart;
-
-		let baseStartX = 0;
-		let baseStartY = 0;
-
-		let baseEndX = 0;
-		let baseEndY = 0;
-
-		let pointFinalX = pointX;
-		let pointFinalY = pointY;
-
-		let commentRectPath;
-		const pospad = 20;
-
-		let textWidth = 0;
-		let textHeight = 0;
-		let textX = 0;
-		let textY = 0;
-
-		let textElement;
-		let closeElement;
-
-		if (element) {
-			textElement = element.getElementsByTagName("span")[0];
-			closeElement = element.getElementsByClassName("__cxt-ar-annotation-close__")[0];
-		}
-
-		if (pointX > ((x + width) - (width / 2)) && pointY > y + height) {
-			positionStart = "br";
-			baseStartX = width - ((width * horizontalBaseStartMultiplier) * 2);
-			baseEndX = baseStartX + (width * horizontalBaseEndMultiplier);
-			baseStartY = height;
-			baseEndY = height;
-
-			pointFinalX = pointX - x;
-			pointFinalY = pointY - y;
-			element.style.height = pointY - y;
-			commentRectPath = `L${width} ${height} L${width} 0 L0 0 L0 ${baseStartY} L${baseStartX} ${baseStartY}`;
-			if (textElement) {
-				textWidth = width;
-				textHeight = height;
-				textX = 0;
-				textY = 0;
-			}
-		}
-		else if (pointX < ((x + width) - (width / 2)) && pointY > y + height) {
-			positionStart = "bl";
-			baseStartX = width * horizontalBaseStartMultiplier;
-			baseEndX = baseStartX + (width * horizontalBaseEndMultiplier);
-			baseStartY = height;
-			baseEndY = height;
-
-			pointFinalX = pointX - x;
-			pointFinalY = pointY - y;
-			element.style.height = `${pointY - y}px`;
-			commentRectPath = `L${width} ${height} L${width} 0 L0 0 L0 ${baseStartY} L${baseStartX} ${baseStartY}`;
-			if (textElement) {
-				textWidth = width;
-				textHeight = height;
-				textX = 0;
-				textY = 0;
-			}
-		}
-		else if (pointX > ((x + width) - (width / 2)) && pointY < (y - pospad)) {
-			positionStart = "tr";
-			baseStartX = width - ((width * horizontalBaseStartMultiplier) * 2);
-			baseEndX = baseStartX + (width * horizontalBaseEndMultiplier);
-
-			const yOffset = y - pointY;
-			baseStartY = yOffset;
-			baseEndY = yOffset;
-			element.style.top = y - yOffset + "px";
-			element.style.height = height + yOffset + "px";
-
-			pointFinalX = pointX - x;
-			pointFinalY = 0;
-			commentRectPath = `L${width} ${yOffset} L${width} ${height + yOffset} L0 ${height + yOffset} L0 ${yOffset} L${baseStartX} ${baseStartY}`;
-			if (textElement) {
-				textWidth = width;
-				textHeight = height;
-				textX = 0;
-				textY = yOffset;
-			}
-		}
-		else if (pointX < ((x + width) - (width / 2)) && pointY < y) {
-			positionStart = "tl";
-			baseStartX = width * horizontalBaseStartMultiplier;
-			baseEndX = baseStartX + (width * horizontalBaseEndMultiplier);
-
-			const yOffset = y - pointY;
-			baseStartY = yOffset;
-			baseEndY = yOffset;
-			element.style.top = y - yOffset + "px";
-			element.style.height = height + yOffset + "px";
-
-			pointFinalX = pointX - x;
-			pointFinalY = 0;
-			commentRectPath = `L${width} ${yOffset} L${width} ${height + yOffset} L0 ${height + yOffset} L0 ${yOffset} L${baseStartX} ${baseStartY}`;
-
-			if (textElement) {
-				textWidth = width;
-				textHeight = height;
-				textX = 0;
-				textY = yOffset;
-			}
-		}
-		else if (pointX > (x + width) && pointY > (y - pospad) && pointY < ((y + height) - pospad)) {
-			positionStart = "r";
-
-			const xOffset = pointX - (x + width);
-
-			baseStartX = width;
-			baseEndX = width;
-
-			element.style.width = width + xOffset + "px";
-
-			baseStartY = height * verticalBaseStartMultiplier;
-			baseEndY = baseStartY + (height * verticalBaseEndMultiplier);
-
-			pointFinalX = width + xOffset;
-			pointFinalY = pointY - y;
-			commentRectPath = `L${baseStartX} ${height} L0 ${height} L0 0 L${baseStartX} 0 L${baseStartX} ${baseStartY}`;
-			if (textElement) {
-				textWidth = width;
-				textHeight = height;
-				textX = 0;
-				textY = 0;
-			}
-		}
-		else if (pointX < x && pointY > y && pointY < (y + height)) {
-			positionStart = "l";
-
-			const xOffset = x - pointX;
-
-			baseStartX = xOffset;
-			baseEndX = xOffset;
-
-			element.style.left = x - xOffset + "px";
-			element.style.width = width + xOffset + "px";
-
-			baseStartY = height * verticalBaseStartMultiplier;
-			baseEndY = baseStartY + (height * verticalBaseEndMultiplier);
-
-			pointFinalX = 0;
-			pointFinalY = pointY - y;
-			commentRectPath = `L${baseStartX} ${height} L${width + baseStartX} ${height} L${width + baseStartX} 0 L${baseStartX} 0 L${baseStartX} ${baseStartY}`;
-			if (textElement) {
-				textWidth = width;
-				textHeight = height;
-				textX = xOffset;
-				textY = 0;
-			}
-		}
-		else {
-			return svg;
-		}
-
-		if (textElement) {
-			textElement.style.left = textX + "px";
-			textElement.style.top = textY + "px";
-			textElement.style.width = textWidth + "px";
-			textElement.style.height = textHeight + "px";
-		}
-		if (closeElement) {
-			const closeSize = parseFloat(this.annotationsContainer.style.getPropertyValue("--annotation-close-size"), 10);
-			if (closeSize) {
-				closeElement.style.left = ((textX + textWidth) + (closeSize / -1.8)) + "px";
-				closeElement.style.top = (textY + (closeSize / -1.8)) + "px";
-			}
-		}
-
-		const pathData = `M${baseStartX} ${baseStartY} L${pointFinalX} ${pointFinalY} L${baseEndX} ${baseEndY} ${commentRectPath}`;
-		path.setAttribute("d", pathData);
-
-		return svg;
-	}
-	getFinalAnnotationColor(annotation, hover = false) {
-		const alphaHex = hover ? (0xE6).toString(16) : Math.floor((annotation.bgOpacity * 255)).toString(16);
-		if (!isNaN(annotation.bgColor)) {
-			const bgColorHex = this.decimalToHex(annotation.bgColor);
-
-			const backgroundColor = `#${bgColorHex}${alphaHex}`;
-			return backgroundColor;
-		}
-	}
-	removeAnnotationElements() {
-		for (const annotation of this.annotations) {
-			annotation.__element.remove();
-		}
-	}
-	update(videoTime) {
-		for (const annotation of this.annotations) {
-			const el = annotation.__element;
-			if (el.hasAttribute("data-ar-closed")) continue;
-			const start = annotation.timeStart;
-			const end = annotation.timeEnd;
-
-			if (el.hasAttribute("hidden") && (videoTime >= start && videoTime < end)) {
-				el.removeAttribute("hidden");
-				if (annotation.style === "speech" && annotation.__speechBubble) {
-					annotation.__speechBubble.style.display = "block";
-				}
-			}
-			else if (!el.hasAttribute("hidden") && (videoTime < start || videoTime > end)) {
-				el.setAttribute("hidden", "");
-				if (annotation.style === "speech" && annotation.__speechBubble) {
-					annotation.__speechBubble.style.display = "none";
-				}
-			}
-		}
-	}
-	start() {
-		if (!this.playerOptions) throw new Error("playerOptions must be provided to use the start method");
-
-		const videoTime = this.playerOptions.getVideoTime();
-		if (!this.updateIntervalId) {
-			this.update(videoTime);
-			this.updateIntervalId = setInterval(() => {
-				const videoTime = this.playerOptions.getVideoTime();
-				this.update(videoTime);
-				window.dispatchEvent(new CustomEvent("__ar_renderer_start"));
-			}, this.updateInterval);
-		}
-	}
-	stop() {
-		if (!this.playerOptions) throw new Error("playerOptions must be provided to use the stop method");
-
-		const videoTime = this.playerOptions.getVideoTime();
-		if (this.updateIntervalId) {
-			this.update(videoTime);
-			clearInterval(this.updateIntervalId);
-			this.updateIntervalId = null;
-			window.dispatchEvent(new CustomEvent("__ar_renderer_stop"));
-		}
-	}
-
-	updateAnnotationTextSize(annotation, containerHeight) {
-		if (annotation.textSize) {
-			const textSize = (annotation.textSize / 100) * containerHeight;
-			annotation.__element.style.fontSize = `${textSize}px`;
-		}
-	}
-	updateTextSize() {
-		const containerHeight = this.container.getBoundingClientRect().height;
-		// should be run when the video resizes
-		for (const annotation of this.annotations) {
-			this.updateAnnotationTextSize(annotation, containerHeight);
-		}
-	}
-	updateCloseSize(containerHeight) {
-		if (!containerHeight) containerHeight = this.container.getBoundingClientRect().height;
-		const multiplier = 0.0423;
-		this.annotationsContainer.style.setProperty("--annotation-close-size", `${containerHeight * multiplier}px`);
-	}
-	updateAnnotationDimensions(annotations, videoWidth, videoHeight) {
-		const playerWidth = this.container.getBoundingClientRect().width;
-		const playerHeight = this.container.getBoundingClientRect().height;
-
-		const widthDivider = playerWidth / videoWidth;
-		const heightDivider = playerHeight / videoHeight;
-
-		let scaledVideoWidth = playerWidth;
-		let scaledVideoHeight = playerHeight;
-
-		if (widthDivider % 1 !== 0 || heightDivider % 1 !== 0) {
-			// vertical bars
-			if (widthDivider > heightDivider) {
-				scaledVideoWidth = (playerHeight / videoHeight) * videoWidth;
-				scaledVideoHeight = playerHeight;
-			}
-			// horizontal bars
-			else if (heightDivider > widthDivider) {
-				scaledVideoWidth = playerWidth;
-				scaledVideoHeight = (playerWidth / videoWidth) * videoHeight;
-			}
-		}
-
-		const verticalBlackBarWidth = (playerWidth - scaledVideoWidth) / 2;
-		const horizontalBlackBarHeight = (playerHeight - scaledVideoHeight) / 2;
-
-		const widthOffsetPercent = (verticalBlackBarWidth / playerWidth * 100);
-		const heightOffsetPercent = (horizontalBlackBarHeight / playerHeight * 100);
-
-		const widthMultiplier = (scaledVideoWidth / playerWidth);
-		const heightMultiplier = (scaledVideoHeight / playerHeight);
-
-		for (const annotation of annotations) {
-			const el = annotation.__element;
-
-			let ax = widthOffsetPercent + (annotation.x * widthMultiplier);
-			let ay = heightOffsetPercent + (annotation.y * heightMultiplier);
-			let aw = annotation.width * widthMultiplier;
-			let ah = annotation.height * heightMultiplier;
-
-			el.style.left = `${ax}%`;
-			el.style.top = `${ay}%`;
-
-			el.style.width = `${aw}%`;
-			el.style.height = `${ah}%`;
-
-			let horizontalPadding = scaledVideoWidth * 0.008;
-			let verticalPadding = scaledVideoHeight * 0.008;
-
-			if (annotation.style === "speech" && annotation.text) {
-				const pel = annotation.__element.getElementsByTagName("span")[0];
-				horizontalPadding *= 2;
-				verticalPadding *= 2;
-
-				pel.style.paddingLeft = horizontalPadding + "px";
-				pel.style.paddingRight = horizontalPadding + "px";
-				pel.style.paddingBottom = verticalPadding + "px";
-				pel.style.paddingTop = verticalPadding + "px";
-			}
-			else if (annotation.style !== "speech") {
-				el.style.paddingLeft = horizontalPadding + "px";
-				el.style.paddingRight = horizontalPadding + "px";
-				el.style.paddingBottom = verticalPadding + "px";
-				el.style.paddingTop = verticalPadding + "px";
-			}
-
-			if (annotation.__speechBubble) {
-				const asx = this.percentToPixels(playerWidth, ax);
-				const asy = this.percentToPixels(playerHeight, ay);
-				const asw = this.percentToPixels(playerWidth, aw);
-				const ash = this.percentToPixels(playerHeight, ah);
-
-				let sx = widthOffsetPercent + (annotation.sx * widthMultiplier);
-				let sy = heightOffsetPercent + (annotation.sy * heightMultiplier);
-				sx = this.percentToPixels(playerWidth, sx);
-				sy = this.percentToPixels(playerHeight, sy);
-
-				this.createSvgSpeechBubble(asx, asy, asw, ash, sx, sy, null, annotation.__element, annotation.__speechBubble);
-			}
-
-			this.updateAnnotationTextSize(annotation, scaledVideoHeight);
-			this.updateCloseSize(scaledVideoHeight);
-		}
-	}
-
-	updateAllAnnotationSizes() {
-		if (this.playerOptions && this.playerOptions.getOriginalVideoWidth && this.playerOptions.getOriginalVideoHeight) {
-			const videoWidth = this.playerOptions.getOriginalVideoWidth();
-			const videoHeight = this.playerOptions.getOriginalVideoHeight();
-			this.updateAnnotationDimensions(this.annotations, videoWidth, videoHeight);
-		}
-		else {
-			const playerWidth = this.container.getBoundingClientRect().width;
-			const playerHeight = this.container.getBoundingClientRect().height;
-			this.updateAnnotationDimensions(this.annotations, playerWidth, playerHeight);
-		}
-	}
-
-	hideAll() {
-		for (const annotation of this.annotations) {
-			annotation.__element.setAttribute("hidden", "");
-		}
-	}
-	annotationClickHandler(e) {
-		let annotationElement = e.target;
-		// if we click on annotation text instead of the actual annotation element
-		if (!annotationElement.matches(".__cxt-ar-annotation__") && !annotationElement.closest(".__cxt-ar-annotation-close__")) {
-			annotationElement = annotationElement.closest(".__cxt-ar-annotation__");
-			if (!annotationElement) return null;
-		} 
-		let annotationData = annotationElement.__annotation;
-
-		if (!annotationElement || !annotationData) return;
-
-		if (annotationData.actionType === "time") {
-			const seconds = annotationData.actionSeconds;
-			if (this.playerOptions) {
-				this.playerOptions.seekTo(seconds);
-				const videoTime = this.playerOptions.getVideoTime();
-				this.update(videoTime);
-			}
-			window.dispatchEvent(new CustomEvent("__ar_seek_to", {detail: {seconds}}));
-		}
-		else if (annotationData.actionType === "url") {
-			const data = {url: annotationData.actionUrl, target: annotationData.actionUrlTarget || "current"};
-
-			const timeHash = this.extractTimeHash(new URL(data.url));
-			if (timeHash && timeHash.hasOwnProperty("seconds")) {
-				data.seconds = timeHash.seconds;
-			}
-			window.dispatchEvent(new CustomEvent("__ar_annotation_click", {detail: data}));
-		}
-	}
-
-	setUpdateInterval(ms) {
-		this.updateInterval = ms;
-		this.stop();
-		this.start();
-	}
-	// https://stackoverflow.com/a/3689638/10817894
-	decimalToHex(dec) {
-		let hex = dec.toString(16);
-		hex = "000000".substr(0, 6 - hex.length) + hex; 
-		return hex;
-	}
-	extractTimeHash(url) {
-		if (!url) throw new Error("A URL must be provided");
-		const hash = url.hash;
-
-		if (hash && hash.startsWith("#t=")) {
-			const timeString = url.hash.split("#t=")[1];
-			const seconds = this.timeStringToSeconds(timeString);
-			return {seconds};
-		}
-		else {
-			return false;
-		}
-	}
-	timeStringToSeconds(time) {
-		let seconds = 0;
-
-		const h = time.split("h");
-	  	const m = (h[1] || time).split("m");
-	  	const s = (m[1] || time).split("s");
-		  
-	  	if (h[0] && h.length === 2) seconds += parseInt(h[0], 10) * 60 * 60;
-	  	if (m[0] && m.length === 2) seconds += parseInt(m[0], 10) * 60;
-	  	if (s[0] && s.length === 2) seconds += parseInt(s[0], 10);
-
-		return seconds;
-	}
-	percentToPixels(a, b) {
-		return a * b / 100;
-	}
-}
-function youtubeAnnotationsPlugin(options) {
-	if (!options.annotationXml) throw new Error("Annotation data must be provided");
-	if (!options.videoContainer) throw new Error("A video container to overlay the data on must be provided");
-
-	const player = this;
-
-	const xml = options.annotationXml;
-	const parser = new AnnotationParser();
-	const annotationElements = parser.getAnnotationsFromXml(xml);
-	const annotations = parser.parseYoutubeAnnotationList(annotationElements);
-
-	const videoContainer = options.videoContainer;
-
-	const playerOptions = {
-		getVideoTime() {
-			return player.currentTime();
-		},
-		seekTo(seconds) {
-			player.currentTime(seconds);
-		},
-		getOriginalVideoWidth() {
-			return player.videoWidth();
-		},
-		getOriginalVideoHeight() {
-			return player.videoHeight();
-		}
-	};
-
-	raiseControls();
-	const renderer = new AnnotationRenderer(annotations, videoContainer, playerOptions, options.updateInterval);
-	setupEventListeners(player, renderer);
-	renderer.start();
-}
-
-function setupEventListeners(player, renderer) {
-	if (!player) throw new Error("A video player must be provided");
-	// should be throttled for performance
-	player.on("playerresize", e => {
-		renderer.updateAllAnnotationSizes(renderer.annotations);
-	});
-	// Trigger resize since the video can have different dimensions than player
-	player.one("loadedmetadata", e => {
-		renderer.updateAllAnnotationSizes(renderer.annotations);
-	});
-
-	player.on("pause", e => {
-		renderer.stop();
-	});
-	player.on("play", e => {
-		renderer.start();
-	});
-	player.on("seeking", e => {
-		renderer.update();
-	});
-	player.on("seeked", e => {
-		renderer.update();
-	});
-}
-
-function raiseControls() {
-	const styles = document.createElement("style");
-	styles.textContent = `.vjs-control-bar {z-index: 21;}`;
-	document.body.append(styles);
-}
+ 
+ 
