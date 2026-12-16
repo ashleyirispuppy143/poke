@@ -1183,7 +1183,7 @@ Offical Discord Server! :3
               </div>
                                     -->                                                                                    
     </div>
-    
+
 <div id="<%=sha384(VideoData.videoId)%>" class="video-player-container">
 <% 
   let itag = null;
@@ -1195,6 +1195,11 @@ Offical Discord Server! :3
   const availableItags = new Set(
     adaptiveFormats.map(format => String(format.itag))
   );
+
+  const webmItags = ['278', '242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
+  function getVideoMime(targetItag) {
+    return webmItags.includes(String(targetItag)) ? 'video/webm' : 'video/mp4';
+  }
 
   const preferredAudioItag = availableItags.has('251') ? '251' : '140';
   const preferredAudioMime = preferredAudioItag === '251' ? 'audio/webm' : 'audio/mp4';
@@ -1238,19 +1243,19 @@ Offical Discord Server! :3
 
   adaptiveFormats.forEach(format => {
     const id = String(format.itag);
-    if (['136', '302', '137', '248'].includes(id) || (id === '247' && !is247_480p)) {
+    if (['302', '298', '398', '136', '303', '299', '399', '137', '248'].includes(id) || (id === '247' && !is247_480p)) {
       itag = preferredAudioItag;
       hasHD = true;
     }
-    if (!use248For720 && (id === '137' || id === '248')) {
+    if (['303', '299', '399'].includes(id) || (!use248For720 && (id === '137' || id === '248'))) {
       itag = preferredAudioItag;
       has1080 = true;
     }
-    if (id === '400' || id === '271') {
+    if (['308', '271', '400'].includes(id)) {
       itag = preferredAudioItag;
       hasUHD = true;
     }
-    if (id === '313' || id === '401') {
+    if (['315', '313', '401'].includes(id)) {
       itag = preferredAudioItag;
       has4K = true;
     }
@@ -1273,35 +1278,80 @@ Offical Discord Server! :3
       defaultHdItag = '248';
       defaultHdLabel = 'hd720';
       defaultHdMime = 'video/webm';
+    } else if (availableItags.has('298')) {
+      defaultHdItag = '298';
+      defaultHdLabel = 'hd720';
+      defaultHdMime = 'video/mp4';
     } else if (availableItags.has('136')) {
       defaultHdItag = '136';
       defaultHdLabel = 'hd720';
       defaultHdMime = 'video/mp4';
+    } else if (availableItags.has('398')) {
+      defaultHdItag = '398';
+      defaultHdLabel = 'hd720';
+      defaultHdMime = 'video/mp4';
+    } else if (availableItags.has('303')) {
+      defaultHdItag = '303';
+      defaultHdLabel = 'hd1080';
+      defaultHdMime = 'video/webm';
     } else if (availableItags.has('248')) {
       defaultHdItag = '248';
       defaultHdLabel = 'hd1080';
       defaultHdMime = 'video/webm';
+    } else if (availableItags.has('299')) {
+      defaultHdItag = '299';
+      defaultHdLabel = 'hd1080';
+      defaultHdMime = 'video/mp4';
     } else if (availableItags.has('137')) {
       defaultHdItag = '137';
+      defaultHdLabel = 'hd1080';
+      defaultHdMime = 'video/mp4';
+    } else if (availableItags.has('399')) {
+      defaultHdItag = '399';
       defaultHdLabel = 'hd1080';
       defaultHdMime = 'video/mp4';
     }
   }
 
-  const hd1080Itag = has1080 ? (availableItags.has('248') ? '248' : '137') : null;
-  const hd1080Mime = hd1080Itag === '248' ? 'video/webm' : 'video/mp4';
+  let hd1080Itag = null;
+  if (has1080) {
+    if (availableItags.has('303')) {
+      hd1080Itag = '303';
+    } else if (availableItags.has('299')) {
+      hd1080Itag = '299';
+    } else if (!use248For720 && availableItags.has('248')) {
+      hd1080Itag = '248';
+    } else if (!use248For720 && availableItags.has('137')) {
+      hd1080Itag = '137';
+    } else if (availableItags.has('399')) {
+      hd1080Itag = '399';
+    }
+  }
+  const hd1080Mime = getVideoMime(hd1080Itag);
 
   let ultraItag = null;
   if (hasUHD) {
-    ultraItag = availableItags.has('271') ? '271' : '400';
+    if (availableItags.has('308')) {
+      ultraItag = '308';
+    } else if (availableItags.has('271')) {
+      ultraItag = '271';
+    } else if (availableItags.has('400')) {
+      ultraItag = '400';
+    }
   }
-  const ultraMime = ultraItag === '271' ? 'video/webm' : 'video/mp4';
+  const ultraMime = getVideoMime(ultraItag);
 
   let fourKItag = null;
   if (has4K) {
-    fourKItag = availableItags.has('313') ? '313' : '401';
+    if (availableItags.has('315')) {
+      fourKItag = '315';
+    } else if (availableItags.has('313')) {
+      fourKItag = '313';
+    } else if (availableItags.has('401')) {
+      fourKItag = '401';
+    }
   }
-  const fourKMime = fourKItag === '313' ? 'video/webm' : 'video/mp4';
+  const fourKMime = getVideoMime(fourKItag);
 
   const forceItagMatch = typeof qua === 'string' ? qua.match(/^forceitag-(\d+)$/) : null;
   const forcedItag = forceItagMatch ? forceItagMatch[1] : null;
@@ -1374,8 +1424,7 @@ Offical Discord Server! :3
   <% } %>
 
   <% if (forcedItag) { 
-    const webmItags = ['242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
-    let forcedMime = webmItags.includes(forcedItag) ? 'video/webm' : 'video/mp4';
+    let forcedMime = getVideoMime(forcedItag);
   %>
     <source src="<%= withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${forcedItag}&local=true`) %>" type="<%=forcedMime%>" label="itag-<%=forcedItag%>" selected="true">
   <% } %>
@@ -1490,7 +1539,6 @@ Offical Discord Server! :3
 
   if (forcedItag) {
     let f = forcedItag === '18' ? getFormatStream('18') : (getAdaptiveFormat(forcedItag) || getFormatStream(forcedItag));
-    const webmItags = ['242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
     statsForNerdsQuality = buildStats(f, webmItags.includes(forcedItag) ? 'webm' : 'mp4');
   } else if (activeQuality === "default" && hasHD) {
     statsForNerdsQuality = buildStats(getAdaptiveFormat(defaultHdItag), defaultHdMime === 'video/webm' ? 'webm' : 'mp4');
