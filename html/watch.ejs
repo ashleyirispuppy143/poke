@@ -1183,7 +1183,6 @@ Offical Discord Server! :3
               </div>
                                     -->                                                                                    
     </div>
-
 <div id="<%=sha384(VideoData.videoId)%>" class="video-player-container">
 <% 
   let itag = null;
@@ -1551,6 +1550,11 @@ Offical Discord Server! :3
   } else {
     statsForNerdsQuality = buildStats(getFormatStream('18'), 'mp4');
   }
+
+  const statsAudioTrack = getAdaptiveFormat('251') || getAdaptiveFormat('140');
+  const statsAudioRateKbps = statsAudioTrack && statsAudioTrack.bitrate
+    ? Math.round(Number(statsAudioTrack.bitrate) / 1000)
+    : null;
 %>                          
 
 <%
@@ -1581,9 +1585,9 @@ for (const format of adaptiveFormats) {
      <br> 
          <% if (!isFallbackTo18) { %>
            <% if (itag === '251') { %>
-             Audio Format: 251 (AUDIO_QUALITY_MEDIUM) webm | opus | 48000hz | STEREO(2channels)<br>
+             Audio Format: 251 (AUDIO_QUALITY_MEDIUM) webm | opus | 48000hz | STEREO(2channels)<% if (statsAudioRateKbps) { %> | <%= statsAudioRateKbps %> kbps<% } %><br>
            <% } else { %>
-             Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<br>
+             Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<% if (statsAudioRateKbps) { %> | <%= statsAudioRateKbps %> kbps<% } %><br>
            <% } %>
          <% } %>   
      
