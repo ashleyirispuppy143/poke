@@ -181,6 +181,27 @@ function initSettingsApp() {
           title: 'Autoplay next video',
           subtitle: 'Automatically play the next recommended video when the current video finishes!',
           icon: '<svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>'
+        },
+        {
+          key: 'alabaster_use_player_autoplay_countdown_bar',
+          title: 'Autoplay countdown progress bar',
+          subtitle: 'Show a countdown bar along the bottom of the next video thumbnail during autoplay',
+          icon: '<svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 13H5V5h14v11zm-4 3H5v-2h10v2z"/></svg>'
+        },
+        {
+          key: 'alabaster_autoplay_delay',
+          type: 'select',
+          title: 'Autoplay delay',
+          subtitle: 'Set how many seconds the countdown waits before autoplaying the next video',
+          icon: '<svg viewBox="0 0 24 24"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61 1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.962 8.962 0 0 0 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9a8.994 8.994 0 0 0 7.03-14.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>',
+          defaultValue: '8',
+          options: [
+            { value: '3', label: '3s' },
+            { value: '6', label: '6s' },
+            { value: '8', label: '8s' },
+            { value: '12', label: '12s' },
+            { value: '16', label: '16s' }
+          ]
         }
       ]
     },
@@ -248,8 +269,8 @@ function initSettingsApp() {
           key: 'alabaster_subtitle_default_use_system_language',
           title: 'Default to device display language for subtitles',
           subtitle: 'Try to select your device\'s display language first instead of the first available subtitle track, falling back to the first track if unavailable',
-          icon: '<svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.91-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43 1.08 2.76 1.91-3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>'         } 
-        ]
+          icon: '<svg viewBox="0 0 24 24"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zm6.93 6h-2.95c-.32-1.25-.78-2.45-1.38-3.56 1.84.63 3.37 1.91 4.33 3.56zM12 4.04c.83 1.2 1.48 2.53 1.91 3.96h-3.82c.43-1.43 1.08-2.76 1.91-3.96zM4.26 14C4.1 13.36 4 12.69 4 12s.1-1.36.26-2h3.38c-.08.66-.14 1.32-.14 2 0 .68.06 1.34.14 2H4.26zm.82 2h2.95c.32 1.25.78 2.45 1.38 3.56-1.84-.63-3.37-1.91-4.33-3.56zm2.95-8H5.08c.96-1.66 2.49-2.93 4.33-3.56C8.81 5.55 8.35 6.75 8.03 8zM12 19.96c-.83-1.2-1.48-2.53-1.91-3.96h3.82c-.43 1.43 1.08 2.76 1.91-3.96zM14.34 14H9.66c-.09-.66-.16-1.32-.16-2 0-.68.07-1.35.16-2h4.68c.09.65.16 1.32.16 2 0 .68-.07 1.34-.16 2zm.25 5.56c.6-1.11 1.06-2.31 1.38-3.56h2.95c-.96 1.65-2.49 2.93-4.33 3.56zM16.36 14c.08-.66.14-1.32.14-2 0-.68-.06-1.34-.14-2h3.38c.16.64.26 1.31.26 2s-.1 1.36-.26 2h-3.38z"/></svg>'         }
+      ]
     }
   ];
 
@@ -307,6 +328,9 @@ function initSettingsApp() {
 
   mainSections.forEach(section => {
     section.items.forEach(item => {
+      const optionKeywords = item.type === 'select' && Array.isArray(item.options)
+        ? item.options.map(opt => `${opt.value} ${opt.label}`).join(' ')
+        : '';
       searchIndex.push({
         type: 'setting',
         id: item.key,
@@ -316,7 +340,7 @@ function initSettingsApp() {
         view: `tab-${section.id}`,
         icon: item.icon,
         item,
-        keywords: `${item.key} ${section.title} ${item.parity ? 'youtube parity' : ''}`
+        keywords: `${item.key} ${section.title} ${item.parity ? 'youtube parity' : ''} ${optionKeywords}`
       });
     });
   });
@@ -352,7 +376,7 @@ function initSettingsApp() {
       category: 'Section',
       view: 'tab-sec-playback',
       icon: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
-      keywords: 'autoplay play queue next video'
+      keywords: 'autoplay play queue next video countdown delay timer'
     },
     {
       id: 'nav-recommendations',
@@ -454,6 +478,32 @@ function initSettingsApp() {
     return val === 'true';
   }
 
+  function getSettingValue(item) {
+    if (item.type === 'select') {
+      const val = localStorage.getItem(item.key);
+      const validValues = item.options.map(opt => String(opt.value));
+      if (val !== null && validValues.includes(String(val))) {
+        return String(val);
+      }
+      return String(item.defaultValue ?? item.options[0].value);
+    }
+    return getSettingBool(item);
+  }
+
+  function getSelectOptionLabel(item, value) {
+    const match = item.options.find(opt => String(opt.value) === String(value));
+    return match ? match.label : String(value);
+  }
+
+  function styleSelectButton(btn, isSelected) {
+    btn.classList.toggle('is-selected', isSelected);
+    btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+    btn.style.borderColor = isSelected ? 'var(--accent)' : '';
+    btn.style.color = isSelected ? 'var(--accent)' : '';
+    btn.style.background = isSelected ? 'color-mix(in srgb, var(--accent) 16%, transparent)' : '';
+    btn.style.fontWeight = isSelected ? '600' : '';
+  }
+
   function showToast(message) {
     toastEl.textContent = message;
     toastEl.classList.add('is-visible');
@@ -500,7 +550,7 @@ function initSettingsApp() {
 
   function syncKeybindsUI() {
     const binds = getSavedKeybinds();
-    document.querySelectorAll('.keybind-btn').forEach(btn => {
+    document.querySelectorAll('.keybind-btn[data-action]').forEach(btn => {
       const action = btn.dataset.action;
       if (recordingAction === action) {
         btn.textContent = 'Press a key...';
@@ -515,7 +565,7 @@ function initSettingsApp() {
   function getConfigSnapshot() {
     const settings = {};
     allItems.forEach(item => {
-      settings[item.key] = getSettingBool(item);
+      settings[item.key] = getSettingValue(item);
     });
     return {
       settings,
@@ -615,7 +665,7 @@ function initSettingsApp() {
     const recs = getRecommendedSettings();
     recList.innerHTML = '';
     recs.forEach(({ item }) => {
-      recList.appendChild(createToggleCard(item));
+      recList.appendChild(createSettingCard(item));
     });
   }
 
@@ -685,13 +735,21 @@ function initSettingsApp() {
           return;
         }
 
-        const validKeys = new Set(allItems.map(item => item.key));
+        const itemMap = new Map(allItems.map(item => [item.key, item]));
         const importedSettings = parsed.settings && typeof parsed.settings === 'object'
           ? parsed.settings
           : parsed;
 
         Object.entries(importedSettings).forEach(([key, value]) => {
-          if (validKeys.has(key)) {
+          const item = itemMap.get(key);
+          if (!item) return;
+
+          if (item.type === 'select') {
+            const validValues = item.options.map(opt => String(opt.value));
+            if (validValues.includes(String(value))) {
+              localStorage.setItem(key, String(value));
+            }
+          } else {
             localStorage.setItem(key, String(Boolean(value === true || value === 'true')));
           }
         });
@@ -821,7 +879,7 @@ function initSettingsApp() {
       if (!disabledWhen) return;
       const parentItem = allItems.find(i => i.key === disabledWhen.key);
       const parentVal = parentItem
-        ? getSettingBool(parentItem)
+        ? getSettingValue(parentItem)
         : localStorage.getItem(disabledWhen.key) === 'true';
       const shouldDisable = parentVal === disabledWhen.value;
 
@@ -832,17 +890,32 @@ function initSettingsApp() {
           card.classList.toggle('is-disabled', shouldDisable);
         }
       });
+
+      document.querySelectorAll(`button[data-select-key="${key}"]`).forEach(btn => {
+        btn.disabled = shouldDisable;
+        const card = btn.closest('.setting-card');
+        if (card) {
+          card.classList.toggle('is-disabled', shouldDisable);
+        }
+      });
     });
   }
 
   function syncSettings() {
     allItems.forEach(item => {
-      const isChecked = getSettingBool(item);
-      document.querySelectorAll(`input[data-key="${item.key}"]`).forEach(toggle => {
-        if (toggle.checked !== isChecked) {
-          toggle.checked = isChecked;
-        }
-      });
+      if (item.type === 'select') {
+        const currentVal = getSettingValue(item);
+        document.querySelectorAll(`button[data-select-key="${item.key}"]`).forEach(btn => {
+          styleSelectButton(btn, btn.dataset.value === currentVal);
+        });
+      } else {
+        const isChecked = getSettingBool(item);
+        document.querySelectorAll(`input[data-key="${item.key}"]`).forEach(toggle => {
+          if (toggle.checked !== isChecked) {
+            toggle.checked = isChecked;
+          }
+        });
+      }
     });
     updateDependencies();
     syncKeybindsUI();
@@ -914,6 +987,91 @@ function initSettingsApp() {
     });
 
     return card;
+  }
+
+  function createSelectCard(item) {
+    const { key, title, subtitle, icon, disabledWhen, options, defaultValue } = item;
+    const card = document.createElement('div');
+    card.className = 'setting-card';
+
+    const cardLeft = document.createElement('div');
+    cardLeft.className = 'card-left';
+
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'card-icon';
+    iconWrap.innerHTML = icon;
+
+    const info = document.createElement('div');
+    info.className = 'setting-info';
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'setting-title';
+    titleSpan.textContent = title;
+
+    const subSpan = document.createElement('span');
+    subSpan.className = 'setting-subtitle';
+    subSpan.textContent = subtitle;
+
+    info.appendChild(titleSpan);
+    info.appendChild(subSpan);
+
+    if (disabledWhen) {
+      const noteSpan = document.createElement('span');
+      noteSpan.className = 'dependency-note';
+      noteSpan.textContent = disabledWhen.reason;
+      info.appendChild(noteSpan);
+    }
+
+    cardLeft.appendChild(iconWrap);
+    cardLeft.appendChild(info);
+
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, String(defaultValue ?? options[0].value));
+    }
+
+    const currentVal = getSettingValue(item);
+
+    const optionGroup = document.createElement('div');
+    optionGroup.className = 'setting-select-group';
+    optionGroup.dataset.key = key;
+    optionGroup.setAttribute('role', 'group');
+    optionGroup.setAttribute('aria-label', title);
+    Object.assign(optionGroup.style, {
+      display: 'flex',
+      flexWrap: 'wrap',
+      gap: '6px',
+      justifyContent: 'flex-end',
+      flexShrink: '0'
+    });
+
+    options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'keybind-btn';
+      btn.dataset.selectKey = key;
+      btn.dataset.value = String(opt.value);
+      btn.textContent = opt.label;
+      btn.style.minWidth = '42px';
+      styleSelectButton(btn, String(opt.value) === currentVal);
+
+      btn.addEventListener('click', () => {
+        localStorage.setItem(key, String(opt.value));
+        syncSettings();
+      });
+
+      optionGroup.appendChild(btn);
+    });
+
+    card.appendChild(cardLeft);
+    card.appendChild(optionGroup);
+    return card;
+  }
+
+  function createSettingCard(item) {
+    if (item.type === 'select') {
+      return createSelectCard(item);
+    }
+    return createToggleCard(item);
   }
 
   function createKeybindCard({ action, title, subtitle, icon }) {
@@ -993,7 +1151,7 @@ function initSettingsApp() {
     cardGroup.className = 'card-group';
 
     section.items.forEach(item => {
-      cardGroup.appendChild(createToggleCard(item));
+      cardGroup.appendChild(createSettingCard(item));
     });
 
     secEl.appendChild(cardGroup);
@@ -1046,7 +1204,7 @@ function initSettingsApp() {
     ].forEach(key => {
       const item = allItems.find(i => i.key === key);
       if (item) {
-        togglesGroup.appendChild(createToggleCard(item));
+        togglesGroup.appendChild(createSettingCard(item));
       }
     });
 
@@ -1352,7 +1510,7 @@ function initSettingsApp() {
       const group = document.createElement('div');
       group.className = 'card-group';
       settingMatches.forEach(({ item }) => {
-        group.appendChild(createToggleCard(item));
+        group.appendChild(createSettingCard(item));
       });
       secEl.appendChild(group);
     }
@@ -1443,8 +1601,8 @@ function initSettingsApp() {
       if (!targetViewEl) return;
 
       if (entry.type === 'setting') {
-        const input = targetViewEl.querySelector(`input[data-key="${entry.id}"]`);
-        flashCard(input ? input.closest('.setting-card') : null);
+        const control = targetViewEl.querySelector(`[data-key="${entry.id}"]`);
+        flashCard(control ? control.closest('.setting-card') : null);
       } else if (entry.type === 'keybind') {
         const btn = targetViewEl.querySelector(`.keybind-btn[data-action="${entry.id}"]`);
         flashCard(btn ? btn.closest('.setting-card') : null);
@@ -1545,11 +1703,19 @@ function initSettingsApp() {
           badge.textContent = formatKeyLabel(binds[entry.id]);
           itemBtn.appendChild(badge);
         } else if (entry.type === 'setting') {
-          const isOn = getSettingBool(entry.item);
-          const badge = document.createElement('span');
-          badge.className = `m3-search-badge ${isOn ? 'is-on' : ''}`;
-          badge.textContent = isOn ? 'On' : 'Off';
-          itemBtn.appendChild(badge);
+          if (entry.item.type === 'select') {
+            const val = getSettingValue(entry.item);
+            const badge = document.createElement('span');
+            badge.className = 'm3-search-badge is-on';
+            badge.textContent = getSelectOptionLabel(entry.item, val);
+            itemBtn.appendChild(badge);
+          } else {
+            const isOn = getSettingBool(entry.item);
+            const badge = document.createElement('span');
+            badge.className = `m3-search-badge ${isOn ? 'is-on' : ''}`;
+            badge.textContent = isOn ? 'On' : 'Off';
+            itemBtn.appendChild(badge);
+          }
         }
 
         itemBtn.addEventListener('mouseenter', () => {
