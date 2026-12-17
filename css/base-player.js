@@ -88,7 +88,8 @@ window.SyncLevel = SyncLevel;
     { id: 'repeat_custom_color', key: 'alabaster_repeat_section_custom_color', legacy: null },
     { id: 'disable_storyboards', key: 'alabaster_disable_storyboards', legacy: null },
     { id: 'storyboard_size', key: 'alabaster_storyboard_size', legacy: null },
-    { id: 'disable_keyboard_hints', key: 'alabaster_disable_keyboard_hints', legacy: null }
+    { id: 'disable_keyboard_hints', key: 'alabaster_disable_keyboard_hints', legacy: null },
+    { id: 'stats_for_nerds', key: 'alabaster_stats_for_nerds', legacy: null }
   ];
 
   function findStorageKeyEntry(idOrKey) {
@@ -160,7 +161,7 @@ window.SyncLevel = SyncLevel;
 
   function getStoryboardSizeMode() {
     var val = String(getStorageValue('storyboard_size') || '').trim().toLowerCase();
-    if (val === 'largest' || val === 'large' || val === 'smallest') return val;
+    if (val === 'huge' || val === 'largest' || val === 'large' || val === 'smallest') return val;
     return 'medium';
   }
 
@@ -5606,15 +5607,15 @@ window.SyncLevel = SyncLevel;
       '  right: 0;',
       '  bottom: 0;',
       '  width: 100%;',
-      '  height: 76%;',
+      '  height: 75%;',
       '  max-height: 84%;',
       '  z-index: 44;',
       '  display: none;',
       '  flex-direction: column;',
       '  box-sizing: border-box;',
-      '  background: transparent;',
-      '  color: #f1f1f1;',
-      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;',
+      '  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.38) 12%, rgba(0, 0, 0, 0.72) 38%, rgba(0, 0, 0, 0.9) 62%, rgba(0, 0, 0, 0.98) 100%);',
+      '  color: #ffffff;',
+      '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;',
       '  pointer-events: auto;',
       '  user-select: none;',
       '  overflow: hidden;',
@@ -5633,7 +5634,7 @@ window.SyncLevel = SyncLevel;
       '  display: flex;',
       '  align-items: center;',
       '  justify-content: center;',
-      '  padding: 12px 0 10px 0;',
+      '  padding: 4px 0 14px 0;',
       '  flex-shrink: 0;',
       '  cursor: grab;',
       '}',
@@ -5647,13 +5648,13 @@ window.SyncLevel = SyncLevel;
       '  display: inline-flex;',
       '  align-items: center;',
       '  justify-content: center;',
-      '  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);',
+      '  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);',
       '}',
       '.alabaster-rec-scroll {',
       '  width: 100%;',
       '  flex: 1 1 auto;',
       '  box-sizing: border-box;',
-      '  padding: 6px 28px 28px 28px;',
+      '  padding: 4px 22px 24px 22px;',
       '  overflow-y: auto;',
       '  overflow-x: hidden;',
       '  overscroll-behavior: contain;',
@@ -5675,36 +5676,33 @@ window.SyncLevel = SyncLevel;
       '.alabaster-rec-grid {',
       '  display: grid;',
       '  grid-template-columns: repeat(3, minmax(0, 1fr));',
-      '  gap: 18px;',
+      '  column-gap: 16px;',
+      '  row-gap: 24px;',
       '  width: 100%;',
       '  box-sizing: border-box;',
       '}',
       '.alabaster-rec-card {',
       '  display: flex;',
       '  flex-direction: column;',
-      '  gap: 9px;',
+      '  gap: 10px;',
       '  text-decoration: none;',
-      '  color: #f1f1f1;',
-      '  border-radius: 14px;',
-      '  padding: 10px;',
-      '  background: rgba(12, 12, 12, 0.78);',
-      '  border: 1px solid rgba(255, 255, 255, 0.1);',
-      '  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);',
-      '  transition: background 0.18s ease, transform 0.18s ease, border-color 0.18s ease;',
+      '  color: #ffffff;',
+      '  border-radius: 0;',
+      '  padding: 0;',
+      '  background: transparent;',
+      '  border: none;',
+      '  box-shadow: none;',
       '  min-width: 0;',
-      '}',
-      '.alabaster-rec-card:hover {',
-      '  background: rgba(26, 26, 26, 0.9);',
-      '  border-color: rgba(255, 255, 255, 0.22);',
-      '  transform: translateY(-2px);',
+      '  cursor: pointer;',
+      '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;',
       '}',
       '.alabaster-rec-thumb-wrap {',
       '  position: relative;',
       '  width: 100%;',
       '  aspect-ratio: 16 / 9;',
-      '  border-radius: 9.5px;',
+      '  border-radius: 12px;',
       '  overflow: hidden;',
-      '  background: rgba(255, 255, 255, 0.06);',
+      '  background: #141414;',
       '  flex-shrink: 0;',
       '}',
       '.alabaster-rec-thumb {',
@@ -5712,32 +5710,41 @@ window.SyncLevel = SyncLevel;
       '  height: 100%;',
       '  object-fit: cover;',
       '  display: block;',
+      '  transition: transform 0.22s ease;',
+      '}',
+      '.alabaster-rec-card:hover .alabaster-rec-thumb {',
+      '  transform: scale(1.03);',
       '}',
       '.alabaster-rec-duration {',
       '  position: absolute;',
       '  right: 8px;',
       '  bottom: 8px;',
-      '  padding: 2px 6px;',
-      '  border-radius: 5px;',
-      '  background: rgba(0, 0, 0, 0.82);',
+      '  padding: 2px 5px;',
+      '  border-radius: 4px;',
+      '  background: rgba(0, 0, 0, 0.8);',
       '  color: #ffffff;',
-      '  font-size: 11px;',
+      '  font-size: 12px;',
       '  font-weight: 600;',
+      '  font-variant-numeric: tabular-nums;',
       '  line-height: 1.2;',
       '  letter-spacing: 0.2px;',
+      '  pointer-events: none;',
       '}',
       '.alabaster-rec-meta {',
       '  display: flex;',
       '  flex-direction: column;',
-      '  gap: 4px;',
+      '  gap: 2px;',
       '  min-width: 0;',
+      '  text-align: left;',
+      '  padding: 0 2px;',
       '}',
       '.alabaster-rec-title {',
-      '  font-size: 13.5px;',
-      '  font-weight: 850;',
-      '  font-stretch: ultra-expanded;',
+      '  font-size: clamp(13px, 1.05vw, 15.5px);',
+      '  font-weight: 600;',
+      '  font-stretch: normal;',
       '  line-height: 1.32;',
       '  color: #ffffff;',
+      '  margin: 0 0 2px 0;',
       '  display: -webkit-box;',
       '  -webkit-line-clamp: 2;',
       '  -webkit-box-orient: vertical;',
@@ -5745,32 +5752,15 @@ window.SyncLevel = SyncLevel;
       '  text-overflow: ellipsis;',
       '  word-break: break-word;',
       '}',
-      '.alabaster-rec-author {',
-      '  font-size: 12px;',
-      '  font-weight: 600;',
-      '  color: #d0d0d0;',
-      '  line-height: 1.25;',
-      '  white-space: nowrap;',
-      '  overflow: hidden;',
-      '  text-overflow: ellipsis;',
-      '}',
-      '.alabaster-rec-card .video-views {',
-      '  font-size: 12px;',
-      '  font-weight: 500;',
+      '.alabaster-rec-author, .alabaster-rec-stats {',
+      '  font-size: clamp(12px, 0.9vw, 13.5px);',
+      '  font-weight: 400;',
+      '  font-stretch: normal;',
       '  color: #aaaaaa;',
-      '  line-height: 1.25;',
-      '  display: flex;',
-      '  align-items: center;',
+      '  line-height: 1.32;',
       '  white-space: nowrap;',
       '  overflow: hidden;',
       '  text-overflow: ellipsis;',
-      '}',
-      '.alabaster-rec-play-unicode {',
-      '  display: inline-block;',
-      '  font-size: 10px;',
-      '  margin-right: 4px;',
-      '  color: #cccccc;',
-      '  transform: translateY(-0.5px);',
       '}',
       '.video-js .alabaster-hold-2x-pill, .alabaster-hold-2x-pill {',
       '  position: absolute !important;',
@@ -6240,6 +6230,15 @@ window.SyncLevel = SyncLevel;
           }
           fsBorderRadiusTargets.length = 0;
         }
+      };
+
+      var formatCleanCardStats = function(item) {
+        var cleanViews = String((item && item.viewCountText) || '').replace(/^[\u25B6•|\-–—\s]+|[•|\-–—\s]+$/g, '').trim();
+        var cleanPub = String((item && item.publishedText) || '').replace(/^[\u25B6•|\-–—\s]+|[•|\-–—\s]+$/g, '').trim();
+        if (cleanViews && cleanPub) {
+          return cleanViews + ' \u2022 ' + cleanPub;
+        }
+        return cleanViews || cleanPub;
       };
 
       var fsDescToggle = null;
@@ -8314,6 +8313,7 @@ window.SyncLevel = SyncLevel;
         };
 
         var formatStoryboardSizeLabel = function(sz) {
+          if (sz === 'huge') return 'Huge';
           if (sz === 'largest') return 'Largest';
           if (sz === 'large') return 'Large';
           if (sz === 'smallest') return 'Smallest';
@@ -9814,6 +9814,7 @@ window.SyncLevel = SyncLevel;
         storyboardSizePanel.appendChild(storyboardSizeHeader);
 
         var storyboardSizeModes = [
+          { key: 'huge', label: 'Huge' },
           { key: 'largest', label: 'Largest' },
           { key: 'large', label: 'Large' },
           { key: 'medium', label: 'Medium' },
@@ -10377,8 +10378,11 @@ window.SyncLevel = SyncLevel;
           }
         };
 
-        var setStatsOverlayState = function(open, titleLabelText) {
+        var setStatsOverlayState = function(open, titleLabelText, skipSave) {
           isStatsOpen = Boolean(open);
+          if (!skipSave) {
+            setStorageValue('stats_for_nerds', isStatsOpen ? 'true' : 'false');
+          }
           if (statsIntervalId) {
             clearInterval(statsIntervalId);
             statsIntervalId = 0;
@@ -10402,7 +10406,22 @@ window.SyncLevel = SyncLevel;
           setStatsOverlayState(false);
         });
 
+        var syncStatsFromStorage = function(evt) {
+          if (evt && evt.key && evt.key !== 'alabaster_stats_for_nerds') return;
+          var shouldBeOpen = isStorageFlagEnabled('stats_for_nerds');
+          if (shouldBeOpen !== isStatsOpen) {
+            setStatsOverlayState(shouldBeOpen, 'Stats for nerds', true);
+          }
+        };
+
+        window.addEventListener('storage', syncStatsFromStorage, false);
+
+        if (isStorageFlagEnabled('stats_for_nerds')) {
+          setStatsOverlayState(true, 'Stats for nerds', true);
+        }
+
         player.on('dispose', function() {
+          window.removeEventListener('storage', syncStatsFromStorage, false);
           if (statsIntervalId) clearInterval(statsIntervalId);
           if (vNodeForNet) vNodeForNet.removeEventListener('progress', accumulateMediaProgress, false);
           if (aNodeForNet) aNodeForNet.removeEventListener('progress', accumulateMediaProgress, false);
@@ -16527,7 +16546,12 @@ window.SyncLevel = SyncLevel;
             var baseW;
             var maxHCap;
 
-            if (sizeMode === 'smallest') {
+            if (sizeMode === 'huge') {
+              baseW = isFs
+                ? Math.min(288, Math.max(204, Math.round(playerW * 0.185)))
+                : Math.min(220, Math.max(156, Math.round(playerW * 0.24)));
+              maxHCap = isFs ? 184 : 140;
+            } else if (sizeMode === 'smallest') {
               baseW = isFs
                 ? Math.min(144, Math.max(108, Math.round(playerW * 0.095)))
                 : Math.min(112, Math.max(84, Math.round(playerW * 0.125)));
@@ -17083,19 +17107,17 @@ window.SyncLevel = SyncLevel;
         recHideBtn.type = 'button';
         recHideBtn.className = 'alabaster-rec-hide-btn';
         recHideBtn.setAttribute('aria-label', 'Hide recommendations');
-        recHideBtn.style.cssText = 'width:40px;height:40px;border-radius:50%;background:rgba(18, 18, 18, 0.85);border:1px solid rgba(255, 255, 255, 0.24);color:#ffffff;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;';
+        recHideBtn.style.cssText = 'width:40px;height:40px;border-radius:50%;background:rgba(20, 20, 20, 0.65);border:none;color:#ffffff;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 10px rgba(0, 0, 0, 0.35);transition:background 0.18s ease, transform 0.15s ease;';
         recHideBtn.addEventListener('mouseenter', function() {
-          recHideBtn.style.background = 'rgba(38, 38, 38, 0.96)';
-          recHideBtn.style.borderColor = 'rgba(255, 255, 255, 0.42)';
+          recHideBtn.style.background = 'rgba(40, 40, 40, 0.85)';
           recHideBtn.style.transform = 'scale(1.06)';
         });
         recHideBtn.addEventListener('mouseleave', function() {
-          recHideBtn.style.background = 'rgba(18, 18, 18, 0.85)';
-          recHideBtn.style.borderColor = 'rgba(255, 255, 255, 0.24)';
+          recHideBtn.style.background = 'rgba(20, 20, 20, 0.65)';
           recHideBtn.style.transform = 'scale(1)';
         });
         recHideBtn.innerHTML = [
-          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">',
+          '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">',
           '  <polyline points="6 9 12 15 18 9"></polyline>',
           '</svg>'
         ].join('');
@@ -17176,20 +17198,13 @@ window.SyncLevel = SyncLevel;
                 metaWrap.appendChild(authorEl);
               }
 
-              var viewsEl = document.createElement('div');
-              viewsEl.className = 'video-views';
-              var vcNode = document.createElement('viewcounttext');
-              vcNode.style.cssText = 'margin-right: 6px;margin-left: 1px;';
-              var playSym = document.createElement('span');
-              playSym.className = 'alabaster-rec-play-unicode';
-              playSym.textContent = '\u25B6';
-              vcNode.appendChild(playSym);
-              vcNode.appendChild(document.createTextNode(' ' + (item.viewCountText || '')));
-              viewsEl.appendChild(vcNode);
-              if (item.publishedText) {
-                viewsEl.appendChild(document.createTextNode(' ' + item.publishedText));
+              var statsStr = formatCleanCardStats(item);
+              if (statsStr) {
+                var statsEl = document.createElement('div');
+                statsEl.className = 'alabaster-rec-stats';
+                statsEl.textContent = statsStr;
+                metaWrap.appendChild(statsEl);
               }
-              metaWrap.appendChild(viewsEl);
 
               card.appendChild(thumbWrap);
               card.appendChild(metaWrap);
@@ -17202,7 +17217,7 @@ window.SyncLevel = SyncLevel;
 
         var getFullHeightPx = function() {
           var pH = rootEl.clientHeight || 480;
-          return Math.round(pH * 0.78);
+          return Math.round(pH * 0.75);
         };
 
         applyRecStage = function(stage) {
@@ -17469,6 +17484,13 @@ window.SyncLevel = SyncLevel;
           var target = evt.target;
 
           if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) {
+            return;
+          }
+
+          if (evt.type !== 'touchstart' && evt.type !== 'touchend' && evt.button !== undefined && evt.button !== 0) {
+            if (evt.type === 'mousedown' && isContextMenuOpen && ctxMenuEl && !ctxMenuEl.contains(target) && typeof setContextMenuState === 'function') {
+              setContextMenuState(false);
+            }
             return;
           }
 
@@ -17873,15 +17895,6 @@ window.SyncLevel = SyncLevel;
             return '/watch?v=' + encodeURIComponent(nextId);
           }
           return (item && item.href) ? item.href : '';
-        };
-
-        var formatCleanCardStats = function(item) {
-          var cleanViews = String((item && item.viewCountText) || '').replace(/^[•|\-–—\s]+|[•|\-–—\s]+$/g, '').trim();
-          var cleanPub = String((item && item.publishedText) || '').replace(/^[•|\-–—\s]+|[•|\-–—\s]+$/g, '').trim();
-          if (cleanViews && cleanPub) {
-            return cleanViews + ' \u2022 ' + cleanPub;
-          }
-          return cleanViews || cleanPub;
         };
 
         var buildEndscreenCards = function() {
@@ -19178,7 +19191,14 @@ window.SyncLevel = SyncLevel;
       st.el.removeEventListener('loadedmetadata', st.readyHandler, false);
       st.el.removeEventListener('loadeddata', st.readyHandler, false);
       st.el.removeEventListener('canplay', st.readyHandler, false);
+      st.el.removeEventListener('canplaythrough', st.readyHandler, false);
       st.readyHandler = null;
+    }
+
+    function clearStreamLoadTimeout(st) {
+      if (!st || !st.loadTimeoutTimer) return;
+      clearTimeout(st.loadTimeoutTimer);
+      st.loadTimeoutTimer = 0;
     }
 
     function cancelStreamWork(st) {
@@ -19191,6 +19211,7 @@ window.SyncLevel = SyncLevel;
         clearTimeout(st.sourceConfirmTimer);
         st.sourceConfirmTimer = 0;
       }
+      clearStreamLoadTimeout(st);
       if (st.probeAbort) {
         try { st.probeAbort.abort(); } catch (_) {}
         st.probeAbort = null;
@@ -19251,6 +19272,7 @@ window.SyncLevel = SyncLevel;
     function attachFreshSourcesAndLoad(st, gen) {
       if (disposed || st.loadGen !== gen) return;
       var el = st.el;
+      st.seekIssuedForGen = 0;
       st.runInternal(function() {
         try { st.nativePause(); } catch (_) {}
         var existing = el.querySelectorAll('source');
@@ -19278,6 +19300,22 @@ window.SyncLevel = SyncLevel;
       clearPlayerError();
       st.reloading = false;
       st.noSourceSince = 0;
+      st.stallProgressSince = 0;
+
+      var loadAttemptMs = st.getSeekTimeout() >= 3000 ? 11000 : 8500;
+      clearStreamLoadTimeout(st);
+      st.loadTimeoutTimer = setTimeout(function() {
+        st.loadTimeoutTimer = 0;
+        if (disposed || st.loadGen !== gen) return;
+        clearStreamReadyListeners(st);
+        if (st.cancelSeekSettle) {
+          var cancelSeek = st.cancelSeekSettle;
+          st.cancelSeekSettle = null;
+          cancelSeek();
+        }
+        st.recovering = false;
+        scheduleRecovery(st, 2, false);
+      }, loadAttemptMs);
 
       var onReady = function() {
         if (disposed || st.loadGen !== gen) {
@@ -19285,9 +19323,9 @@ window.SyncLevel = SyncLevel;
           return;
         }
         if (el.readyState < 1) return;
-        clearStreamReadyListeners(st);
-        clearPlayerError();
         if (!st.isActiveMode() || (!st.isPlaybackWanted() && !st.isSeekingByUser())) {
+          clearStreamReadyListeners(st);
+          clearStreamLoadTimeout(st);
           st.recovering = false;
           return;
         }
@@ -19298,10 +19336,26 @@ window.SyncLevel = SyncLevel;
             targetPos = Math.max(0, nativeDur - 0.08);
           }
         }
+        var curPos = st.getCurrentTime() || 0;
+        if (targetPos > 0.08 && Math.abs(curPos - targetPos) > 0.08 && st.seekIssuedForGen !== gen) {
+          st.seekIssuedForGen = gen;
+          st.runInternal(function() {
+            try { st.setCurrentTime(targetPos); } catch (_) {}
+          });
+        }
+        var nearEndNow = bufferMonitor.isNearEnd(el, targetPos);
+        if (el.readyState < 2 && !nearEndNow) {
+          return;
+        }
+        clearStreamReadyListeners(st);
+        clearPlayerError();
+
         var finalizeReady = function() {
           if (disposed || st.loadGen !== gen) return;
+          clearStreamLoadTimeout(st);
           st.recovering = false;
           st.noSourceSince = 0;
+          st.stallProgressSince = 0;
           st.healthySince = compat.now();
           st.healthyStartPos = st.getCurrentTime() || 0;
           if (st.key === 'video') markFrameStatsUnsteady(1500);
@@ -19309,11 +19363,14 @@ window.SyncLevel = SyncLevel;
             st.onReloadReady(st, targetPos);
           }
         };
-        var curPos = st.getCurrentTime() || 0;
-        if (targetPos > 0.08 && Math.abs(curPos - targetPos) > 0.08) {
-          st.runInternal(function() {
-            try { st.setCurrentTime(targetPos); } catch (_) {}
-          });
+
+        var curAfterSeek = st.getCurrentTime() || 0;
+        if (targetPos > 0.08 && Math.abs(curAfterSeek - targetPos) > 0.08) {
+          if (st.cancelSeekSettle) {
+            var prevCancel = st.cancelSeekSettle;
+            st.cancelSeekSettle = null;
+            prevCancel();
+          }
           st.cancelSeekSettle = compat.onSeekSettled(el, function() {
             st.cancelSeekSettle = null;
             finalizeReady();
@@ -19327,6 +19384,7 @@ window.SyncLevel = SyncLevel;
       el.addEventListener('loadedmetadata', onReady, false);
       el.addEventListener('loadeddata', onReady, false);
       el.addEventListener('canplay', onReady, false);
+      el.addEventListener('canplaythrough', onReady, false);
       if (el.readyState >= 1) {
         onReady();
       }
@@ -19374,6 +19432,7 @@ window.SyncLevel = SyncLevel;
       st.waitingForOnline = false;
       st.deferredRecovery = false;
       st.noSourceSince = 0;
+      st.stallProgressSince = 0;
       st.healthySince = 0;
       st.resumeTime = st.getResumeTime();
       var attempt = st.consecutiveAttempts;
@@ -19382,7 +19441,7 @@ window.SyncLevel = SyncLevel;
       if (typeof st.onBeforeReload === 'function') st.onBeforeReload(st);
       clearPlayerError();
 
-      var delayMs = immediate ? 30 : (attempt === 1 ? 450 : Math.min(7500, Math.round(450 * Math.pow(1.6, attempt - 1))));
+      var delayMs = immediate ? 30 : (attempt === 1 ? 450 : Math.min(5000, Math.round(450 * Math.pow(1.45, attempt - 1))));
       st.backoffTimer = setTimeout(function() {
         st.backoffTimer = 0;
         if (disposed || st.loadGen !== gen) return;
@@ -19455,16 +19514,21 @@ window.SyncLevel = SyncLevel;
         consecutiveAttempts: 0,
         sessionRetries: 0,
         loadGen: 0,
+        seekIssuedForGen: 0,
         reloading: false,
         recovering: false,
         waitingForOnline: false,
         deferredRecovery: false,
         noSourceSince: 0,
+        stallProgressSince: 0,
+        lastStallBufAhead: 0,
+        lastStallReadyState: 0,
         healthySince: 0,
         healthyStartPos: 0,
         resumeTime: 0,
         backoffTimer: 0,
         sourceConfirmTimer: 0,
+        loadTimeoutTimer: 0,
         probeTimer: 0,
         probeAbort: null,
         cancelSeekSettle: null,
@@ -19558,6 +19622,44 @@ window.SyncLevel = SyncLevel;
           st.resumeTime = Math.max(0, sec);
         }
       },
+      checkStallState: function(key, now, isWaitingForData, bufAhead) {
+        var st = streams[key];
+        if (!st || disposed || window.Alabaster.testErrorActive || st.isEnded()) return false;
+        if (st.reloading || st.recovering || st.waitingForOnline) {
+          st.stallProgressSince = 0;
+          return false;
+        }
+        if (!isWaitingForData || !st.isActiveMode() || (!st.isPlaybackWanted() && !st.isSeekingByUser())) {
+          st.stallProgressSince = 0;
+          st.lastStallBufAhead = bufAhead || 0;
+          st.lastStallReadyState = st.el.readyState || 0;
+          return false;
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          st.stallProgressSince = 0;
+          return scheduleRecovery(st, 2, false);
+        }
+        var curBuf = typeof bufAhead === 'number' && isFinite(bufAhead) ? bufAhead : 0;
+        var rState = st.el.readyState || 0;
+        if (!st.stallProgressSince) {
+          st.stallProgressSince = now;
+          st.lastStallBufAhead = curBuf;
+          st.lastStallReadyState = rState;
+          return false;
+        }
+        if (curBuf >= st.lastStallBufAhead + 0.08 || rState > st.lastStallReadyState) {
+          st.stallProgressSince = now;
+          st.lastStallBufAhead = curBuf;
+          st.lastStallReadyState = rState;
+          return false;
+        }
+        var stallLimitMs = st.getSeekTimeout() >= 3000 ? 11000 : 8500;
+        if (now - st.stallProgressSince >= stallLimitMs) {
+          st.stallProgressSince = 0;
+          return scheduleRecovery(st, 2, false);
+        }
+        return false;
+      },
       checkFatalState: function(key, now) {
         var st = streams[key];
         if (!st || disposed || window.Alabaster.testErrorActive || st.isEnded()) return false;
@@ -19570,17 +19672,19 @@ window.SyncLevel = SyncLevel;
         var err = el.error;
         if (!err && !st.isNativePaused() && !el.seeking && el.readyState >= 3) {
           st.noSourceSince = 0;
+          st.stallProgressSince = 0;
           if (st.deferredRecovery) st.deferredRecovery = false;
           if (st.consecutiveAttempts > 0) {
             if (!st.healthySince) {
               st.healthySince = now;
               st.healthyStartPos = st.getCurrentTime() || 0;
-            } else if (now - st.healthySince >= 2000 && Math.abs((st.getCurrentTime() || 0) - st.healthyStartPos) >= 0.4) {
+            } else if (now - st.healthySince >= 1500 && Math.abs((st.getCurrentTime() || 0) - st.healthyStartPos) >= 0.35) {
               st.consecutiveAttempts = 0;
             }
           }
           return false;
         }
+        st.healthySince = 0;
         if (err && err.code !== 1) {
           return scheduleRecovery(st, err.code, false);
         }
@@ -19624,6 +19728,7 @@ window.SyncLevel = SyncLevel;
           st.deferredRecovery = false;
           st.consecutiveAttempts = 0;
           st.noSourceSince = 0;
+          st.stallProgressSince = 0;
           st.resumeTime = st.getResumeTime();
           captureSources(st);
           if (hasValidSources(st)) {
@@ -19642,6 +19747,7 @@ window.SyncLevel = SyncLevel;
           st.sessionRetries = 0;
           st.consecutiveAttempts = 0;
           st.healthySince = 0;
+          st.stallProgressSince = 0;
         }
         syncRetryStats();
       },
@@ -19654,6 +19760,7 @@ window.SyncLevel = SyncLevel;
           st.reloading = false;
           st.recovering = false;
           st.waitingForOnline = false;
+          st.stallProgressSince = 0;
         }
       },
       dispose: function() {
@@ -19855,7 +19962,9 @@ window.SyncLevel = SyncLevel;
 
     var unsupportedBrowser = getUnsupportedBrowserInfo();
     if (!unsupportedBrowser) {
-      setStorageValue('browser_check_hit_count', '0');
+      if (getStorageValue('browser_check_hit_count') !== '0') {
+        setStorageValue('browser_check_hit_count', '0');
+      }
     } else if (!window._alabasterBrowserBypassOnce && !isStorageFlagEnabled('browser_check_bypass_forever')) {
       if (!window._alabasterBrowserHitCounted) {
         window._alabasterBrowserHitCounted = true;
@@ -20379,7 +20488,7 @@ window.SyncLevel = SyncLevel;
           }
           muxState.wantPlaying = true;
           hidePlayOverlay();
-          if (!window.Alabaster.testErrorActive && !videoEl.error) {
+          if (!window.Alabaster.testErrorActive && !videoEl.error && SyncLevel.error !== 'VIDEO_BUFFER_FAILED' && SyncLevel.error !== 'AUDIO_BUFFER_FAILED') {
             SyncLevel.error = null;
             SyncLevel.status = 'muxed-single-stream';
             retryEngine.clearPlayerError();
@@ -20434,7 +20543,8 @@ window.SyncLevel = SyncLevel;
           player.trigger('timeupdate');
         }, false);
 
-        videoEl.addEventListener('click', function() {
+        videoEl.addEventListener('click', function(evt) {
+          if (evt && evt.button !== undefined && evt.button !== 0) return;
           if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
           if (videoEl.paused) {
             unlockManualStart();
@@ -20453,10 +20563,20 @@ window.SyncLevel = SyncLevel;
         muxState.tickTimer = setInterval(function() {
           var now = compat.now();
           var vCur = videoEl.currentTime || 0;
+          var vBufAhead = bufferMonitor.ahead(videoEl, vCur);
           SyncLevel.videoTime = Number(vCur.toFixed(3));
           SyncLevel.videoReadyState = videoEl.readyState;
-          SyncLevel.videoBufferAhead = Number(bufferMonitor.ahead(videoEl, vCur).toFixed(2));
-          retryEngine.checkFatalState('video', now);
+          SyncLevel.videoBufferAhead = Number(vBufAhead.toFixed(2));
+          if (retryEngine.checkFatalState('video', now)) return;
+          var isMuxWaiting = Boolean(
+            muxState.wantPlaying &&
+            !window.Alabaster._awaitingManualStart &&
+            !videoEl.ended &&
+            !videoEl.seeking &&
+            !bufferMonitor.isNearEnd(videoEl, vCur) &&
+            (videoEl.readyState < 2 || (videoEl.readyState < 3 && vBufAhead < 0.35 && (player.hasClass('vjs-waiting') || !videoEl.paused)))
+          );
+          retryEngine.checkStallState('video', now, isMuxWaiting, vBufAhead);
         }, 250);
 
         var onMuxVisibilityChange = function() {
@@ -20695,6 +20815,9 @@ window.SyncLevel = SyncLevel;
         wasHiddenWhilePaused: Boolean(document.hidden),
         pendingBackgroundAutoplay: false,
         starveTicks: 0,
+        lastTickAt: 0,
+        vStallMs: 0,
+        aStallMs: 0,
         steadyPlaybackSince: 0,
         playGraceUntil: 0,
         startupShieldUntil: compat.now() + config.startupProtectionMs,
@@ -22295,6 +22418,8 @@ window.SyncLevel = SyncLevel;
         state.steadyPlaybackSince = 0;
         state.vStallSince = 0;
         state.aStallSince = 0;
+        state.vStallMs = 0;
+        state.aStallMs = 0;
         state.endStallSince = 0;
         state.avgDrift = 0;
         state.aheadDriftSince = 0;
@@ -22803,6 +22928,8 @@ window.SyncLevel = SyncLevel;
         state.playGraceUntil = compat.now() + 550;
         state.vStallSince = 0;
         state.aStallSince = 0;
+        state.vStallMs = 0;
+        state.aStallMs = 0;
         state.aheadDriftSince = 0;
         state.behindDriftSince = 0;
         state.severeDriftSince = 0;
@@ -22887,6 +23014,8 @@ window.SyncLevel = SyncLevel;
             state.severeDriftSince = 0;
             state.vStallSince = 0;
             state.aStallSince = 0;
+            state.vStallMs = 0;
+            state.aStallMs = 0;
             clearErrorOverlayOnHealthyStream();
             updateMediaSessionMetadata();
             updateMediaSessionPosition();
@@ -23056,6 +23185,8 @@ window.SyncLevel = SyncLevel;
             clearWatchdog();
             state.vStallSince = 0;
             state.aStallSince = 0;
+            state.vStallMs = 0;
+            state.aStallMs = 0;
             startLockstepPlayback();
             return;
           }
@@ -23086,6 +23217,8 @@ window.SyncLevel = SyncLevel;
             clearWatchdog();
             state.vStallSince = 0;
             state.aStallSince = 0;
+            state.vStallMs = 0;
+            state.aStallMs = 0;
             startLockstepPlayback();
             return;
           }
@@ -23095,6 +23228,8 @@ window.SyncLevel = SyncLevel;
             clearWatchdog();
             state.vStallSince = 0;
             state.aStallSince = 0;
+            state.vStallMs = 0;
+            state.aStallMs = 0;
             return;
           }
 
@@ -23128,6 +23263,8 @@ window.SyncLevel = SyncLevel;
           clearWatchdog();
           state.vStallSince = 0;
           state.aStallSince = 0;
+          state.vStallMs = 0;
+          state.aStallMs = 0;
           startLockstepPlayback();
         } finally {
           state.syncingState = false;
@@ -23297,6 +23434,8 @@ window.SyncLevel = SyncLevel;
         state.severeDriftSince = 0;
         state.vStallSince = 0;
         state.aStallSince = 0;
+        state.vStallMs = 0;
+        state.aStallMs = 0;
         state.seekStartTime = 0;
         clearPendingWait();
 
@@ -23336,6 +23475,8 @@ window.SyncLevel = SyncLevel;
         state.severeDriftSince = 0;
         state.vStallSince = 0;
         state.aStallSince = 0;
+        state.vStallMs = 0;
+        state.aStallMs = 0;
         player.removeClass('vjs-ended');
         beginExternalUserSeek(dest);
       }
@@ -23497,6 +23638,7 @@ window.SyncLevel = SyncLevel;
       }, true);
 
       listen(videoEl, 'click', function(evt) {
+        if (evt && evt.button !== undefined && evt.button !== 0) return;
         if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
         evt.preventDefault();
         evt.stopImmediatePropagation();
@@ -24039,6 +24181,8 @@ window.SyncLevel = SyncLevel;
         state.hiddenAt = 0;
         state.vStallSince = 0;
         state.aStallSince = 0;
+        state.vStallMs = 0;
+        state.aStallMs = 0;
         state.avgDrift = 0;
         state.aheadDriftSince = 0;
         state.behindDriftSince = 0;
@@ -24184,10 +24328,31 @@ window.SyncLevel = SyncLevel;
 
       state.tickTimer = setInterval(function() {
         var now = compat.now();
+        var tickDt = state.lastTickAt > 0 ? Math.max(0, now - state.lastTickAt) : config.tickMs;
+        state.lastTickAt = now;
+        var mainThreadPaused = tickDt > 200;
+
         if (Boolean(document.hidden) !== state.hidden) {
           handleTabVisibility();
         }
         getAuthoritativeDuration();
+
+        var liveAudio = nativeGetATime();
+        var liveVideo = nativeGetVTime();
+
+        var resetStallTrackers = function() {
+          state.vStallMs = 0;
+          state.aStallMs = 0;
+          state.vStallSince = 0;
+          state.aStallSince = 0;
+          state.starveTicks = 0;
+          state.prevVideoTime = liveVideo;
+          state.prevAudioTime = liveAudio;
+        };
+
+        if (mainThreadPaused) {
+          resetStallTrackers();
+        }
 
         var hiddenEffective = isEffectivelyHidden();
         if (!hiddenEffective || (now - state.lastHiddenTelemetryAt) >= 250) {
@@ -24226,6 +24391,7 @@ window.SyncLevel = SyncLevel;
         }
 
         if (state.wantPlaying && isPlaybackCompleted()) {
+          resetStallTrackers();
           onStreamEnded();
           return;
         }
@@ -24244,8 +24410,8 @@ window.SyncLevel = SyncLevel;
           if (timeBuf > 4000) needed = Math.max(0.12, Math.min(0.24, needed));
           else if (timeBuf > 1800) needed = Math.max(0.2, needed * 0.5);
 
-          var aLead = bufferMonitor.ahead(audioEl, nativeGetATime());
-          var vLead = bufferMonitor.ahead(videoEl, nativeGetVTime());
+          var aLead = bufferMonitor.ahead(audioEl, liveAudio);
+          var vLead = bufferMonitor.ahead(videoEl, liveVideo);
           var minLead = (isVideoBypassed() || canPlayBackgroundAudioOnly()) ? aLead : Math.min(aLead, vLead);
 
           var pct = Math.floor((minLead / needed) * 100);
@@ -24259,29 +24425,45 @@ window.SyncLevel = SyncLevel;
         }
 
         if (isAudioRecovering()) {
+          resetStallTrackers();
           return;
         }
 
         if (isVideoRecovering() && !canPlayBackgroundAudioOnly() && !isVideoBypassed()) {
+          resetStallTrackers();
           return;
         }
 
         if (retryEngine.checkFatalState('audio', now)) {
+          resetStallTrackers();
           return;
         }
 
         if (retryEngine.checkFatalState('video', now)) {
+          resetStallTrackers();
           return;
         }
+
+        var vNearEndNow = isStreamNearItsEnd(videoEl, true);
+        var aNearEndNow = isStreamNearItsEnd(audioEl, false);
+        var aCurAhead = bufferMonitor.ahead(audioEl, liveAudio);
+        var vCurAhead = bufferMonitor.ahead(videoEl, liveVideo);
 
         if (state.userSeeking) {
           state.avgDrift = 0;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
-          state.starveTicks = 0;
           state.endStallSince = 0;
+          resetStallTrackers();
           if (!aPaused || !vPaused) freezeBothStreams();
+          var seekElapsed = now - state.seekStartTime;
+          if (seekElapsed >= getSeekTimeout()) {
+            var seekWaitA = Boolean(!aNearEndNow && !aEndedNative && audioEl.readyState < 2);
+            var seekWaitV = Boolean(!isVideoBypassed() && !canPlayBackgroundAudioOnly() && !vNearEndNow && !vEndedNative && videoEl.readyState < 2);
+            if (retryEngine.checkStallState('audio', now, seekWaitA, aCurAhead)) return;
+            if (retryEngine.checkStallState('video', now, seekWaitV, vCurAhead)) return;
+          }
           if ((!isVideoBypassed() && !canPlayBackgroundAudioOnly() && videoEl.seeking) || audioEl.seeking) {
             return;
           }
@@ -24294,8 +24476,10 @@ window.SyncLevel = SyncLevel;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
-          state.starveTicks = 0;
           state.endStallSince = 0;
+          resetStallTrackers();
+          retryEngine.checkStallState('audio', now, false, aCurAhead);
+          retryEngine.checkStallState('video', now, false, vCurAhead);
           if (state.buffering) setBufferSpinner(false);
           if (!vPaused) pauseVideoOnly();
           if (!aPaused && !state.audioFadingOut) pauseAudioOnly(false);
@@ -24321,8 +24505,6 @@ window.SyncLevel = SyncLevel;
 
         enforceRateAndVolume();
 
-        var liveAudio = nativeGetATime();
-        var liveVideo = nativeGetVTime();
         var rawVDurNow = (nativeGetVDur ? nativeGetVDur() : 0) || getAuthoritativeDuration() || 0;
         var rawADurNow = (nativeGetADur ? nativeGetADur() : audioEl.duration) || getAuthoritativeDuration() || 0;
         var vFinishedAtEnd = Boolean(vEndedNative || (rawVDurNow > 0 && rawVDurNow - liveVideo <= 0.06 && vPaused));
@@ -24341,12 +24523,14 @@ window.SyncLevel = SyncLevel;
 
         if (vFinishedAtEnd && aFinishedAtEnd) {
           state.endStallSince = 0;
+          resetStallTrackers();
           onStreamEnded();
           return;
         }
 
         if ((isVideoBypassed() || canPlayBackgroundAudioOnly()) && aFinishedAtEnd) {
           state.endStallSince = 0;
+          resetStallTrackers();
           onStreamEnded();
           return;
         }
@@ -24355,6 +24539,7 @@ window.SyncLevel = SyncLevel;
           setBufferSpinner(false);
           var aNotMovingEnd = Math.abs(liveAudio - state.prevAudioTime) < 0.0005;
           state.prevAudioTime = liveAudio;
+          state.prevVideoTime = liveVideo;
           if (rawADurNow > 0 && liveAudio >= rawADurNow - 1.5 && aNotMovingEnd && (aPaused || audioEl.readyState >= 3 || audioEl.networkState !== 2)) {
             if (!state.endStallSince) state.endStallSince = now;
             if (now - state.endStallSince >= 650) {
@@ -24375,6 +24560,7 @@ window.SyncLevel = SyncLevel;
           setBufferSpinner(false);
           var vNotMovingEnd = Math.abs(liveVideo - state.prevVideoTime) < 0.0005;
           state.prevVideoTime = liveVideo;
+          state.prevAudioTime = liveAudio;
           if (rawVDurNow > 0 && liveVideo >= rawVDurNow - 1.5 && vNotMovingEnd && (vPaused || videoEl.readyState >= 3 || videoEl.networkState !== 2)) {
             if (!state.endStallSince) state.endStallSince = now;
             if (now - state.endStallSince >= 650) {
@@ -24392,12 +24578,14 @@ window.SyncLevel = SyncLevel;
         }
 
         if (state.holdingVideoForSync) {
+          resetStallTrackers();
           return;
         }
 
         if (state.wakeSyncing) {
+          resetStallTrackers();
           var aNearWake = isStreamNearItsEnd(audioEl, false);
-          if (!aNearWake && !aPaused && (audioEl.readyState < 2 || bufferMonitor.ahead(audioEl, liveAudio) < 0.04)) {
+          if (!aNearWake && !aPaused && (audioEl.readyState < 2 || aCurAhead < 0.04)) {
             cancelWakeSync();
             setBufferSpinner(true);
             freezeBothStreams();
@@ -24407,6 +24595,7 @@ window.SyncLevel = SyncLevel;
         }
 
         if (isLiveSnapping()) {
+          resetStallTrackers();
           if (videoEl.seeking || audioEl.seeking || videoEl.readyState < 2) {
             return;
           }
@@ -24428,7 +24617,7 @@ window.SyncLevel = SyncLevel;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
-          state.starveTicks = 0;
+          resetStallTrackers();
           if (!aPaused) {
             if (videoEl.readyState === 0) {
               reprimeEvictedVideo(liveAudio, false);
@@ -24440,21 +24629,23 @@ window.SyncLevel = SyncLevel;
         }
 
         if (state.launchingPlay || state.audioStarting || state.cancelSeekWait) {
+          resetStallTrackers();
           if (hiddenEffective && !isVideoBypassed()) {
             maintainHiddenVideoBuffer(now, false);
           }
           return;
         }
 
-        var vNearEndNow = isStreamNearItsEnd(videoEl, true);
-        var aNearEndNow = isStreamNearItsEnd(audioEl, false);
-
         if (isVideoBypassed()) {
           state.avgDrift = 0;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
-          state.starveTicks = 0;
+          resetStallTrackers();
+          var aWaitBypass = Boolean(!aNearEndNow && !aEndedNative && !audioEl.seeking && (audioEl.readyState < 2 || aCurAhead < getRequiredAudioBuffer(getMinResumeBuffer())));
+          if (aPaused && retryEngine.checkStallState('audio', now, aWaitBypass, aCurAhead)) {
+            return;
+          }
           if (aPaused && !aEndedNative && !state.audioStarting && !audioEl.seeking && audioEl.readyState >= 2) {
             setBufferSpinner(false);
             prepareAudioSilentForPlay();
@@ -24475,7 +24666,7 @@ window.SyncLevel = SyncLevel;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
-          state.starveTicks = 0;
+          resetStallTrackers();
           if (!vPaused) pauseVideoOnly();
           if (!state.bgAudioAllowed) {
             if (!aPaused && !state.audioFadingOut) {
@@ -24508,13 +24699,23 @@ window.SyncLevel = SyncLevel;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
-          state.starveTicks = 0;
+          resetStallTrackers();
           if (!aPaused || !vPaused) freezeBothStreams();
+          var bufNeedV = getMinResumeBuffer();
+          var bufNeedA = getRequiredAudioBuffer(bufNeedV);
+          var waitAudioBuf = Boolean(!aNearEndNow && !aEndedNative && !audioEl.seeking && (audioEl.readyState < 2 || aCurAhead < bufNeedA));
+          var waitVideoBuf = Boolean(!vNearEndNow && !vEndedNative && !videoEl.seeking && (videoEl.readyState < 2 || vCurAhead < bufNeedV));
+          if (retryEngine.checkStallState('audio', now, waitAudioBuf, aCurAhead)) return;
+          if (retryEngine.checkStallState('video', now, waitVideoBuf, vCurAhead)) return;
           syncPlaybackState();
           return;
         }
 
+        retryEngine.checkStallState('audio', now, false, aCurAhead);
+        retryEngine.checkStallState('video', now, false, vCurAhead);
+
         if (videoEl.readyState === 0 && !vNearEndNow) {
+          resetStallTrackers();
           reprimeEvictedVideo(liveAudio || getMasterAnchorTime(), false);
           return;
         }
@@ -24524,24 +24725,28 @@ window.SyncLevel = SyncLevel;
         var vSameFrame = Math.abs(vNow - state.prevVideoTime) < 0.0005;
         var aSameFrame = Math.abs(aNow - state.prevAudioTime) < 0.0005;
 
-        var vAhead = bufferMonitor.ahead(videoEl, vNow);
-        var aAhead = bufferMonitor.ahead(audioEl, aNow);
+        var vAhead = vCurAhead;
+        var aAhead = aCurAhead;
 
-        var videoStarved = !vNearEndNow && !videoEl.seeking && vSameFrame && ((videoEl.readyState < 2 && vAhead < 0.12) || (videoEl.readyState < 3 && vAhead < 0.08));
-        var audioStarved = !aNearEndNow && !audioEl.seeking && aSameFrame && ((audioEl.readyState < 2 && aAhead < 0.12) || (audioEl.readyState < 3 && aAhead < 0.08));
+        var videoStarved = !mainThreadPaused && !vNearEndNow && !videoEl.seeking && vSameFrame && ((videoEl.readyState < 2 && vAhead < 0.08) || (videoEl.readyState < 3 && vAhead < 0.04));
+        var audioStarved = !mainThreadPaused && !aNearEndNow && !audioEl.seeking && aSameFrame && ((audioEl.readyState < 2 && aAhead < 0.08) || (audioEl.readyState < 3 && aAhead < 0.04));
 
         if (videoStarved || audioStarved) {
           state.starveTicks++;
-          if (state.starveTicks >= 4) {
+          if (state.starveTicks >= 8) {
             state.starveTicks = 0;
             state.avgDrift = 0;
             state.aheadDriftSince = 0;
             state.behindDriftSince = 0;
             state.severeDriftSince = 0;
+            state.vStallMs = 0;
+            state.aStallMs = 0;
             setBufferSpinner(true);
             if (!aPaused || !vPaused) freezeBothStreams();
             armNetworkWatchdog();
           }
+          state.prevVideoTime = vNow;
+          state.prevAudioTime = aNow;
           return;
         }
         state.starveTicks = 0;
@@ -24551,6 +24756,7 @@ window.SyncLevel = SyncLevel;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
+          resetStallTrackers();
           if (vPaused && aPaused) {
             syncPlaybackState();
             return;
@@ -24575,26 +24781,28 @@ window.SyncLevel = SyncLevel;
         var inGrace = isInPlayGrace();
         var vNotMoving = !vEndedNative && !vNearEndNow && vSameFrame;
         var aNotMoving = !aEndedNative && !aNearEndNow && aSameFrame;
+        var stallStepMs = mainThreadPaused ? 0 : Math.min(tickDt || config.tickMs, 50);
 
         if (vNotMoving) {
-          if (!state.vStallSince) state.vStallSince = now;
+          state.vStallMs += stallStepMs;
         } else {
-          state.vStallSince = 0;
+          state.vStallMs = 0;
         }
 
         if (aNotMoving) {
-          if (!state.aStallSince) state.aStallSince = now;
+          state.aStallMs += stallStepMs;
         } else {
-          state.aStallSince = 0;
+          state.aStallMs = 0;
         }
 
-        var vStalledDur = state.vStallSince ? (now - state.vStallSince) : 0;
-        var aStalledDur = state.aStallSince ? (now - state.aStallSince) : 0;
+        var vStalledDur = state.vStallMs;
+        var aStalledDur = state.aStallMs;
         var rateScale = Math.max(1, 1 / Math.max(0.25, getTargetPlaybackRate()));
+        var activeDrift = Math.abs(vNow - aNow);
+        var minDivergenceForSeek = 0.12 * Math.max(1, getTargetPlaybackRate());
 
-        if (!aPaused && !aEndedNative && !aNearEndNow && aStalledDur >= Math.round(900 * rateScale) && !vNotMoving) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
+        if (!aPaused && !aEndedNative && !aNearEndNow && aStalledDur >= Math.round(900 * rateScale) && !vNotMoving && activeDrift > minDivergenceForSeek) {
+          resetStallTrackers();
           state.avgDrift = 0;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
@@ -24608,9 +24816,8 @@ window.SyncLevel = SyncLevel;
           return;
         }
 
-        if (!vPaused && !vEndedNative && !vNearEndNow && vStalledDur >= Math.round(750 * rateScale) && !aNotMoving) {
-          state.vStallSince = 0;
-          state.aStallSince = 0;
+        if (!vPaused && !vEndedNative && !vNearEndNow && vStalledDur >= Math.round(750 * rateScale) && !aNotMoving && activeDrift > minDivergenceForSeek) {
+          resetStallTrackers();
           state.avgDrift = 0;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
@@ -24632,8 +24839,7 @@ window.SyncLevel = SyncLevel;
 
           if ((vStalledDur >= stallLimitMs && videoEl.readyState < 3 && vAhead < 0.15) ||
               (aStalledDur >= stallLimitMs && audioEl.readyState < 3 && aAhead < 0.15)) {
-            state.vStallSince = 0;
-            state.aStallSince = 0;
+            resetStallTrackers();
             state.avgDrift = 0;
             state.aheadDriftSince = 0;
             state.behindDriftSince = 0;
@@ -24647,8 +24853,7 @@ window.SyncLevel = SyncLevel;
           var graceStallLimitMs = Math.round((isHeavyStream() ? 1500 : 1200) * rateScale);
           if ((vStalledDur >= graceStallLimitMs && !vPaused && videoEl.readyState < 3 && vAhead < 0.15) ||
               (aStalledDur >= graceStallLimitMs && !aPaused && audioEl.readyState < 3 && aAhead < 0.15)) {
-            state.vStallSince = 0;
-            state.aStallSince = 0;
+            resetStallTrackers();
             state.avgDrift = 0;
             state.aheadDriftSince = 0;
             state.behindDriftSince = 0;
@@ -24664,6 +24869,8 @@ window.SyncLevel = SyncLevel;
         state.prevAudioTime = aNow;
 
         if (videoEl.seeking || audioEl.seeking) {
+          state.vStallMs = 0;
+          state.aStallMs = 0;
           return;
         }
 
@@ -24672,6 +24879,8 @@ window.SyncLevel = SyncLevel;
           state.aheadDriftSince = 0;
           state.behindDriftSince = 0;
           state.severeDriftSince = 0;
+          state.vStallMs = 0;
+          state.aStallMs = 0;
           if (player.hasClass && (player.hasClass('vjs-waiting') || player.hasClass('vjs-seeking'))) {
             player.removeClass('vjs-waiting');
             player.removeClass('vjs-seeking');
@@ -24777,8 +24986,7 @@ window.SyncLevel = SyncLevel;
     initAlabasterPlayer();
   }
 })();
-
-
+ 
 (function () {
   'use strict';
 
