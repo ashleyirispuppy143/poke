@@ -334,7 +334,7 @@ window.SyncLevel = SyncLevel;
     syncCooldownMs: 2600,
     longSyncCooldownMs: 3000,
     watchdogMs: 90,
-    tickMs: 40,
+    tickMs: 20,
     seekTimeoutMs: 1800,
     longSeekTimeoutMs: 3200,
     highResSeekTimeoutMs: 3600,
