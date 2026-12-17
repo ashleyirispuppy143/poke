@@ -2045,7 +2045,7 @@ window.SyncLevel = SyncLevel;
       '.alabaster-endscreen-grid {',
       '  display: grid !important;',
       '  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;',
-      '  align-items: start !important;',
+      '  align-items: stretch !important;',
       '  justify-content: center !important;',
       '  gap: 18px !important;',
       '  width: min(94%, 860px) !important;',
@@ -2058,8 +2058,9 @@ window.SyncLevel = SyncLevel;
       '  max-width: 1520px !important;',
       '  gap: 28px !important;',
       '}',
-      '.alabaster-endscreen-card {',
+      '.video-js .alabaster-endscreen-card, .alabaster-endscreen-card {',
       '  position: relative !important;',
+      '  z-index: 0 !important;',
       '  min-width: 0 !important;',
       '  display: flex !important;',
       '  flex-direction: column !important;',
@@ -2072,6 +2073,29 @@ window.SyncLevel = SyncLevel;
       '  pointer-events: auto !important;',
       '  cursor: pointer !important;',
       '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '}',
+      '.video-js .alabaster-endscreen-card::before, .alabaster-endscreen-card::before {',
+      '  content: "" !important;',
+      '  position: absolute !important;',
+      '  inset: -8px -8px -10px -8px !important;',
+      '  border-radius: 15px !important;',
+      '  background: rgba(255, 255, 255, 0.14) !important;',
+      '  opacity: 0 !important;',
+      '  pointer-events: auto !important;',
+      '  z-index: -1 !important;',
+      '  transition: opacity 0.16s ease !important;',
+      '}',
+      '.vjs-fullscreen .alabaster-endscreen-card::before {',
+      '  inset: -12px -12px -14px -12px !important;',
+      '  border-radius: 20px !important;',
+      '}',
+      '.video-js .alabaster-endscreen-card:hover, .alabaster-endscreen-card:hover {',
+      '  background: transparent !important;',
+      '  color: #ffffff !important;',
+      '  text-decoration: none !important;',
+      '}',
+      '.video-js .alabaster-endscreen-card:hover::before, .alabaster-endscreen-card:hover::before {',
+      '  opacity: 1 !important;',
       '}',
       '.vjs-fullscreen .alabaster-endscreen-card {',
       '  gap: 14px !important;',
@@ -2093,10 +2117,10 @@ window.SyncLevel = SyncLevel;
       '  height: 100% !important;',
       '  object-fit: cover !important;',
       '  display: block !important;',
-      '  transition: transform 0.22s ease !important;',
+      '  transform: none !important;',
       '}',
-      '.alabaster-endscreen-card:hover .alabaster-endscreen-thumb {',
-      '  transform: scale(1.03) !important;',
+      '.video-js .alabaster-endscreen-card:hover .alabaster-endscreen-thumb, .alabaster-endscreen-card:hover .alabaster-endscreen-thumb {',
+      '  transform: none !important;',
       '}',
       '.alabaster-endscreen-info {',
       '  display: flex !important;',
@@ -2389,6 +2413,10 @@ window.SyncLevel = SyncLevel;
       '  }',
       '  .alabaster-endscreen-grid {',
       '    gap: 8px !important;',
+      '  }',
+      '  .video-js .alabaster-endscreen-card::before, .alabaster-endscreen-card::before {',
+      '    inset: -3px -3px -5px -3px !important;',
+      '    border-radius: 10px !important;',
       '  }',
       '  .alabaster-endscreen-thumb-wrap {',
       '    border-radius: 7px !important;',
@@ -5634,7 +5662,7 @@ window.SyncLevel = SyncLevel;
       '  display: flex;',
       '  align-items: center;',
       '  justify-content: center;',
-      '  padding: 4px 0 14px 0;',
+      '  padding: 4px 0 6px 0;',
       '  flex-shrink: 0;',
       '  cursor: grab;',
       '}',
@@ -5654,7 +5682,7 @@ window.SyncLevel = SyncLevel;
       '  width: 100%;',
       '  flex: 1 1 auto;',
       '  box-sizing: border-box;',
-      '  padding: 4px 22px 24px 22px;',
+      '  padding: 12px 22px 24px 22px;',
       '  overflow-y: auto;',
       '  overflow-x: hidden;',
       '  overscroll-behavior: contain;',
@@ -5676,25 +5704,47 @@ window.SyncLevel = SyncLevel;
       '.alabaster-rec-grid {',
       '  display: grid;',
       '  grid-template-columns: repeat(3, minmax(0, 1fr));',
-      '  column-gap: 16px;',
+      '  align-items: stretch;',
+      '  column-gap: 18px;',
       '  row-gap: 24px;',
       '  width: 100%;',
       '  box-sizing: border-box;',
       '}',
-      '.alabaster-rec-card {',
+      '.video-js .alabaster-rec-card, .alabaster-rec-card {',
+      '  position: relative !important;',
+      '  z-index: 0 !important;',
       '  display: flex;',
       '  flex-direction: column;',
       '  gap: 10px;',
-      '  text-decoration: none;',
-      '  color: #ffffff;',
+      '  text-decoration: none !important;',
+      '  color: #ffffff !important;',
       '  border-radius: 0;',
       '  padding: 0;',
-      '  background: transparent;',
+      '  background: transparent !important;',
       '  border: none;',
       '  box-shadow: none;',
       '  min-width: 0;',
       '  cursor: pointer;',
       '  font-family: Roboto, "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;',
+      '}',
+      '.video-js .alabaster-rec-card::before, .alabaster-rec-card::before {',
+      '  content: "" !important;',
+      '  position: absolute !important;',
+      '  inset: -8px -8px -10px -8px !important;',
+      '  border-radius: 16px !important;',
+      '  background: rgba(255, 255, 255, 0.14) !important;',
+      '  opacity: 0 !important;',
+      '  pointer-events: auto !important;',
+      '  z-index: -1 !important;',
+      '  transition: opacity 0.16s ease !important;',
+      '}',
+      '.video-js .alabaster-rec-card:hover, .alabaster-rec-card:hover {',
+      '  background: transparent !important;',
+      '  color: #ffffff !important;',
+      '  text-decoration: none !important;',
+      '}',
+      '.video-js .alabaster-rec-card:hover::before, .alabaster-rec-card:hover::before {',
+      '  opacity: 1 !important;',
       '}',
       '.alabaster-rec-thumb-wrap {',
       '  position: relative;',
@@ -5710,10 +5760,10 @@ window.SyncLevel = SyncLevel;
       '  height: 100%;',
       '  object-fit: cover;',
       '  display: block;',
-      '  transition: transform 0.22s ease;',
+      '  transform: none !important;',
       '}',
-      '.alabaster-rec-card:hover .alabaster-rec-thumb {',
-      '  transform: scale(1.03);',
+      '.video-js .alabaster-rec-card:hover .alabaster-rec-thumb, .alabaster-rec-card:hover .alabaster-rec-thumb {',
+      '  transform: none !important;',
       '}',
       '.alabaster-rec-duration {',
       '  position: absolute;',
@@ -8412,6 +8462,11 @@ window.SyncLevel = SyncLevel;
           return (rootEl && rootEl.querySelector('video')) || document.querySelector('video.video-js, video');
         };
 
+        var isLoopCurrentlyEnabled = function() {
+          var vNode = getVideoElementNode();
+          return Boolean((vNode && (vNode.loop || vNode.hasAttribute('loop'))) || (typeof player.loop === 'function' && player.loop()));
+        };
+
         var cleanCueText = function(rawText) {
           if (!rawText) return '';
           var stripped = String(rawText)
@@ -10189,7 +10244,8 @@ window.SyncLevel = SyncLevel;
             isPausedFlag +
             isLoopFlag +
             ' pbs:' + playbackSessionId +
-            ' df:' + Math.round(Number(SyncLevel.driftSeconds) || 0) + 's';
+            ' df:' + Math.round(Number(SyncLevel.driftSeconds) || 0) + 's' +
+            ' DASH';
         };
 
         var updateStatsOverlayContent = function() {
@@ -13495,11 +13551,6 @@ window.SyncLevel = SyncLevel;
         fsSettingsPopup.appendChild(storyboardsPanel);
         fsSettingsPopup.appendChild(storyboardSizePanel);
         rootEl.appendChild(fsSettingsPopup);
-
-        var isLoopCurrentlyEnabled = function() {
-          var vNode = getVideoElementNode();
-          return Boolean((vNode && (vNode.loop || vNode.hasAttribute('loop'))) || (typeof player.loop === 'function' && player.loop()));
-        };
 
         var toggleVideoLoopState = function() {
           if (repeatState.active) return;
@@ -24986,7 +25037,7 @@ window.SyncLevel = SyncLevel;
     initAlabasterPlayer();
   }
 })();
- 
+
 (function () {
   'use strict';
 
