@@ -53,7 +53,6 @@
   const shortDesc = rawDesc.length > 220 ? `${rawDesc.slice(0, 217).trim()}...` : rawDesc;
 
   const metaParts = [
-    "**POKE**",
     hasValidMetaPronouns ? String(cinv.pronouns).trim() : null,
     !isVevoChannel && subs ? `${subs} subs` : null,
   ].filter(Boolean);
