@@ -1344,8 +1344,8 @@ function initSettingsApp() {
     legalBox.className = 'about-legal';
     legalBox.innerHTML =
       `<img src="/css/logo-poke.svg?v=5" alt="Poke" class="about-legal-logo">` +
-      `<p>Copyleft 2024-${currentYear} Poke Project, proudly not vibecoded!!!! :3 Licensed under GPL 3-or-later!  <a href="https://codeberg.org/ashleyirispuppy/poke/src/branch/main/css/base-player.js" target="_blank" rel="noopener">View PokePlayer source code</a>.</p>` +
-      `<p>Uses <a href="https://videojs.com/" target="_blank" rel="noopener">Video.js</a> (licensed under Apache 2.0; <a href="/static/vjs.min.js" target="_blank" rel="noopener">view hosted file here :D</a>) and <a href="https://codeberg.org/ashleyirispuppy/poke-companion-public" target="_blank" rel="noopener">Invidious Companion</a> for video playback!!</p>` +
+      `<p>PokePlayer Copyleft 2024-${currentYear} Poke Project, proudly not vibecoded!!!! :3 Licensed under GPL 3-or-later!  <a href="https://codeberg.org/ashleyirispuppy/poke/src/branch/main/css/base-player.js" target="_blank" rel="noopener">View PokePlayer source code</a>.</p>` +
+      `<p>Uses <a href="https://videojs.com/" target="_blank" rel="noopener">Video.js</a> (licensed under Apache 2.0; <a href="/static/vjs.min.js" target="_blank" rel="noopener">view hosted file here :D</a> or view <a href="https://unpkg.com/video.js@8.23.4/dist/video.js" target="_blank" rel="noopener">the source code here :D</a>) and <a href="https://codeberg.org/ashleyirispuppy/poke-companion-sturdy" target="_blank" rel="noopener">Poke Companion</a> for video playback!!</p>` +
       `<p>Poke YouTube front-end is not affiliated with Google LLC. YouTube and YouTube Music are trademarks of Google LLC. Poke is a front-end for YouTube.</p>`;
 
     secEl.appendChild(header);
