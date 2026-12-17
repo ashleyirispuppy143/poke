@@ -18,7 +18,7 @@
     along with this program. If not, see https://www.gnu.org/licenses/.
 -->
 <!DOCTYPE html><html style="background: #000;"><head>
-  <% if (ID === "UCFAiFyGs6oDiF1Nf-rRJpZA") { %> 
+<% if (ID === "UCFAiFyGs6oDiF1Nf-rRJpZA") { %> 
     <!-- 🐷 🎗️ -->
     <title>Technoblade Never Dies! | Poke</title>
  <% } %>
@@ -30,6 +30,10 @@
 <meta name="darkreader-lock">
 
 <% 
+  const _isValidValue = typeof isValidValue === "function"
+    ? isValidValue
+    : (v) => v !== undefined && v !== null && String(v).trim() !== "" && String(v).trim().toLowerCase() !== "null";
+
   const isVevoChannel = /VEVO$/i.test(String(cinv?.author || "").trim());
   const hasValidMetaPronouns = cinv?.pronouns && String(cinv.pronouns).trim() !== "" && String(cinv.pronouns).trim().toLowerCase() !== "null";
   const metaSubsPart = isVevoChannel ? "" : ` - ${subs} subs`;
@@ -38,6 +42,15 @@
     : `${metaSubsPart} - Poke`;
     
   const fullTitle = `${cinv?.author}${titleSuffix}`;
+
+  const rawVideoCount = (typeof videoCount !== "undefined" && _isValidValue(videoCount))
+    ? (typeof video_count !== "undefined" ? video_count : videoCount)
+    : (_isValidValue(cinv?.videoCount) ? cinv.videoCount : null);
+  const numericVideoCount = _isValidValue(rawVideoCount) ? Number(rawVideoCount) : NaN;
+  const hasVideoCount = !Number.isNaN(numericVideoCount) && numericVideoCount > 0;
+  const videoCountDisplay = hasVideoCount
+    ? `${numericVideoCount.toLocaleString()} ${numericVideoCount === 1 ? 'video' : 'videos'}`
+    : "";
 
   const toHttps = (u) => {
     if (!u || typeof u !== "string") return "";
@@ -55,12 +68,14 @@
   const metaParts = [
     hasValidMetaPronouns ? String(cinv.pronouns).trim() : null,
     !isVevoChannel && subs ? `${subs} subs` : null,
+    hasVideoCount ? videoCountDisplay : null,
   ].filter(Boolean);
 
-  const infoBlocks = [
-    { type: 10, content: `-# ${metaParts.join(" • ")}` },
-    { type: 10, content: `### ${channelName}` },
-  ];
+  const infoBlocks = [];
+  if (metaParts.length > 0) {
+    infoBlocks.push({ type: 10, content: `-# ${metaParts.join(" • ")}` });
+  }
+  infoBlocks.push({ type: 10, content: `### ${channelName}` });
   if (shortDesc) {
     infoBlocks.push({ type: 10, content: shortDesc });
   }
