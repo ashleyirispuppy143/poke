@@ -1585,9 +1585,9 @@ for (const format of adaptiveFormats) {
      <br> 
          <% if (!isFallbackTo18) { %>
            <% if (itag === '251') { %>
-             Audio Format: 251 (AUDIO_QUALITY_MEDIUM) webm | opus | 48000hz | STEREO(2channels)<% if (statsAudioRateKbps) { %> | <%= statsAudioRateKbps %> kbps<% } %><br>
+             Audio Format: 251 (<% if (statsAudioRateKbps) { %> | <%= statsAudioRateKbps %> kbps<% } %>) webm | opus | 48000hz | STERO<br>
            <% } else { %>
-             Audio Format: 140 (AUDIO_QUALITY_MEDIUM) m4a | aac | 44100hz | STEREO(2channels)<% if (statsAudioRateKbps) { %> | <%= statsAudioRateKbps %> kbps<% } %><br>
+             Audio Format: 140 (<% if (statsAudioRateKbps) { %> | <%= statsAudioRateKbps %> kbps<% } %>) m4a | aac | 44100hz | STEREO<br>
            <% } %>
          <% } %>   
      
