@@ -61,7 +61,7 @@
   const url        = `https://${hostname}/watch?v=${VideoData?.videoId}`;
   const youtubeUrl = `https://www.youtube.com/watch?v=${VideoData?.videoId}`;
   const embedUrl   = `https://${hostname}/embed/${VideoData?.videoId}`;
-  const channelUrl = channelId ? `https://${hostname}/channel/${channelId}` : null;
+  const channelUrl = channelId ? `https://${hostname}/channel?id={channelId}` : null;
   const title      = `${VideoData?.title} | Poke`;
 
   const twitterTags = [
@@ -87,7 +87,7 @@
     { property: "og:video:secure_url", content: embedUrl },
     { property: "og:video:type", content: "text/html" },
     { property: "og:video:width", content: "560" },
-    { property: "og:video:height", content: "315" },
+        { property: "og:video:height", content: "315" },
   ];
 
   const parseAccentColor = (c) => {
@@ -105,7 +105,6 @@
   const accentColor   = parseAccentColor(color);
 
   const headerTextBlocks = [
-    { type: 10, content: `-# ${headerMeta}` },
     { type: 10, content: `### [${escapeMdLabel(safeTitle)}](${url})` },
     { type: 10, content: `By **${escapeMdLabel(cleanAuthor)}**` },
   ];
@@ -128,7 +127,7 @@
   }
 
   containerComponents.push({
-    type: 12, // Media Gallery
+    type: 12,  
     items: [
       {
         media: { url: image },
@@ -138,14 +137,13 @@
   });
 
   containerComponents.push({
-    type: 14, // Separator
+    type: 14, 
     divider: true,
     spacing: 1,
   });
 
   const statsLines = [
-    `📈 **${views}** views  •  👍 **${likes}**  •  👎 **${dislikes}**  •  💬 **${comments}**`,
-    cleanDate ? `-# 🗓️ ${cleanDate}` : null,
+    `📈 **${views}** views  •  👍 **${likes}**  •  👎 **${dislikes}**  •  💬 **${comments}**`, cleanDate ? `-# 🗓️ ${cleanDate}` : null,
   ].filter(Boolean).join("\n");
 
   containerComponents.push({
