@@ -36,25 +36,33 @@
 
 <html translate="no" class="poketube_desktop_player js events addEventListener hasVideoJS canPlayHD" style="background: #000000;" invidproxy="<%=u%>" universe_version="2" vid_id="<%=VideoData?.videoId%>" t="<%=btoa(Date.now())%>" version="browser_web_<%=Date.now()%>">  
 <head>
-  
-
-    <% if (e === false) { %>  
-    <!-- meta tags disabled by user -->
- <% } %>
-  <% if (!e) { %>
-<meta content="<%=VideoData?.title%>" name=title>
-
-<meta content="<%=color%>" name="theme-color">
-<meta content="<%=VideoData?.genre%>" name="video-genre">
+  <% if (e === false) { %>
+  <!-- meta tags disabled by user -->
+<% } %>
+<% if (!e) { %>
+<meta content="<%= VideoData?.title %>" name="title">
+<meta content="<%= color %>" name="theme-color">
+<meta content="<%= VideoData?.genre %>" name="video-genre">
 <meta content="{canplayhd: true, redesign_feburary_2023:true, poke-rebrand:true, universe:2, ImmersiveAmbientMode:true, november2023_poke_rebrand:true, rebrand_2024:true, faster_load:true, AudioSyncV2:false, AudioSyncV3:true }" name="flags">
 <%
-  const desc = `Watch this ${turntomins(VideoData?.lengthSeconds) || "LIVE"} long video from ${VideoData?.author.replace("- Topic", "")} On Poke! 
-👍 ${convertLegacy(engagement?.likes)} | 👎 ${convertLegacy(engagement?.dislikes)} | 📈 ${convertLegacy(engagement?.viewCount)} Views 🗓️ ${date.replace("Premiered", " ")} 💬 ${!isNaN(inv.commentCount) ? inv.commentCount.toLocaleString() : 0}`;
+  const duration    = turntomins(VideoData?.lengthSeconds) || "LIVE";
+  const cleanAuthor = (VideoData?.author || "Unknown").replace("- Topic", "").trim();
+  const cleanDate   = (date || "").replace("Premiered", "").trim();
+  const likes       = convertLegacy(engagement?.likes);
+  const dislikes    = convertLegacy(engagement?.dislikes);
+  const views       = convertLegacy(engagement?.viewCount);
+  const comments    = !isNaN(inv?.commentCount) ? inv.commentCount.toLocaleString() : "0";
+  const channelId   = video?.Channel?.id || VideoData?.authorId;
 
-  const image    = `https://i.ytimg.com/vi/${VideoData.videoId}/maxresdefault.jpg`;
-  const url      = `https://${hostname}/watch?v=${VideoData?.videoId}`;
-  const embedUrl = `https://${hostname}/embed/${VideoData?.videoId}`;
-  const title    = `${VideoData?.title} | Poke`;
+  const desc = `Watch this ${duration} long video from ${cleanAuthor} On Poke! 
+👍 ${likes} | 👎 ${dislikes} | 📈 ${views} Views 🗓️ ${cleanDate} 💬 ${comments}`;
+
+  const image      = `https://i.ytimg.com/vi/${VideoData.videoId}/maxresdefault.jpg`;
+  const url        = `https://${hostname}/watch?v=${VideoData?.videoId}`;
+  const youtubeUrl = `https://www.youtube.com/watch?v=${VideoData?.videoId}`;
+  const embedUrl   = `https://${hostname}/embed/${VideoData?.videoId}`;
+  const channelUrl = channelId ? `https://${hostname}/channel/${channelId}` : null;
+  const title      = `${VideoData?.title} | Poke`;
 
   const twitterTags = [
     { name: "twitter:author", content: VideoData?.author },
@@ -81,6 +89,88 @@
     { property: "og:video:width", content: "560" },
     { property: "og:video:height", content: "315" },
   ];
+
+  const parseAccentColor = (c) => {
+    if (typeof c === "number" && Number.isInteger(c) && c >= 0 && c <= 0xffffff) return c;
+    if (typeof c === "string") {
+      const hex = c.trim().replace(/^#/, "");
+      if (/^[0-9a-fA-F]{6}$/.test(hex)) return parseInt(hex, 16);
+    }
+    return undefined;
+  };
+
+  const escapeMdLabel = (str) => String(str || "").replace(/[\\[\]]/g, "\\$&");
+  const safeTitle     = (VideoData?.title || "Untitled Video").slice(0, 180);
+  const headerMeta    = ["**POKE**", VideoData?.genre?.trim(), duration].filter(Boolean).join(" • ");
+  const accentColor   = parseAccentColor(color);
+
+  const headerTextBlocks = [
+    { type: 10, content: `-# ${headerMeta}` },
+    { type: 10, content: `### [${escapeMdLabel(safeTitle)}](${url})` },
+    { type: 10, content: `By **${escapeMdLabel(cleanAuthor)}**` },
+  ];
+
+  const containerComponents = [];
+
+  if (channelUrl) {
+    containerComponents.push({
+      type: 9,  
+      components: headerTextBlocks,
+      accessory: {
+        type: 2, 
+        style: 5,
+        label: "Channel",
+        url: channelUrl,
+      },
+    });
+  } else {
+    containerComponents.push(...headerTextBlocks);
+  }
+
+  containerComponents.push({
+    type: 12, // Media Gallery
+    items: [
+      {
+        media: { url: image },
+        description: safeTitle,
+      },
+    ],
+  });
+
+  containerComponents.push({
+    type: 14, // Separator
+    divider: true,
+    spacing: 1,
+  });
+
+  const statsLines = [
+    `📈 **${views}** views  •  👍 **${likes}**  •  👎 **${dislikes}**  •  💬 **${comments}**`,
+    cleanDate ? `-# 🗓️ ${cleanDate}` : null,
+  ].filter(Boolean).join("\n");
+
+  containerComponents.push({
+    type: 10,
+    content: statsLines,
+  });
+
+  containerComponents.push({
+    type: 1,
+    components: [
+      { type: 2, style: 5, label: "Watch on Poke", url },
+      { type: 2, style: 5, label: "Watch on YouTube", url: youtubeUrl },
+    ],
+  });
+
+  const discordPayload = {
+    component: {
+      type: 17, 
+      ...(accentColor !== undefined ? { accent_color: accentColor } : {}),
+      components: containerComponents,
+    },
+  };
+
+  const discordEmbedJson = JSON.stringify(discordPayload).replace(/</g, "\\u003c");
+  const isDiscordEmbedValid = Buffer.byteLength(discordEmbedJson, "utf8") <= 3000;
 %>
 <% twitterTags.forEach(tag => { -%>
 <meta name="<%= tag.name %>" content="<%- tag.content %>">
@@ -91,14 +181,17 @@
 <% ogTags.forEach(tag => { -%>
 <meta property="<%= tag.property %>" content="<%- tag.content %>">
 <% }) -%>
-<link href="https://<%=hostname %>/watch?v=<%=VideoData.videoId%>" itemprop=url>
-<!-- closes the } --> <% } %> 
+<% if (isDiscordEmbedValid) { -%>
+<script id="discord:component-embed" type="application/vnd.discord.component-embed+json"><%- discordEmbedJson %></script>
+<% } -%>
+<link href="https://<%= hostname %>/watch?v=<%= VideoData.videoId %>" itemprop="url">
+<!-- closes the } --> <% } %>
 <meta name="darkreader-lock"> <!-- tells dark reader that the site has a dark theme and to turn itself off -->
-<link href="/css/poke-icon-logo.svg?v=46" rel=icon>
+<link href="/css/poke-icon-logo.svg?v=46" rel="icon">
 <link rel="manifest" href="/manifest.json">
 <title><%= VideoData?.title %> | <%= /^[A-Z]/.test(VideoData.title) ? 'Watch' : 'watch' %></title>
 <link href="/s/player/b485e332/player_ias.vflset/en_US/base.js" prop="player_ias">
-<link rel="alternate" type="application/rss+xml" href="/feeds/videos.xml?channel_id=<%=video?.Channel.id || VideoData.authorId%>">
+<link rel="alternate" type="application/rss+xml" href="/feeds/videos.xml?channel_id=<%= video?.Channel.id || VideoData.authorId %>"> 
  
  <style>     
 
