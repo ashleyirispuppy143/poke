@@ -18,8 +18,7 @@
     along with this program. If not, see https://www.gnu.org/licenses/.
 -->
 <!DOCTYPE html><html style="background: #000;"><head>
-   
-    <% if (ID === "UCFAiFyGs6oDiF1Nf-rRJpZA") { %> 
+  <% if (ID === "UCFAiFyGs6oDiF1Nf-rRJpZA") { %> 
     <!-- 🐷 🎗️ -->
     <title>Technoblade Never Dies! | Poke</title>
  <% } %>
@@ -39,6 +38,76 @@
     : `${metaSubsPart} - Poke`;
     
   const fullTitle = `${cinv?.author}${titleSuffix}`;
+
+  const toHttps = (u) => {
+    if (!u || typeof u !== "string") return "";
+    const trimmed = u.trim();
+    if (trimmed.startsWith("//")) return `https:${trimmed}`;
+    return /^https:\/\//i.test(trimmed) ? trimmed : "";
+  };
+
+  const banner = toHttps(cinv?.authorBanners?.[0]?.url);
+  const avatar = toHttps(cinv?.authorThumbnails?.[5]?.url || cinv?.authorThumbnails?.[0]?.url);
+  const channelName = String(cinv?.author || "Poke Channel").trim().slice(0, 120);
+  const rawDesc = String(cinv?.description || "").trim();
+  const shortDesc = rawDesc.length > 220 ? `${rawDesc.slice(0, 217).trim()}...` : rawDesc;
+
+  const metaParts = [
+    "**POKE**",
+    hasValidMetaPronouns ? String(cinv.pronouns).trim() : null,
+    !isVevoChannel && subs ? `${subs} subs` : null,
+  ].filter(Boolean);
+
+  const infoBlocks = [
+    { type: 10, content: `-# ${metaParts.join(" • ")}` },
+    { type: 10, content: `### ${channelName}` },
+  ];
+  if (shortDesc) {
+    infoBlocks.push({ type: 10, content: shortDesc });
+  }
+
+  const containerComponents = [];
+
+  if (banner) {
+    containerComponents.push({
+      type: 12,
+      items: [
+        {
+          media: { url: banner },
+          description: `${channelName} banner`,
+        },
+      ],
+    });
+    containerComponents.push({
+      type: 14,
+      divider: true,
+      spacing: 1,
+    });
+  }
+
+  if (avatar) {
+    containerComponents.push({
+      type: 9,
+      components: infoBlocks,
+      accessory: {
+        type: 11,
+        media: { url: avatar },
+        description: `${channelName} avatar`,
+      },
+    });
+  } else {
+    containerComponents.push(...infoBlocks);
+  }
+
+  const discordPayload = {
+    component: {
+      type: 17,
+      components: containerComponents,
+    },
+  };
+
+  const discordEmbedJson = JSON.stringify(discordPayload).replace(/</g, "\\u003c");
+  const isDiscordEmbedValid = containerComponents.length > 0 && Buffer.byteLength(discordEmbedJson, "utf8") <= 3000;
 %>
 
 <meta property="og:type" content="website">
@@ -53,7 +122,9 @@
 <meta property="facebook:title" content="<%= fullTitle %>">
 <meta property="facebook:description" content='<%= cinv?.description %>'>
 <meta property="facebook:image" content="<%=cinv?.authorThumbnails?.[5]?.url%>">
-
+<% if (isDiscordEmbedValid) { -%>
+<script id="discord:component-embed" type="application/vnd.discord.component-embed+json"><%- discordEmbedJson %></script>
+<% } -%>
                          <% if (embedchannelsubsfeed) { %>  
  <style>
 .channel-info-container {
