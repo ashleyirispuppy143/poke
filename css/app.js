@@ -401,6 +401,59 @@ let audioState = localStorage.getItem("audioMode") || "none";
 let normalizerInterval = null;
 let dataArray = null;
 let currentAutoGain = 1.0;
+let targetGainValue = 1.0;
+
+function gainToDb(gain) {
+    if (!Number.isFinite(gain) || gain <= 0) return -Infinity;
+    return 20 * Math.log10(gain);
+}
+
+function roundDb(db) {
+    if (!Number.isFinite(db)) return db;
+    const rounded = Number(db.toFixed(2));
+    return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+function formatDb(db) {
+    if (!Number.isFinite(db)) return "-Infinity dB";
+    const normalized = roundDb(db);
+    return (normalized > 0 ? "+" : "") + normalized.toFixed(2) + " dB";
+}
+
+function getAudioDb() {
+    const isInitialized = Boolean(audioCtx && gainNode);
+    const liveGain = isInitialized ? gainNode.gain.value : targetGainValue;
+    const gainDb = gainToDb(liveGain);
+    const targetDb = gainToDb(targetGainValue);
+
+    let compressorReductionDb = 0;
+    if (compressorNode) {
+        compressorReductionDb = typeof compressorNode.reduction === "number"
+            ? compressorNode.reduction
+            : (compressorNode.reduction && typeof compressorNode.reduction.value === "number"
+                ? compressorNode.reduction.value
+                : 0);
+    }
+
+    const totalDb = gainDb + compressorReductionDb;
+
+    return {
+        mode: audioState,
+        active: isInitialized && audioCtx.state === "running",
+        gain: Number(liveGain.toFixed(4)),
+        gainDb: roundDb(gainDb),
+        targetDb: roundDb(targetDb),
+        compressorReductionDb: roundDb(compressorReductionDb),
+        totalDb: roundDb(totalDb),
+        formatted: formatDb(totalDb)
+    };
+}
+
+window.getAudioDb = getAudioDb;
+Object.defineProperty(window, "audioDb", {
+    get: getAudioDb,
+    configurable: true
+});
 
 function initAudio() {
     var currentAud = document.getElementById("aud");
@@ -434,21 +487,25 @@ function applyAudioState(isUserInteraction = false) {
     let audioStatusDisplay = document.getElementById("audioStatusDisplay");
 
     if (audioState === "normalize") {
+        targetGainValue = currentAutoGain;
         normalizeOption.innerHTML = "<i class='fa-light fa-check'></i> Normalization On";
         boostOption.innerHTML = "<i class='fa-light fa-volume-high'></i> Audio Boost";
         if (whisperOption) whisperOption.innerHTML = "<i class='fa-light fa-volume-low'></i> Whisper Mode";
         if (audioStatusDisplay) audioStatusDisplay.innerHTML = "&nbsp; &bull; &nbsp;<i class='fa-light fa-wave-square'></i> Audio Normalized";
     } else if (audioState === "boost") {
+        targetGainValue = 2.5;
         normalizeOption.innerHTML = "<i class='fa-light fa-wave-square'></i> Audio Normalization";
         boostOption.innerHTML = "<i class='fa-light fa-check'></i> Boost On";
         if (whisperOption) whisperOption.innerHTML = "<i class='fa-light fa-volume-low'></i> Whisper Mode";
         if (audioStatusDisplay) audioStatusDisplay.innerHTML = "&nbsp; &bull; &nbsp;<i class='fa-light fa-bolt'></i> Audio Boosted";
     } else if (audioState === "whisper") {
+        targetGainValue = 0.025;
         normalizeOption.innerHTML = "<i class='fa-light fa-wave-square'></i> Audio Normalization";
         boostOption.innerHTML = "<i class='fa-light fa-volume-high'></i> Audio Boost";
         if (whisperOption) whisperOption.innerHTML = "<i class='fa-light fa-check'></i> Whisper On";
         if (audioStatusDisplay) audioStatusDisplay.innerHTML = "&nbsp; &bull; &nbsp;<i class='fa-light fa-ear-listen'></i> Whisper Mode On";
     } else {
+        targetGainValue = 1.0;
         normalizeOption.innerHTML = "<i class='fa-light fa-wave-square'></i> Audio Normalization";
         boostOption.innerHTML = "<i class='fa-light fa-volume-high'></i> Audio Boost";
         if (whisperOption) whisperOption.innerHTML = "<i class='fa-light fa-volume-low'></i> Whisper Mode";
@@ -496,6 +553,7 @@ function applyAudioState(isUserInteraction = false) {
             }
 
             currentAutoGain = currentAutoGain * 0.9 + targetGain * 0.1;
+            targetGainValue = currentAutoGain;
             gainNode.gain.setTargetAtTime(currentAutoGain, audioCtx.currentTime, 0.4);
         }, 300);
     } else if (audioState === "boost") {
