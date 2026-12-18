@@ -767,6 +767,20 @@ module.exports = function (app, config, renderTemplate) {
     }
   }
 
+  async function fetchEngagement(videoId) {
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) {
+      return null;
+    }
+    try {
+      const response = await fetch(
+        `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(videoId)}`
+      );
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
   app.get("/watch", rejectOldRequests, watchRateLimit, async (req, res) => {
     const guard = req.requestGuard;
 
@@ -780,6 +794,8 @@ module.exports = function (app, config, renderTemplate) {
       ? "https://nyc1.pokejan.ggtyler.dev/"
       : config.media_proxy;
 
+    const pageUrl = `${req.protocol}://${req.get("host")}${req.originalUrl}`;
+
     const isMatch = /^([a-zA-Z0-9_-]{11})/.test(v);
 
     if (!isMatch) {
@@ -789,6 +805,10 @@ module.exports = function (app, config, renderTemplate) {
         v,
         err_reason: "not found",
         oembed: null,
+        engagement: null,
+        hostname: req.hostname,
+        url: pageUrl,
+        convertLegacy,
         mediaproxy: defaultMediaProxy,
       });
     }
@@ -800,7 +820,10 @@ module.exports = function (app, config, renderTemplate) {
     if (guard.dropIfStale()) return;
 
     if (!isVideoValid) {
-      const oembed = await fetchOEmbed(v);
+      const [oembed, engagement] = await Promise.all([
+        fetchOEmbed(v),
+        fetchEngagement(v),
+      ]);
       if (guard.dropIfStale()) return;
 
       res.status(500);
@@ -809,6 +832,10 @@ module.exports = function (app, config, renderTemplate) {
         v,
         err_reason: "not found",
         oembed,
+        engagement,
+        hostname: req.hostname,
+        url: pageUrl,
+        convertLegacy,
         mediaproxy: defaultMediaProxy,
       });
     }
@@ -848,7 +875,7 @@ module.exports = function (app, config, renderTemplate) {
             --accent-on-primary: #062e6f;
           }
 
-* {
+          * {
             box-sizing: border-box;
           }
 
@@ -1056,7 +1083,10 @@ module.exports = function (app, config, renderTemplate) {
           };
 
           if (data?.error) {
-            const oembed = await fetchOEmbed(v);
+            const [oembed, engagement] = await Promise.all([
+              fetchOEmbed(v),
+              data?.engagement ? Promise.resolve(data.engagement) : fetchEngagement(v),
+            ]);
             if (guard.dropIfStale()) return;
 
             res.status(500);
@@ -1068,6 +1098,10 @@ module.exports = function (app, config, renderTemplate) {
               knownErrors,
               err_reason: data.reason || data.message,
               oembed,
+              engagement,
+              hostname: req.hostname,
+              url: pageUrl,
+              convertLegacy,
               mediaproxy: defaultMediaProxy,
             });
           }
