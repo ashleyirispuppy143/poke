@@ -1,9 +1,319 @@
+<%
+    const getSafeErrorMessage = value => {
+        const message = String(value || "").trim();
+
+        if (!message) {
+            return "No error message provided";
+        }
+
+        if (/fetch failed for\s+.+/i.test(message)) {
+            return "fetch timeouted";
+        }
+
+        return message;
+    };
+
+    const issueNow = new Date();
+    const issueMonths = [
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december"
+    ];
+
+    const padIssueNumber = value => String(value).padStart(2, "0");
+
+    const issueDateFormatted = `${issueNow.getUTCDate()} ${issueMonths[issueNow.getUTCMonth()]} ${issueNow.getUTCFullYear()}, ${padIssueNumber(issueNow.getUTCHours())}:${padIssueNumber(issueNow.getUTCMinutes())} UTC`;
+    const issueVideoId = locals.v || "Unknown";
+    const issueErrorMessage = getSafeErrorMessage(locals.error_message);
+    const issueReason = getSafeErrorMessage(locals.err_reason || "Unknown");
+    const issuePageUrl = locals.url || locals.page_url || "Please paste the Poke page URL here";
+    const issueLabel = "bug";
+
+    const isAgeRestricted =
+        locals.err_reason === "AGE_RESTRICTED" ||
+        locals.err_reason === "INAPPROPRIATE" ||
+        /sign in to confirm your age|this video is age-restricted|verify your age|inappropriate for some users/i.test(issueErrorMessage);
+
+    const isBackendBlocked = locals.error_message === "Video unavailable.";
+
+    let nudgeImage = "/static/nudgeShocked.webp";
+    let nudgeAlt = "Shocked Nudge";
+
+    if (isAgeRestricted) {
+        nudgeImage = "/static/nudgeBlush.webp";
+        nudgeAlt = "Blushing Nudge";
+    } else if (isBackendBlocked) {
+        nudgeImage = "/static/nudgesad.webp";
+        nudgeAlt = "Sad Nudge";
+    }
+
+    const oembedData = locals.oembed && typeof locals.oembed === "object" ? locals.oembed : null;
+    const engagementData = locals.engagement && typeof locals.engagement === "object" ? locals.engagement : null;
+
+    const metaTitle = (oembedData && oembedData.title) || locals.title || "";
+    const metaAuthor = (oembedData && oembedData.author_name) || locals.author || "";
+    const oembedAuthorUrl = (oembedData && oembedData.author_url) || "";
+    const oembedChannelMatch = oembedAuthorUrl.match(/\/channel\/([^/?#]+)/);
+    const oembedChannelId = oembedChannelMatch ? oembedChannelMatch[1] : null;
+
+    const rawThumbUrl =
+        (oembedData && oembedData.thumbnail_url) ||
+        locals.thumbnailUrl ||
+        (locals.v ? `https://i.ytimg.com/vi/${encodeURIComponent(locals.v)}/hqdefault.jpg` : "");
+
+    const mediaProxyBase = String(locals.mediaproxy || "").replace(/\/+$/, "");
+    const proxiedThumbUrl = rawThumbUrl
+        ? (mediaProxyBase ? `${mediaProxyBase}/proxy?url=${encodeURIComponent(rawThumbUrl)}` : rawThumbUrl)
+        : "";
+
+    const hasMetadata = Boolean(metaTitle || metaAuthor);
+
+    const formatMetric = val => {
+        if (val === undefined || val === null || val === "" || isNaN(Number(val))) return null;
+        if (typeof locals.convertLegacy === "function") {
+            return locals.convertLegacy(val);
+        }
+        return Number(val).toLocaleString();
+    };
+
+    const likes = formatMetric(engagementData && engagementData.likes);
+    const dislikes = formatMetric(engagementData && engagementData.dislikes);
+    const views = formatMetric(engagementData && engagementData.viewCount);
+    const hasEngagement = Boolean(likes !== null || dislikes !== null || views !== null);
+
+    const safeHostname = locals.hostname || "poketube.fun";
+    const themeColor = locals.color || "#000000";
+    const hasOEmbedEmbed = Boolean(oembedData && oembedData.title && locals.v);
+
+    const pageTitle = metaTitle
+        ? `${metaTitle} | ${/^[A-Z]/.test(metaTitle) ? "Watch" : "watch"}`
+        : `Video Unavailable${locals.v ? " - " + locals.v : ""}`;
+
+    let twitterTags = [];
+    let facebookTags = [];
+    let ogTags = [];
+    let embedPageUrl = "";
+    let discordEmbedJson = "";
+    let isDiscordEmbedValid = false;
+
+    if (hasOEmbedEmbed) {
+        const cleanAuthor = (oembedData.author_name || "Unknown").replace("- Topic", "").trim();
+        const encodedId = encodeURIComponent(locals.v);
+        const embedImage = oembedData.thumbnail_url || `https://i.ytimg.com/vi/${encodedId}/hqdefault.jpg`;
+        embedPageUrl = `https://${safeHostname}/watch?v=${encodedId}`;
+        const youtubeUrl = `https://www.youtube.com/watch?v=${encodedId}`;
+        const embedUrl = `https://${safeHostname}/embed/${encodedId}`;
+        const channelUrl = oembedChannelId
+            ? `https://${safeHostname}/channel?id=${encodeURIComponent(oembedChannelId)}`
+            : (oembedAuthorUrl || null);
+        const embedTitle = `${oembedData.title} | Poke`;
+
+        const descStats = [];
+        if (likes !== null) descStats.push(`👍 ${likes}`);
+        if (dislikes !== null) descStats.push(`👎 ${dislikes}`);
+        if (views !== null) descStats.push(`📈 ${views} Views`);
+
+        const desc = descStats.length > 0
+            ? `Watch this video from ${cleanAuthor} On Poke! \n${descStats.join(" | ")}`
+            : `Watch this video from ${cleanAuthor} On Poke!`;
+
+        twitterTags = [
+            { name: "twitter:author", content: oembedData.author_name || cleanAuthor },
+            { name: "twitter:url", content: embedPageUrl },
+            { name: "twitter:title", content: embedTitle },
+            { name: "twitter:description", content: desc },
+            { name: "twitter:card", content: "summary_large_image" }
+        ];
+
+        facebookTags = [
+            { property: "facebook:title", content: embedTitle },
+            { property: "facebook:description", content: desc },
+            { property: "facebook:image", content: embedImage }
+        ];
+
+        ogTags = [
+            { property: "og:title", content: embedTitle },
+            { property: "og:url", content: embedPageUrl },
+            { property: "og:description", content: desc },
+            { property: "og:image", content: embedImage },
+            { property: "og:video:url", content: embedUrl },
+            { property: "og:video:secure_url", content: embedUrl },
+            { property: "og:video:type", content: "text/html" },
+            { property: "og:video:width", content: String(oembedData.width || 560) },
+            { property: "og:video:height", content: String(oembedData.height || 315) }
+        ];
+
+        const parseAccentColor = c => {
+            if (typeof c === "number" && Number.isInteger(c) && c >= 0 && c <= 0xffffff) return c;
+            if (typeof c === "string") {
+                const hex = c.trim().replace(/^#/, "");
+                if (/^[0-9a-fA-F]{6}$/.test(hex)) return parseInt(hex, 16);
+            }
+            return undefined;
+        };
+
+        const escapeMdLabel = str => String(str || "").replace(/[\\[\]]/g, "\\$&");
+        const safeTitle = String(oembedData.title || "Untitled Video").slice(0, 180);
+        const accentColor = parseAccentColor(locals.color);
+
+        const headerTextBlocks = [
+            { type: 10, content: `### [${escapeMdLabel(safeTitle)}](${embedPageUrl})` },
+            { type: 10, content: `By **${escapeMdLabel(cleanAuthor)}**` }
+        ];
+
+        const containerComponents = [];
+
+        if (channelUrl) {
+            containerComponents.push({
+                type: 9,
+                components: headerTextBlocks,
+                accessory: {
+                    type: 2,
+                    style: 5,
+                    label: "Channel",
+                    url: channelUrl
+                }
+            });
+        } else {
+            containerComponents.push(...headerTextBlocks);
+        }
+
+        if (embedImage) {
+            containerComponents.push({
+                type: 12,
+                items: [
+                    {
+                        media: { url: embedImage },
+                        description: safeTitle
+                    }
+                ]
+            });
+        }
+
+        const discordStatsParts = [];
+        if (views !== null) discordStatsParts.push(`📈 **${views}** views`);
+        if (likes !== null) discordStatsParts.push(`👍 **${likes}**`);
+        if (dislikes !== null) discordStatsParts.push(`👎 **${dislikes}**`);
+
+        if (discordStatsParts.length > 0) {
+            containerComponents.push({
+                type: 14,
+                divider: true,
+                spacing: 1
+            });
+
+            containerComponents.push({
+                type: 10,
+                content: discordStatsParts.join("  •  ")
+            });
+        }
+
+        containerComponents.push({
+            type: 1,
+            components: [
+                { type: 2, style: 5, label: "Watch on Poke", url: embedPageUrl },
+                { type: 2, style: 5, label: "Watch on YouTube", url: youtubeUrl }
+            ]
+        });
+
+        const discordPayload = {
+            component: {
+                type: 17,
+                ...(accentColor !== undefined ? { accent_color: accentColor } : {}),
+                components: containerComponents
+            }
+        };
+
+        discordEmbedJson = JSON.stringify(discordPayload).replace(/</g, "\\u003c");
+        isDiscordEmbedValid = Buffer.byteLength(discordEmbedJson, "utf8") <= 3000;
+    }
+
+    const issueTitle = `[Video Error] ${issueVideoId} | ${issueErrorMessage}`;
+
+    const issueBody = [
+        "Haiiii, lovely Poke user!",
+        "",
+        "We are genuinely sorry this happened. This report already has the important techy details filled in, so you can just add anything you noticed. Even a tiny note helps the Poke contributors understand what went wrong.",
+        "",
+        "How to fill this out:",
+        "- Keep the auto-filled details below if you can.",
+        "- Answer only the questions you know.",
+        "- It is totally okay to leave blanks.",
+        "- Screenshots, browser names, and little clues are very helpful.",
+        "- If you pressed Try on YouTube, please say whether it worked there.",
+        "",
+        "Auto-filled bug details:",
+        `Video ID: ${issueVideoId}`,
+        `Error message: ${issueErrorMessage}`,
+        `Error reason: ${issueReason}`,
+        `Reported at: ${issueDateFormatted}`,
+        `Page URL: ${issuePageUrl}`,
+        "",
+        "What happened?",
+        "- The video opened the unavailable page instead of playing.",
+        "",
+        "What were you trying to do?",
+        "- I was trying to watch this video on Poke.",
+        "",
+        "What did you expect to happen?",
+        "- The video should have loaded normally, or Poke should have explained the problem more clearly.",
+        "",
+        "Tiny helpful questions:",
+        "- Does the video work when you press Try on YouTube?",
+        "- Did the page break right away, or did it load for a bit first?",
+        "- Did refreshing the page help?",
+        "- Does this happen every time you open this same video?",
+        "- Are other videos working fine on Poke?",
+        "- What browser are you using?",
+        "- What device or operating system are you using?",
+        "",
+        "Extra notes:",
+        "- You can write anything else here, even if it feels small.",
+        "- Weird behavior, copied console messages, screenshots, or steps to reproduce are all welcome.",
+        "- Thank you for helping Poke get better. Very cute and very appreciated."
+    ].join("\n");
+
+    const issueUrl = `https://codeberg.org/ashleyirispuppy/poke/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}&labels=${encodeURIComponent(issueLabel)}`;
+%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Video Unavailable <%= (locals.v) ? '- ' + v : '' %></title>
+    <meta name="darkreader-lock">
+    <link href="/css/poke-icon-logo.svg?v=46" rel="icon">
+    <link rel="manifest" href="/manifest.json">
+    <title><%= pageTitle %></title>
+    <meta content="<%= themeColor %>" name="theme-color">
+    <meta content="{canplayhd: true, redesign_feburary_2023:true, poke-rebrand:true, universe:2, ImmersiveAmbientMode:true, november2023_poke_rebrand:true, rebrand_2024:true, faster_load:true, AudioSyncV2:false, AudioSyncV3:true }" name="flags">
+<% if (hasOEmbedEmbed) { -%>
+    <meta content="<%= metaTitle %>" name="title">
+<% twitterTags.forEach(tag => { -%>
+    <meta name="<%= tag.name %>" content="<%= tag.content %>">
+<% }) -%>
+<% facebookTags.forEach(tag => { -%>
+    <meta property="<%= tag.property %>" content="<%= tag.content %>">
+<% }) -%>
+<% ogTags.forEach(tag => { -%>
+    <meta property="<%= tag.property %>" content="<%= tag.content %>">
+<% }) -%>
+<% if (isDiscordEmbedValid) { -%>
+    <script id="discord:component-embed" type="application/vnd.discord.component-embed+json"><%- discordEmbedJson %></script>
+<% } -%>
+    <link href="<%= embedPageUrl %>" itemprop="url">
+<% if (oembedChannelId) { -%>
+    <link rel="alternate" type="application/rss+xml" href="/feeds/videos.xml?channel_id=<%= encodeURIComponent(oembedChannelId) %>">
+<% } -%>
+<% } -%>
     <style>
         @font-face {
             font-family: "PokeTube Flex";
@@ -28,7 +338,7 @@
         }
 
         #error-container {
-            max-width: 500px;
+            max-width: 540px;
             width: 90%;
             text-align: center;
         }
@@ -55,6 +365,58 @@
             color: #aaaaaa;
             margin-bottom: 20px;
             line-height: 1.5;
+        }
+
+        .yt-age-returned-label {
+            font-size: 12px;
+            font-weight: 650;
+            font-stretch: 115%;
+            color: #8f8f8f;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin: 0 0 10px 0;
+        }
+
+        .yt-age-card {
+            position: relative;
+            overflow: hidden;
+            background-color: #0f0f0f;
+            background-image: radial-gradient(circle at 80% 50%, rgba(102, 24, 138, 0.34) 0%, rgba(64, 14, 92, 0.18) 38%, rgba(15, 15, 15, 0) 72%);
+            border: 1px solid #272727;
+            border-radius: 14px;
+            padding: 28px 26px;
+            margin: 0 auto 28px auto;
+            text-align: left;
+            box-sizing: border-box;
+        }
+
+        .yt-age-card-title {
+            font-size: 20px;
+            font-weight: 850;
+            font-stretch: 120%;
+            color: #ffffff;
+            margin: 0 0 10px 0;
+            line-height: 1.3;
+        }
+
+        .yt-age-card-body {
+            font-size: 14px;
+            font-weight: 450;
+            font-stretch: 105%;
+            color: #e5e5e5;
+            margin: 0;
+            line-height: 1.55;
+        }
+
+        .yt-age-learn-more {
+            color: #ff4e79;
+            text-decoration: underline;
+            font-weight: 550;
+            transition: color 0.2s ease;
+        }
+
+        .yt-age-learn-more:hover {
+            color: #ff7a9b;
         }
 
         .might-be {
@@ -171,6 +533,21 @@
             text-decoration: underline;
         }
 
+        .meta-engagement {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #222222;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            font-stretch: 110%;
+            color: #aaaaaa;
+        }
+
         .actions {
             display: flex;
             justify-content: center;
@@ -248,127 +625,6 @@
 </head>
 <body>
 
-    <%
-        const getSafeErrorMessage = value => {
-            const message = String(value || "").trim();
-
-            if (!message) {
-                return "No error message provided";
-            }
-
-            if (/fetch failed for\s+.+/i.test(message)) {
-                return "fetch timeouted";
-            }
-
-            return message;
-        };
-
-        const issueNow = new Date();
-        const issueMonths = [
-            "january",
-            "february",
-            "march",
-            "april",
-            "may",
-            "june",
-            "july",
-            "august",
-            "september",
-            "october",
-            "november",
-            "december"
-        ];
-
-        const padIssueNumber = value => String(value).padStart(2, "0");
-
-        const issueDateFormatted = `${issueNow.getUTCDate()} ${issueMonths[issueNow.getUTCMonth()]} ${issueNow.getUTCFullYear()}, ${padIssueNumber(issueNow.getUTCHours())}:${padIssueNumber(issueNow.getUTCMinutes())} UTC`;
-        const issueVideoId = locals.v || "Unknown";
-        const issueErrorMessage = getSafeErrorMessage(locals.error_message);
-        const issueReason = getSafeErrorMessage(locals.err_reason || "Unknown");
-        const issuePageUrl = locals.url || locals.page_url || "Please paste the Poke page URL here";
-        const issueLabel = "bug";
-
-        const isAgeRestricted =
-            locals.err_reason === "AGE_RESTRICTED" ||
-            /sign in to confirm your age|this video is age-restricted/i.test(issueErrorMessage);
-
-        const isBackendBlocked = locals.error_message === "Video unavailable.";
-
-        let nudgeImage = "/static/nudgeShocked.webp";
-        let nudgeAlt = "Shocked Nudge";
-
-        if (isAgeRestricted) {
-            nudgeImage = "/static/nudgeBlush.webp";
-            nudgeAlt = "Blushing Nudge";
-        } else if (isBackendBlocked) {
-            nudgeImage = "/static/nudgesad.webp";
-            nudgeAlt = "Sad Nudge";
-        }
-
-        const metaTitle = (locals.oembed && locals.oembed.title) || locals.title || "";
-        const metaAuthor = (locals.oembed && locals.oembed.author_name) || locals.author || "";
-        const rawThumbUrl =
-            (locals.oembed && locals.oembed.thumbnail_url) ||
-            locals.thumbnailUrl ||
-            (locals.v ? `https://i.ytimg.com/vi/${encodeURIComponent(locals.v)}/hqdefault.jpg` : "");
-
-        const mediaProxyBase = String(locals.mediaproxy || "").replace(/\/+$/, "");
-        const proxiedThumbUrl = rawThumbUrl
-            ? `${mediaProxyBase}/proxy?url=${encodeURIComponent(rawThumbUrl)}`
-            : "";
-
-        const hasMetadata = Boolean(metaTitle || metaAuthor);
-
-        const issueTitle = `[Video Error] ${issueVideoId} | ${issueErrorMessage}`;
-
-        const issueBody = [
-            "Haiiii, lovely Poke user!",
-            "",
-            "First of all: you did not do anything wrong. Poke just had a little video-loading moment and faceplanted like a cat sliding off a table.",
-            "",
-            "We are genuinely sorry this happened. This report already has the important techy details filled in, so you can just add anything you noticed. Even a tiny note helps the Poke contributors understand what went wrong.",
-            "",
-            "How to fill this out:",
-            "- Keep the auto-filled details below if you can.",
-            "- Answer only the questions you know.",
-            "- It is totally okay to leave blanks.",
-            "- Screenshots, browser names, and little clues are very helpful.",
-            "- If you pressed Try on YouTube, please say whether it worked there.",
-            "",
-            "Auto-filled bug details:",
-            `Video ID: ${issueVideoId}`,
-            `Error message: ${issueErrorMessage}`,
-            `Error reason: ${issueReason}`,
-            `Reported at: ${issueDateFormatted}`,
-            `Page URL: ${issuePageUrl}`,
-            "",
-            "What happened?",
-            "- The video opened the unavailable page instead of playing.",
-            "",
-            "What were you trying to do?",
-            "- I was trying to watch this video on Poke.",
-            "",
-            "What did you expect to happen?",
-            "- The video should have loaded normally, or Poke should have explained the problem more clearly.",
-            "",
-            "Tiny helpful questions:",
-            "- Does the video work when you press Try on YouTube?",
-            "- Did the page break right away, or did it load for a bit first?",
-            "- Did refreshing the page help?",
-            "- Does this happen every time you open this same video?",
-            "- Are other videos working fine on Poke?",
-            "- What browser are you using?",
-            "- What device or operating system are you using?",
-            "",
-            "Extra notes:",
-            "- You can write anything else here, even if it feels small.",
-            "- Weird behavior, copied console messages, screenshots, or steps to reproduce are all welcome.",
-            "- Thank you for helping Poke get better. Very cute and very appreciated."
-        ].join("\n");
-
-        const issueUrl = `https://codeberg.org/ashleyirispuppy/poke/issues/new?title=${encodeURIComponent(issueTitle)}&body=${encodeURIComponent(issueBody)}&labels=${encodeURIComponent(issueLabel)}`;
-    %>
-
     <div id="error-container">
 
         <img class="error-icon" src="<%= nudgeImage %>" alt="<%= nudgeAlt %>" />
@@ -388,6 +644,17 @@
                 This video isn't available right now. (╥﹏╥)
             <% } %>
         </p>
+
+        <% if (isAgeRestricted) { %>
+            <div class="yt-age-card">
+                <p class="yt-age-returned-label">YouTube returned:</p>
+                <h2 class="yt-age-card-title">Take a few minutes to verify your age</h2>
+                <p class="yt-age-card-body">
+                    To view this video, please provide more info so that we can make sure that you're an adult.
+                    <a class="yt-age-learn-more" href="https://support.google.com/youtube?p=watching_arv&hl=en-GB" target="_blank" rel="noopener noreferrer">Learn more</a>
+                </p>
+            </div>
+        <% } %>
 
         <% if (
             isAgeRestricted ||
@@ -421,8 +688,26 @@
 
                     <% if (metaAuthor) { %>
                         <p class="meta-author">
-                            <%= metaAuthor %>
+                            <% if (oembedChannelId) { %>
+                                <a href="/channel?id=<%= encodeURIComponent(oembedChannelId) %>"><%= metaAuthor %></a>
+                            <% } else { %>
+                                <%= metaAuthor %>
+                            <% } %>
                         </p>
+                    <% } %>
+
+                    <% if (hasEngagement) { %>
+                        <div class="meta-engagement">
+                            <% if (views !== null) { %>
+                                <span>📈 <%= views %> views</span>
+                            <% } %>
+                            <% if (likes !== null) { %>
+                                <span>👍 <%= likes %></span>
+                            <% } %>
+                            <% if (dislikes !== null) { %>
+                                <span>👎 <%= dislikes %></span>
+                            <% } %>
+                        </div>
                     <% } %>
                 </div>
             </div>
