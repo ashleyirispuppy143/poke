@@ -4142,6 +4142,13 @@ window.SyncLevel = SyncLevel;
       '.alabaster-cc-toast.is-equal-width .alabaster-cc-toast-hint {',
       '  border-radius: 0 0 6px 6px !important;',
       '}',
+      '.alabaster-cc-toast.is-single-line .alabaster-cc-toast-lang {',
+      '  padding: 4px 10px !important;',
+      '  border-radius: 6px !important;',
+      '}',
+      '.alabaster-cc-toast.is-single-line .alabaster-cc-toast-hint {',
+      '  display: none !important;',
+      '}',
       '.alabaster-cc-toast-gear {',
       '  width: 0.62em !important;',
       '  height: 0.62em !important;',
@@ -6151,6 +6158,30 @@ window.SyncLevel = SyncLevel;
       '.vjs-fullscreen .alabaster-storyboard-time {',
       '  padding: 4px 11px !important;',
       '  font-size: 14px !important;',
+      '}',
+      '.video-js .alabaster-visualizer-overlay, .alabaster-visualizer-overlay {',
+      '  position: absolute !important;',
+      '  left: 0 !important;',
+      '  right: 0 !important;',
+      '  bottom: 0 !important;',
+      '  width: 100% !important;',
+      '  height: 28% !important;',
+      '  min-height: 76px !important;',
+      '  max-height: 220px !important;',
+      '  z-index: 12 !important;',
+      '  pointer-events: none !important;',
+      '  user-select: none !important;',
+      '  overflow: hidden !important;',
+      '  display: none !important;',
+      '}',
+      '.video-js .alabaster-visualizer-overlay.is-visible, .alabaster-visualizer-overlay.is-visible {',
+      '  display: block !important;',
+      '}',
+      '.video-js .alabaster-visualizer-canvas, .alabaster-visualizer-canvas {',
+      '  display: block !important;',
+      '  width: 100% !important;',
+      '  height: 100% !important;',
+      '  pointer-events: none !important;',
       '}'
     ].join('\n');
     document.head.appendChild(styleEl);
@@ -8482,6 +8513,7 @@ window.SyncLevel = SyncLevel;
         var hasUserToggledCaptions = false;
         var hasRestoredSavedSubtitle = false;
         var ccToastTimer = 0;
+        var vizToastTimer = 0;
         var autoTranslatedTrackEl = null;
         var autoTranslatedTrack = null;
         var isAddingAutoTranslateTrack = false;
@@ -8504,11 +8536,62 @@ window.SyncLevel = SyncLevel;
         ccToastEl.appendChild(ccToastHintEl);
         rootEl.appendChild(ccToastEl);
 
+        var vizToastEl = document.createElement('div');
+        vizToastEl.className = 'alabaster-cc-toast';
+        var vizToastTopEl = document.createElement('div');
+        vizToastTopEl.className = 'alabaster-cc-toast-line alabaster-cc-toast-lang';
+        var vizToastBotEl = document.createElement('div');
+        vizToastBotEl.className = 'alabaster-cc-toast-line alabaster-cc-toast-hint';
+        vizToastEl.appendChild(vizToastTopEl);
+        vizToastEl.appendChild(vizToastBotEl);
+        rootEl.appendChild(vizToastEl);
+
+        var showVisualizerToast = function(topText, bottomText) {
+          if (vizToastTimer) {
+            clearTimeout(vizToastTimer);
+            vizToastTimer = 0;
+          }
+          if (ccToastTimer) {
+            clearTimeout(ccToastTimer);
+            ccToastTimer = 0;
+          }
+          ccToastEl.classList.remove('is-visible');
+          if (!topText) {
+            vizToastEl.classList.remove('is-visible');
+            return;
+          }
+          vizToastTopEl.textContent = topText;
+          vizToastEl.classList.remove('is-bottom-wider', 'is-equal-width', 'is-single-line');
+          if (bottomText) {
+            vizToastBotEl.textContent = bottomText;
+            var wTop = vizToastTopEl.offsetWidth;
+            var wBot = vizToastBotEl.offsetWidth;
+            if (wBot > wTop + 4) {
+              vizToastEl.classList.add('is-bottom-wider');
+            } else if (Math.abs(wTop - wBot) <= 4) {
+              vizToastEl.classList.add('is-equal-width');
+            }
+          } else {
+            vizToastBotEl.textContent = '';
+            vizToastEl.classList.add('is-single-line');
+          }
+          vizToastEl.classList.add('is-visible');
+          vizToastTimer = setTimeout(function() {
+            vizToastTimer = 0;
+            vizToastEl.classList.remove('is-visible');
+          }, 2600);
+        };
+
         var showCaptionToast = function(langText) {
           if (ccToastTimer) {
             clearTimeout(ccToastTimer);
             ccToastTimer = 0;
           }
+          if (vizToastTimer) {
+            clearTimeout(vizToastTimer);
+            vizToastTimer = 0;
+          }
+          vizToastEl.classList.remove('is-visible');
           if (!langText || isStorageFlagEnabled('disable_yt_captions')) {
             ccToastEl.classList.remove('is-visible');
             return;
@@ -10390,6 +10473,47 @@ window.SyncLevel = SyncLevel;
             (resW > 0 ? ' (' + resW + 'x' + resH + ')' : '') +
             ' / ' + droppedFrames + ' dropped of ' + totalFrames;
 
+          var isMutedNow = Boolean(typeof player.muted === 'function' ? player.muted() : (vNode ? vNode.muted : false));
+          var rawVolNow = typeof player.volume === 'function' ? player.volume() : (vNode ? vNode.volume : 1);
+          var volVal = (typeof rawVolNow === 'number' && !isNaN(rawVolNow) && isFinite(rawVolNow)) ? Math.max(0, Math.min(1, rawVolNow)) : 1;
+          var volPct = isMutedNow ? 0 : Math.round(volVal * 100);
+          var audioDbInfo = null;
+          if (typeof window.getAudioDb === 'function') {
+            try { audioDbInfo = window.getAudioDb(); } catch (_) {}
+          } else if (window.audioDb && typeof window.audioDb === 'object') {
+            audioDbInfo = window.audioDb;
+          }
+          var audioModeNow = (audioDbInfo && typeof audioDbInfo.mode === 'string' && audioDbInfo.mode)
+            ? audioDbInfo.mode
+            : getActiveAudioState();
+          var gainVal = (audioDbInfo && typeof audioDbInfo.gain === 'number' && isFinite(audioDbInfo.gain) && audioDbInfo.gain >= 0)
+            ? audioDbInfo.gain
+            : (audioModeNow === 'boost' ? 2.5 : (audioModeNow === 'whisper' ? 0.025 : 1));
+          var gainDbVal = (audioDbInfo && typeof audioDbInfo.gainDb === 'number' && isFinite(audioDbInfo.gainDb))
+            ? audioDbInfo.gainDb
+            : (gainVal > 0 ? (20 * Math.log10(gainVal)) : -Infinity);
+          var roundedGainDb = isFinite(gainDbVal) ? Number(gainDbVal.toFixed(2)) : gainDbVal;
+          if (Object.is(roundedGainDb, -0)) roundedGainDb = 0;
+          var gainDbStr = isFinite(roundedGainDb)
+            ? ((roundedGainDb > 0 ? '+' : '') + roundedGainDb.toFixed(2) + ' dB')
+            : '-Infinity dB';
+          var rawEffPct = volPct * gainVal;
+          var effPctStr = rawEffPct <= 0
+            ? '0'
+            : (rawEffPct < 10 ? String(Number(rawEffPct.toFixed(1))) : String(Math.round(rawEffPct)));
+          var volumeRowKey = 'Volume';
+          var volumeRowVal = volPct + '% (' + gainDbStr + ')';
+          if (audioModeNow === 'boost') {
+            volumeRowKey = 'Volume / Boosted';
+            volumeRowVal = volPct + '% / ' + effPctStr + '% (' + gainDbStr + ')';
+          } else if (audioModeNow === 'normalize') {
+            volumeRowKey = 'Volume / Normalized';
+            volumeRowVal = volPct + '% / ' + effPctStr + '% (' + gainDbStr + ')';
+          } else if (audioModeNow === 'whisper') {
+            volumeRowKey = 'Volume / Lowered';
+            volumeRowVal = volPct + '% / ' + effPctStr + '% (' + gainDbStr + ')';
+          }
+
           var vCur = vNode ? (Number(vNode.currentTime) || 0) : 0;
           var aCur = aNode ? (Number(aNode.currentTime) || 0) : 0;
 
@@ -10464,6 +10588,7 @@ window.SyncLevel = SyncLevel;
             if (entry.key.toLowerCase().indexOf('audio format') !== -1 && !insertedExtras) {
               insertedExtras = true;
               rows.push({ key: 'Viewport / Frames', val: viewportFramesStr, graph: '' });
+              rows.push({ key: volumeRowKey, val: volumeRowVal, graph: '' });
               rows.push({ key: 'Connection Speed', val: connStr, graph: 'speed' });
               rows.push({ key: 'Network Activity', val: netActStr, graph: 'activity' });
               rows.push({ key: 'Buffer Health', val: bufStr, graph: 'buffer' });
@@ -10474,6 +10599,7 @@ window.SyncLevel = SyncLevel;
             rows.unshift({ key: 'Buffer Health', val: bufStr, graph: 'buffer' });
             rows.unshift({ key: 'Network Activity', val: netActStr, graph: 'activity' });
             rows.unshift({ key: 'Connection Speed', val: connStr, graph: 'speed' });
+            rows.unshift({ key: volumeRowKey, val: volumeRowVal, graph: '' });
             rows.unshift({ key: 'Viewport / Frames', val: viewportFramesStr, graph: '' });
           }
 
@@ -13893,6 +14019,594 @@ window.SyncLevel = SyncLevel;
           applyPlaybackRate(Number(speedRange.value));
         });
 
+        var cycleVisualizerMode = null;
+        var isVisualizerActive = null;
+
+        (function setupAudioVisualizer() {
+          if (!rootEl || rootEl.querySelector('.alabaster-visualizer-overlay')) return;
+
+          var VIZ_MODES = ['Bars', 'Wave', 'Mirror', 'Aurora'];
+          var vizMode = 0;
+          var vizRafId = 0;
+          var vizFreqData = null;
+          var vizTimeData = null;
+          var vizSmooth = new Float32Array(0);
+          var vizPeaks = new Float32Array(0);
+          var vizWaveSmooth = new Float32Array(96);
+          var vizWaveTrail = new Float32Array(96);
+          var vizAuroraLayers = [new Float32Array(32), new Float32Array(32), new Float32Array(32)];
+
+          var vizOverlayEl = document.createElement('div');
+          vizOverlayEl.className = 'alabaster-visualizer-overlay';
+          var vizCanvas = document.createElement('canvas');
+          vizCanvas.className = 'alabaster-visualizer-canvas';
+          vizCanvas.width = 1;
+          vizCanvas.height = 1;
+          vizOverlayEl.appendChild(vizCanvas);
+          rootEl.appendChild(vizOverlayEl);
+
+          var vizAudio = {
+            ctx: null,
+            analyser: null,
+            sourceNode: null,
+            sharedSource: null,
+            ownsAnalyser: false,
+            sourceEl: null
+          };
+
+          var getVisualizerTargetMedia = function() {
+            var aEl = !window.Alabaster.muxedMode ? (document.getElementById('aud') || document.querySelector('audio')) : null;
+            if (aEl && getValidAudioSrc(aEl)) return aEl;
+            return getVideoElementNode();
+          };
+
+          var isMediaSameOriginForViz = function(el) {
+            var src = (el && (el.currentSrc || el.src)) || '';
+            if (!src && el && el.querySelector) {
+              var s = el.querySelector('source');
+              if (s) src = s.src || s.getAttribute('src') || '';
+            }
+            if (!src || src.indexOf('blob:') === 0 || src.indexOf('data:') === 0) return true;
+            try {
+              var parsed = new URL(src, window.location.href);
+              return parsed.origin === window.location.origin;
+            } catch (_) {
+              return true;
+            }
+          };
+
+          var isVisualizerMediaAudible = function() {
+            var media = vizAudio.sourceEl || getVisualizerTargetMedia();
+            var vNode = getVideoElementNode();
+            if (!media) return false;
+            var pausedNow = Boolean(media.paused && (!vNode || vNode.paused));
+            if (pausedNow || media.ended) return false;
+            var mutedNow = Boolean(typeof player.muted === 'function' ? player.muted() : media.muted);
+            var rawVol = typeof player.volume === 'function' ? player.volume() : media.volume;
+            if (mutedNow || (typeof rawVol === 'number' && rawVol <= 0.001)) return false;
+            return true;
+          };
+
+          var connectVisualizerAudio = function() {
+            var targetEl = getVisualizerTargetMedia();
+            if (!targetEl) return false;
+            if (vizAudio.analyser && vizAudio.sourceEl === targetEl) {
+              if (vizAudio.ctx && vizAudio.ctx.state === 'suspended' && typeof vizAudio.ctx.resume === 'function') {
+                vizAudio.ctx.resume().catch(function() {});
+              }
+              return true;
+            }
+
+            if (!window.Alabaster.muxedMode && targetEl.id === 'aud') {
+              try {
+                var hadAudioCtx = Boolean(typeof audioCtx !== 'undefined' && audioCtx);
+                if (!hadAudioCtx && typeof initAudio === 'function') {
+                  initAudio();
+                  try {
+                    if (typeof applyAudioState === 'function') {
+                      applyAudioState(true);
+                    }
+                  } catch (_) {
+                    try {
+                      if (typeof gainNode !== 'undefined' && gainNode) gainNode.gain.value = 1.0;
+                      if (typeof compressorNode !== 'undefined' && compressorNode) {
+                        compressorNode.threshold.value = 0;
+                        compressorNode.ratio.value = 1;
+                      }
+                    } catch (_) {}
+                  }
+                }
+                if (typeof audioCtx !== 'undefined' && audioCtx) {
+                  if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+                    audioCtx.resume().catch(function() {});
+                  }
+                  if (typeof source !== 'undefined' && source) {
+                    var sharedAn = audioCtx.createAnalyser();
+                    sharedAn.fftSize = 1024;
+                    sharedAn.smoothingTimeConstant = 0.8;
+                    source.connect(sharedAn);
+                    vizAudio.ctx = audioCtx;
+                    vizAudio.analyser = sharedAn;
+                    vizAudio.sharedSource = source;
+                    vizAudio.ownsAnalyser = true;
+                    vizAudio.sourceEl = targetEl;
+                    return true;
+                  }
+                  if (typeof analyzer !== 'undefined' && analyzer) {
+                    vizAudio.ctx = audioCtx;
+                    vizAudio.analyser = analyzer;
+                    vizAudio.sharedSource = null;
+                    vizAudio.ownsAnalyser = false;
+                    vizAudio.sourceEl = targetEl;
+                    return true;
+                  }
+                }
+              } catch (_) {}
+            }
+
+            if (targetEl._alabasterVizAudio && targetEl._alabasterVizAudio.analyser) {
+              vizAudio.ctx = targetEl._alabasterVizAudio.ctx;
+              vizAudio.analyser = targetEl._alabasterVizAudio.analyser;
+              vizAudio.sourceNode = targetEl._alabasterVizAudio.sourceNode;
+              vizAudio.sharedSource = null;
+              vizAudio.ownsAnalyser = false;
+              vizAudio.sourceEl = targetEl;
+              if (vizAudio.ctx && vizAudio.ctx.state === 'suspended' && typeof vizAudio.ctx.resume === 'function') {
+                vizAudio.ctx.resume().catch(function() {});
+              }
+              return true;
+            }
+
+            var AudioCtxCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtxCtor) return false;
+
+            if (isMediaSameOriginForViz(targetEl) || Boolean(targetEl.crossOrigin)) {
+              try {
+                var ownCtx = new AudioCtxCtor();
+                var ownSrc = ownCtx.createMediaElementSource(targetEl);
+                var ownAn = ownCtx.createAnalyser();
+                ownAn.fftSize = 1024;
+                ownAn.smoothingTimeConstant = 0.8;
+                ownSrc.connect(ownAn);
+                ownSrc.connect(ownCtx.destination);
+                if (ownCtx.state === 'suspended' && typeof ownCtx.resume === 'function') {
+                  ownCtx.resume().catch(function() {});
+                }
+                targetEl._alabasterVizAudio = { ctx: ownCtx, sourceNode: ownSrc, analyser: ownAn };
+                vizAudio.ctx = ownCtx;
+                vizAudio.analyser = ownAn;
+                vizAudio.sourceNode = ownSrc;
+                vizAudio.sharedSource = null;
+                vizAudio.ownsAnalyser = false;
+                vizAudio.sourceEl = targetEl;
+                return true;
+              } catch (_) {}
+            }
+
+            if (typeof targetEl.captureStream === 'function') {
+              try {
+                var capStream = targetEl.captureStream();
+                if (capStream && capStream.getAudioTracks && capStream.getAudioTracks().length > 0) {
+                  var capCtx = new AudioCtxCtor();
+                  var capSrc = capCtx.createMediaStreamSource(capStream);
+                  var capAn = capCtx.createAnalyser();
+                  capAn.fftSize = 1024;
+                  capAn.smoothingTimeConstant = 0.8;
+                  capSrc.connect(capAn);
+                  if (capCtx.state === 'suspended' && typeof capCtx.resume === 'function') {
+                    capCtx.resume().catch(function() {});
+                  }
+                  targetEl._alabasterVizAudio = { ctx: capCtx, sourceNode: capSrc, analyser: capAn };
+                  vizAudio.ctx = capCtx;
+                  vizAudio.analyser = capAn;
+                  vizAudio.sourceNode = capSrc;
+                  vizAudio.sharedSource = null;
+                  vizAudio.ownsAnalyser = false;
+                  vizAudio.sourceEl = targetEl;
+                  return true;
+                }
+              } catch (_) {}
+            }
+
+            return false;
+          };
+
+          var fillTopRoundedRect = function(ctx, x, y, w, h, r) {
+            if (w <= 0 || h <= 0) return;
+            var rad = Math.max(0, Math.min(r, w * 0.5, h));
+            ctx.beginPath();
+            ctx.moveTo(x, y + h);
+            ctx.lineTo(x, y + rad);
+            ctx.quadraticCurveTo(x, y, x + rad, y);
+            ctx.lineTo(x + w - rad, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+            ctx.lineTo(x + w, y + h);
+            ctx.closePath();
+            ctx.fill();
+          };
+
+          var fillSmoothedBands = function(count, audible) {
+            if (vizSmooth.length !== count) {
+              vizSmooth = new Float32Array(count);
+              vizPeaks = new Float32Array(count);
+            }
+            var hasLive = Boolean(audible && vizAudio.analyser && vizFreqData && vizFreqData.length > 0);
+            var binCount = hasLive ? vizFreqData.length : 0;
+            var maxBin = hasLive ? Math.max(2, Math.floor(binCount * 0.62)) : 0;
+            for (var i = 0; i < count; i++) {
+              var raw = 0;
+              if (hasLive) {
+                var t0 = i / count;
+                var t1 = (i + 1) / count;
+                var b0 = Math.min(maxBin - 1, Math.max(1, Math.floor(1 + Math.pow(t0, 1.55) * (maxBin - 2))));
+                var b1 = Math.min(maxBin, Math.max(b0 + 1, Math.ceil(1 + Math.pow(t1, 1.55) * (maxBin - 1))));
+                var sum = 0;
+                for (var b = b0; b < b1; b++) {
+                  sum += vizFreqData[b];
+                }
+                raw = (sum / Math.max(1, b1 - b0)) / 255;
+                raw = Math.min(1, raw * (0.92 + 0.38 * t0));
+              }
+              var prev = vizSmooth[i];
+              var next = raw > prev ? (prev * 0.45 + raw * 0.55) : (prev * 0.84 + raw * 0.16);
+              if (next < 0.002) next = 0;
+              vizSmooth[i] = next;
+              if (next >= vizPeaks[i]) {
+                vizPeaks[i] = next;
+              } else {
+                vizPeaks[i] = Math.max(0, vizPeaks[i] - 0.012);
+              }
+            }
+          };
+
+          var drawBarsVisualizer = function(ctx, cssW, cssH, audible) {
+            var count = Math.max(24, Math.min(64, Math.floor(cssW / 14)));
+            fillSmoothedBands(count, audible);
+            var padX = Math.max(8, Math.round(cssW * 0.015));
+            var usableW = Math.max(20, cssW - padX * 2);
+            var gap = Math.max(2, Math.min(5, Math.floor(usableW / (count * 3.5))));
+            var barW = Math.max(2, (usableW - gap * (count - 1)) / count);
+            var maxBarH = Math.max(16, cssH - 12);
+
+            var grad = ctx.createLinearGradient(padX, 0, cssW - padX, 0);
+            grad.addColorStop(0, 'rgba(255, 77, 141, 0.9)');
+            grad.addColorStop(0.5, 'rgba(163, 26, 255, 0.9)');
+            grad.addColorStop(1, 'rgba(62, 166, 255, 0.9)');
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(255, 77, 141, 0.35)';
+            ctx.shadowBlur = 8;
+            ctx.fillStyle = grad;
+            for (var i = 0; i < count; i++) {
+              var val = vizSmooth[i];
+              if (val <= 0.002) continue;
+              var bh = Math.max(2, val * maxBarH);
+              var bx = padX + i * (barW + gap);
+              var by = cssH - bh;
+              fillTopRoundedRect(ctx, bx, by, barW, bh, Math.min(4, barW * 0.5));
+            }
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (var p = 0; p < count; p++) {
+              var pv = vizPeaks[p];
+              if (pv <= 0.025) continue;
+              var px = padX + p * (barW + gap);
+              var py = Math.max(2, cssH - pv * maxBarH - 4);
+              ctx.fillRect(px, py, barW, 2);
+            }
+            ctx.restore();
+          };
+
+          var drawWaveVisualizer = function(ctx, cssW, cssH, audible) {
+            var count = vizWaveSmooth.length;
+            var hasLive = Boolean(audible && vizAudio.analyser && vizTimeData && vizTimeData.length > 0);
+            var len = hasLive ? vizTimeData.length : 0;
+            for (var i = 0; i < count; i++) {
+              var sample = 0;
+              if (hasLive) {
+                var idx = Math.min(len - 1, Math.floor((i / (count - 1)) * (len - 1)));
+                sample = (vizTimeData[idx] - 128) / 128;
+              }
+              vizWaveTrail[i] = vizWaveTrail[i] * 0.84 + vizWaveSmooth[i] * 0.16;
+              var next = vizWaveSmooth[i] * 0.55 + sample * 0.45;
+              if (!hasLive && Math.abs(next) < 0.001) next = 0;
+              vizWaveSmooth[i] = next;
+            }
+
+            var baseY = cssH * 0.62;
+            var amp = cssH * 0.46;
+            var stepX = cssW / (count - 1);
+
+            var traceSmoothCurve = function(arr, scale) {
+              ctx.beginPath();
+              for (var k = 0; k < count; k++) {
+                var x = k * stepX;
+                var y = Math.max(4, Math.min(cssH - 2, baseY - arr[k] * amp * scale));
+                if (k === 0) {
+                  ctx.moveTo(x, y);
+                } else {
+                  var prevX = (k - 1) * stepX;
+                  var prevY = Math.max(4, Math.min(cssH - 2, baseY - arr[k - 1] * amp * scale));
+                  var midX = (prevX + x) * 0.5;
+                  var midY = (prevY + y) * 0.5;
+                  ctx.quadraticCurveTo(prevX, prevY, midX, midY);
+                }
+              }
+              var lastY = Math.max(4, Math.min(cssH - 2, baseY - arr[count - 1] * amp * scale));
+              ctx.lineTo(cssW, lastY);
+            };
+
+            ctx.save();
+            traceSmoothCurve(vizWaveSmooth, 1);
+            ctx.lineTo(cssW, cssH);
+            ctx.lineTo(0, cssH);
+            ctx.closePath();
+            var fillGrad = ctx.createLinearGradient(0, Math.max(0, baseY - amp), 0, cssH);
+            fillGrad.addColorStop(0, 'rgba(255, 77, 141, 0.34)');
+            fillGrad.addColorStop(0.6, 'rgba(163, 26, 255, 0.22)');
+            fillGrad.addColorStop(1, 'rgba(62, 166, 255, 0.02)');
+            ctx.fillStyle = fillGrad;
+            ctx.fill();
+
+            traceSmoothCurve(vizWaveTrail, 1.15);
+            ctx.strokeStyle = 'rgba(163, 26, 255, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            var strokeGrad = ctx.createLinearGradient(0, 0, cssW, 0);
+            strokeGrad.addColorStop(0, '#ff4d8d');
+            strokeGrad.addColorStop(0.5, '#c44dff');
+            strokeGrad.addColorStop(1, '#3ea6ff');
+            traceSmoothCurve(vizWaveSmooth, 1);
+            ctx.shadowColor = 'rgba(255, 77, 141, 0.55)';
+            ctx.shadowBlur = 10;
+            ctx.strokeStyle = strokeGrad;
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+            ctx.restore();
+          };
+
+          var drawMirrorVisualizer = function(ctx, cssW, cssH, audible) {
+            var halfCount = Math.max(16, Math.min(36, Math.floor(cssW / 24)));
+            fillSmoothedBands(halfCount, audible);
+            var padX = Math.max(10, Math.round(cssW * 0.02));
+            var centerX = cssW * 0.5;
+            var halfW = Math.max(16, centerX - padX);
+            var gap = Math.max(2, Math.min(5, Math.floor(halfW / (halfCount * 3.5))));
+            var barW = Math.max(2, (halfW - gap * halfCount) / halfCount);
+            var maxBarH = Math.max(16, cssH - 10);
+
+            var grad = ctx.createLinearGradient(0, cssH - maxBarH, 0, cssH);
+            grad.addColorStop(0, 'rgba(255, 94, 151, 0.95)');
+            grad.addColorStop(0.5, 'rgba(163, 26, 255, 0.85)');
+            grad.addColorStop(1, 'rgba(62, 166, 255, 0.45)');
+
+            ctx.save();
+            ctx.shadowColor = 'rgba(163, 26, 255, 0.4)';
+            ctx.shadowBlur = 9;
+            ctx.fillStyle = grad;
+            for (var i = 0; i < halfCount; i++) {
+              var val = vizSmooth[i];
+              if (val <= 0.002) continue;
+              var bh = Math.max(2, val * maxBarH);
+              var by = cssH - bh;
+              var offset = gap * 0.5 + i * (barW + gap);
+              var rightX = centerX + offset;
+              var leftX = centerX - offset - barW;
+              var rad = Math.min(4, barW * 0.5);
+              fillTopRoundedRect(ctx, rightX, by, barW, bh, rad);
+              fillTopRoundedRect(ctx, leftX, by, barW, bh, rad);
+            }
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (var p = 0; p < halfCount; p++) {
+              var pv = vizPeaks[p];
+              if (pv <= 0.025) continue;
+              var py = Math.max(2, cssH - pv * maxBarH - 4);
+              var pOff = gap * 0.5 + p * (barW + gap);
+              ctx.fillRect(centerX + pOff, py, barW, 2);
+              ctx.fillRect(centerX - pOff - barW, py, barW, 2);
+            }
+            ctx.restore();
+          };
+
+          var drawAuroraVisualizer = function(ctx, cssW, cssH, audible) {
+            var pts = 32;
+            var hasLive = Boolean(audible && vizAudio.analyser && vizFreqData && vizFreqData.length > 0);
+            var binCount = hasLive ? vizFreqData.length : 0;
+            var maxBin = hasLive ? Math.max(4, Math.floor(binCount * 0.58)) : 0;
+            var maxH = Math.max(16, cssH - 10);
+            var stepX = cssW / (pts - 1);
+
+            var layerSpecs = [
+              { pow: 1.35, offset: 0, amp: 1.0, top: 'rgba(255, 42, 133, 0.52)', bot: 'rgba(255, 42, 133, 0.02)', stroke: 'rgba(255, 115, 174, 0.85)' },
+              { pow: 1.65, offset: 2, amp: 0.86, top: 'rgba(163, 26, 255, 0.48)', bot: 'rgba(163, 26, 255, 0.02)', stroke: 'rgba(198, 120, 255, 0.82)' },
+              { pow: 1.95, offset: 4, amp: 0.72, top: 'rgba(62, 166, 255, 0.46)', bot: 'rgba(62, 166, 255, 0.02)', stroke: 'rgba(130, 206, 255, 0.88)' }
+            ];
+
+            for (var l = 0; l < layerSpecs.length; l++) {
+              var spec = layerSpecs[l];
+              var arr = vizAuroraLayers[l];
+              for (var i = 0; i < pts; i++) {
+                var raw = 0;
+                if (hasLive) {
+                  var mirroredT = Math.abs((i / (pts - 1)) * 2 - 1);
+                  var bIdx = Math.min(maxBin - 1, Math.max(1, Math.floor(1 + spec.offset + Math.pow(mirroredT, spec.pow) * (maxBin - 6))));
+                  var s0 = vizFreqData[Math.max(1, bIdx - 1)] || 0;
+                  var s1 = vizFreqData[bIdx] || 0;
+                  var s2 = vizFreqData[Math.min(maxBin - 1, bIdx + 1)] || 0;
+                  raw = ((s0 + s1 * 2 + s2) / 4) / 255;
+                  raw = Math.min(1, raw * spec.amp * (0.95 + 0.28 * mirroredT));
+                }
+                var prev = arr[i];
+                var next = raw > prev ? (prev * 0.5 + raw * 0.5) : (prev * 0.86 + raw * 0.14);
+                if (next < 0.002) next = 0;
+                arr[i] = next;
+              }
+
+              ctx.save();
+              ctx.beginPath();
+              ctx.moveTo(0, cssH);
+              var y0 = cssH - arr[0] * maxH;
+              ctx.lineTo(0, y0);
+              for (var k = 1; k < pts; k++) {
+                var xPrev = (k - 1) * stepX;
+                var yPrev = cssH - arr[k - 1] * maxH;
+                var xCur = k * stepX;
+                var yCur = cssH - arr[k] * maxH;
+                var midX = (xPrev + xCur) * 0.5;
+                var midY = (yPrev + yCur) * 0.5;
+                ctx.quadraticCurveTo(xPrev, yPrev, midX, midY);
+              }
+              ctx.lineTo(cssW, cssH - arr[pts - 1] * maxH);
+              ctx.lineTo(cssW, cssH);
+              ctx.closePath();
+
+              var grad = ctx.createLinearGradient(0, cssH - maxH, 0, cssH);
+              grad.addColorStop(0, spec.top);
+              grad.addColorStop(1, spec.bot);
+              ctx.fillStyle = grad;
+              ctx.fill();
+
+              ctx.beginPath();
+              ctx.moveTo(0, y0);
+              for (var s = 1; s < pts; s++) {
+                var sxPrev = (s - 1) * stepX;
+                var syPrev = cssH - arr[s - 1] * maxH;
+                var sxCur = s * stepX;
+                var syCur = cssH - arr[s] * maxH;
+                ctx.quadraticCurveTo(sxPrev, syPrev, (sxPrev + sxCur) * 0.5, (syPrev + syCur) * 0.5);
+              }
+              ctx.lineTo(cssW, cssH - arr[pts - 1] * maxH);
+              ctx.strokeStyle = spec.stroke;
+              ctx.lineWidth = l === 2 ? 2.2 : 1.6;
+              ctx.stroke();
+              ctx.restore();
+            }
+          };
+
+          var renderVisualizerFrame = function() {
+            if (vizMode === 0) {
+              vizRafId = 0;
+              return;
+            }
+            vizRafId = requestAnimationFrame(renderVisualizerFrame);
+            if (document.hidden) return;
+
+            var cssW = vizCanvas.clientWidth || (rootEl && rootEl.clientWidth) || 0;
+            var cssH = vizCanvas.clientHeight || 120;
+            if (!cssW || !cssH) return;
+
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            var pw = Math.max(2, Math.round(cssW * dpr));
+            var ph = Math.max(2, Math.round(cssH * dpr));
+            if (vizCanvas.width !== pw || vizCanvas.height !== ph) {
+              vizCanvas.width = pw;
+              vizCanvas.height = ph;
+            }
+
+            var ctx = vizCanvas.getContext('2d');
+            if (!ctx) return;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, cssW, cssH);
+
+            var audible = isVisualizerMediaAudible();
+            if (audible && !vizAudio.analyser) {
+              connectVisualizerAudio();
+            }
+            if (vizAudio.analyser) {
+              if (audible && vizAudio.ctx && vizAudio.ctx.state === 'suspended' && typeof vizAudio.ctx.resume === 'function') {
+                vizAudio.ctx.resume().catch(function() {});
+              }
+              if (!vizFreqData || vizFreqData.length !== vizAudio.analyser.frequencyBinCount) {
+                vizFreqData = new Uint8Array(vizAudio.analyser.frequencyBinCount);
+              }
+              if (!vizTimeData || vizTimeData.length !== vizAudio.analyser.fftSize) {
+                vizTimeData = new Uint8Array(vizAudio.analyser.fftSize);
+              }
+              if (audible) {
+                vizAudio.analyser.getByteFrequencyData(vizFreqData);
+                vizAudio.analyser.getByteTimeDomainData(vizTimeData);
+              }
+            }
+
+            if (vizMode === 1) {
+              drawBarsVisualizer(ctx, cssW, cssH, audible);
+            } else if (vizMode === 2) {
+              drawWaveVisualizer(ctx, cssW, cssH, audible);
+            } else if (vizMode === 3) {
+              drawMirrorVisualizer(ctx, cssW, cssH, audible);
+            } else if (vizMode === 4) {
+              drawAuroraVisualizer(ctx, cssW, cssH, audible);
+            }
+          };
+
+          var startVisualizerLoop = function() {
+            connectVisualizerAudio();
+            vizOverlayEl.classList.add('is-visible');
+            if (!vizRafId) {
+              vizRafId = requestAnimationFrame(renderVisualizerFrame);
+            }
+          };
+
+          var stopVisualizerLoop = function() {
+            if (vizRafId) {
+              cancelAnimationFrame(vizRafId);
+              vizRafId = 0;
+            }
+            vizOverlayEl.classList.remove('is-visible');
+            var ctx = vizCanvas.getContext('2d');
+            if (ctx) {
+              ctx.setTransform(1, 0, 0, 1, 0, 0);
+              ctx.clearRect(0, 0, vizCanvas.width, vizCanvas.height);
+            }
+          };
+
+          isVisualizerActive = function() {
+            return vizMode > 0;
+          };
+
+          cycleVisualizerMode = function() {
+            if (vizMode === 0) {
+              vizMode = 1;
+              startVisualizerLoop();
+              showVisualizerToast('Visualizer on', VIZ_MODES[0]);
+            } else if (vizMode < VIZ_MODES.length) {
+              vizMode++;
+              startVisualizerLoop();
+              showVisualizerToast(VIZ_MODES[vizMode - 1], '');
+            } else {
+              vizMode = 0;
+              stopVisualizerLoop();
+              showVisualizerToast('Visualizer off', '');
+            }
+          };
+
+          player.on('play', function() {
+            if (vizMode > 0) {
+              connectVisualizerAudio();
+            }
+          });
+
+          player.on('dispose', function() {
+            vizMode = 0;
+            stopVisualizerLoop();
+            if (vizToastTimer) {
+              clearTimeout(vizToastTimer);
+              vizToastTimer = 0;
+            }
+            if (vizAudio.ownsAnalyser && vizAudio.sharedSource && vizAudio.analyser) {
+              try { vizAudio.sharedSource.disconnect(vizAudio.analyser); } catch (_) {}
+            }
+            vizAudio.analyser = null;
+            vizAudio.sharedSource = null;
+            vizAudio.ctx = null;
+            vizAudio.sourceEl = null;
+            vizCanvas.width = 0;
+            vizCanvas.height = 0;
+          });
+        })();
+
         (function setupPlayerContextMenu() {
           if (!rootEl || rootEl.querySelector('.alabaster-context-menu')) return;
 
@@ -13966,6 +14680,12 @@ window.SyncLevel = SyncLevel;
             false
           );
 
+          var ctxVisualizer = makeCtxRow(
+            '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="19" x2="4" y2="12"></line><line x1="9" y1="19" x2="9" y2="5"></line><line x1="14" y1="19" x2="14" y2="9"></line><line x1="19" y1="19" x2="19" y2="14"></line></svg>',
+            'Very very cool visualizer',
+            true
+          );
+
           var ctxPlayerSettings = makeCtxRow(
             '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>',
             'Player settings',
@@ -13979,6 +14699,7 @@ window.SyncLevel = SyncLevel;
           ctxMenuEl.appendChild(ctxReport.row);
           ctxMenuEl.appendChild(ctxStats.row);
           ctxMenuEl.appendChild(ctxSnapshot.row);
+          ctxMenuEl.appendChild(ctxVisualizer.row);
           ctxMenuEl.appendChild(ctxPlayerSettings.row);
           rootEl.appendChild(ctxMenuEl);
 
@@ -14027,6 +14748,7 @@ window.SyncLevel = SyncLevel;
               ctxLoop.row.classList.toggle('is-disabled', loopDisabled);
               ctxLoop.row.setAttribute('aria-disabled', loopDisabled ? 'true' : 'false');
               ctxLoop.row.classList.toggle('is-checked', !loopDisabled && loopOn);
+              ctxVisualizer.row.classList.toggle('is-checked', typeof isVisualizerActive === 'function' && isVisualizerActive());
 
               ctxStats.labelEl.textContent = Math.floor(Math.random() * 50) === 0 ? 'stats for puppies' : 'Stats for nerds';
 
@@ -14036,7 +14758,7 @@ window.SyncLevel = SyncLevel;
 
               var rootRect = rootEl.getBoundingClientRect();
               var menuW = ctxMenuEl.offsetWidth || 260;
-              var menuH = ctxMenuEl.offsetHeight || 336;
+              var menuH = ctxMenuEl.offsetHeight || 376;
               var relX = (typeof clientX === 'number' ? clientX : rootRect.left + rootRect.width * 0.5) - rootRect.left;
               var relY = (typeof clientY === 'number' ? clientY : rootRect.top + rootRect.height * 0.5) - rootRect.top;
 
@@ -14138,6 +14860,15 @@ window.SyncLevel = SyncLevel;
             evt.stopPropagation();
             setContextMenuState(false);
             takeVideoSnapshot();
+          });
+
+          ctxVisualizer.row.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            setContextMenuState(false);
+            if (typeof cycleVisualizerMode === 'function') {
+              cycleVisualizerMode();
+            }
           });
 
           ctxPlayerSettings.row.addEventListener('click', function(evt) {
