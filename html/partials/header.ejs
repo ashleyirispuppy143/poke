@@ -1,3 +1,8 @@
+The header wasn't showing because `header` in `header.ejs` used `position: absolute` with no `z-index`, so `<main class="m3-page">` (which comes after it in the DOM with `position: relative; z-index: 1; background: #000000`) painted directly over it. The logo also relied on `.subtitle` positioning and `margin-top: 3em` from the old page styles.
+
+Here is the fixed `partials/header.ejs` with `position: sticky; z-index: 100;`, self-contained logo/subtitle alignment, responsive mobile layout, and Material 3 dark styling to match the black landing page:
+
+```ejs
 <!--
     This Source Code Form is subject to the terms of the GNU General Public License:
 
@@ -29,116 +34,297 @@
   }).format(new Date());  
 %>
 <% if (nyDateStr <= '2026-11-05') { %>
-<div style="width: 100%; box-sizing: border-box; background-color: #1976d2; color: #ffffff; font-family: 'Roboto', 'Helvetica', 'Arial', sans-serif; font-size: 14px; font-weight: 500; line-height: 1.5; letter-spacing: 0.01071em; padding: 12px 24px; text-align: center; box-shadow: 0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12);margin-top: 6em;border-radius: 1em;">
+<div class="m3-election-banner">
   <% if (nyDateStr < '2026-11-03') { %>
     The USA will have elections on November 3! Go out and vote!
-    <a href="https://iwillvote.com/" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 700; text-decoration: underline;">learn how to vote here</a>.
+    <a href="https://iwillvote.com/" target="_blank" rel="noopener noreferrer">learn how to vote here</a>.
   <% } else if (nyDateStr === '2026-11-03') { %>
     The USA elections are today, November 3, and votes are being counted! Go out and vote or 
-    <a href="https://edition.cnn.com/election/2026" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 700; text-decoration: underline;">view the results here</a>!
+    <a href="https://edition.cnn.com/election/2026" target="_blank" rel="noopener noreferrer">view the results here</a>!
   <% } else { %>
     The USA elections were held on November 3 and the votes are being counted!!! 
-    <a href="https://edition.cnn.com/election/2026" target="_blank" rel="noopener noreferrer" style="color: #ffffff; font-weight: 700; text-decoration: underline;">view the results here</a>!
+    <a href="https://edition.cnn.com/election/2026" target="_blank" rel="noopener noreferrer">view the results here</a>!
   <% } %>
 </div>
 <% } %>
-<header>
-    <div class="header-content">
-        <div class="header-start">
-            <a title="Poke Homepage" href="/playlist?list=PL3roRV3JHZzaTyw4pvfrGrHy2Qf1dQpUi">
-                <img src="/css/poke-logo-pride.svg?v=5"/>
-              <p class="subtitle"> <%- random %></p>                
-            </a>
-        </div>
-        <div class="header-center">
-            <%- include('./search.ejs') %>
-        </div>
-        <div class="header-end">
-            <a href="https://codeberg.org/ashleyirispuppy/poketube/src/branch/main/instances.json"><?xml version="1.0" encoding="UTF-8"?><svg width="24px" height="24px" stroke-width="1.5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" color="#ffffff" style="--darkreader-inline-color: #e8e6e3;" data-darkreader-inline-color=""><path d="M6 18.01L6.01 17.9989" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="--darkreader-inline-stroke: #ffffff;" data-darkreader-inline-stroke=""></path><path d="M6 6.01L6.01 5.99889" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="--darkreader-inline-stroke: #ffffff;" data-darkreader-inline-stroke=""></path><path d="M2 9.4V2.6C2 2.26863 2.26863 2 2.6 2H21.4C21.7314 2 22 2.26863 22 2.6V9.4C22 9.73137 21.7314 10 21.4 10H2.6C2.26863 10 2 9.73137 2 9.4Z" stroke="#ffffff" stroke-width="1.5" style="--darkreader-inline-stroke: #ffffff;" data-darkreader-inline-stroke=""></path><path d="M2 21.4V14.6C2 14.2686 2.26863 14 2.6 14H21.4C21.7314 14 22 14.2686 22 14.6V21.4C22 21.7314 21.7314 22 21.4 22H2.6C2.26863 22 2 21.7314 2 21.4Z" stroke="#ffffff" stroke-width="1.5" style="--darkreader-inline-stroke: #ffffff;" data-darkreader-inline-stroke=""></path></svg></a>
-            <a href="/apps"><?xml version="1.0" encoding="UTF-8"?><svg width="24px" height="24px" viewBox="0 0 24 24" stroke-width="1.5" fill="none" xmlns="http://www.w3.org/2000/svg" color="#ffffff"><path d="M17.5 17.5C20 21 23.9486 18.4151 23 15C21.5753 9.87113 20.8001 7.01556 20.3969 5.50793C20.1597 4.62136 19.3562 4 18.4384 4L5.56155 4C4.64382 4 3.844 4.62481 3.62085 5.515C2.7815 8.86349 2.0326 11.8016 1.14415 15C0.195501 18.4151 4.14415 21 6.64415 17.5" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16 4V6C16 7.10457 15.1046 8 14 8H10C8.89543 8 8 7.10457 8 6L8 4" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M8 16C9.10457 16 10 15.1046 10 14C10 12.8954 9.10457 12 8 12C6.89543 12 6 12.8954 6 14C6 15.1046 6.89543 16 8 16Z" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M16 16C17.1046 16 18 15.1046 18 14C18 12.8954 17.1046 12 16 12C14.8954 12 14 12.8954 14 14C14 15.1046 14.8954 16 16 16Z" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>
-            <a href="/account-create"><?xml version="1.0" encoding="UTF-8"?><svg width="24px" height="24px" stroke-width="1.5" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" color="#ffffff"><path d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2Z" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M4.271 18.3457C4.271 18.3457 6.50002 15.5 12 15.5C17.5 15.5 19.7291 18.3457 19.7291 18.3457" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="M12 12C13.6569 12 15 10.6569 15 9C15 7.34315 13.6569 6 12 6C10.3431 6 9 7.34315 9 9C9 10.6569 10.3431 12 12 12Z" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path></svg> Account</a>
-        </div>
+<header class="m3-header">
+  <div class="header-content">
+    <div class="header-start">
+      <a class="m3-brand-link" title="Poke Homepage" href="/playlist?list=PL3roRV3JHZzaTyw4pvfrGrHy2Qf1dQpUi">
+        <img src="/css/poke-logo-pride.svg?v=5" alt="Poke logo">
+        <span class="subtitle"><%- random %></span>
+      </a>
     </div>
+    <div class="header-center">
+      <%- include('./search.ejs') %>
+    </div>
+    <div class="header-end">
+      <a class="m3-header-action" href="https://codeberg.org/ashleyirispuppy/poketube/src/branch/main/instances.json" aria-label="Instances" title="Instances">
+        <svg width="22" height="22" stroke-width="1.75" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M6 18.01L6.01 17.9989" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M6 6.01L6.01 5.99889" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M2 9.4V2.6C2 2.26863 2.26863 2 2.6 2H21.4C21.7314 2 22 2.26863 22 2.6V9.4C22 9.73137 21.7314 10 21.4 10H2.6C2.26863 10 2 9.73137 2 9.4Z" stroke="currentColor"></path>
+          <path d="M2 21.4V14.6C2 14.2686 2.26863 14 2.6 14H21.4C21.7314 14 22 14.2686 22 14.6V21.4C22 21.7314 21.7314 22 21.4 22H2.6C2.26863 22 2 21.7314 2 21.4Z" stroke="currentColor"></path>
+        </svg>
+      </a>
+      <a class="m3-header-action" href="/apps" aria-label="Apps" title="Apps">
+        <svg width="22" height="22" viewBox="0 0 24 24" stroke-width="1.75" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M17.5 17.5C20 21 23.9486 18.4151 23 15C21.5753 9.87113 20.8001 7.01556 20.3969 5.50793C20.1597 4.62136 19.3562 4 18.4384 4L5.56155 4C4.64382 4 3.844 4.62481 3.62085 5.515C2.7815 8.86349 2.0326 11.8016 1.14415 15C0.195501 18.4151 4.14415 21 6.64415 17.5" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M16 4V6C16 7.10457 15.1046 8 14 8H10C8.89543 8 8 7.10457 8 6L8 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M8 16C9.10457 16 10 15.1046 10 14C10 12.8954 9.10457 12 8 12C6.89543 12 6 12.8954 6 14C6 15.1046 6.89543 16 8 16Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M16 16C17.1046 16 18 15.1046 18 14C18 12.8954 17.1046 12 16 12C14.8954 12 14 12.8954 14 14C14 15.1046 14.8954 16 16 16Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </a>
+      <a class="m3-header-action m3-header-account" href="/account-create">
+        <svg width="20" height="20" stroke-width="1.75" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M4.271 18.3457C4.271 18.3457 6.50002 15.5 12 15.5C17.5 15.5 19.7291 18.3457 19.7291 18.3457" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M12 12C13.6569 12 15 10.6569 15 9C15 7.34315 13.6569 6 12 6C10.3431 6 9 7.34315 9 9C9 10.6569 10.3431 12 12 12Z" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span>Account</span>
+      </a>
+    </div>
+  </div>
 </header>
 
-
 <style>
-    header {
-        position: absolute;
-        top: 0px;
-        left: 0px;
-        width: 100%;
-        padding: 12px 0px;
-        background: rgb(0, 0, 0, 0.5);
+  .m3-election-banner {
+    position: relative;
+    z-index: 101;
+    width: 100%;
+    box-sizing: border-box;
+    background-color: #1976d2;
+    color: #ffffff;
+    font-family: "PokeTube Flex", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+    padding: 12px 24px;
+    text-align: center;
+  }
+
+  .m3-election-banner a {
+    color: #ffffff;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+
+  header.m3-header {
+    position: sticky;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 100;
+    padding: 12px 0;
+    background: #000000;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant, #3f3539);
+  }
+
+  header.m3-header .header-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 clamp(20px, 4vw, 48px);
+    min-height: 52px;
+    height: auto;
+  }
+
+  header.m3-header .header-start {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  header.m3-header .m3-brand-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    color: inherit;
+  }
+
+  header.m3-header .header-start img {
+    height: 32px;
+    width: auto;
+    display: block;
+    margin-top: 0;
+    border: 0 !important;
+    outline: 0 !important;
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+  }
+
+  header.m3-header .subtitle {
+    margin: 0;
+    position: absolute;
+    left: calc(100% - 14px);
+    top: 14px;
+    white-space: nowrap;
+    pointer-events: none;
+    color: #ffff00;
+    text-shadow: 1px 1px 0 #000000;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    animation: m3HeaderSubtitle 0.28s ease-in-out infinite alternate;
+  }
+
+  @keyframes m3HeaderSubtitle {
+    0% { transform: scale(0.9) rotate(-14deg); }
+    100% { transform: scale(1) rotate(-14deg); }
+  }
+
+  header.m3-header .header-center {
+    flex: 1 1 auto;
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  header.m3-header form[action="/search"] {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 460px;
+    height: 44px;
+    padding: 0 6px 0 18px;
+    border-radius: 9999px;
+    background: var(--md-sys-color-surface-container, #1d171a);
+    border: 1px solid var(--md-sys-color-outline-variant, #3f3539);
+    transition: border-color 180ms cubic-bezier(0.2, 0, 0, 1), background-color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  header.m3-header form[action="/search"]:focus-within {
+    border-color: var(--md-sys-color-primary, #ffb1c8);
+    background: var(--md-sys-color-surface-container-high, #272023);
+  }
+
+  header.m3-header .header-center #fname {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: var(--md-sys-color-on-surface, #f5eff1);
+    font-family: inherit;
+    font-size: 14px;
+    padding: 8px 8px 8px 0;
+    cursor: text;
+  }
+
+  header.m3-header .header-center #fname::placeholder {
+    color: var(--md-sys-color-on-surface-variant, #d6c2c7);
+  }
+
+  header.m3-header .header-center #fname:focus {
+    outline: none;
+  }
+
+  header.m3-header .header-center button {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--md-sys-color-on-surface-variant, #d6c2c7);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), color 180ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  header.m3-header .header-center button:hover {
+    background: rgba(255, 177, 200, 0.12);
+    color: var(--md-sys-color-primary, #ffb1c8);
+  }
+
+  header.m3-header .header-center button svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  header.m3-header .header-end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  header.m3-header .m3-header-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0 9px;
+    border-radius: 9999px;
+    color: var(--md-sys-color-on-surface, #f5eff1);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    background: transparent;
+    transition:
+      background-color 180ms cubic-bezier(0.2, 0, 0, 1),
+      color 180ms cubic-bezier(0.2, 0, 0, 1),
+      border-radius 240ms cubic-bezier(0.38, 1.21, 0.22, 1);
+  }
+
+  header.m3-header .m3-header-action:hover {
+    background: var(--md-sys-color-surface-container-high, #272023);
+    color: var(--md-sys-color-primary, #ffb1c8);
+    border-radius: 14px;
+  }
+
+  header.m3-header .m3-header-account {
+    padding: 0 16px 0 12px;
+    background: var(--md-sys-color-secondary-container, #5a3f48);
+    color: var(--md-sys-color-on-secondary-container, #ffd9e2);
+  }
+
+  header.m3-header .m3-header-account:hover {
+    background: var(--md-sys-color-primary, #ffb1c8);
+    color: var(--md-sys-color-on-primary, #541d32);
+  }
+
+  header.m3-header .m3-header-action:focus-visible {
+    outline: 3px solid var(--md-sys-color-primary, #ffb1c8);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 760px) {
+    header.m3-header .header-content {
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
-    .header-content {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        max-width: 1264px;
-        margin: auto;
-        height: 3em;
+    header.m3-header .header-center {
+      order: 3;
+      flex: 1 1 100%;
     }
 
-    .header-start {
-        display: flex;
-        align-items: center;
+    header.m3-header form[action="/search"] {
+      max-width: 100%;
     }
 
-    .header-start img {
-        height: 32px;
-        margin-top: 3em;
+    header.m3-header .subtitle {
+      display: none;
     }
+  }
 
-    form[action="/search"] {
-        display: flex
+  @media (prefers-reduced-motion: reduce) {
+    header.m3-header .subtitle {
+      animation: none;
+      transform: rotate(-14deg);
     }
-
-    .header-center #fname {
-        background: rgba(255, 255, 255, 0.2);
-        border: 1px #605e5e solid;
-        border-radius: 6px 0px 0px 6px;
-        color: white;
-        font-size: 14px;
-        padding: 6px 12px;
-        border-right: none;
-        cursor: default;
-        width: 300px;
-    }
-
-    .header-center button {
-        background: rgba(255, 255, 255, 0.2);
-        border: 1px #605e5e solid;
-        border-radius: 0px 6px 6px 0px;
-        color: white;
-        border-left: none;
-        cursor: pointer;
-    }
-
-    .header-center #fname:focus {
-        outline: none;
-        border-color: #8a8a8a;
-    }
-
-    .header-center button svg {
-        width: 18px;
-    }
-
-    .header-end {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .header-end a {
-        /* border: 2px #605e5e solid; */
-        border-radius: 3rem;
-        display: flex;
-        align-items: center;
-        padding: 6px;
-        color: white;
-        gap: 6px;
-    }
+  }
 </style>
-<link href="<%- proxyurl %>/https://site-assets.fontawesome.com/releases/v6.1.1/css/all.css" rel=stylesheet>
+<link href="<%- proxyurl %>/https://site-assets.fontawesome.com/releases/v6.1.1/css/all.css" rel="stylesheet">
+```
