@@ -3,7 +3,7 @@
     This Source Code Form is subject to the terms of the GNU General Public License:
 
     Copyright (C) 2021-2026 Poke (https://codeberg.org/ashleyirispuppy/poke)
-
+    
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
     the Free Software Foundation, either version 3 of the License, or
@@ -281,9 +281,13 @@
 
     .m3-hero-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.18fr);
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
       gap: clamp(36px, 5vw, 76px);
       align-items: center;
+    }
+
+    .m3-hero-grid--solo {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .m3-hero-copy {
@@ -412,38 +416,17 @@
     }
 
     .m3-hero-visual {
-      position: relative;
       display: flex;
-      flex-direction: column;
-      align-items: flex-end;
+      align-items: center;
+      justify-content: center;
     }
 
     .m3-hero-mascot {
-      width: clamp(92px, 11vw, 138px);
+      width: clamp(220px, 26vw, 360px);
+      max-width: 100%;
       height: auto;
       display: block;
-      margin-right: clamp(16px, 3vw, 36px);
-      margin-bottom: -14px;
-      position: relative;
-      z-index: 2;
-    }
-
-    .m3-hero-stage {
-      width: 100%;
-      padding: clamp(16px, 2.4vw, 28px);
-      border-radius: var(--md-sys-shape-corner-extra-large-increased);
-      background: var(--md-sys-color-surface-container-low);
-      display: grid;
-      grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr);
-      gap: clamp(12px, 1.6vw, 18px);
-      align-items: end;
-    }
-
-    .m3-hero-stage img {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: var(--md-sys-shape-corner-large-increased);
+      margin: 0;
     }
 
     .m3-distrust {
@@ -1233,6 +1216,10 @@
         font-size: clamp(3rem, 13vw, 5.5rem);
       }
 
+      .m3-hero-visual {
+        justify-content: flex-start;
+      }
+
       .m3-why-layout {
         grid-template-columns: 1fr;
       }
@@ -1253,16 +1240,6 @@
     @media (max-width: 760px) {
       .m3-hero {
         padding-top: 36px;
-      }
-
-      .m3-hero-stage {
-        border-radius: var(--md-sys-shape-corner-extra-large);
-        padding: 12px;
-        gap: 10px;
-      }
-
-      .m3-hero-stage img {
-        border-radius: var(--md-sys-shape-corner-medium);
       }
 
       .m3-feature-row {
@@ -1707,7 +1684,7 @@
   <main class="m3-page">
     <section class="m3-hero">
       <div class="m3-container">
-        <div class="m3-hero-grid">
+        <div class="m3-hero-grid<%= DisablePokeChan ? ' m3-hero-grid--solo' : '' %>">
           <div class="m3-hero-copy">
             <h1 class="m3-hero-title">
               <span>LIBERATE</span>
@@ -1755,15 +1732,11 @@
             </div>
           </div>
 
-          <div class="m3-hero-visual">
-            <% if (!DisablePokeChan) { %>
+          <% if (!DisablePokeChan) { %>
+            <div class="m3-hero-visual">
               <img class="m3-hero-mascot" src="/static/poke-mascot-new.webp?v=2" alt="Nudge the Poke mascot sitting" title="it sitting :3">
-            <% } %>
-            <div class="m3-hero-stage">
-              <img src="/static/poke-landing-v3.webp" alt="Poke desktop interface preview">
-              <img src="/static/poke-mobile-new.webp" alt="Poke mobile interface preview">
             </div>
-          </div>
+          <% } %>
         </div>
       </div>
     </section>
