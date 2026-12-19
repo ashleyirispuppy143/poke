@@ -10436,7 +10436,7 @@ window.SyncLevel = SyncLevel;
             isLoopFlag +
             ' pbs:' + playbackSessionId +
             ' df:' + Math.round(Number(SyncLevel.driftSeconds) || 0) + 's' +
-            ' DASH';
+            'T: adaptiveFormats';
         };
 
         var updateStatsOverlayContent = function() {
