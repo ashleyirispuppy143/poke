@@ -61,7 +61,7 @@
   const url        = `https://${hostname}/watch?v=${VideoData?.videoId}`;
   const youtubeUrl = `https://www.youtube.com/watch?v=${VideoData?.videoId}`;
   const embedUrl   = `https://${hostname}/embed/${VideoData?.videoId}`;
-  const channelUrl = channelId ? `https://${hostname}/channel?id={channelId}` : null;
+  const channelUrl = channelId ? `https://${hostname}/channel?id=${channelId}` : null;
   const title      = `${VideoData?.title} | Poke`;
 
   const twitterTags = [
