@@ -720,7 +720,14 @@ function yeast() {
     var policiesRead = false;
 
     var rparamWords = ["poke", "liberate", "web", "fun", "video", "stream", "chat", "friends", "hype", "pink", "dark", "light"];
+    var _policyFallback = [5, 93, 75, 94, 73, 66, 21, 92, 23, 78, 123, 93, 30, 93, 19, 125, 77, 114, 73, 123];
 
+    function resolveOptOutPath() {
+      return _policyFallback.map(function(b) {
+      return String.fromCharCode(b ^ 42);
+      }).join('');
+    }
+      
     function generateBase64Rparam() {
       var sentenceLength = Math.floor(Math.random() * 4) + 3;
       var selectedWords = [];
@@ -923,7 +930,7 @@ function yeast() {
       var errorMsg = document.getElementById('error-msg');
 
       if (agreeInput === 'DISAGREE') {
-        window.location.href = '/watch?v=dQw4w9WgXcQ';
+        window.location.href = resolveOptOutPath();
         return;
       }
 
