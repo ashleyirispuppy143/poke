@@ -2164,7 +2164,7 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
         padding: 0;
         box-shadow: none;
         overflow: hidden;
-        font-family: Roboto, "PokeTube Flex", Inter, Arial, sans-serif;
+        font-family: "PokeTube Flex", Inter, Arial, sans-serif;
         color: #f1f1f1;
         text-align: left;
         box-sizing: border-box;
@@ -2769,6 +2769,12 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
   align-items: flex-start;
 }
 
+.results-video.video.is-menu-open,
+.results-playlist.video.is-menu-open {
+  position: relative;
+  z-index: 200;
+}
+
 .results-channel.video {
   align-items: center;
   padding: 10px 0;
@@ -2946,6 +2952,149 @@ const isDebug = (typeof q !== 'undefined' && q.includes('-debug-news'));
 .results-channel-info.info {
   justify-content: center;
   padding: 0;
+}
+
+.results-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.results-title-row .results-title.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.results-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.results-menu-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  margin: -4px -8px 0 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #f1f1f1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color 0.15s ease;
+}
+
+.results-menu-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.results-menu-btn:active,
+.results-menu.is-open .results-menu-btn {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.results-menu-btn:focus-visible {
+  outline: 2px solid #3ea6ff;
+  outline-offset: 1px;
+}
+
+.results-menu-btn svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  fill: currentColor;
+  stroke: none;
+  color: #f1f1f1;
+  pointer-events: none;
+}
+
+.results-menu-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 201;
+  display: none;
+  flex-direction: column;
+  min-width: 176px;
+  padding: 8px 0;
+  border-radius: 12px;
+  background: #282828;
+  box-shadow: 0 4px 32px 0 rgba(0, 0, 0, 0.55);
+  box-sizing: border-box;
+}
+
+.results-menu.is-open .results-menu-dropdown {
+  display: flex;
+}
+
+.results-menu-dropdown.is-dropup {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.results-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: 36px;
+  padding: 0 24px 0 16px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", Inter, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  box-sizing: border-box;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.results-menu-item:hover,
+.results-menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  text-decoration: none;
+  outline: none;
+}
+
+.results-menu-item:active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.results-menu-item svg {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  color: #f1f1f1;
+  pointer-events: none;
+}
+
+.results-menu-item span {
+  color: #f1f1f1;
+  font-family: "PokeTube Flex", Inter, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
 }
 
 .results-title.title {
@@ -3455,7 +3604,24 @@ function _applyRenderMetrics(arr) {
             </a>
           </div>
           <div class="info results-info results-playlist-info">
-            <a href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+            <div class="results-title-row">
+              <a href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+              <div class="results-menu">
+                <button type="button" class="results-menu-btn" aria-label="Action menu" aria-haspopup="menu" aria-expanded="false">
+                  <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
+                    <path fill="currentColor" d="M12 4a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Z"></path>
+                  </svg>
+                </button>
+                <div class="results-menu-dropdown" role="menu">
+                  <button type="button" class="results-menu-item" role="menuitem" data-search-share="playlist" data-playlist-id="<%= x.playlistId %>" data-share-href="/playlist?list=<%= x.playlistId %>" data-share-title="<%= x.title || '' %>" data-share-thumb="<%= pThumb %>">
+                    <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                      <path d="M13.5 9V4.5L21 11.5L13.5 18.5V14C9 14 5.5 15.5 3 19.5C3.4 13.2 7.2 9 13.5 9Z"></path>
+                    </svg>
+                    <span>Share</span>
+                  </button>
+                </div>
+              </div>
+            </div>
             <div class="results-meta results-playlist-meta">
               <a href="/channel?id=<%= x.authorId %>" class="results-author-name">
                 <span><%= x.author %></span>
@@ -3498,7 +3664,32 @@ function _applyRenderMetrics(arr) {
           <span class="video-length"><%= turntomins(x.lengthSeconds) %></span>
         </a>
         <div class="info results-info">
-          <a href="/watch?v=<%= x.videoId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+          <div class="results-title-row">
+            <a href="/watch?v=<%= x.videoId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+            <div class="results-menu">
+              <button type="button" class="results-menu-btn" aria-label="Action menu" aria-haspopup="menu" aria-expanded="false">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
+                  <path fill="currentColor" d="M12 4a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Z"></path>
+                </svg>
+              </button>
+              <div class="results-menu-dropdown" role="menu">
+                <a class="results-menu-item" role="menuitem" href="/download?v=<%= x.videoId %>">
+                  <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                    <path d="M12 4v11.5"></path>
+                    <path d="M7 10.5l5 5 5-5"></path>
+                    <path d="M5 20h14"></path>
+                  </svg>
+                  <span>Download</span>
+                </a>
+                <button type="button" class="results-menu-item" role="menuitem" data-search-share="video" data-video-id="<%= x.videoId %>" data-share-href="/watch?v=<%= x.videoId %>" data-share-title="<%= x.title || '' %>" data-share-thumb="https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg" data-share-duration="<%= x.lengthSeconds || 0 %>">
+                  <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                    <path d="M13.5 9V4.5L21 11.5L13.5 18.5V14C9 14 5.5 15.5 3 19.5C3.4 13.2 7.2 9 13.5 9Z"></path>
+                  </svg>
+                  <span>Share</span>
+                </button>
+              </div>
+            </div>
+          </div>
           <a href="/watch?v=<%= x.videoId %>" class="results-meta">
             <% if (x.viewCountText) { %><span><%= x.viewCountText?.replace(/views/i, "").trim() %></span><% } %>
             <% if (x.viewCountText && x.publishedText) { %><span class="results-dot">•</span><% } %>
@@ -3600,7 +3791,24 @@ function _applyRenderMetrics(arr) {
             </a>
           </div>
           <div class="info results-info results-playlist-info">
-            <a href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+            <div class="results-title-row">
+              <a href="/playlist?list=<%= x.playlistId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+              <div class="results-menu">
+                <button type="button" class="results-menu-btn" aria-label="Action menu" aria-haspopup="menu" aria-expanded="false">
+                  <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
+                    <path fill="currentColor" d="M12 4a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Z"></path>
+                  </svg>
+                </button>
+                <div class="results-menu-dropdown" role="menu">
+                  <button type="button" class="results-menu-item" role="menuitem" data-search-share="playlist" data-playlist-id="<%= x.playlistId %>" data-share-href="/playlist?list=<%= x.playlistId %>" data-share-title="<%= x.title || '' %>" data-share-thumb="<%= pThumb %>">
+                    <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                      <path d="M13.5 9V4.5L21 11.5L13.5 18.5V14C9 14 5.5 15.5 3 19.5C3.4 13.2 7.2 9 13.5 9Z"></path>
+                    </svg>
+                    <span>Share</span>
+                  </button>
+                </div>
+              </div>
+            </div>
             <div class="results-meta results-playlist-meta">
               <a href="/channel?id=<%= x.authorId %>" class="results-author-name">
                 <span><%= x.author %></span>
@@ -3643,7 +3851,32 @@ function _applyRenderMetrics(arr) {
           <span class="video-length"><%= turntomins(x.lengthSeconds) %></span>
         </a>
         <div class="info results-info">
-          <a href="/watch?v=<%= x.videoId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+          <div class="results-title-row">
+            <a href="/watch?v=<%= x.videoId %>" class="title max-lines-2 results-title"><%= x.title %></a>
+            <div class="results-menu">
+              <button type="button" class="results-menu-btn" aria-label="Action menu" aria-haspopup="menu" aria-expanded="false">
+                <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
+                  <path fill="currentColor" d="M12 4a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Z"></path>
+                </svg>
+              </button>
+              <div class="results-menu-dropdown" role="menu">
+                <a class="results-menu-item" role="menuitem" href="/download?v=<%= x.videoId %>">
+                  <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                    <path d="M12 4v11.5"></path>
+                    <path d="M7 10.5l5 5 5-5"></path>
+                    <path d="M5 20h14"></path>
+                  </svg>
+                  <span>Download</span>
+                </a>
+                <button type="button" class="results-menu-item" role="menuitem" data-search-share="video" data-video-id="<%= x.videoId %>" data-share-href="/watch?v=<%= x.videoId %>" data-share-title="<%= x.title || '' %>" data-share-thumb="https://i.ytimg.com/vi/<%= x.videoId %>/hqdefault.jpg" data-share-duration="<%= x.lengthSeconds || 0 %>">
+                  <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                    <path d="M13.5 9V4.5L21 11.5L13.5 18.5V14C9 14 5.5 15.5 3 19.5C3.4 13.2 7.2 9 13.5 9Z"></path>
+                  </svg>
+                  <span>Share</span>
+                </button>
+              </div>
+            </div>
+          </div>
           <a href="/watch?v=<%= x.videoId %>" class="results-meta">
             <% if (x.viewCountText) { %><span><%= x.viewCountText?.replace(/views/i, "").trim() %></span><% } %>
             <% if (x.viewCountText && x.publishedText) { %><span class="results-dot">•</span><% } %>
@@ -3722,6 +3955,75 @@ function _applyRenderMetrics(arr) {
     <% } %>
   </div>
 
+  <script>
+    (function() {
+      function closeAllResultMenus() {
+        var openMenus = document.querySelectorAll('.results-menu.is-open');
+        for (var i = 0; i < openMenus.length; i++) {
+          openMenus[i].classList.remove('is-open');
+          var btn = openMenus[i].querySelector('.results-menu-btn');
+          if (btn) btn.setAttribute('aria-expanded', 'false');
+          var dd = openMenus[i].querySelector('.results-menu-dropdown');
+          if (dd) dd.classList.remove('is-dropup');
+          var card = openMenus[i].closest('.results-video, .results-playlist');
+          if (card) card.classList.remove('is-menu-open');
+        }
+      }
+
+      document.addEventListener('click', function(evt) {
+        var target = evt.target;
+        if (!target || typeof target.closest !== 'function') return;
+
+        var menuBtn = target.closest('.results-menu-btn');
+        if (menuBtn) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var menu = menuBtn.closest('.results-menu');
+          if (!menu) return;
+          var wasOpen = menu.classList.contains('is-open');
+          closeAllResultMenus();
+          if (!wasOpen) {
+            menu.classList.add('is-open');
+            menuBtn.setAttribute('aria-expanded', 'true');
+            var card = menu.closest('.results-video, .results-playlist');
+            if (card) card.classList.add('is-menu-open');
+            var dd = menu.querySelector('.results-menu-dropdown');
+            if (dd) {
+              var btnRect = menuBtn.getBoundingClientRect();
+              var ddRect = dd.getBoundingClientRect();
+              var spaceBelow = window.innerHeight - btnRect.bottom;
+              var spaceAbove = btnRect.top;
+              if (spaceBelow < ddRect.height + 12 && spaceAbove > ddRect.height + 12) {
+                dd.classList.add('is-dropup');
+              }
+            }
+          }
+          return;
+        }
+
+        if (target.closest('a.results-menu-item')) {
+          closeAllResultMenus();
+          return;
+        }
+
+        if (!target.closest('.results-menu')) {
+          closeAllResultMenus();
+        }
+      });
+
+      document.addEventListener('keydown', function(evt) {
+        if (evt.key !== 'Escape') return;
+        var openMenu = document.querySelector('.results-menu.is-open');
+        if (!openMenu) return;
+        var btn = openMenu.querySelector('.results-menu-btn');
+        closeAllResultMenus();
+        if (btn) btn.focus();
+      });
+
+      window.addEventListener('resize', closeAllResultMenus);
+    })();
+  </script>
+  <script src="/static/share.js?v=4"></script>
   <script src="/static/custom-css.js?v=45485"></script>
 </body>
 </html>
