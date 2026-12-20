@@ -15,6 +15,13 @@
     }
   }
 
+  function findClosest(node, selector) {
+    if (!node) return null;
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    if (!el || typeof el.closest !== 'function') return null;
+    return el.closest(selector);
+  }
+
   function detectPageMode() {
     var path = (window.location && window.location.pathname) ? window.location.pathname : '';
     if (document.getElementById('sharePlaylistBtn') || document.querySelector('.poke-playlist-shell')) {
@@ -411,6 +418,20 @@
       null;
   }
 
+  function mountStandaloneBackdrop(backdropEl) {
+    if (!document.body) return;
+    var existing = document.body.querySelectorAll('.alabaster-share-backdrop');
+    for (var i = 0; i < existing.length; i++) {
+      if (existing[i] !== backdropEl && existing[i].parentNode) {
+        existing[i].parentNode.removeChild(existing[i]);
+      }
+    }
+    backdropEl.classList.remove('is-fullscreen-host');
+    if (backdropEl.parentNode !== document.body) {
+      document.body.appendChild(backdropEl);
+    }
+  }
+
   function injectStyles() {
     if (document.getElementById('alabaster-share-styles')) return;
     var style = document.createElement('style');
@@ -485,6 +506,12 @@
       '}',
       '.alabaster-share-backdrop.is-visible .alabaster-share-modal {',
       '  transform: scale(1) !important;',
+      '}',
+      '.alabaster-share-modal.alabaster-share-modal-playlist .alabaster-share-target-embed,',
+      '.alabaster-share-modal.alabaster-share-modal-playlist .alabaster-share-start-row,',
+      'body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-target-embed,',
+      'body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-start-row {',
+      '  display: none !important;',
       '}',
       '.alabaster-share-header {',
       '  display: flex !important;',
@@ -864,22 +891,24 @@
   }
 
   function createShareModalController(options) {
+    var allowVideoOptions = options.allowVideoOptions !== false;
     var isOpen = false;
     var copyResetTimer = 0;
     var isHoveringX = false;
     var isShiftDown = false;
     var isTwitterEggActive = false;
     var startAtSeconds = 0;
-    var isCurrentPlaylistShare = false;
+    var isCurrentPlaylistShare = !allowVideoOptions;
 
     var xSvgHtml = '<svg viewBox="0 0 24 24" width="25" height="25" fill="#ffffff" style="display:block;fill:#ffffff!important;stroke:none!important;pointer-events:none;" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" fill="#ffffff" style="fill:#ffffff!important;stroke:none!important;"></path></svg>';
     var twitterIconHtml = '<i class="fa-brands fab fa-twitter" aria-hidden="true"></i>';
 
     var backdrop = document.createElement('div');
     backdrop.className = 'alabaster-share-backdrop';
+    backdrop.setAttribute('data-share-type', allowVideoOptions ? 'video' : 'playlist');
 
     var modal = document.createElement('div');
-    modal.className = 'alabaster-share-modal';
+    modal.className = allowVideoOptions ? 'alabaster-share-modal' : 'alabaster-share-modal alabaster-share-modal-playlist';
     modal.tabIndex = -1;
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
@@ -919,10 +948,10 @@
     scrollRightBtn.setAttribute('aria-label', 'Scroll right');
     scrollRightBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>';
 
-    function makeTargetButton(circleClass, iconHtml, labelText) {
+    function makeTargetButton(circleClass, iconHtml, labelText, extraBtnClass) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'alabaster-share-target';
+      btn.className = 'alabaster-share-target' + (extraBtnClass ? ' ' + extraBtnClass : '');
       btn.innerHTML = [
         '<span class="alabaster-share-circle ' + circleClass + '">' + iconHtml + '</span>',
         '<span class="alabaster-share-target-label">' + labelText + '</span>'
@@ -930,11 +959,15 @@
       return btn;
     }
 
-    var embedTargetBtn = makeTargetButton(
-      'alabaster-share-circle-embed',
-      '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#000000!important;stroke:#000000!important;fill:none!important;pointer-events:none;"><polyline points="8 7 3 12 8 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline><polyline points="16 7 21 12 16 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline></svg>',
-      'Embed'
-    );
+    var embedTargetBtn = null;
+    if (allowVideoOptions) {
+      embedTargetBtn = makeTargetButton(
+        'alabaster-share-circle-embed',
+        '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#000000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;color:#000000!important;stroke:#000000!important;fill:none!important;pointer-events:none;"><polyline points="8 7 3 12 8 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline><polyline points="16 7 21 12 16 17" stroke="#000000" style="stroke:#000000!important;fill:none!important;"></polyline></svg>',
+        'Embed',
+        'alabaster-share-target-embed'
+      );
+    }
 
     var pokesocialBtn = makeTargetButton(
       'alabaster-share-circle-pokesocial',
@@ -1130,7 +1163,6 @@
     );
 
     var allTargets = [
-      embedTargetBtn,
       pokesocialBtn,
       whatsappBtn,
       xBtn,
@@ -1141,6 +1173,9 @@
       linkedinBtn,
       emailBtn
     ];
+    if (embedTargetBtn) {
+      allTargets.unshift(embedTargetBtn);
+    }
 
     function selectTarget(tEl) {
       for (var i = 0; i < allTargets.length; i++) {
@@ -1169,7 +1204,7 @@
     urlInput.type = 'text';
     urlInput.className = 'alabaster-share-url-input';
     urlInput.readOnly = true;
-    urlInput.setAttribute('aria-label', 'Video link');
+    urlInput.setAttribute('aria-label', allowVideoOptions ? 'Video link' : 'Playlist link');
 
     var copyBtn = document.createElement('button');
     copyBtn.type = 'button';
@@ -1181,72 +1216,92 @@
     copyBox.appendChild(urlInput);
     copyBox.appendChild(copyBtn);
 
-    var startRow = document.createElement('div');
-    startRow.className = 'alabaster-share-start-row';
-
-    var startLabel = document.createElement('label');
-    startLabel.className = 'alabaster-share-start-label';
-
-    var startCheckbox = document.createElement('input');
-    startCheckbox.type = 'checkbox';
-    startCheckbox.className = 'alabaster-share-start-checkbox';
-
-    var startLabelText = document.createElement('span');
-    startLabelText.textContent = 'Start at';
-
-    startLabel.appendChild(startCheckbox);
-    startLabel.appendChild(startLabelText);
-
-    var startTimeInput = document.createElement('input');
-    startTimeInput.type = 'text';
-    startTimeInput.className = 'alabaster-share-start-input';
-    startTimeInput.value = '0:00';
-    startTimeInput.setAttribute('aria-label', 'Start at timestamp');
-
-    startRow.appendChild(startLabel);
-    startRow.appendChild(startTimeInput);
-
     modal.appendChild(header);
     modal.appendChild(targetsWrap);
     modal.appendChild(copyBox);
-    modal.appendChild(startRow);
+
+    var startRow = null;
+    var startCheckbox = null;
+    var startTimeInput = null;
+
+    if (allowVideoOptions) {
+      startRow = document.createElement('div');
+      startRow.className = 'alabaster-share-start-row';
+
+      var startLabel = document.createElement('label');
+      startLabel.className = 'alabaster-share-start-label';
+
+      startCheckbox = document.createElement('input');
+      startCheckbox.type = 'checkbox';
+      startCheckbox.className = 'alabaster-share-start-checkbox';
+
+      var startLabelText = document.createElement('span');
+      startLabelText.textContent = 'Start at';
+
+      startLabel.appendChild(startCheckbox);
+      startLabel.appendChild(startLabelText);
+
+      startTimeInput = document.createElement('input');
+      startTimeInput.type = 'text';
+      startTimeInput.className = 'alabaster-share-start-input';
+      startTimeInput.value = '0:00';
+      startTimeInput.setAttribute('aria-label', 'Start at timestamp');
+
+      startRow.appendChild(startLabel);
+      startRow.appendChild(startTimeInput);
+      modal.appendChild(startRow);
+    }
+
     backdrop.appendChild(modal);
 
     function shouldHideVideoOnly(url) {
+      if (!allowVideoOptions) return true;
       var optFlag = typeof options.isPlaylistShare === 'function' && Boolean(options.isPlaylistShare());
       return optFlag || isPlaylistUrl(url);
     }
 
     function syncVideoOnlyOptions(hideForPlaylist) {
-      isCurrentPlaylistShare = Boolean(hideForPlaylist);
+      isCurrentPlaylistShare = !allowVideoOptions || Boolean(hideForPlaylist);
+      modal.classList.toggle('alabaster-share-modal-playlist', isCurrentPlaylistShare);
+      backdrop.setAttribute('data-share-type', isCurrentPlaylistShare ? 'playlist' : 'video');
+      if (!allowVideoOptions) return;
+
       if (isCurrentPlaylistShare) {
-        startCheckbox.checked = false;
-        embedTargetBtn.hidden = true;
-        embedTargetBtn.style.setProperty('display', 'none', 'important');
-        startRow.hidden = true;
-        startRow.style.setProperty('display', 'none', 'important');
-        if (embedTargetBtn.parentNode === targetsRow) {
-          targetsRow.removeChild(embedTargetBtn);
+        if (startCheckbox) startCheckbox.checked = false;
+        if (embedTargetBtn) {
+          embedTargetBtn.hidden = true;
+          embedTargetBtn.style.setProperty('display', 'none', 'important');
+          if (embedTargetBtn.parentNode === targetsRow) {
+            targetsRow.removeChild(embedTargetBtn);
+          }
         }
-        if (startRow.parentNode === modal) {
-          modal.removeChild(startRow);
+        if (startRow) {
+          startRow.hidden = true;
+          startRow.style.setProperty('display', 'none', 'important');
+          if (startRow.parentNode === modal) {
+            modal.removeChild(startRow);
+          }
         }
       } else {
-        embedTargetBtn.hidden = false;
-        embedTargetBtn.style.removeProperty('display');
-        startRow.hidden = false;
-        startRow.style.removeProperty('display');
-        if (embedTargetBtn.parentNode !== targetsRow) {
-          targetsRow.insertBefore(embedTargetBtn, targetsRow.firstChild);
+        if (embedTargetBtn) {
+          embedTargetBtn.hidden = false;
+          embedTargetBtn.style.removeProperty('display');
+          if (embedTargetBtn.parentNode !== targetsRow) {
+            targetsRow.insertBefore(embedTargetBtn, targetsRow.firstChild);
+          }
         }
-        if (startRow.parentNode !== modal) {
-          modal.appendChild(startRow);
+        if (startRow) {
+          startRow.hidden = false;
+          startRow.style.removeProperty('display');
+          if (startRow.parentNode !== modal) {
+            modal.appendChild(startRow);
+          }
         }
       }
     }
 
     function getActiveShareUrl() {
-      if (isCurrentPlaylistShare) {
+      if (isCurrentPlaylistShare || !startCheckbox) {
         return options.getShareUrl(false, NaN);
       }
       return options.getShareUrl(Boolean(startCheckbox.checked), startAtSeconds);
@@ -1263,7 +1318,9 @@
       if (typeof options.getUrlInputAriaLabel === 'function') {
         urlInput.setAttribute('aria-label', options.getUrlInputAriaLabel());
       }
-      startTimeInput.classList.toggle('is-enabled', Boolean(!isCurrentPlaylistShare && startCheckbox.checked));
+      if (startTimeInput && startCheckbox) {
+        startTimeInput.classList.toggle('is-enabled', Boolean(!isCurrentPlaylistShare && startCheckbox.checked));
+      }
     }
 
     function openTargetWindow(url) {
@@ -1302,12 +1359,14 @@
       switchtothebirdie();
     }, false);
 
-    embedTargetBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      selectTarget(embedTargetBtn);
-      window.location.href = options.getEmbedUrl();
-    });
+    if (embedTargetBtn) {
+      embedTargetBtn.addEventListener('click', function(evt) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        selectTarget(embedTargetBtn);
+        window.location.href = options.getEmbedUrl();
+      });
+    }
 
     pokesocialBtn.addEventListener('click', function(evt) {
       evt.preventDefault();
@@ -1400,38 +1459,42 @@
       window.location.href = 'mailto:?subject=' + encodeURIComponent(title || fallbackSubject) + '&body=' + encodeURIComponent((title ? title + '\n' : '') + shareUrl);
     });
 
-    startCheckbox.addEventListener('change', function(evt) {
-      evt.stopPropagation();
-      updateDisplayedShareUrl();
-    });
-
-    startTimeInput.addEventListener('input', function(evt) {
-      evt.stopPropagation();
-      var parsed = parseTimestampSeconds(startTimeInput.value);
-      if (!isNaN(parsed) && parsed >= 0) {
-        var dur = typeof options.getDuration === 'function' ? options.getDuration() : 0;
-        startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
-        if (!startCheckbox.checked) startCheckbox.checked = true;
+    if (startCheckbox) {
+      startCheckbox.addEventListener('change', function(evt) {
+        evt.stopPropagation();
         updateDisplayedShareUrl();
-      }
-    });
+      });
+    }
 
-    startTimeInput.addEventListener('blur', function() {
-      var parsed = parseTimestampSeconds(startTimeInput.value);
-      if (!isNaN(parsed) && parsed >= 0) {
-        var dur = typeof options.getDuration === 'function' ? options.getDuration() : 0;
-        startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
-      }
-      startTimeInput.value = formatTimestampClock(startAtSeconds);
-      updateDisplayedShareUrl();
-    });
+    if (startTimeInput) {
+      startTimeInput.addEventListener('input', function(evt) {
+        evt.stopPropagation();
+        var parsed = parseTimestampSeconds(startTimeInput.value);
+        if (!isNaN(parsed) && parsed >= 0) {
+          var dur = typeof options.getDuration === 'function' ? options.getDuration() : 0;
+          startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
+          if (startCheckbox && !startCheckbox.checked) startCheckbox.checked = true;
+          updateDisplayedShareUrl();
+        }
+      });
 
-    startTimeInput.addEventListener('keydown', function(evt) {
-      if (evt.key === 'Enter') {
-        evt.preventDefault();
-        startTimeInput.blur();
-      }
-    });
+      startTimeInput.addEventListener('blur', function() {
+        var parsed = parseTimestampSeconds(startTimeInput.value);
+        if (!isNaN(parsed) && parsed >= 0) {
+          var dur = typeof options.getDuration === 'function' ? options.getDuration() : 0;
+          startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
+        }
+        startTimeInput.value = formatTimestampClock(startAtSeconds);
+        updateDisplayedShareUrl();
+      });
+
+      startTimeInput.addEventListener('keydown', function(evt) {
+        if (evt.key === 'Enter') {
+          evt.preventDefault();
+          startTimeInput.blur();
+        }
+      });
+    }
 
     function syncScrollButtons() {
       if (!isOpen) {
@@ -1477,8 +1540,8 @@
       startAtSeconds = (typeof initSecs === 'number' && isFinite(initSecs) && initSecs >= 0)
         ? Math.floor(initSecs)
         : 0;
-      startCheckbox.checked = false;
-      startTimeInput.value = formatTimestampClock(startAtSeconds);
+      if (startCheckbox) startCheckbox.checked = false;
+      if (startTimeInput) startTimeInput.value = formatTimestampClock(startAtSeconds);
       targetsRow.scrollLeft = 0;
       updateDisplayedShareUrl();
 
@@ -1813,6 +1876,7 @@
     }
 
     var modalCtrl = createShareModalController({
+      allowVideoOptions: true,
       isPlaylistShare: function() {
         return false;
       },
@@ -1906,8 +1970,7 @@
 
     injectStyles();
 
-    var activeContext = {
-      type: 'playlist',
+    var videoContext = {
       videoId: getPlaylistFirstVideoId(),
       relHref: '',
       title: getPlaylistTitle(),
@@ -1915,18 +1978,6 @@
       duration: 0,
       initialStartSeconds: 0
     };
-
-    function getPlaylistHeroContext() {
-      return {
-        type: 'playlist',
-        videoId: getPlaylistFirstVideoId(),
-        relHref: '',
-        title: getPlaylistTitle(),
-        thumbnail: getPlaylistThumbnail(),
-        duration: 0,
-        initialStartSeconds: 0
-      };
-    }
 
     function getVideoRowContext(triggerBtn) {
       var relHref = (triggerBtn.getAttribute('data-copy-video') || '').trim();
@@ -1963,7 +2014,6 @@
       }
 
       return {
-        type: 'video',
         videoId: vidId,
         relHref: relHref,
         title: title,
@@ -1996,64 +2046,89 @@
       }
     }
 
-    var modalCtrl = createShareModalController({
+    var playlistModalCtrl = createShareModalController({
+      allowVideoOptions: false,
       isPlaylistShare: function() {
-        return activeContext.type === 'playlist';
+        return true;
       },
-      getShareUrl: function(includeStart, startSecs) {
-        var ts = includeStart ? startSecs : NaN;
-        if (activeContext.type === 'video') {
-          return buildVideoShareUrlById(activeContext.videoId, activeContext.relHref, ts);
-        }
+      getShareUrl: function() {
         return buildPlaylistShareUrl();
       },
       getTitle: function() {
-        return activeContext.title || getPlaylistTitle();
+        return getPlaylistTitle();
       },
       getThumbnail: function() {
-        return activeContext.thumbnail || getPlaylistThumbnail();
+        return getPlaylistThumbnail();
+      },
+      getUrlInputAriaLabel: function() {
+        return 'Playlist link';
+      },
+      getMailtoFallbackSubject: function() {
+        return 'Check out this playlist';
+      },
+      mountBackdrop: mountStandaloneBackdrop,
+      onOpenStateChange: function(open) {
+        var heroBtn = document.getElementById('sharePlaylistBtn');
+        if (heroBtn) {
+          heroBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+      }
+    });
+
+    var videoModalCtrl = createShareModalController({
+      allowVideoOptions: true,
+      isPlaylistShare: function() {
+        return false;
+      },
+      getShareUrl: function(includeStart, startSecs) {
+        var ts = includeStart ? startSecs : NaN;
+        return buildVideoShareUrlById(videoContext.videoId, videoContext.relHref, ts);
+      },
+      getTitle: function() {
+        return videoContext.title || getPlaylistTitle();
+      },
+      getThumbnail: function() {
+        return videoContext.thumbnail || getPlaylistThumbnail();
       },
       getEmbedUrl: function() {
-        var vid = activeContext.videoId || getPlaylistFirstVideoId();
+        var vid = videoContext.videoId || getPlaylistFirstVideoId();
         return vid
           ? '/embed/' + encodeURIComponent(vid) + '?showHow=true'
           : '/embed/?showHow=true';
       },
       getDuration: function() {
-        return activeContext.duration || 0;
+        return videoContext.duration || 0;
       },
       getInitialStartSeconds: function() {
-        return activeContext.initialStartSeconds || 0;
+        return videoContext.initialStartSeconds || 0;
       },
       getUrlInputAriaLabel: function() {
-        return activeContext.type === 'playlist' ? 'Playlist link' : 'Video link';
+        return 'Video link';
       },
       getMailtoFallbackSubject: function() {
-        return activeContext.type === 'playlist' ? 'Check out this playlist' : 'Watch this video';
+        return 'Watch this video';
       },
-      mountBackdrop: function(backdropEl) {
-        if (!document.body) return;
-        backdropEl.classList.remove('is-fullscreen-host');
-        if (backdropEl.parentNode !== document.body) {
-          document.body.appendChild(backdropEl);
-        }
-      },
-      onOpenStateChange: function(open) {
-        var heroBtn = document.getElementById('sharePlaylistBtn');
-        if (heroBtn) {
-          heroBtn.setAttribute('aria-expanded', (open && activeContext.type === 'playlist') ? 'true' : 'false');
-        }
-      }
+      mountBackdrop: mountStandaloneBackdrop
     });
 
+    function closeAllModals() {
+      playlistModalCtrl.close();
+      videoModalCtrl.close();
+    }
+
     function openPlaylistShare() {
-      activeContext = getPlaylistHeroContext();
-      modalCtrl.open();
+      if (document.body) {
+        document.body.setAttribute('data-poke-share-target', 'playlist');
+      }
+      videoModalCtrl.close();
+      playlistModalCtrl.open();
     }
 
     function openVideoShare(videoId, title, thumbnail, durationSeconds) {
-      activeContext = {
-        type: 'video',
+      if (document.body) {
+        document.body.setAttribute('data-poke-share-target', 'video');
+      }
+      videoContext = {
         videoId: videoId || '',
         relHref: videoId ? '/watch?v=' + encodeURIComponent(videoId) : '',
         title: title || '',
@@ -2061,41 +2136,46 @@
         duration: (typeof durationSeconds === 'number' && isFinite(durationSeconds) && durationSeconds > 0) ? durationSeconds : 0,
         initialStartSeconds: 0
       };
-      modalCtrl.open();
+      playlistModalCtrl.close();
+      videoModalCtrl.open();
     }
 
     document.addEventListener('click', function(evt) {
-      var target = evt.target;
-      if (!target || typeof target.closest !== 'function') return;
-
-      var heroShareBtn = target.closest('#sharePlaylistBtn');
+      var heroShareBtn = findClosest(evt.target, '#sharePlaylistBtn');
       if (heroShareBtn) {
         evt.preventDefault();
         evt.stopPropagation();
         evt.stopImmediatePropagation();
         closeOpenPlaylistDropdowns();
-        if (modalCtrl.isOpen() && activeContext.type === 'playlist') {
-          modalCtrl.close();
+        if (playlistModalCtrl.isOpen()) {
+          playlistModalCtrl.close();
         } else {
           openPlaylistShare();
         }
         return;
       }
 
-      var videoShareBtn = target.closest('[data-copy-video]');
+      var videoShareBtn = findClosest(evt.target, '[data-copy-video]');
       if (videoShareBtn) {
         evt.preventDefault();
         evt.stopPropagation();
         evt.stopImmediatePropagation();
         closeOpenPlaylistDropdowns();
-        activeContext = getVideoRowContext(videoShareBtn);
-        modalCtrl.open();
+        if (document.body) {
+          document.body.setAttribute('data-poke-share-target', 'video');
+        }
+        videoContext = getVideoRowContext(videoShareBtn);
+        playlistModalCtrl.close();
+        videoModalCtrl.open();
       }
     }, true);
 
     window.addEventListener('resize', function() {
-      if (modalCtrl.isOpen()) {
-        modalCtrl.syncScrollButtons();
+      if (playlistModalCtrl.isOpen()) {
+        playlistModalCtrl.syncScrollButtons();
+      }
+      if (videoModalCtrl.isOpen()) {
+        videoModalCtrl.syncScrollButtons();
       }
     }, false);
 
@@ -2106,9 +2186,14 @@
       open: openPlaylistShare,
       openPlaylist: openPlaylistShare,
       openVideo: openVideoShare,
-      close: modalCtrl.close,
-      isOpen: modalCtrl.isOpen,
-      switchtothebirdie: modalCtrl.switchtothebirdie
+      close: closeAllModals,
+      isOpen: function() {
+        return playlistModalCtrl.isOpen() || videoModalCtrl.isOpen();
+      },
+      switchtothebirdie: function() {
+        playlistModalCtrl.switchtothebirdie();
+        videoModalCtrl.switchtothebirdie();
+      }
     };
 
     return true;
@@ -2120,9 +2205,14 @@
 
     injectStyles();
 
-    var activeContext = {
-      type: 'video',
+    var playlistContext = {
       playlistId: '',
+      relHref: '',
+      title: '',
+      thumbnail: ''
+    };
+
+    var videoContext = {
       videoId: '',
       relHref: '',
       title: '',
@@ -2170,12 +2260,9 @@
         return {
           type: 'playlist',
           playlistId: listId,
-          videoId: '',
           relHref: plRelHref || (listId ? '/playlist?list=' + encodeURIComponent(listId) : ''),
           title: title,
-          thumbnail: thumb,
-          duration: 0,
-          initialStartSeconds: 0
+          thumbnail: thumb
         };
       }
 
@@ -2210,7 +2297,6 @@
 
       return {
         type: 'video',
-        playlistId: '',
         videoId: vidId,
         relHref: vRelHref || (vidId ? '/watch?v=' + encodeURIComponent(vidId) : ''),
         title: title,
@@ -2220,68 +2306,89 @@
       };
     }
 
-    var modalCtrl = createShareModalController({
+    var playlistModalCtrl = createShareModalController({
+      allowVideoOptions: false,
       isPlaylistShare: function() {
-        return activeContext.type === 'playlist';
+        return true;
+      },
+      getShareUrl: function() {
+        return buildPlaylistShareUrlById(playlistContext.playlistId, playlistContext.relHref);
+      },
+      getTitle: function() {
+        return playlistContext.title || '';
+      },
+      getThumbnail: function() {
+        return playlistContext.thumbnail || '';
+      },
+      getUrlInputAriaLabel: function() {
+        return 'Playlist link';
+      },
+      getMailtoFallbackSubject: function() {
+        return 'Check out this playlist';
+      },
+      mountBackdrop: mountStandaloneBackdrop
+    });
+
+    var videoModalCtrl = createShareModalController({
+      allowVideoOptions: true,
+      isPlaylistShare: function() {
+        return false;
       },
       getShareUrl: function(includeStart, startSecs) {
         var ts = includeStart ? startSecs : NaN;
-        if (activeContext.type === 'playlist') {
-          return buildPlaylistShareUrlById(activeContext.playlistId, activeContext.relHref);
-        }
-        return buildVideoShareUrlById(activeContext.videoId, activeContext.relHref, ts);
+        return buildVideoShareUrlById(videoContext.videoId, videoContext.relHref, ts);
       },
       getTitle: function() {
-        return activeContext.title || '';
+        return videoContext.title || '';
       },
       getThumbnail: function() {
-        return activeContext.thumbnail || '';
+        return videoContext.thumbnail || '';
       },
       getEmbedUrl: function() {
-        var vid = activeContext.videoId;
+        var vid = videoContext.videoId;
         return vid
           ? '/embed/' + encodeURIComponent(vid) + '?showHow=true'
           : '/embed/?showHow=true';
       },
       getDuration: function() {
-        return activeContext.duration || 0;
+        return videoContext.duration || 0;
       },
       getInitialStartSeconds: function() {
-        return activeContext.initialStartSeconds || 0;
+        return videoContext.initialStartSeconds || 0;
       },
       getUrlInputAriaLabel: function() {
-        return activeContext.type === 'playlist' ? 'Playlist link' : 'Video link';
+        return 'Video link';
       },
       getMailtoFallbackSubject: function() {
-        return activeContext.type === 'playlist' ? 'Check out this playlist' : 'Watch this video';
+        return 'Watch this video';
       },
-      mountBackdrop: function(backdropEl) {
-        if (!document.body) return;
-        backdropEl.classList.remove('is-fullscreen-host');
-        if (backdropEl.parentNode !== document.body) {
-          document.body.appendChild(backdropEl);
-        }
-      }
+      mountBackdrop: mountStandaloneBackdrop
     });
 
+    function closeAllModals() {
+      playlistModalCtrl.close();
+      videoModalCtrl.close();
+    }
+
     function openSearchPlaylistShare(playlistId, title, thumbnail) {
-      activeContext = {
-        type: 'playlist',
+      if (document.body) {
+        document.body.setAttribute('data-poke-share-target', 'playlist');
+      }
+      playlistContext = {
         playlistId: playlistId || '',
-        videoId: '',
         relHref: playlistId ? '/playlist?list=' + encodeURIComponent(playlistId) : '',
         title: title || '',
-        thumbnail: thumbnail || '',
-        duration: 0,
-        initialStartSeconds: 0
+        thumbnail: thumbnail || ''
       };
-      modalCtrl.open();
+      videoModalCtrl.close();
+      playlistModalCtrl.open();
     }
 
     function openSearchVideoShare(videoId, title, thumbnail, durationSeconds) {
-      activeContext = {
-        type: 'video',
-        playlistId: '',
+      if (document.body) {
+        document.body.setAttribute('data-poke-share-target', 'video');
+      }
+      videoContext = {
         videoId: videoId || '',
         relHref: videoId ? '/watch?v=' + encodeURIComponent(videoId) : '',
         title: title || '',
@@ -2289,27 +2396,42 @@
         duration: (typeof durationSeconds === 'number' && isFinite(durationSeconds) && durationSeconds > 0) ? durationSeconds : 0,
         initialStartSeconds: 0
       };
-      modalCtrl.open();
+      playlistModalCtrl.close();
+      videoModalCtrl.open();
     }
 
     document.addEventListener('click', function(evt) {
-      var target = evt.target;
-      if (!target || typeof target.closest !== 'function') return;
-
-      var searchShareBtn = target.closest('[data-search-share]');
+      var searchShareBtn = findClosest(evt.target, '[data-search-share]');
       if (searchShareBtn) {
         evt.preventDefault();
         evt.stopPropagation();
         evt.stopImmediatePropagation();
         closeOpenSearchDropdowns();
-        activeContext = getSearchResultContext(searchShareBtn);
-        modalCtrl.open();
+        var ctx = getSearchResultContext(searchShareBtn);
+        if (ctx.type === 'playlist') {
+          if (document.body) {
+            document.body.setAttribute('data-poke-share-target', 'playlist');
+          }
+          playlistContext = ctx;
+          videoModalCtrl.close();
+          playlistModalCtrl.open();
+        } else {
+          if (document.body) {
+            document.body.setAttribute('data-poke-share-target', 'video');
+          }
+          videoContext = ctx;
+          playlistModalCtrl.close();
+          videoModalCtrl.open();
+        }
       }
     }, true);
 
     window.addEventListener('resize', function() {
-      if (modalCtrl.isOpen()) {
-        modalCtrl.syncScrollButtons();
+      if (playlistModalCtrl.isOpen()) {
+        playlistModalCtrl.syncScrollButtons();
+      }
+      if (videoModalCtrl.isOpen()) {
+        videoModalCtrl.syncScrollButtons();
       }
     }, false);
 
@@ -2318,9 +2440,14 @@
       open: openSearchVideoShare,
       openVideo: openSearchVideoShare,
       openPlaylist: openSearchPlaylistShare,
-      close: modalCtrl.close,
-      isOpen: modalCtrl.isOpen,
-      switchtothebirdie: modalCtrl.switchtothebirdie
+      close: closeAllModals,
+      isOpen: function() {
+        return playlistModalCtrl.isOpen() || videoModalCtrl.isOpen();
+      },
+      switchtothebirdie: function() {
+        playlistModalCtrl.switchtothebirdie();
+        videoModalCtrl.switchtothebirdie();
+      }
     };
 
     return true;
