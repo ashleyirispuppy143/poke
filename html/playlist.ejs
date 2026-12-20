@@ -538,6 +538,16 @@
         color: var(--poke-pill-text);
       }
 
+      .poke-btn-play-first svg {
+        width: 20px;
+        height: 20px;
+        display: block;
+        fill: currentColor;
+        stroke: none;
+        flex-shrink: 0;
+        pointer-events: none;
+      }
+
       .poke-btn-circle,
       .poke-btn-circle:hover,
       .poke-btn-circle:focus {
@@ -553,12 +563,24 @@
         cursor: pointer;
         font-size: 15px;
         flex-shrink: 0;
+        padding: 0;
         transition: background-color 0.15s ease;
         text-decoration: none !important;
       }
 
       .poke-btn-circle:hover {
         background: var(--poke-icon-btn-hover);
+      }
+
+      .poke-btn-circle svg {
+        width: 20px;
+        height: 20px;
+        display: block;
+        fill: none;
+        stroke: currentColor;
+        color: #ffffff;
+        flex-shrink: 0;
+        pointer-events: none;
       }
 
       .poke-playlist-videos {
@@ -576,6 +598,10 @@
         border-radius: 12px;
         transition: background-color 0.15s ease;
         position: relative;
+      }
+
+      .poke-video-row.is-menu-open {
+        z-index: 200;
       }
 
       .poke-video-row:hover {
@@ -670,6 +696,9 @@
       .poke-video-menu-btn {
         width: 36px;
         height: 36px;
+        min-width: 36px;
+        padding: 0;
+        margin: 0;
         border-radius: 50%;
         background: transparent;
         border: none;
@@ -678,55 +707,115 @@
         align-items: center;
         justify-content: center;
         cursor: pointer;
-        opacity: 0.85;
-        transition: background-color 0.15s ease, opacity 0.15s ease;
+        box-shadow: none;
+        appearance: none;
+        -webkit-appearance: none;
+        transition: background-color 0.15s ease;
       }
 
       .poke-video-menu-btn:hover {
-        background: rgba(255, 255, 255, 0.12);
-        opacity: 1;
+        background: rgba(255, 255, 255, 0.1);
+      }
+
+      .poke-video-menu-btn:active,
+      .poke-video-menu-btn[aria-expanded="true"] {
+        background: rgba(255, 255, 255, 0.18);
+      }
+
+      .poke-video-menu-btn:focus-visible {
+        outline: 2px solid #3ea6ff;
+        outline-offset: 1px;
+      }
+
+      .poke-video-menu-btn svg {
+        width: 24px;
+        height: 24px;
+        display: block;
+        fill: currentColor;
+        stroke: none;
+        color: var(--poke-text-primary);
+        pointer-events: none;
       }
 
       .poke-video-dropdown {
         position: absolute;
-        top: 40px;
+        top: calc(100% + 4px);
         right: 0;
-        min-width: 156px;
+        min-width: 176px;
         background: var(--poke-menu-bg);
         border-radius: 12px;
-        padding: 6px 0;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        padding: 8px 0;
+        box-shadow: 0 4px 32px 0 rgba(0, 0, 0, 0.55);
         display: none;
         flex-direction: column;
-        z-index: 200;
+        z-index: 201;
+        box-sizing: border-box;
       }
 
       .poke-video-dropdown.open {
         display: flex;
       }
 
+      .poke-video-dropdown.is-dropup {
+        top: auto;
+        bottom: calc(100% + 4px);
+      }
+
       .poke-dropdown-item,
       .poke-dropdown-item:hover,
       .poke-dropdown-item:focus {
         width: 100%;
+        height: 36px;
         box-sizing: border-box;
-        padding: 10px 16px;
+        padding: 0 24px 0 16px;
+        margin: 0;
         background: transparent;
         border: none;
         color: var(--poke-text-primary);
-        font-family: inherit;
+        font-family: Roboto, "PokeTube Flex", Inter, Arial, sans-serif;
         font-size: 14px;
-        font-weight: 500;
+        font-weight: 400;
+        line-height: 20px;
         display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 16px;
         cursor: pointer;
         text-align: left;
+        white-space: nowrap;
         text-decoration: none !important;
+        box-shadow: none;
+        appearance: none;
+        -webkit-appearance: none;
+        outline: none;
       }
 
-      .poke-dropdown-item:hover {
-        background: var(--poke-menu-hover);
+      .poke-dropdown-item:hover,
+      .poke-dropdown-item:focus-visible {
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
+      }
+
+      .poke-dropdown-item:active {
+        background: rgba(255, 255, 255, 0.2);
+      }
+
+      .poke-dropdown-item svg {
+        width: 24px;
+        height: 24px;
+        flex-shrink: 0;
+        display: block;
+        fill: none;
+        stroke: currentColor;
+        color: var(--poke-text-primary);
+        pointer-events: none;
+      }
+
+      .poke-dropdown-item span {
+        color: var(--poke-text-primary);
+        font-family: Roboto, "PokeTube Flex", Inter, Arial, sans-serif;
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 20px;
       }
 
       .poke-toast {
@@ -1042,19 +1131,29 @@
       <div class="poke-hero-actions">
         <% if (firstVideoId) { %>
           <a href="/watch?v=<%= encodeURIComponent(firstVideoId) %>" class="poke-btn-play-first">
-            <i class="fa-solid fa-play"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 0 24 24" width="20" focusable="false" aria-hidden="true">
+              <path fill="currentColor" d="M6 4.923a1.5 1.5 0 012.244-1.303l12.384 7.077a1.5 1.5 0 010 2.606L8.244 20.38A1.5 1.5 0 016 19.077V4.923z"></path>
+            </svg>
             <span>Play</span>
           </a>
         <% } %>
 
         <% if (validVideoIds.length > 1 && randomVideoId) { %>
           <a href="/watch?v=<%= encodeURIComponent(randomVideoId) %>" class="poke-btn-circle" title="Shuffle">
-            <i class="fa-solid fa-shuffle"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+              <path d="M16 3h5v5"></path>
+              <path d="M4 20L21 3"></path>
+              <path d="M21 16v5h-5"></path>
+              <path d="M15 15l6 6"></path>
+              <path d="M4 4l5 5"></path>
+            </svg>
           </a>
         <% } %>
 
-        <button type="button" class="poke-btn-circle" id="sharePlaylistBtn" title="Copy playlist link">
-          <i class="fa-solid fa-share"></i>
+        <button type="button" class="poke-btn-circle" id="sharePlaylistBtn" data-playlist-id="<%= playlistId %>" title="Share">
+          <svg xmlns="http://www.w3.org/2000/svg" height="20" viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+            <path d="M13.5 9V4.5L21 11.5L13.5 18.5V14C9 14 5.5 15.5 3 19.5C3.4 13.2 7.2 9 13.5 9Z"></path>
+          </svg>
         </button>
       </div>
     </div>
@@ -1096,17 +1195,26 @@
             class="poke-video-menu-btn"
             title="More options"
             aria-label="More options for <%= vidTitle %>"
+            aria-haspopup="menu"
             aria-expanded="false"
           >
-            <i class="fa-solid fa-ellipsis-vertical"></i>
+            <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" focusable="false" aria-hidden="true">
+              <path fill="currentColor" d="M12 4a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Zm0 6a2 2 0 100 4 2 2 0 000-4Z"></path>
+            </svg>
           </button>
           <div class="poke-video-dropdown" role="menu">
             <a href="<%= vidDownloadUrl %>" class="poke-dropdown-item" role="menuitem">
-              <i class="fa-solid fa-download"></i>
+              <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                <path d="M12 4v11.5"></path>
+                <path d="M7 10.5l5 5 5-5"></path>
+                <path d="M5 20h14"></path>
+              </svg>
               <span>Download</span>
             </a>
             <button type="button" class="poke-dropdown-item" role="menuitem" data-copy-video="<%= vidWatchUrl %>">
-              <i class="fa-solid fa-share"></i>
+              <svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">
+                <path d="M13.5 9V4.5L21 11.5L13.5 18.5V14C9 14 5.5 15.5 3 19.5C3.4 13.2 7.2 9 13.5 9Z"></path>
+              </svg>
               <span>Share</span>
             </button>
           </div>
@@ -1148,8 +1256,11 @@
     function closeAllDropdowns() {
       document.querySelectorAll(".poke-video-dropdown.open").forEach((menu) => {
         menu.classList.remove("open");
+        menu.classList.remove("is-dropup");
         const btn = menu.previousElementSibling;
         if (btn) btn.setAttribute("aria-expanded", "false");
+        const row = menu.closest(".poke-video-row");
+        if (row) row.classList.remove("is-menu-open");
       });
     }
 
@@ -1162,6 +1273,15 @@
         if (menu && !isOpen) {
           menu.classList.add("open");
           btn.setAttribute("aria-expanded", "true");
+          const row = btn.closest(".poke-video-row");
+          if (row) row.classList.add("is-menu-open");
+          const btnRect = btn.getBoundingClientRect();
+          const menuRect = menu.getBoundingClientRect();
+          const spaceBelow = window.innerHeight - btnRect.bottom;
+          const spaceAbove = btnRect.top;
+          if (spaceBelow < menuRect.height + 12 && spaceAbove > menuRect.height + 12) {
+            menu.classList.add("is-dropup");
+          }
         }
       });
     });
@@ -1170,6 +1290,7 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") closeAllDropdowns();
     });
+    window.addEventListener("resize", closeAllDropdowns);
 
     const shareBtn = document.getElementById("sharePlaylistBtn");
     if (shareBtn) {
@@ -1230,7 +1351,7 @@
 <% } %>
 
 <script src="/css/custom-css.js"></script>
-<script src="/css/share.js?v=4"></script>
+<script src="/css/share.js?v=5"></script>
 
 </body>
 </html>
