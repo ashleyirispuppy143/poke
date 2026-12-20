@@ -19,6 +19,33 @@
     return;
   }
 
+  function detectPageMode() {
+    var path = (window.location && window.location.pathname) ? window.location.pathname : '';
+    if (/^\/playlist(?:\/|$)/i.test(path)) {
+      return 'playlist';
+    }
+    if (/^\/(?:watch|embed|v|shorts)(?:\/|$)/i.test(path)) {
+      return 'watch';
+    }
+    if (document.querySelector('.video-js')) {
+      return 'watch';
+    }
+    if (document.getElementById('sharePlaylistBtn') || document.querySelector('.poke-playlist-shell')) {
+      return 'playlist';
+    }
+    return 'watch';
+  }
+
+  function extractVideoIdFromString(val) {
+    if (!val || typeof val !== 'string') return '';
+    var trimmed = val.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+    var m = trimmed.match(/[?&](?:v|id)=([a-zA-Z0-9_-]{11})/) ||
+      trimmed.match(/\/(?:watch|embed|v|shorts)\/([a-zA-Z0-9_-]{11})/) ||
+      trimmed.match(/\/vi\/([a-zA-Z0-9_-]{11})\//);
+    return (m && m[1]) ? m[1] : '';
+  }
+
   function extractVideoId() {
     try {
       var qs = new URLSearchParams(window.location.search);
@@ -52,6 +79,44 @@
       }
     } catch (_) {}
     return '';
+  }
+
+  function extractPlaylistId() {
+    try {
+      var qs = new URLSearchParams(window.location.search);
+      var qList = (qs.get('list') || qs.get('id') || '').trim();
+      if (qList) return qList;
+
+      var pathMatch = (window.location.pathname || '').match(/\/playlist\/([^/?#]+)/i);
+      if (pathMatch && pathMatch[1]) return decodeURIComponent(pathMatch[1]);
+
+      var ytLink = document.querySelector('a[href*="youtube.com/playlist?list="]');
+      if (ytLink) {
+        var href = ytLink.getAttribute('href') || '';
+        var lm = href.match(/[?&]list=([^&#]+)/);
+        if (lm && lm[1]) return decodeURIComponent(lm[1]);
+      }
+    } catch (_) {}
+    return '';
+  }
+
+  function getPlaylistFirstVideoId() {
+    var heroLink = document.querySelector('.poke-hero-thumb-link[href]');
+    if (heroLink) {
+      var heroVid = extractVideoIdFromString(heroLink.getAttribute('href'));
+      if (heroVid) return heroVid;
+    }
+    var firstRowBtn = document.querySelector('[data-copy-video]');
+    if (firstRowBtn) {
+      var rowVid = extractVideoIdFromString(firstRowBtn.getAttribute('data-copy-video'));
+      if (rowVid) return rowVid;
+    }
+    var firstRowLink = document.querySelector('.poke-playlist-videos a[href*="/watch"]');
+    if (firstRowLink) {
+      var linkVid = extractVideoIdFromString(firstRowLink.getAttribute('href'));
+      if (linkVid) return linkVid;
+    }
+    return extractVideoId();
   }
 
   function parseTimestampSeconds(raw) {
@@ -141,6 +206,14 @@
     return (document.title || '').trim();
   }
 
+  function getPlaylistTitle() {
+    var heroTitle = document.querySelector('.poke-hero-title');
+    if (heroTitle && heroTitle.textContent && heroTitle.textContent.trim()) {
+      return heroTitle.textContent.trim();
+    }
+    return getVideoTitle(null);
+  }
+
   function getVideoThumbnail() {
     var selectors = [
       'meta[property="og:image"]',
@@ -154,6 +227,30 @@
     var vid = extractVideoId();
     if (vid) return 'https://i.ytimg.com/vi/' + encodeURIComponent(vid) + '/hqdefault.jpg';
     return '';
+  }
+
+  function getPlaylistThumbnail() {
+    var heroImg = document.querySelector('.poke-hero-thumb-link img');
+    if (heroImg && heroImg.src) return heroImg.src;
+    var thumb = getVideoThumbnail();
+    if (thumb) {
+      try {
+        return new URL(thumb, window.location.href).toString();
+      } catch (_) {
+        return thumb;
+      }
+    }
+    var firstVid = getPlaylistFirstVideoId();
+    if (firstVid) return 'https://i.ytimg.com/vi/' + encodeURIComponent(firstVid) + '/hqdefault.jpg';
+    return '';
+  }
+
+  function appendStartTimeParam(baseUrl, startAtSeconds) {
+    if (typeof startAtSeconds === 'number' && !isNaN(startAtSeconds) && isFinite(startAtSeconds) && startAtSeconds >= 0) {
+      var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
+      return baseUrl + sep + 't=' + Math.floor(startAtSeconds);
+    }
+    return baseUrl;
   }
 
   function buildShareUrl(startAtSeconds) {
@@ -176,11 +273,53 @@
       }
     }
 
-    if (typeof startAtSeconds === 'number' && !isNaN(startAtSeconds) && isFinite(startAtSeconds) && startAtSeconds >= 0) {
-      var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
-      return baseUrl + sep + 't=' + Math.floor(startAtSeconds);
+    return appendStartTimeParam(baseUrl, startAtSeconds);
+  }
+
+  function buildPlaylistShareUrl(startAtSeconds) {
+    var listId = extractPlaylistId();
+    var baseUrl = '';
+    if (listId && window.location && window.location.origin && window.location.origin !== 'null') {
+      try {
+        var current = new URL(window.location.href);
+        current.searchParams.delete('t');
+        current.searchParams.delete('start');
+        baseUrl = current.toString();
+      } catch (_) {
+        baseUrl = window.location.origin + '/playlist?list=' + encodeURIComponent(listId);
+      }
+    } else {
+      try {
+        var u = new URL(window.location.href);
+        u.searchParams.delete('t');
+        u.searchParams.delete('start');
+        baseUrl = u.toString();
+      } catch (_) {
+        baseUrl = window.location.href;
+      }
     }
-    return baseUrl;
+
+    return appendStartTimeParam(baseUrl, startAtSeconds);
+  }
+
+  function buildVideoShareUrlById(videoId, relHref, startAtSeconds) {
+    var baseUrl = '';
+    if (videoId && window.location && window.location.origin && window.location.origin !== 'null') {
+      baseUrl = window.location.origin + '/watch?v=' + encodeURIComponent(videoId);
+    } else if (relHref) {
+      try {
+        var u = new URL(relHref, window.location.origin);
+        u.searchParams.delete('t');
+        u.searchParams.delete('start');
+        baseUrl = u.toString();
+      } catch (_) {
+        baseUrl = (window.location.origin || '') + relHref;
+      }
+    } else {
+      baseUrl = window.location.href;
+    }
+
+    return appendStartTimeParam(baseUrl, startAtSeconds);
   }
 
   function copyTextToClipboard(text) {
@@ -671,40 +810,7 @@
     document.head.appendChild(style);
   }
 
-  function findPlayerForRoot(rootEl) {
-    if (!rootEl) return null;
-    if (rootEl.player) return rootEl.player;
-    if (window.videojs) {
-      if (typeof window.videojs.getPlayer === 'function') {
-        var p = window.videojs.getPlayer(rootEl) || (rootEl.id ? window.videojs.getPlayer(rootEl.id) : null);
-        if (p) return p;
-      }
-      if (typeof window.videojs.getPlayers === 'function') {
-        var players = window.videojs.getPlayers();
-        if (players) {
-          var keys = Object.keys(players);
-          for (var i = 0; i < keys.length; i++) {
-            var candidate = players[keys[i]];
-            if (candidate && typeof candidate.el === 'function' && candidate.el() === rootEl) {
-              return candidate;
-            }
-          }
-        }
-      }
-    }
-    return null;
-  }
-
-  function attachShareToPlayer(rootEl, player) {
-    if (isShareDisabled()) return false;
-    var bar = rootEl.querySelector('.vjs-control-bar');
-    var settingsBtn = bar ? bar.querySelector('.vjs-alabaster-settings-btn') : null;
-    if (!bar || !settingsBtn) return false;
-    if (bar._alabasterShareAttached) return true;
-    bar._alabasterShareAttached = true;
-
-    injectStyles();
-
+  function createShareModalController(options) {
     var isOpen = false;
     var copyResetTimer = 0;
     var isHoveringX = false;
@@ -712,119 +818,8 @@
     var isTwitterEggActive = false;
     var startAtSeconds = 0;
 
-    var urlStartParam = getStartTimeFromUrl();
-    var appliedUrlStart = false;
-
-    function getVideoEl() {
-      return rootEl.querySelector('video') || document.querySelector('video.video-js, video');
-    }
-
-    function getCurrentVideoTime() {
-      var vEl = getVideoEl();
-      var t = Number(typeof player.currentTime === 'function' ? player.currentTime() : (vEl ? vEl.currentTime : 0));
-      return (isFinite(t) && t >= 0) ? t : 0;
-    }
-
-    function getCurrentVideoDuration() {
-      var vEl = getVideoEl();
-      var d = Number(typeof player.duration === 'function' ? player.duration() : (vEl ? vEl.duration : 0));
-      return (isFinite(d) && d > 0) ? d : 0;
-    }
-
-    function applyUrlStartTimeIfNeeded() {
-      if (appliedUrlStart || isNaN(urlStartParam) || urlStartParam <= 0) return;
-      var vEl = getVideoEl();
-      if (!vEl) return;
-      if (vEl.readyState < 1) return;
-
-      var dur = getCurrentVideoDuration();
-      var target = urlStartParam;
-      if (dur > 0 && target >= dur - 0.5) {
-        target = Math.max(0, dur - 0.5);
-      }
-
-      appliedUrlStart = true;
-      if (typeof player.currentTime === 'function') {
-        player.currentTime(target);
-      } else {
-        vEl.currentTime = target;
-      }
-    }
-
-    if (!isNaN(urlStartParam) && urlStartParam > 0) {
-      var onStartTimeReady = function() {
-        applyUrlStartTimeIfNeeded();
-      };
-      player.on('loadedmetadata', onStartTimeReady);
-      player.on('canplay', onStartTimeReady);
-      player.on('play', function() {
-        if (!appliedUrlStart) {
-          applyUrlStartTimeIfNeeded();
-        }
-      });
-      applyUrlStartTimeIfNeeded();
-    }
-
     var xSvgHtml = '<svg viewBox="0 0 24 24" width="25" height="25" fill="#ffffff" style="display:block;fill:#ffffff!important;stroke:none!important;pointer-events:none;" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" fill="#ffffff" style="fill:#ffffff!important;stroke:none!important;"></path></svg>';
     var twitterIconHtml = '<i class="fa-brands fab fa-twitter" aria-hidden="true"></i>';
-
-    function hideTheaterButton() {
-      var theaterBtns = bar.querySelectorAll('.vjs-alabaster-theater-btn.vjs-control.vjs-button');
-      for (var i = 0; i < theaterBtns.length; i++) {
-        if (theaterBtns[i].style.getPropertyValue('display') !== 'none') {
-          theaterBtns[i].style.setProperty('display', 'none', 'important');
-        }
-      }
-    }
-
-    var shareBtn = document.createElement('button');
-    shareBtn.type = 'button';
-    shareBtn.className = 'vjs-alabaster-share-btn vjs-control vjs-button';
-    shareBtn.setAttribute('aria-label', 'Share');
-    shareBtn.setAttribute('title', 'Share');
-    shareBtn.setAttribute('aria-haspopup', 'dialog');
-    shareBtn.setAttribute('aria-expanded', 'false');
-    shareBtn.innerHTML = [
-      '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;">',
-      '  <circle cx="18" cy="5" r="3"></circle>',
-      '  <circle cx="6" cy="12" r="3"></circle>',
-      '  <circle cx="18" cy="19" r="3"></circle>',
-      '  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>',
-      '  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>',
-      '</svg>'
-    ].join('');
-
-    function positionShareButton() {
-      if (!bar || !shareBtn) return;
-      hideTheaterButton();
-      var curSettings = bar.querySelector('.vjs-alabaster-settings-btn');
-      if (curSettings && curSettings.parentNode === bar) {
-        if (shareBtn.nextSibling !== curSettings) {
-          bar.insertBefore(shareBtn, curSettings);
-        }
-        if (window.getComputedStyle) {
-          var ord = window.getComputedStyle(curSettings).order;
-          if (ord && ord !== '0' && ord !== 'auto') {
-            if (shareBtn.style.order !== ord) shareBtn.style.order = ord;
-          } else if (shareBtn.style.order) {
-            shareBtn.style.removeProperty('order');
-          }
-        }
-      } else if (shareBtn.parentNode !== bar) {
-        bar.appendChild(shareBtn);
-      }
-    }
-
-    var barObserver = new MutationObserver(function() {
-      positionShareButton();
-    });
-    barObserver.observe(bar, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['style', 'class']
-    });
-    positionShareButton();
 
     var backdrop = document.createElement('div');
     backdrop.className = 'alabaster-share-backdrop';
@@ -1164,11 +1159,14 @@
     backdrop.appendChild(modal);
 
     function getActiveShareUrl() {
-      return startCheckbox.checked ? buildShareUrl(startAtSeconds) : buildShareUrl(NaN);
+      return options.getShareUrl(Boolean(startCheckbox.checked), startAtSeconds);
     }
 
     function updateDisplayedShareUrl() {
       urlInput.value = getActiveShareUrl();
+      if (typeof options.getUrlInputAriaLabel === 'function') {
+        urlInput.setAttribute('aria-label', options.getUrlInputAriaLabel());
+      }
       startTimeInput.classList.toggle('is-enabled', Boolean(startCheckbox.checked));
     }
 
@@ -1212,10 +1210,7 @@
       evt.preventDefault();
       evt.stopPropagation();
       selectTarget(embedTargetBtn);
-      var vid = extractVideoId();
-      window.location.href = vid
-        ? '/embed/' + encodeURIComponent(vid) + '?showHow=true'
-        : '/embed/?showHow=true';
+      window.location.href = options.getEmbedUrl();
     });
 
     pokesocialBtn.addEventListener('click', function(evt) {
@@ -1223,7 +1218,7 @@
       evt.stopPropagation();
       selectTarget(pokesocialBtn);
       var shareUrl = getActiveShareUrl();
-      var title = getVideoTitle(rootEl);
+      var title = options.getTitle();
       var textWithUrl = (title ? title + ' ' : '') + shareUrl;
       openTargetWindow('https://social.poketube.fun/share?text=' + encodeURIComponent(textWithUrl));
     });
@@ -1233,7 +1228,7 @@
       evt.stopPropagation();
       selectTarget(whatsappBtn);
       var shareUrl = getActiveShareUrl();
-      var title = getVideoTitle(rootEl);
+      var title = options.getTitle();
       var textWithUrl = (title ? title + ' ' : '') + shareUrl;
       openTargetWindow('https://api.whatsapp.com/send?text=' + encodeURIComponent(textWithUrl));
     });
@@ -1243,7 +1238,7 @@
       evt.stopPropagation();
       selectTarget(xBtn);
       var shareUrl = getActiveShareUrl();
-      var title = getVideoTitle(rootEl);
+      var title = options.getTitle();
       var baseHost = isTwitterEggActive ? 'https://twitter.com/intent/tweet' : 'https://x.com/intent/post';
       openTargetWindow(baseHost + '?url=' + encodeURIComponent(shareUrl) + (title ? '&text=' + encodeURIComponent(title) : ''));
     });
@@ -1253,7 +1248,7 @@
       evt.stopPropagation();
       selectTarget(redditBtn);
       var shareUrl = getActiveShareUrl();
-      var title = getVideoTitle(rootEl);
+      var title = options.getTitle();
       openTargetWindow('https://www.reddit.com/submit?url=' + encodeURIComponent(shareUrl) + (title ? '&title=' + encodeURIComponent(title) : ''));
     });
 
@@ -1270,7 +1265,7 @@
       evt.stopPropagation();
       selectTarget(messagesBtn);
       var shareUrl = getActiveShareUrl();
-      var title = getVideoTitle(rootEl);
+      var title = options.getTitle();
       var textWithUrl = (title ? title + ' ' : '') + shareUrl;
       openTargetWindow('https://messages.google.com/web/share?text=' + encodeURIComponent(textWithUrl));
     });
@@ -1280,8 +1275,8 @@
       evt.stopPropagation();
       selectTarget(pinterestBtn);
       var shareUrl = getActiveShareUrl();
-      var title = getVideoTitle(rootEl);
-      var thumb = getVideoThumbnail();
+      var title = options.getTitle();
+      var thumb = options.getThumbnail();
       openTargetWindow(
         'https://www.pinterest.com/pin/create/button/?url=' + encodeURIComponent(shareUrl) +
         (thumb ? '&media=' + encodeURIComponent(thumb) : '') +
@@ -1302,8 +1297,11 @@
       evt.stopPropagation();
       selectTarget(emailBtn);
       var shareUrl = getActiveShareUrl();
-      var title = getVideoTitle(rootEl);
-      window.location.href = 'mailto:?subject=' + encodeURIComponent(title || 'Watch this video') + '&body=' + encodeURIComponent((title ? title + '\n' : '') + shareUrl);
+      var title = options.getTitle();
+      var fallbackSubject = typeof options.getMailtoFallbackSubject === 'function'
+        ? options.getMailtoFallbackSubject()
+        : 'Watch this video';
+      window.location.href = 'mailto:?subject=' + encodeURIComponent(title || fallbackSubject) + '&body=' + encodeURIComponent((title ? title + '\n' : '') + shareUrl);
     });
 
     startCheckbox.addEventListener('change', function(evt) {
@@ -1315,7 +1313,7 @@
       evt.stopPropagation();
       var parsed = parseTimestampSeconds(startTimeInput.value);
       if (!isNaN(parsed) && parsed >= 0) {
-        var dur = getCurrentVideoDuration();
+        var dur = typeof options.getDuration === 'function' ? options.getDuration() : 0;
         startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
         if (!startCheckbox.checked) startCheckbox.checked = true;
         updateDisplayedShareUrl();
@@ -1325,7 +1323,7 @@
     startTimeInput.addEventListener('blur', function() {
       var parsed = parseTimestampSeconds(startTimeInput.value);
       if (!isNaN(parsed) && parsed >= 0) {
-        var dur = getCurrentVideoDuration();
+        var dur = typeof options.getDuration === 'function' ? options.getDuration() : 0;
         startAtSeconds = dur > 0 ? Math.min(Math.floor(dur), parsed) : parsed;
       }
       startTimeInput.value = formatTimestampClock(startAtSeconds);
@@ -1355,25 +1353,6 @@
       scrollRightBtn.classList.toggle('is-visible', targetsRow.scrollLeft < maxScroll - 4);
     }
 
-    function isPlayerFullscreen() {
-      return Boolean(
-        getFullscreenElement() ||
-        (typeof player.isFullscreen === 'function' && player.isFullscreen()) ||
-        rootEl.classList.contains('vjs-fullscreen')
-      );
-    }
-
-    function mountBackdropInCurrentHost() {
-      var fsEl = getFullscreenElement();
-      var useFsHost = Boolean(isPlayerFullscreen());
-      var host = useFsHost ? (fsEl || rootEl) : document.body;
-      if (!host) return;
-      backdrop.classList.toggle('is-fullscreen-host', useFsHost);
-      if (backdrop.parentNode !== host) {
-        host.appendChild(backdrop);
-      }
-    }
-
     function focusShareModal() {
       try {
         modal.focus({ preventScroll: true });
@@ -1388,15 +1367,22 @@
       isShiftDown = false;
       switchtothebirdie();
 
-      startAtSeconds = Math.max(0, Math.floor(getCurrentVideoTime()));
+      var initSecs = typeof options.getInitialStartSeconds === 'function'
+        ? options.getInitialStartSeconds()
+        : 0;
+      startAtSeconds = (typeof initSecs === 'number' && isFinite(initSecs) && initSecs >= 0)
+        ? Math.floor(initSecs)
+        : 0;
       startCheckbox.checked = false;
       startTimeInput.value = formatTimestampClock(startAtSeconds);
       updateDisplayedShareUrl();
 
-      mountBackdropInCurrentHost();
+      options.mountBackdrop(backdrop);
 
       isOpen = true;
-      shareBtn.setAttribute('aria-expanded', 'true');
+      if (typeof options.onOpenStateChange === 'function') {
+        options.onOpenStateChange(true);
+      }
       backdrop.classList.add('is-open');
       requestAnimationFrame(function() {
         if (!isOpen) return;
@@ -1413,7 +1399,9 @@
       isShiftDown = false;
       switchtothebirdie();
       clearSelectedTargets();
-      shareBtn.setAttribute('aria-expanded', 'false');
+      if (typeof options.onOpenStateChange === 'function') {
+        options.onOpenStateChange(false);
+      }
       backdrop.classList.remove('is-visible');
       setTimeout(function() {
         if (!isOpen) {
@@ -1424,19 +1412,6 @@
         }
       }, 190);
     }
-
-    ['mousedown', 'pointerdown', 'touchstart', 'touchend'].forEach(function(evName) {
-      shareBtn.addEventListener(evName, function(evt) {
-        evt.stopPropagation();
-      }, false);
-    });
-
-    shareBtn.addEventListener('click', function(evt) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      if (isOpen) closeShareModal();
-      else openShareModal();
-    });
 
     ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'wheel'].forEach(function(evName) {
       backdrop.addEventListener(evName, function(evt) {
@@ -1498,15 +1473,6 @@
       });
     });
 
-    var onFullscreenOrResize = function() {
-      positionShareButton();
-      if (isOpen) {
-        mountBackdropInCurrentHost();
-        syncScrollButtons();
-        focusShareModal();
-      }
-    };
-
     var onWindowShiftKeyDown = function(evt) {
       if (!isOpen) return;
       if (evt.key === 'Shift') {
@@ -1548,45 +1514,497 @@
       }
     };
 
-    player.on('fullscreenchange', onFullscreenOrResize);
-    document.addEventListener('fullscreenchange', onFullscreenOrResize, false);
-    document.addEventListener('webkitfullscreenchange', onFullscreenOrResize, false);
-    document.addEventListener('mozfullscreenchange', onFullscreenOrResize, false);
-    window.addEventListener('resize', onFullscreenOrResize, false);
     window.addEventListener('keydown', onWindowShiftKeyDown, true);
     window.addEventListener('keyup', onWindowShiftKeyUp, true);
     window.addEventListener('blur', onWindowBlur, false);
     document.addEventListener('keydown', onDocKeyDown, true);
 
-    player.on('dispose', function() {
+    function destroy() {
       if (copyResetTimer) clearTimeout(copyResetTimer);
-      barObserver.disconnect();
       closeShareModal();
-      document.removeEventListener('fullscreenchange', onFullscreenOrResize, false);
-      document.removeEventListener('webkitfullscreenchange', onFullscreenOrResize, false);
-      document.removeEventListener('mozfullscreenchange', onFullscreenOrResize, false);
-      window.removeEventListener('resize', onFullscreenOrResize, false);
       window.removeEventListener('keydown', onWindowShiftKeyDown, true);
       window.removeEventListener('keyup', onWindowShiftKeyUp, true);
       window.removeEventListener('blur', onWindowBlur, false);
       document.removeEventListener('keydown', onDocKeyDown, true);
+      if (backdrop.parentNode) {
+        backdrop.parentNode.removeChild(backdrop);
+      }
+    }
+
+    return {
+      backdrop: backdrop,
+      open: openShareModal,
+      close: closeShareModal,
+      isOpen: function() { return isOpen; },
+      syncScrollButtons: syncScrollButtons,
+      focusModal: focusShareModal,
+      switchtothebirdie: switchtothebirdie,
+      destroy: destroy
+    };
+  }
+
+  function findPlayerForRoot(rootEl) {
+    if (!rootEl) return null;
+    if (rootEl.player) return rootEl.player;
+    if (window.videojs) {
+      if (typeof window.videojs.getPlayer === 'function') {
+        var p = window.videojs.getPlayer(rootEl) || (rootEl.id ? window.videojs.getPlayer(rootEl.id) : null);
+        if (p) return p;
+      }
+      if (typeof window.videojs.getPlayers === 'function') {
+        var players = window.videojs.getPlayers();
+        if (players) {
+          var keys = Object.keys(players);
+          for (var i = 0; i < keys.length; i++) {
+            var candidate = players[keys[i]];
+            if (candidate && typeof candidate.el === 'function' && candidate.el() === rootEl) {
+              return candidate;
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function attachShareToPlayer(rootEl, player) {
+    if (isShareDisabled()) return false;
+    var bar = rootEl.querySelector('.vjs-control-bar');
+    var settingsBtn = bar ? bar.querySelector('.vjs-alabaster-settings-btn') : null;
+    if (!bar || !settingsBtn) return false;
+    if (bar._alabasterShareAttached) return true;
+    bar._alabasterShareAttached = true;
+
+    injectStyles();
+
+    var urlStartParam = getStartTimeFromUrl();
+    var appliedUrlStart = false;
+
+    function getVideoEl() {
+      return rootEl.querySelector('video') || document.querySelector('video.video-js, video');
+    }
+
+    function getCurrentVideoTime() {
+      var vEl = getVideoEl();
+      var t = Number(typeof player.currentTime === 'function' ? player.currentTime() : (vEl ? vEl.currentTime : 0));
+      return (isFinite(t) && t >= 0) ? t : 0;
+    }
+
+    function getCurrentVideoDuration() {
+      var vEl = getVideoEl();
+      var d = Number(typeof player.duration === 'function' ? player.duration() : (vEl ? vEl.duration : 0));
+      return (isFinite(d) && d > 0) ? d : 0;
+    }
+
+    function applyUrlStartTimeIfNeeded() {
+      if (appliedUrlStart || isNaN(urlStartParam) || urlStartParam <= 0) return;
+      var vEl = getVideoEl();
+      if (!vEl) return;
+      if (vEl.readyState < 1) return;
+
+      var dur = getCurrentVideoDuration();
+      var target = urlStartParam;
+      if (dur > 0 && target >= dur - 0.5) {
+        target = Math.max(0, dur - 0.5);
+      }
+
+      appliedUrlStart = true;
+      if (typeof player.currentTime === 'function') {
+        player.currentTime(target);
+      } else {
+        vEl.currentTime = target;
+      }
+    }
+
+    if (!isNaN(urlStartParam) && urlStartParam > 0) {
+      var onStartTimeReady = function() {
+        applyUrlStartTimeIfNeeded();
+      };
+      player.on('loadedmetadata', onStartTimeReady);
+      player.on('canplay', onStartTimeReady);
+      player.on('play', function() {
+        if (!appliedUrlStart) {
+          applyUrlStartTimeIfNeeded();
+        }
+      });
+      applyUrlStartTimeIfNeeded();
+    }
+
+    function hideTheaterButton() {
+      var theaterBtns = bar.querySelectorAll('.vjs-alabaster-theater-btn.vjs-control.vjs-button');
+      for (var i = 0; i < theaterBtns.length; i++) {
+        if (theaterBtns[i].style.getPropertyValue('display') !== 'none') {
+          theaterBtns[i].style.setProperty('display', 'none', 'important');
+        }
+      }
+    }
+
+    var shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'vjs-alabaster-share-btn vjs-control vjs-button';
+    shareBtn.setAttribute('aria-label', 'Share');
+    shareBtn.setAttribute('title', 'Share');
+    shareBtn.setAttribute('aria-haspopup', 'dialog');
+    shareBtn.setAttribute('aria-expanded', 'false');
+    shareBtn.innerHTML = [
+      '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;">',
+      '  <circle cx="18" cy="5" r="3"></circle>',
+      '  <circle cx="6" cy="12" r="3"></circle>',
+      '  <circle cx="18" cy="19" r="3"></circle>',
+      '  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>',
+      '  <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>',
+      '</svg>'
+    ].join('');
+
+    function positionShareButton() {
+      if (!bar || !shareBtn) return;
+      hideTheaterButton();
+      var curSettings = bar.querySelector('.vjs-alabaster-settings-btn');
+      if (curSettings && curSettings.parentNode === bar) {
+        if (shareBtn.nextSibling !== curSettings) {
+          bar.insertBefore(shareBtn, curSettings);
+        }
+        if (window.getComputedStyle) {
+          var ord = window.getComputedStyle(curSettings).order;
+          if (ord && ord !== '0' && ord !== 'auto') {
+            if (shareBtn.style.order !== ord) shareBtn.style.order = ord;
+          } else if (shareBtn.style.order) {
+            shareBtn.style.removeProperty('order');
+          }
+        }
+      } else if (shareBtn.parentNode !== bar) {
+        bar.appendChild(shareBtn);
+      }
+    }
+
+    var barObserver = new MutationObserver(function() {
+      positionShareButton();
+    });
+    barObserver.observe(bar, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['style', 'class']
+    });
+    positionShareButton();
+
+    function isPlayerFullscreen() {
+      return Boolean(
+        getFullscreenElement() ||
+        (typeof player.isFullscreen === 'function' && player.isFullscreen()) ||
+        rootEl.classList.contains('vjs-fullscreen')
+      );
+    }
+
+    function mountBackdropInCurrentHost(backdropEl) {
+      var fsEl = getFullscreenElement();
+      var useFsHost = Boolean(isPlayerFullscreen());
+      var host = useFsHost ? (fsEl || rootEl) : document.body;
+      if (!host) return;
+      backdropEl.classList.toggle('is-fullscreen-host', useFsHost);
+      if (backdropEl.parentNode !== host) {
+        host.appendChild(backdropEl);
+      }
+    }
+
+    var modalCtrl = createShareModalController({
+      getShareUrl: function(includeStart, startSecs) {
+        return includeStart ? buildShareUrl(startSecs) : buildShareUrl(NaN);
+      },
+      getTitle: function() {
+        return getVideoTitle(rootEl);
+      },
+      getThumbnail: function() {
+        return getVideoThumbnail();
+      },
+      getEmbedUrl: function() {
+        var vid = extractVideoId();
+        return vid
+          ? '/embed/' + encodeURIComponent(vid) + '?showHow=true'
+          : '/embed/?showHow=true';
+      },
+      getDuration: function() {
+        return getCurrentVideoDuration();
+      },
+      getInitialStartSeconds: function() {
+        return Math.max(0, Math.floor(getCurrentVideoTime()));
+      },
+      getUrlInputAriaLabel: function() {
+        return 'Video link';
+      },
+      getMailtoFallbackSubject: function() {
+        return 'Watch this video';
+      },
+      mountBackdrop: mountBackdropInCurrentHost,
+      onOpenStateChange: function(open) {
+        shareBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+    });
+
+    ['mousedown', 'pointerdown', 'touchstart', 'touchend'].forEach(function(evName) {
+      shareBtn.addEventListener(evName, function(evt) {
+        evt.stopPropagation();
+      }, false);
+    });
+
+    shareBtn.addEventListener('click', function(evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+      if (modalCtrl.isOpen()) modalCtrl.close();
+      else modalCtrl.open();
+    });
+
+    var onFullscreenOrResize = function() {
+      positionShareButton();
+      if (modalCtrl.isOpen()) {
+        mountBackdropInCurrentHost(modalCtrl.backdrop);
+        modalCtrl.syncScrollButtons();
+        modalCtrl.focusModal();
+      }
+    };
+
+    player.on('fullscreenchange', onFullscreenOrResize);
+    document.addEventListener('fullscreenchange', onFullscreenOrResize, false);
+    document.addEventListener('webkitfullscreenchange', onFullscreenOrResize, false);
+    document.addEventListener('mozfullscreenchange', onFullscreenOrResize, false);
+    window.addEventListener('resize', onFullscreenOrResize, false);
+
+    player.on('dispose', function() {
+      barObserver.disconnect();
+      modalCtrl.destroy();
+      document.removeEventListener('fullscreenchange', onFullscreenOrResize, false);
+      document.removeEventListener('webkitfullscreenchange', onFullscreenOrResize, false);
+      document.removeEventListener('mozfullscreenchange', onFullscreenOrResize, false);
+      window.removeEventListener('resize', onFullscreenOrResize, false);
       if (shareBtn.parentNode) shareBtn.parentNode.removeChild(shareBtn);
       bar._alabasterShareAttached = false;
     });
 
     if (window.Alabaster) {
       window.Alabaster.Share = {
-        open: openShareModal,
-        close: closeShareModal,
-        isOpen: function() { return isOpen; },
-        switchtothebirdie: switchtothebirdie
+        open: modalCtrl.open,
+        close: modalCtrl.close,
+        isOpen: modalCtrl.isOpen,
+        switchtothebirdie: modalCtrl.switchtothebirdie
       };
     }
 
     return true;
   }
 
-  function tryInit() {
+  function attachShareToPlaylist() {
+    if (isShareDisabled()) return false;
+    if (document._alabasterPlaylistShareAttached) return true;
+    document._alabasterPlaylistShareAttached = true;
+
+    injectStyles();
+
+    var activeContext = {
+      type: 'playlist',
+      videoId: getPlaylistFirstVideoId(),
+      relHref: '',
+      title: getPlaylistTitle(),
+      thumbnail: getPlaylistThumbnail(),
+      duration: 0,
+      initialStartSeconds: 0
+    };
+
+    function getPlaylistHeroContext() {
+      var urlStart = getStartTimeFromUrl();
+      return {
+        type: 'playlist',
+        videoId: getPlaylistFirstVideoId(),
+        relHref: '',
+        title: getPlaylistTitle(),
+        thumbnail: getPlaylistThumbnail(),
+        duration: 0,
+        initialStartSeconds: (!isNaN(urlStart) && urlStart > 0) ? Math.floor(urlStart) : 0
+      };
+    }
+
+    function getVideoRowContext(triggerBtn) {
+      var relHref = (triggerBtn.getAttribute('data-copy-video') || '').trim();
+      var row = triggerBtn.closest('.poke-video-row');
+      var vidId = extractVideoIdFromString(relHref);
+      if (!vidId && row) {
+        var linkEl = row.querySelector('a[href*="/watch"]');
+        if (linkEl) vidId = extractVideoIdFromString(linkEl.getAttribute('href'));
+      }
+
+      var title = '';
+      if (row) {
+        var titleNode = row.querySelector('.poke-video-title');
+        if (titleNode && titleNode.textContent) title = titleNode.textContent.trim();
+      }
+      if (!title) title = getPlaylistTitle();
+
+      var thumb = '';
+      if (row) {
+        var imgNode = row.querySelector('.poke-video-thumb-wrap img');
+        if (imgNode && imgNode.src) thumb = imgNode.src;
+      }
+      if (!thumb && vidId) {
+        thumb = 'https://i.ytimg.com/vi/' + encodeURIComponent(vidId) + '/hqdefault.jpg';
+      }
+
+      var dur = 0;
+      if (row) {
+        var durNode = row.querySelector('.poke-video-duration');
+        if (durNode && durNode.textContent) {
+          var parsedDur = parseTimestampSeconds(durNode.textContent);
+          if (!isNaN(parsedDur) && parsedDur > 0) dur = parsedDur;
+        }
+      }
+
+      return {
+        type: 'video',
+        videoId: vidId,
+        relHref: relHref,
+        title: title,
+        thumbnail: thumb,
+        duration: dur,
+        initialStartSeconds: 0
+      };
+    }
+
+    function closeOpenPlaylistDropdowns() {
+      var menus = document.querySelectorAll('.poke-video-dropdown.open');
+      for (var i = 0; i < menus.length; i++) {
+        menus[i].classList.remove('open');
+        var prevBtn = menus[i].previousElementSibling;
+        if (prevBtn) prevBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function syncHeroShareButtonAttrs() {
+      var heroBtn = document.getElementById('sharePlaylistBtn');
+      if (!heroBtn) return;
+      heroBtn.setAttribute('title', 'Share');
+      heroBtn.setAttribute('aria-label', 'Share playlist');
+      heroBtn.setAttribute('aria-haspopup', 'dialog');
+      if (!heroBtn.hasAttribute('aria-expanded')) {
+        heroBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    var modalCtrl = createShareModalController({
+      getShareUrl: function(includeStart, startSecs) {
+        var ts = includeStart ? startSecs : NaN;
+        if (activeContext.type === 'video') {
+          return buildVideoShareUrlById(activeContext.videoId, activeContext.relHref, ts);
+        }
+        return buildPlaylistShareUrl(ts);
+      },
+      getTitle: function() {
+        return activeContext.title || getPlaylistTitle();
+      },
+      getThumbnail: function() {
+        return activeContext.thumbnail || getPlaylistThumbnail();
+      },
+      getEmbedUrl: function() {
+        var vid = activeContext.videoId || getPlaylistFirstVideoId();
+        return vid
+          ? '/embed/' + encodeURIComponent(vid) + '?showHow=true'
+          : '/embed/?showHow=true';
+      },
+      getDuration: function() {
+        return activeContext.duration || 0;
+      },
+      getInitialStartSeconds: function() {
+        return activeContext.initialStartSeconds || 0;
+      },
+      getUrlInputAriaLabel: function() {
+        return activeContext.type === 'playlist' ? 'Playlist link' : 'Video link';
+      },
+      getMailtoFallbackSubject: function() {
+        return activeContext.type === 'playlist' ? 'Check out this playlist' : 'Watch this video';
+      },
+      mountBackdrop: function(backdropEl) {
+        if (!document.body) return;
+        backdropEl.classList.remove('is-fullscreen-host');
+        if (backdropEl.parentNode !== document.body) {
+          document.body.appendChild(backdropEl);
+        }
+      },
+      onOpenStateChange: function(open) {
+        var heroBtn = document.getElementById('sharePlaylistBtn');
+        if (heroBtn) {
+          heroBtn.setAttribute('aria-expanded', (open && activeContext.type === 'playlist') ? 'true' : 'false');
+        }
+      }
+    });
+
+    function openPlaylistShare() {
+      activeContext = getPlaylistHeroContext();
+      modalCtrl.open();
+    }
+
+    function openVideoShare(videoId, title, thumbnail, durationSeconds) {
+      activeContext = {
+        type: 'video',
+        videoId: videoId || '',
+        relHref: videoId ? '/watch?v=' + encodeURIComponent(videoId) : '',
+        title: title || '',
+        thumbnail: thumbnail || (videoId ? 'https://i.ytimg.com/vi/' + encodeURIComponent(videoId) + '/hqdefault.jpg' : ''),
+        duration: (typeof durationSeconds === 'number' && isFinite(durationSeconds) && durationSeconds > 0) ? durationSeconds : 0,
+        initialStartSeconds: 0
+      };
+      modalCtrl.open();
+    }
+
+    // Intercept clicks in capture phase so the inline playlist copy handlers do not fire instead
+    document.addEventListener('click', function(evt) {
+      if (isShareDisabled()) return;
+      var target = evt.target;
+      if (!target || typeof target.closest !== 'function') return;
+
+      var heroShareBtn = target.closest('#sharePlaylistBtn');
+      if (heroShareBtn) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
+        closeOpenPlaylistDropdowns();
+        if (modalCtrl.isOpen() && activeContext.type === 'playlist') {
+          modalCtrl.close();
+        } else {
+          openPlaylistShare();
+        }
+        return;
+      }
+
+      var videoShareBtn = target.closest('[data-copy-video]');
+      if (videoShareBtn) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
+        closeOpenPlaylistDropdowns();
+        activeContext = getVideoRowContext(videoShareBtn);
+        modalCtrl.open();
+      }
+    }, true);
+
+    window.addEventListener('resize', function() {
+      if (modalCtrl.isOpen()) {
+        modalCtrl.syncScrollButtons();
+      }
+    }, false);
+
+    syncHeroShareButtonAttrs();
+
+    window.Alabaster = window.Alabaster || {};
+    window.Alabaster.Share = {
+      open: openPlaylistShare,
+      openPlaylist: openPlaylistShare,
+      openVideo: openVideoShare,
+      close: modalCtrl.close,
+      isOpen: modalCtrl.isOpen,
+      switchtothebirdie: modalCtrl.switchtothebirdie
+    };
+
+    return true;
+  }
+
+  function tryInitWatch() {
     if (isShareDisabled()) return;
     var roots = document.querySelectorAll('.video-js');
     for (var i = 0; i < roots.length; i++) {
@@ -1603,7 +2021,13 @@
 
   function startWatcher() {
     if (isShareDisabled()) return;
-    tryInit();
+
+    if (detectPageMode() === 'playlist') {
+      attachShareToPlaylist();
+      return;
+    }
+
+    tryInitWatch();
     var attempts = 0;
     var pollId = setInterval(function() {
       if (isShareDisabled()) {
@@ -1611,7 +2035,7 @@
         return;
       }
       attempts++;
-      tryInit();
+      tryInitWatch();
       var bar = document.querySelector('.video-js .vjs-control-bar');
       if ((bar && bar._alabasterShareAttached) || attempts >= 120) {
         clearInterval(pollId);
@@ -1626,7 +2050,7 @@
             domObs.disconnect();
             return;
           }
-          tryInit();
+          tryInitWatch();
         });
         domObs.observe(obsTarget, { childList: true, subtree: true });
       }
