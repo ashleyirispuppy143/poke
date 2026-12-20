@@ -17,23 +17,23 @@
 
   function detectPageMode() {
     var path = (window.location && window.location.pathname) ? window.location.pathname : '';
+    if (document.getElementById('sharePlaylistBtn') || document.querySelector('.poke-playlist-shell')) {
+      return 'playlist';
+    }
+    if (/^\/playlists?(?:\/|$)/i.test(path)) {
+      return 'playlist';
+    }
     if (/^\/search(?:\/|$)/i.test(path)) {
       return 'search';
     }
-    if (/^\/playlist(?:\/|$)/i.test(path)) {
-      return 'playlist';
+    if (document.querySelector('[data-search-share]') || document.querySelector('.results-list')) {
+      return 'search';
     }
     if (/^\/(?:watch|embed|v|shorts)(?:\/|$)/i.test(path)) {
       return 'watch';
     }
     if (document.querySelector('.video-js')) {
       return 'watch';
-    }
-    if (document.getElementById('sharePlaylistBtn') || document.querySelector('.poke-playlist-shell')) {
-      return 'playlist';
-    }
-    if (document.querySelector('[data-search-share]') || document.querySelector('.results-list')) {
-      return 'search';
     }
     return 'watch';
   }
@@ -42,10 +42,10 @@
     if (!url || typeof url !== 'string') return false;
     try {
       var parsed = new URL(url, window.location.origin);
-      if (/^\/playlist(?:\/|$)/i.test(parsed.pathname)) return true;
+      if (/^\/playlists?(?:\/|$)/i.test(parsed.pathname)) return true;
       if (parsed.searchParams.has('list') && !parsed.searchParams.has('v')) return true;
     } catch (_) {
-      if (/\/playlist(?:[/?#]|$)/i.test(url)) return true;
+      if (/\/playlists?(?:[/?#]|$)/i.test(url)) return true;
       if (/[?&]list=/.test(url) && !/[?&]v=/.test(url)) return true;
     }
     return false;
@@ -64,7 +64,7 @@
   function extractPlaylistIdFromString(val) {
     if (!val || typeof val !== 'string') return '';
     var trimmed = val.trim();
-    var m = trimmed.match(/[?&]list=([^&#]+)/) || trimmed.match(/\/playlist\/([^/?#]+)/i);
+    var m = trimmed.match(/[?&]list=([^&#]+)/) || trimmed.match(/\/playlists?\/([^/?#]+)/i);
     if (m && m[1]) {
       try {
         return decodeURIComponent(m[1]);
@@ -114,11 +114,17 @@
   function extractPlaylistId() {
     try {
       var qs = new URLSearchParams(window.location.search);
-      var qList = (qs.get('list') || qs.get('id') || '').trim();
+      var qList = (qs.get('list') || qs.get('p') || qs.get('id') || '').trim();
       if (qList) return qList;
 
-      var pathMatch = (window.location.pathname || '').match(/\/playlist\/([^/?#]+)/i);
+      var pathMatch = (window.location.pathname || '').match(/\/playlists?\/([^/?#]+)/i);
       if (pathMatch && pathMatch[1]) return decodeURIComponent(pathMatch[1]);
+
+      var heroBtn = document.getElementById('sharePlaylistBtn');
+      if (heroBtn) {
+        var attrId = (heroBtn.getAttribute('data-playlist-id') || '').trim();
+        if (attrId) return attrId;
+      }
 
       var ytLink = document.querySelector('a[href*="youtube.com/playlist?list="]');
       if (ytLink) {
@@ -1206,10 +1212,19 @@
     modal.appendChild(startRow);
     backdrop.appendChild(modal);
 
+    function shouldHideVideoOnly(url) {
+      var optFlag = typeof options.isPlaylistShare === 'function' && Boolean(options.isPlaylistShare());
+      return optFlag || isPlaylistUrl(url);
+    }
+
     function syncVideoOnlyOptions(hideForPlaylist) {
       isCurrentPlaylistShare = Boolean(hideForPlaylist);
       if (isCurrentPlaylistShare) {
         startCheckbox.checked = false;
+        embedTargetBtn.hidden = true;
+        embedTargetBtn.style.setProperty('display', 'none', 'important');
+        startRow.hidden = true;
+        startRow.style.setProperty('display', 'none', 'important');
         if (embedTargetBtn.parentNode === targetsRow) {
           targetsRow.removeChild(embedTargetBtn);
         }
@@ -1217,6 +1232,10 @@
           modal.removeChild(startRow);
         }
       } else {
+        embedTargetBtn.hidden = false;
+        embedTargetBtn.style.removeProperty('display');
+        startRow.hidden = false;
+        startRow.style.removeProperty('display');
         if (embedTargetBtn.parentNode !== targetsRow) {
           targetsRow.insertBefore(embedTargetBtn, targetsRow.firstChild);
         }
@@ -1235,8 +1254,9 @@
 
     function updateDisplayedShareUrl() {
       var nextUrl = getActiveShareUrl();
-      if (isPlaylistUrl(nextUrl) !== isCurrentPlaylistShare) {
-        syncVideoOnlyOptions(isPlaylistUrl(nextUrl));
+      var nextHide = shouldHideVideoOnly(nextUrl);
+      if (nextHide !== isCurrentPlaylistShare) {
+        syncVideoOnlyOptions(nextHide);
         nextUrl = getActiveShareUrl();
       }
       urlInput.value = nextUrl;
@@ -1449,9 +1469,7 @@
       switchtothebirdie();
 
       var baseUrl = options.getShareUrl(false, NaN);
-      var hideForPlaylist = isPlaylistUrl(baseUrl) ||
-        (typeof options.isPlaylistShare === 'function' && Boolean(options.isPlaylistShare()));
-      syncVideoOnlyOptions(hideForPlaylist);
+      syncVideoOnlyOptions(shouldHideVideoOnly(baseUrl));
 
       var initSecs = typeof options.getInitialStartSeconds === 'function'
         ? options.getInitialStartSeconds()
@@ -1959,8 +1977,11 @@
       var menus = document.querySelectorAll('.poke-video-dropdown.open');
       for (var i = 0; i < menus.length; i++) {
         menus[i].classList.remove('open');
+        menus[i].classList.remove('is-dropup');
         var prevBtn = menus[i].previousElementSibling;
         if (prevBtn) prevBtn.setAttribute('aria-expanded', 'false');
+        var row = menus[i].closest('.poke-video-row');
+        if (row) row.classList.remove('is-menu-open');
       }
     }
 
