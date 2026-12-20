@@ -203,6 +203,12 @@
         color: inherit;
       }
 
+      body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-target:has(.alabaster-share-circle-embed),
+      body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-target-embed,
+      body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-start-row {
+        display: none !important;
+      }
+
       nav .right {
         display: flex;
         align-items: center;
@@ -1263,6 +1269,16 @@
         if (row) row.classList.remove("is-menu-open");
       });
     }
+
+    window.addEventListener("click", (e) => {
+      const target = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
+      if (!target || typeof target.closest !== "function") return;
+      if (target.closest("#sharePlaylistBtn")) {
+        document.body.setAttribute("data-poke-share-target", "playlist");
+      } else if (target.closest("[data-copy-video]")) {
+        document.body.setAttribute("data-poke-share-target", "video");
+      }
+    }, true);
 
     document.querySelectorAll(".poke-video-menu-btn").forEach((btn) => {
       btn.addEventListener("click", (e) => {
