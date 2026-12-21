@@ -11,6 +11,7 @@ function getJson(str) {
 
 const pkg = require("../../../package.json");
 const os = require("node:os");
+const crypto = require("node:crypto");
 const cnf = require("../../../config.json");
 const ip2c = require("../../modules/ipapi");
 const innertube = require("../libpoketube-youtubei-objects.json");
@@ -40,6 +41,41 @@ module.exports = function (app, config, renderTemplate) {
   const headers = {
     "User-Agent": config.useragent,
   };
+
+  function createCheckToken(videoId) {
+    if (!config.enableCheck || !videoId) return "";
+    const rawSecret = config.checkKey || config.check_key || config.secret_key || "";
+    if (!rawSecret) return "";
+
+    const key = Buffer.from(String(rawSecret), "utf8");
+    const algByLen = {
+      16: "aes-128-ecb",
+      24: "aes-192-ecb",
+      32: "aes-256-ecb",
+    };
+    const algorithm = algByLen[key.length];
+    if (!algorithm) {
+      console.error(
+        `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret_key.`
+      );
+      return "";
+    }
+
+    const timestampNow = Math.floor(Date.now() / 1000);
+    const payload = `${timestampNow}|${videoId}`;
+
+    const cipher = crypto.createCipheriv(algorithm, key, null);
+    cipher.setAutoPadding(true);
+    const encrypted = Buffer.concat([
+      cipher.update(payload, "utf8"),
+      cipher.final(),
+    ]);
+
+    return encrypted
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_");
+  }
 
   class MediaCache {
     constructor(ttl, maxItems) {
@@ -555,13 +591,85 @@ module.exports = function (app, config, renderTemplate) {
     pipeWebBody(f, res);
   });
 
-  app.get("/api/video/download", async function (req, res) {
-    const v = req.query.v;
-    const q = req.query.q || "18";
+  app.all("/api/video/download", async function (req, res) {
+    if (config.noDownloads === "true" || config.noDownloads === true) {
+      return res.status(403).send("Downloads are disabled on this instance.");
+    }
 
-    const url = `${config.videourl}/companion/latest_version?id=${v}&itag=${q}&local=true`;
+    const v = req.body?.id || req.query.v || req.query.id;
+    if (!v) {
+      return res.status(400).send("Missing video ID");
+    }
 
-    res.redirect(url);
+    const title = req.body?.title || req.query.title || v;
+    let downloadWidget = req.body?.download_widget || req.query.download_widget;
+
+    if (!downloadWidget) {
+      if (req.query.label) {
+        const subExt = req.query.f || req.query.ext || "vtt";
+        downloadWidget = JSON.stringify({
+          label: String(req.query.label),
+          ext: String(subExt),
+        });
+      } else {
+        const q = Number(req.query.q || req.query.itag || 18);
+        let ext = String(req.query.f || req.query.ext || "mp4").toLowerCase();
+        if (ext === "m4a") ext = "mp4";
+        downloadWidget = JSON.stringify({
+          itag: Number.isFinite(q) ? q : 18,
+          ext,
+        });
+      }
+    }
+
+    try {
+      const baseUrl = String(config.videourl || "").replace(/\/+$/, "");
+      const checkToken = createCheckToken(v);
+      const checkParam = checkToken ? `?check=${encodeURIComponent(checkToken)}` : "";
+      const url = `${baseUrl}/companion/download${checkParam}`;
+
+      const formBody = new URLSearchParams();
+      formBody.set("id", String(v));
+      formBody.set("title", String(title));
+      formBody.set("download_widget", String(downloadWidget));
+
+      const fetchHeaders = {
+        ...headers,
+        "Content-Type": "application/x-www-form-urlencoded",
+      };
+      if (req.headers.range) {
+        fetchHeaders.Range = req.headers.range;
+      }
+
+      const f = await fetch(url, {
+        method: "POST",
+        headers: fetchHeaders,
+        body: formBody.toString(),
+      });
+
+      if (!f.ok) {
+        const errorText = await f.text().catch(() => "Download failed");
+        return res.status(f.status).send(errorText);
+      }
+
+      const passthroughHeaders = [
+        "content-type",
+        "content-disposition",
+        "content-length",
+        "accept-ranges",
+        "content-range",
+      ];
+      for (const headerName of passthroughHeaders) {
+        const val = f.headers.get(headerName);
+        if (val) res.setHeader(headerName, val);
+      }
+
+      res.status(f.status);
+      return pipeWebBody(f, res);
+    } catch (err) {
+      console.error("Download error:", err);
+      return res.status(500).send(`Download error: ${err.message}`);
+    }
   });
 
   let cachedPlayerId = null;
@@ -741,44 +849,9 @@ module.exports = function (app, config, renderTemplate) {
 
     res.send(page);
   });
-const crypto = require("node:crypto");
+
   const subtitleCache = new Map();
   const oneHourMs = 3600 * 1000;
-
-  function createCheckToken(videoId) {
-    if (!config.enableCheck || !videoId) return "";
-    const rawSecret = config.checkKey || config.check_key || config.secret_key || "";
-    if (!rawSecret) return "";
-
-    const key = Buffer.from(String(rawSecret), "utf8");
-    const algByLen = {
-      16: "aes-128-ecb",
-      24: "aes-192-ecb",
-      32: "aes-256-ecb",
-    };
-    const algorithm = algByLen[key.length];
-    if (!algorithm) {
-      console.error(
-        `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret_key.`
-      );
-      return "";
-    }
-
-    const timestampNow = Math.floor(Date.now() / 1000);
-    const payload = `${timestampNow}|${videoId}`;
-
-    const cipher = crypto.createCipheriv(algorithm, key, null);
-    cipher.setAutoPadding(true);
-    const encrypted = Buffer.concat([
-      cipher.update(payload, "utf8"),
-      cipher.final(),
-    ]);
-
-    return encrypted
-      .toString("base64")
-      .replace(/\+/g, "-")
-      .replace(/\//g, "_");
-  }
 
   function getCached(key) {
     const item = subtitleCache.get(key);
@@ -958,99 +1031,6 @@ const crypto = require("node:crypto");
     return entry;
   }
 
-  app.get("/api/subtitles", async (req, res) => {
-    const id = req.query.v;
-    const l = req.query.h;
-    const toLang = req.query.translate || req.query.to_language;
-    const fromLang = req.query.from_language || "auto";
-
-    if (!id || !l) {
-      return res.status(400).send("Missing video id and/or label param :<");
-    }
-
-    const rawCacheKey = `${id}-${l}`;
-    const finalCacheKey = toLang ? `${id}-${l}-${toLang}` : rawCacheKey;
-
-    const cachedFinal = getCached(finalCacheKey);
-    if (cachedFinal) {
-      res.setHeader("Content-Type", cachedFinal.contentType);
-      res.setHeader("Cache-Control", "public, max-age=3600");
-      return res.send(cachedFinal.body);
-    }
-
-    try {
-      let rawVtt;
-      let contentType = "text/vtt; charset=utf-8";
-
-      const cachedRaw = getCached(rawCacheKey);
-      if (cachedRaw) {
-        rawVtt = cachedRaw.body;
-        contentType = cachedRaw.contentType;
-      } else {
-        const baseUrl = config.videourl.replace(/\/+$/, "");
-        const checkToken = createCheckToken(id);
-        const checkParam = checkToken ? `&check=${encodeURIComponent(checkToken)}` : "";
-        const url = `${baseUrl}/companion/api/v1/captions/${encodeURIComponent(id)}?label=${encodeURIComponent(l)}${checkParam}`;
-
-        const maxAttempts = 3;
-        const retryDelayMs = 300;
-
-        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-          const f = await fetch(url, {
-            headers: {
-              "User-Agent": config.useragent,
-            },
-          });
-
-          if (!f.ok) {
-            const errorText = await f.text();
-            return res.status(f.status).send(`${errorText}`);
-          }
-
-          const text = await f.text();
-          contentType = f.headers.get("content-type") || contentType;
-
-          if (text.trim().length > 0) {
-            rawVtt = text;
-            break;
-          }
-
-          if (attempt < maxAttempts) {
-            await sleep(retryDelayMs);
-          }
-        }
-
-        if (!rawVtt) {
-          return res.status(502).send("Cannot fetch Captions :<");
-        }
-
-        subtitleCache.set(rawCacheKey, {
-          body: rawVtt,
-          contentType,
-          expiresAt: Date.now() + oneHourMs,
-        });
-      }
-
-      let finalBody = rawVtt;
-
-      if (toLang) {
-        finalBody = await translateVtt(rawVtt, toLang, fromLang);
-        subtitleCache.set(finalCacheKey, {
-          body: finalBody,
-          contentType,
-          expiresAt: Date.now() + oneHourMs,
-        });
-      }
-
-      res.setHeader("Content-Type", contentType);
-      res.setHeader("Cache-Control", "public, max-age=3600");
-      res.send(finalBody);
-    } catch (err) {
-      console.error("Subtitle error:", err);
-      res.status(500).send(`Server error: ${err.message}`);
-    }
-  });
-
   app.get("/api/storyboards/:id", async (req, res) => {
     const id = req.params.id;
     const width = req.query.width;
@@ -1123,7 +1103,6 @@ const crypto = require("node:crypto");
       res.status(500).send(`Server error: ${err.message}`);
     }
   });
-  
 
   app.get("/api/weather", async (req, res) => {
     try {
@@ -1275,7 +1254,7 @@ const crypto = require("node:crypto");
               font-display: swap;
             }
             
-- {
+            * {
               box-sizing: border-box;
               margin: 0;
               padding: 0;
@@ -1730,7 +1709,7 @@ const crypto = require("node:crypto");
       sendError(500);
     }
   });
-  
+
   app.get("/api/redirect", async (req, res) => {
     const u = req.query.u;
 
@@ -1900,7 +1879,6 @@ const crypto = require("node:crypto");
   app.get("/api/dependencies", async (req, res) => {
     res.json(pkg.dependencies);
   });
-  
 
   app.get("/api/innertube.json", async (req, res) => {
     res.json(innertube);
