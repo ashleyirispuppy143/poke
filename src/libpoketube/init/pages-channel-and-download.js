@@ -1,3 +1,4 @@
+const crypto = require("node:crypto");
 const {
   fetcher,
   core,
@@ -24,9 +25,9 @@ const serverGeneration = Date.now().toString(36);
 let currentEpoch = Date.now();
 
 /**
-* Parses a string to JSON, returns null if parsing fails.
-* @param {string} str - The input string to be parsed as JSON.
-* @returns {Object|null} - The parsed JSON object or null if parsing fails.
+ * Parses a string to JSON, returns null if parsing fails.
+ * @param {string} str - The input string to be parsed as JSON.
+ * @returns {Object|null} - The parsed JSON object or null if parsing fails.
  */
 function getJson(str) {
   try {
@@ -37,12 +38,53 @@ function getJson(str) {
 }
 
 /**
-* Object representing base64-encoded values for channel tabs.
-* @typedef {Object} ChannelTabs
-* @property {string} community - Base64-encoded value for the community tab.
-* @property {string} shorts - Base64-encoded value for the shorts tab.
-* @property {string} videos - Base64-encoded value for the videos tab.
-* @property {string} streams - Base64-encoded value for the streams tab.
+ * Generates an AES-ECB check token matching Invidious Companion's secret_key.
+ * @param {string} videoId
+ * @param {Object} cfg
+ * @returns {string}
+ */
+function createCheckToken(videoId, cfg) {
+  if (!cfg?.enableCheck || !videoId) return "";
+  const rawSecret = cfg.checkKey || cfg.check_key || cfg.secret_key || "";
+  if (!rawSecret) return "";
+
+  const key = Buffer.from(String(rawSecret), "utf8");
+  const algByLen = {
+    16: "aes-128-ecb",
+    24: "aes-192-ecb",
+    32: "aes-256-ecb",
+  };
+  const algorithm = algByLen[key.length];
+  if (!algorithm) {
+    console.error(
+      `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret_key.`
+    );
+    return "";
+  }
+
+  const timestampNow = Math.floor(Date.now() / 1000);
+  const payload = `${timestampNow}|${videoId}`;
+
+  const cipher = crypto.createCipheriv(algorithm, key, null);
+  cipher.setAutoPadding(true);
+  const encrypted = Buffer.concat([
+    cipher.update(payload, "utf8"),
+    cipher.final(),
+  ]);
+
+  return encrypted
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+}
+
+/**
+ * Object representing base64-encoded values for channel tabs.
+ * @typedef {Object} ChannelTabs
+ * @property {string} community - Base64-encoded value for the community tab.
+ * @property {string} shorts - Base64-encoded value for the shorts tab.
+ * @property {string} videos - Base64-encoded value for the videos tab.
+ * @property {string} streams - Base64-encoded value for the streams tab.
  */
 
 const ChannelTabs = {
@@ -57,142 +99,188 @@ const ChannelTabs = {
 };
 
 module.exports = function (app, config, renderTemplate) {
-const toBase64 = (str) => Buffer.from(String(str)).toString("base64");
+  const toBase64 = (str) => Buffer.from(String(str)).toString("base64");
 
-function formatBytes(bytes) {
-  const num = Number(bytes);
-  if (!num || Number.isNaN(num)) return null;
-  const units = ["B", "KB", "MB", "GB"];
-  let i = 0;
-  let val = num;
-  while (val >= 1024 && i < units.length - 1) {
-    val /= 1024;
-    i++;
-  }
-  return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
-}
-
-function normalizeFormat(fmt) {
-  const mime = fmt.type || "";
-  const isAudio = mime.startsWith("audio/");
-  const isVideo = mime.startsWith("video/");
-
-  let container = fmt.container;
-  if (!container) {
-    const match = mime.match(/\/([a-z0-9]+)/i);
-    container = match ? match[1].toLowerCase() : isAudio ? "m4a" : "mp4";
-  }
-  if (isAudio && container === "mp4") container = "m4a";
-
-  let encoding = fmt.encoding;
-  if (!encoding) {
-    const codecMatch = mime.match(/codecs="([^"]+)"/i);
-    encoding = codecMatch ? codecMatch[1].split(".")[0] : "";
-  }
-  if (encoding.startsWith("av01")) encoding = "av1";
-
-  const bitrateNum = Number(fmt.bitrate) || 0;
-  const bitrateKbps = bitrateNum ? `${Math.round(bitrateNum / 1000)} kbps` : null;
-  const height = parseInt(fmt.resolution || fmt.qualityLabel || "0", 10) || 0;
-
-  return {
-    ...fmt,
-    isAudio,
-    isVideo,
-    ext: container.toLowerCase(),
-    containerLabel: container.toUpperCase(),
-    encodingLabel: encoding ? encoding.toUpperCase() : null,
-    bitrateNum,
-    bitrateKbps,
-    sizeLabel: formatBytes(fmt.clen),
-    height,
-  };
-}
-
- app.get("/download", async (req, res) => {
-  try {
-    const v = req.query.v;
-    if (!v) return res.redirect("/");
-
-    const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`;
-
-    if (config.noDownloads === "true" || config.noDownloads === true) {
-      const colors = await modules.getColors(thumbnailUrl);
-      const color = colors[0].hex();
-
-      return renderTemplate(res, req, "download.ejs", {
-        v,
-        color,
-        noDownloads: true,
-        isMobile: req.useragent.isMobile,
-        oembed: null,
-        title: "Downloads Disabled",
-        author: "",
-        authorUrl: null,
-        formatStreams: [],
-        adaptiveFormats: [],
-        audioFormats: [],
-        videoFormats: [],
-      });
+  function formatBytes(bytes) {
+    const num = Number(bytes);
+    if (!num || Number.isNaN(num)) return null;
+    const units = ["B", "KB", "MB", "GB"];
+    let i = 0;
+    let val = num;
+    while (val >= 1024 && i < units.length - 1) {
+      val /= 1024;
+      i++;
     }
-
-    const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
-
-    const now = Date.now();
-    const serverGeneration = now.toString(36);
-    const urlParams = `h=${toBase64(now)}&g=${serverGeneration}`;
-    const videoUrl = `${config.invapi}/videos/${encodeURIComponent(v)}?${urlParams}`;
-
-    const [colors, oembed, invData] = await Promise.all([
-      modules.getColors(thumbnailUrl),
-      fetch(oembedUrl)
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-      fetch(videoUrl, {
-        headers: {
-          "User-Agent": config.useragent,
-        },
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-    ]);
-
-    const color = colors[0].hex();
-
-    const formatStreams = Array.isArray(invData?.formatStreams)
-      ? invData.formatStreams.map(normalizeFormat)
-      : [];
-
-    const adaptiveFormats = Array.isArray(invData?.adaptiveFormats)
-      ? invData.adaptiveFormats.map(normalizeFormat)
-      : [];
-
-    const audioFormats = adaptiveFormats
-      .filter((f) => f.isAudio)
-      .sort((a, b) => a.bitrateNum - b.bitrateNum);
-
-    const videoFormats = adaptiveFormats
-      .filter((f) => f.isVideo)
-      .sort((a, b) => a.height - b.height || a.bitrateNum - b.bitrateNum);
-
-    renderTemplate(res, req, "download.ejs", {
-      v,
-      color,
-      noDownloads: false,
-      isMobile: req.useragent.isMobile,
-      oembed,
-      title: oembed?.title || invData?.title || "Unknown Title",
-      author: oembed?.author_name || invData?.author || "Unknown Author",
-      authorUrl: oembed?.author_url || null,
-      formatStreams,
-      adaptiveFormats,
-      audioFormats,
-      videoFormats,
-    });
-  } catch {
-    res.redirect("/");
+    return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
   }
-});  
+
+  function normalizeFormat(fmt) {
+    const mime = fmt.type || "";
+    const isAudio = mime.startsWith("audio/");
+    const isVideo = mime.startsWith("video/");
+
+    let rawContainer = fmt.container;
+    if (!rawContainer) {
+      const match = mime.match(/\/([a-z0-9]+)/i);
+      rawContainer = match ? match[1].toLowerCase() : "mp4";
+    }
+    rawContainer = String(rawContainer).toLowerCase();
+
+    let container = rawContainer;
+    if (isAudio && container === "mp4") container = "m4a";
+
+    let encoding = fmt.encoding;
+    if (!encoding) {
+      const codecMatch = mime.match(/codecs="([^"]+)"/i);
+      encoding = codecMatch ? codecMatch[1].split(".")[0] : "";
+    }
+    if (encoding.startsWith("av01")) encoding = "av1";
+
+    const bitrateNum = Number(fmt.bitrate) || 0;
+    const bitrateKbps = bitrateNum ? `${Math.round(bitrateNum / 1000)} kbps` : null;
+    const height = parseInt(fmt.resolution || fmt.qualityLabel || "0", 10) || 0;
+    const itagNum = Number(fmt.itag);
+
+    return {
+      ...fmt,
+      isAudio,
+      isVideo,
+      ext: container.toLowerCase(),
+      downloadExt: rawContainer,
+      itagNum: Number.isFinite(itagNum) ? itagNum : fmt.itag,
+      downloadWidget: JSON.stringify({
+        itag: Number.isFinite(itagNum) ? itagNum : fmt.itag,
+        ext: rawContainer,
+      }),
+      containerLabel: container.toUpperCase(),
+      encodingLabel: encoding ? encoding.toUpperCase() : null,
+      bitrateNum,
+      bitrateKbps,
+      sizeLabel: formatBytes(fmt.clen),
+      height,
+    };
+  }
+
+  function normalizeCaption(cap) {
+    const label = String(cap?.label || "");
+    const languageCode = String(cap?.language_code || cap?.languageCode || "");
+    const ext = languageCode ? `${languageCode}.vtt` : "vtt";
+
+    return {
+      ...cap,
+      label,
+      languageCode,
+      ext,
+      downloadWidget: JSON.stringify({
+        label,
+        ext,
+      }),
+    };
+  }
+
+  app.get("/download", async (req, res) => {
+    try {
+      const v = req.query.v;
+      if (!v) return res.redirect("/");
+
+      const thumbnailUrl = `https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`;
+
+      if (config.noDownloads === "true" || config.noDownloads === true) {
+        const colors = await modules
+          .getColors(thumbnailUrl)
+          .catch(() => [{ hex: () => "#0f0f0f" }]);
+        const color = colors?.[0]?.hex?.() || "#0f0f0f";
+
+        return renderTemplate(res, req, "download.ejs", {
+          v,
+          color,
+          noDownloads: true,
+          isMobile: req.useragent.isMobile,
+          oembed: null,
+          title: "Downloads Disabled",
+          author: "",
+          authorUrl: null,
+          formatStreams: [],
+          adaptiveFormats: [],
+          audioFormats: [],
+          videoFormats: [],
+          captions: [],
+          companionCheckToken: "",
+          downloadActionUrl: "",
+        });
+      }
+
+      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${v}`)}&format=json`;
+
+      const now = Date.now();
+      const serverGeneration = now.toString(36);
+      const urlParams = `h=${toBase64(now)}&g=${serverGeneration}`;
+      const videoUrl = `${config.invapi}/videos/${encodeURIComponent(v)}?${urlParams}`;
+
+      const [colors, oembed, invData] = await Promise.all([
+        modules.getColors(thumbnailUrl).catch(() => [{ hex: () => "#0f0f0f" }]),
+        fetch(oembedUrl)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(videoUrl, {
+          headers: {
+            "User-Agent": config.useragent,
+          },
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      const color = colors?.[0]?.hex?.() || "#0f0f0f";
+
+      const formatStreams = Array.isArray(invData?.formatStreams)
+        ? invData.formatStreams.map(normalizeFormat)
+        : [];
+
+      const adaptiveFormats = Array.isArray(invData?.adaptiveFormats)
+        ? invData.adaptiveFormats.map(normalizeFormat)
+        : [];
+
+      const audioFormats = adaptiveFormats
+        .filter((f) => f.isAudio)
+        .sort((a, b) => a.bitrateNum - b.bitrateNum);
+
+      const videoFormats = adaptiveFormats
+        .filter((f) => f.isVideo)
+        .sort((a, b) => a.height - b.height || a.bitrateNum - b.bitrateNum);
+
+      const captions = Array.isArray(invData?.captions)
+        ? invData.captions.filter((c) => c && c.label).map(normalizeCaption)
+        : [];
+
+      const videoId = invData?.videoId || v;
+      const companionCheckToken = createCheckToken(videoId, config);
+      const companionBaseUrl = String(config.videourl || "").replace(/\/+$/, "");
+      const downloadActionUrl = `${companionBaseUrl}/companion/download${
+        companionCheckToken ? `?check=${encodeURIComponent(companionCheckToken)}` : ""
+      }`;
+
+      renderTemplate(res, req, "download.ejs", {
+        v: videoId,
+        color,
+        noDownloads: false,
+        isMobile: req.useragent.isMobile,
+        oembed,
+        title: oembed?.title || invData?.title || "Unknown Title",
+        author: oembed?.author_name || invData?.author || "Unknown Author",
+        authorUrl: oembed?.author_url || null,
+        formatStreams,
+        adaptiveFormats,
+        audioFormats,
+        videoFormats,
+        captions,
+        companionCheckToken,
+        downloadActionUrl,
+      });
+    } catch {
+      res.redirect("/");
+    }
+  });
 
   app.get("/old/watch", async function (req, res) {
     const v = req.query.v;
@@ -1177,9 +1265,9 @@ function normalizeFormat(fmt) {
     const photoQuerySuffix = queryParts.length > 0 ? `?${queryParts.join("&")}` : "";
 
     const metaDescription = post?.content
-    ? String(post.content).trim().slice(0, 260)
-    : "Community post on Poke";
-    
+      ? String(post.content).trim().slice(0, 260)
+      : "Community post on Poke";
+
     const fallbackAuthorImage = normalizeMediaUrl(
       post?.authorThumbnails?.[post?.authorThumbnails?.length - 1]?.url || cinv?.authorThumbnails?.[5]?.url || ""
     );
