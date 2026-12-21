@@ -47,23 +47,29 @@
             .progress-container.is-scrubbing .progress-thumb {
                 transition: none !important;
             }
-            .mode-mobile .quality-panel .quality-header {
+            .mode-mobile .quality-panel .quality-header,
+            .mode-mobile .sleep-panel .sleep-header,
+            .mode-mobile .audio-effects-panel .audio-effects-header {
                 padding: 6px 14px 4px 14px !important;
                 margin-bottom: 0 !important;
             }
-            .mode-mobile .quality-panel .quality-list {
+            .mode-mobile .quality-panel .quality-list,
+            .mode-mobile .sleep-panel .sleep-list,
+            .mode-mobile .audio-effects-panel .audio-effects-list {
                 display: flex !important;
                 flex-direction: column !important;
                 gap: 2px !important;
                 padding: 2px 8px 8px 8px !important;
             }
-            .mode-mobile .quality-panel .quality-list-item {
+            .mode-mobile .quality-panel .quality-list-item,
+            .mode-mobile .sleep-panel .sleep-list-item,
+            .mode-mobile .audio-effects-panel .audio-effect-item {
                 display: flex !important;
                 align-items: center !important;
                 justify-content: flex-start !important;
                 gap: 10px !important;
                 padding: 7px 10px !important;
-                min-height: 32px !important;
+                min-height: 36px !important;
                 margin: 0 !important;
                 border-radius: 8px !important;
             }
@@ -143,7 +149,8 @@
             .custom-controls.is-controls-hidden .mobile-stats-pill,
             .custom-controls.is-controls-hidden .mobile-more-pill,
             .custom-controls.is-mobile-more-open .mobile-more-bar,
-            .custom-controls.is-mobile-desc-open .mobile-more-bar {
+            .custom-controls.is-mobile-desc-open .mobile-more-bar,
+            .custom-controls.is-screen-locked .mobile-more-bar {
                 opacity: 0 !important;
                 pointer-events: none !important;
             }
@@ -417,6 +424,44 @@
             pool[j] = tmp;
         }
         return pool.slice(0, count);
+    }
+
+    function generateFormattedSCPN() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
+        const groups = [];
+        for (let g = 0; g < 5; g++) {
+            let chunk = '';
+            for (let i = 0; i < 4; i++) {
+                chunk += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            groups.push(chunk);
+        }
+        return groups.join(' ');
+    }
+
+    function sanitizeCueFragment(frag) {
+        const out = document.createDocumentFragment();
+        const allowed = new Set(['B', 'I', 'U', 'EM', 'STRONG', 'BR']);
+        function walk(node) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                return document.createTextNode(node.textContent || '');
+            }
+            if (node.nodeType !== Node.ELEMENT_NODE) {
+                return document.createTextNode('');
+            }
+            const tag = node.tagName.toUpperCase();
+            if (tag === 'BR') return document.createElement('br');
+            if (allowed.has(tag)) {
+                const el = document.createElement(tag.toLowerCase());
+                Array.from(node.childNodes).forEach(child => el.appendChild(walk(child)));
+                return el;
+            }
+            const inner = document.createDocumentFragment();
+            Array.from(node.childNodes).forEach(child => inner.appendChild(walk(child)));
+            return inner;
+        }
+        Array.from(frag.childNodes).forEach(child => out.appendChild(walk(child)));
+        return out;
     }
 
     function sanitizeDescriptionHtml(htmlStr, fallbackText) {
@@ -773,7 +818,7 @@
     const pauseIcon = 'M6 19h4V5H6v14zm8-14v14h4V5h-4z';
     const volIcon = 'M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z';
     const muteIcon = 'M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z';
-    const settingsIcon = 'M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49-.12-.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z';
+    const settingsIcon = 'M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.12-.22-.39-.3-.61-.22l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.23-.09-.49 0-.61.22l-2 3.46c-.13.22-.07.49-.12.64l2.11 1.65c-.04.32-.07.65-.07.98s.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zM12 15.5c-1.93 0-3.5-1.57-3.5-3.5s1.57-3.5 3.5-3.5 3.5 1.57 3.5 3.5-1.57 3.5-3.5 3.5z';
     const settingsOutlineIcon = 'M19.43 12.98c.04-.32.07-.64.07-.98 0-.34-.03-.66-.07-.98l2.11-1.65c.19-.15.24-.42.12-.64l-2-3.46c-.09-.16-.26-.25-.44-.25-.06 0-.12.01-.17.03l-2.49 1c-.52-.4-1.08-.73-1.69-.98l-.38-2.65C14.46 2.18 14.25 2 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1c-.06-.02-.12-.03-.18-.03-.17 0-.34.09-.43.25l-2 3.46c-.13.22-.07.49.12.64l2.11 1.65c-.04.32-.07.65-.07.98 0 .33.03.66.07.98l-2.11 1.65c-.19.15-.24.42-.12.64l2 3.46c.09.16.26.25.44.25.06 0 .12-.01.17-.03l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.06.02.12.03.18.03.17 0 .34-.09.43-.25l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.65zm-1.98-1.71c.04.31.05.52.05.73 0 .21-.02.43-.05.73l-.14 1.13.89.7 1.08.84-.7 1.21-1.27-.51-1.04-.42-.9.68c-.43.32-.84.56-1.25.73l-1.06.43-.16 1.13-.2 1.35h-1.4l-.19-1.35-.16-1.13-1.06-.43c-.43-.18-.83-.41-1.23-.71l-.91-.7-1.06.43-1.27.51-.7-1.21 1.08-.84.89-.7-.14-1.13c-.03-.31-.05-.54-.05-.74s.02-.43.05-.73l.14-1.13-.89-.7-1.08-.84.7-1.21 1.27.51 1.04.42.9-.68c.43-.32.84-.56 1.25-.73l1.06-.43.16-1.13.2-1.35h1.39l.19 1.35.16 1.13 1.06.43c.43.18.83.41 1.23.71l.91.7 1.06-.43 1.27-.51.7 1.21-1.07.85-.89.7.14 1.13zM12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 6c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z';
     const fullscreenIcon = 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z';
     const fullscreenExitIcon = 'M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z';
@@ -800,6 +845,10 @@
     const thumbDownOutlineIcon = 'M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm0 12l-4.34 4.34L12 14H3v-2l3-7h9v10zm4-12h4v12h-4z';
     const eyeIcon = 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z';
     const calendarIcon = 'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z';
+    const audioEffectIcon = 'M7 18h2V6H7v12zm4 4h2V2h-2v20zm-8-8h2v-4H3v4zm12 4h2V6h-2v12zm4-8v4h2v-4h-2z';
+    const sleepIcon = 'M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z';
+    const lockIcon = 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z';
+    const unlockIcon = 'M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5-2.28 0-4.27 1.54-4.84 3.75-.14.54.18 1.08.72 1.22.53.14 1.08-.18 1.22-.72C9.44 3.93 10.63 3 12 3c1.65 0 3 1.35 3 3v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z';
 
     if (config.mode === 'audio') {
         const playerLink = document.querySelector('.player-link');
@@ -1108,12 +1157,51 @@
         } catch (err) {}
     }
 
+    function readAudioEffectPref() {
+        try {
+            const val = localStorage.getItem('poke_mobile_audio_effect');
+            if (val === 'boost' || val === 'normalize' || val === 'whisper' || val === 'off') return val;
+        } catch (err) {}
+        return 'off';
+    }
+
+    function writeAudioEffectPref(mode) {
+        try {
+            localStorage.setItem('poke_mobile_audio_effect', mode);
+        } catch (err) {}
+    }
+
+    const defaultSubStyle = {
+        font: 'sans',
+        size: '100',
+        color: '#ffffff',
+        bgOpacity: '0.75',
+        edge: 'none'
+    };
+
+    function readSubStylePref() {
+        try {
+            const raw = localStorage.getItem('poke_embed_substyle');
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                return Object.assign({}, defaultSubStyle, parsed);
+            }
+        } catch (err) {}
+        return Object.assign({}, defaultSubStyle);
+    }
+
+    function writeSubStylePref(styleObj) {
+        try {
+            localStorage.setItem('poke_embed_substyle', JSON.stringify(styleObj));
+        } catch (err) {}
+    }
+
     function initVideoPlayer(isAutoplayLaunch) {
         if (hasPlayerInitialized || wrapper.dataset.pokePlayerInit === '1') return;
         hasPlayerInitialized = true;
         wrapper.dataset.pokePlayerInit = '1';
 
-        wrapper.querySelectorAll('video, audio, .ambient-layer, .custom-controls, .end-overlay, .mobile-end-overlay, .stats-overlay').forEach(el => {
+        wrapper.querySelectorAll('video, audio, .ambient-layer, .subtitle-overlay, .custom-controls, .end-overlay, .mobile-end-overlay, .stats-overlay').forEach(el => {
             try {
                 if (typeof el.pause === 'function') el.pause();
                 if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') {
@@ -1171,6 +1259,7 @@
         audio.className = 'custom-audio-player';
         audio.autoplay = false;
         audio.preload = 'auto';
+        audio.crossOrigin = 'anonymous';
         audio.setAttribute('playsinline', '');
         audio.setAttribute('x-webkit-airplay', 'allow');
         audio.style.display = 'none';
@@ -1197,14 +1286,19 @@
             ambientCanvas.className = 'ambient-canvas';
             ambientCanvas.setAttribute('aria-hidden', 'true');
             Object.assign(ambientCanvas.style, {
-                imageRendering: 'pixelated',
-                filter: 'blur(32px) saturate(1.4) brightness(0.72)',
-                transform: 'scale(1.18) translateZ(0)',
+                imageRendering: 'auto',
+                filter: 'blur(12px) saturate(1.35) brightness(0.74)',
+                transform: 'scale(1.12) translateZ(0)',
                 backfaceVisibility: 'hidden',
-                opacity: '0.9'
+                opacity: '0.84'
             });
             ambientLayer.appendChild(ambientCanvas);
         }
+
+        const subtitleOverlay = document.createElement('div');
+        subtitleOverlay.className = 'subtitle-overlay';
+        subtitleOverlay.setAttribute('aria-live', 'polite');
+        subtitleOverlay.setAttribute('aria-atomic', 'true');
 
         const posterImg = playerLink.querySelector('.player-image');
         const posterSrc = posterImg ? (posterImg.currentSrc || posterImg.src) : '';
@@ -1216,6 +1310,8 @@
         const hasCaptions = Array.isArray(invMeta.captions) && invMeta.captions.length > 0;
         const initialAmbientEnabled = isMobileMode ? readAmbientPref() : false;
         let isAutoplayEnabled = isMobileMode ? readAutoplayPref() : false;
+        let currentAudioEffect = isMobileMode ? readAudioEffectPref() : 'off';
+        let subStyleState = readSubStylePref();
 
         let isDualPlaying = !activeQualityObj.muxed;
         let isIntendedToPlay = true;
@@ -1227,10 +1323,27 @@
         let isMobileDescOpen = false;
         let isPseudoFullscreen = false;
         let isControlsVisible = true;
+        let isScreenLocked = false;
+        let lockPillTimer = null;
         let videoZoomScale = 1;
         let isPinchZooming = false;
         let pinchStartDist = 0;
         let pinchStartScale = 1;
+
+        let sleepMode = 'off';
+        let sleepEndTime = 0;
+        let sleepTickInterval = null;
+
+        let audioCtx = null;
+        let audioFxGraphReady = false;
+        let audioFxFailed = false;
+        let videoGateGain = null;
+        let audioGateGain = null;
+        let fxLowShelf = null;
+        let fxHighShelf = null;
+        let fxCompressor = null;
+        let fxMakeupGain = null;
+        let fxLimiter = null;
 
         let lastKnownDuration = Number(invMeta.lengthSeconds) ||
             Number(invMeta.duration) ||
@@ -1243,7 +1356,6 @@
         let pendingSeekTime = 0;
         let videoSeekPending = false;
         let audioSeekPending = false;
-        let hasAlignedAudioForSeek = false;
         let bufferHoldStartTime = Date.now();
         let lastKnownTime = 0;
         let scrubTargetTime = null;
@@ -1253,28 +1365,52 @@
         let lastObservedBufferEnd = -1;
         let lastRetryTimestamp = 0;
         let loadingStallStartTime = 0;
-        let activeLoadGen = 0;
 
-        let audioStartLatencySec = 0.015;
-        let videoPlayLatencySec = 0.022;
-        let videoSeekLatencySec = 0.08;
-        let launchBaseVTime = 0;
-        let launchAudioStagedTime = 0;
-        let launchWallStart = 0;
-        let launchAudioStartBase = 0;
-        let launchAudioWall = 0;
-        let interceptTimer = null;
-        let interceptSeekStartWall = 0;
-        let interceptResumeBaseVTime = 0;
-        let interceptResumeWall = 0;
-        let interceptRetries = 0;
+        let videoWakeLeadSec = 0.012;
+        let videoSeekLatencySec = 0.14;
+        let audioSeekResumeLagSec = 0.008;
+        let launchVideoAnchor = 0;
+        let launchCameFromPreroll = false;
+        let prerollStartAudioTime = 0;
+        let prerollWallStart = 0;
+        let audioClockRefTime = 0;
+        let audioClockRefWall = 0;
+        let audioHasMovedInPreroll = false;
+        let isPreRollMuted = false;
+        let unmuteTimer = null;
+        let zeroStartAudioTime = 0;
+        let zeroWallStart = 0;
+        let launchVerifyStartWall = 0;
+        let launchVerifyBaseVTime = 0;
+        let launchVerifyFrames = 0;
+        let videoHoldStartWall = 0;
+        let bgCatchupStartWall = 0;
+        let bgCatchupRetries = 0;
+        let isAudioMicroAligning = false;
         let lastSyncActionTime = 0;
-        let emaDrift = 0;
-        let highDriftStreak = 0;
+        let driftWindow = [];
+        let sustainedDriftCount = 0;
+        let latestMeasuredDriftSec = 0;
+        let latestVFrameMediaTime = -1;
+        let latestVFrameWallTime = 0;
+        let measuredFps = 0;
+        let fpsFrameCount = 0;
+        let fpsWindowStart = 0;
+        let videoFrameCbId = 0;
         let highFreqRafId = 0;
         let isPrimingAudio = false;
         let bufferingShowTimer = null;
         let lastBufferBarUpdate = 0;
+
+        const STATS_HISTORY_LEN = 60;
+        const connSpeedHistory = new Array(STATS_HISTORY_LEN).fill(0);
+        const connPeakHistory = new Array(STATS_HISTORY_LEN).fill(0);
+        const netActivityHistory = new Array(STATS_HISTORY_LEN).fill(0);
+        const bufHealthHistory = new Array(STATS_HISTORY_LEN).fill(0);
+        let prevVideoBufferedTotal = 0;
+        let prevAudioBufferedTotal = 0;
+        let lastEstimatedKbps = 0;
+        let lastNetKb = 0;
 
         let lastPlayToggle = 0;
         let qualityChangeTimestamps = [];
@@ -1308,7 +1444,7 @@
         let statsUpdateInterval = null;
         let isNaturalEnd = true;
         let hasSeekedNearEnd = false;
-        const sCPN = Math.random().toString(36).substring(2, 14).toUpperCase();
+        const sCPN = generateFormattedSCPN();
         let toastTimeout = null;
 
         const SEEK_STEP = 10;
@@ -1335,10 +1471,10 @@
             }
         }
 
-        function clearInterceptTimer() {
-            if (interceptTimer) {
-                clearTimeout(interceptTimer);
-                interceptTimer = null;
+        function clearUnmuteTimer() {
+            if (unmuteTimer) {
+                clearTimeout(unmuteTimer);
+                unmuteTimer = null;
             }
         }
 
@@ -1349,12 +1485,19 @@
             }
         }
 
+        function isHighFreqPhase() {
+            return syncPhase === 'preroll-audio' ||
+                syncPhase === 'launching-zero' ||
+                syncPhase === 'verifying-launch' ||
+                syncPhase === 'video-hold';
+        }
+
         function runHighFreqLoop() {
             highFreqRafId = 0;
             if (document.hidden || !isIntendedToPlay || isRetrying || isScrubbing) return;
-            if (syncPhase === 'launching-video' || syncPhase === 'verifying-launch' || syncPhase === 'waiting-intercept' || syncPhase === 'verifying-intercept') {
+            if (isHighFreqPhase()) {
                 stepPlaybackSync();
-                if (syncPhase === 'launching-video' || syncPhase === 'verifying-launch' || syncPhase === 'waiting-intercept' || syncPhase === 'verifying-intercept') {
+                if (isHighFreqPhase()) {
                     highFreqRafId = requestAnimationFrame(runHighFreqLoop);
                 }
             }
@@ -1363,6 +1506,191 @@
         function ensureHighFreqLoop() {
             if (!highFreqRafId && !document.hidden) {
                 highFreqRafId = requestAnimationFrame(runHighFreqLoop);
+            }
+        }
+
+        function syncAudioFxGates() {
+            if (!audioFxGraphReady || !audioCtx || !videoGateGain || !audioGateGain) return;
+            const now = audioCtx.currentTime;
+            if (isDualPlaying) {
+                videoGateGain.gain.setValueAtTime(0, now);
+                audioGateGain.gain.setValueAtTime((isPreRollMuted || isPrimingAudio) ? 0 : 1, now);
+            } else {
+                videoGateGain.gain.setValueAtTime(1, now);
+                audioGateGain.gain.setValueAtTime(0, now);
+            }
+        }
+
+        function setPreRollSilence(silent) {
+            clearUnmuteTimer();
+            isPreRollMuted = Boolean(silent);
+            if (isDualPlaying) {
+                audio.muted = silent ? true : (lastVolume === 0);
+            }
+            syncAudioFxGates();
+        }
+
+        function initAudioEffectsGraph() {
+            if (!isMobileMode || audioFxGraphReady || audioFxFailed) return audioFxGraphReady;
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) {
+                audioFxFailed = true;
+                return false;
+            }
+            try {
+                if (!audioCtx) {
+                    audioCtx = new Ctx();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                const vSrc = audioCtx.createMediaElementSource(video);
+                const aSrc = audioCtx.createMediaElementSource(audio);
+                videoGateGain = audioCtx.createGain();
+                audioGateGain = audioCtx.createGain();
+                fxLowShelf = audioCtx.createBiquadFilter();
+                fxLowShelf.type = 'lowshelf';
+                fxLowShelf.frequency.value = 120;
+                fxHighShelf = audioCtx.createBiquadFilter();
+                fxHighShelf.type = 'highshelf';
+                fxHighShelf.frequency.value = 3400;
+                fxCompressor = audioCtx.createDynamicsCompressor();
+                fxMakeupGain = audioCtx.createGain();
+                fxLimiter = audioCtx.createDynamicsCompressor();
+                fxLimiter.threshold.value = -1.0;
+                fxLimiter.knee.value = 2;
+                fxLimiter.ratio.value = 20;
+                fxLimiter.attack.value = 0.001;
+                fxLimiter.release.value = 0.05;
+
+                vSrc.connect(videoGateGain);
+                aSrc.connect(audioGateGain);
+                videoGateGain.connect(fxLowShelf);
+                audioGateGain.connect(fxLowShelf);
+                fxLowShelf.connect(fxHighShelf);
+                fxHighShelf.connect(fxCompressor);
+                fxCompressor.connect(fxMakeupGain);
+                fxMakeupGain.connect(fxLimiter);
+                fxLimiter.connect(audioCtx.destination);
+
+                audioFxGraphReady = true;
+                syncAudioFxGates();
+                return true;
+            } catch (err) {
+                audioFxFailed = true;
+                return false;
+            }
+        }
+
+        function applyAudioEffectNodes(mode) {
+            if (!audioFxGraphReady || !audioCtx) return;
+            const t = audioCtx.currentTime;
+            if (mode === 'boost') {
+                fxLowShelf.frequency.setTargetAtTime(120, t, 0.03);
+                fxLowShelf.gain.setTargetAtTime(2.5, t, 0.04);
+                fxHighShelf.frequency.setTargetAtTime(3200, t, 0.03);
+                fxHighShelf.gain.setTargetAtTime(2.2, t, 0.04);
+                fxCompressor.threshold.setTargetAtTime(-18, t, 0.04);
+                fxCompressor.knee.setTargetAtTime(16, t, 0.04);
+                fxCompressor.ratio.setTargetAtTime(4, t, 0.04);
+                fxCompressor.attack.setTargetAtTime(0.005, t, 0.04);
+                fxCompressor.release.setTargetAtTime(0.15, t, 0.04);
+                fxMakeupGain.gain.setTargetAtTime(2.4, t, 0.04);
+                fxLimiter.threshold.setTargetAtTime(-0.8, t, 0.04);
+            } else if (mode === 'normalize') {
+                fxLowShelf.gain.setTargetAtTime(0, t, 0.04);
+                fxHighShelf.gain.setTargetAtTime(0, t, 0.04);
+                fxCompressor.threshold.setTargetAtTime(-26, t, 0.04);
+                fxCompressor.knee.setTargetAtTime(22, t, 0.04);
+                fxCompressor.ratio.setTargetAtTime(9, t, 0.04);
+                fxCompressor.attack.setTargetAtTime(0.004, t, 0.04);
+                fxCompressor.release.setTargetAtTime(0.18, t, 0.04);
+                fxMakeupGain.gain.setTargetAtTime(1.65, t, 0.04);
+                fxLimiter.threshold.setTargetAtTime(-1.5, t, 0.04);
+            } else if (mode === 'whisper') {
+                fxLowShelf.frequency.setTargetAtTime(110, t, 0.03);
+                fxLowShelf.gain.setTargetAtTime(-4.0, t, 0.04);
+                fxHighShelf.frequency.setTargetAtTime(5500, t, 0.03);
+                fxHighShelf.gain.setTargetAtTime(-3.5, t, 0.04);
+                fxCompressor.threshold.setTargetAtTime(-30, t, 0.04);
+                fxCompressor.knee.setTargetAtTime(24, t, 0.04);
+                fxCompressor.ratio.setTargetAtTime(12, t, 0.04);
+                fxCompressor.attack.setTargetAtTime(0.003, t, 0.04);
+                fxCompressor.release.setTargetAtTime(0.2, t, 0.04);
+                fxMakeupGain.gain.setTargetAtTime(0.26, t, 0.04);
+                fxLimiter.threshold.setTargetAtTime(-6.0, t, 0.04);
+            } else {
+                fxLowShelf.gain.setTargetAtTime(0, t, 0.04);
+                fxHighShelf.gain.setTargetAtTime(0, t, 0.04);
+                fxCompressor.threshold.setTargetAtTime(0, t, 0.04);
+                fxCompressor.knee.setTargetAtTime(0, t, 0.04);
+                fxCompressor.ratio.setTargetAtTime(1, t, 0.04);
+                fxCompressor.attack.setTargetAtTime(0.003, t, 0.04);
+                fxCompressor.release.setTargetAtTime(0.25, t, 0.04);
+                fxMakeupGain.gain.setTargetAtTime(1.0, t, 0.04);
+                fxLimiter.threshold.setTargetAtTime(-1.0, t, 0.04);
+            }
+            syncAudioFxGates();
+        }
+
+        function getAudioEffectLabel(mode) {
+            if (mode === 'boost') return 'Boost';
+            if (mode === 'normalize') return 'Normalize';
+            if (mode === 'whisper') return 'Whisper';
+            return 'Off';
+        }
+
+        function setAudioEffectMode(mode, fromGesture = false, silent = false) {
+            if (!isMobileMode) return;
+            const cleanMode = (mode === 'boost' || mode === 'normalize' || mode === 'whisper') ? mode : 'off';
+            currentAudioEffect = cleanMode;
+            writeAudioEffectPref(cleanMode);
+
+            if (cleanMode !== 'off') {
+                if (fromGesture || hasUnlockedAudioOnGesture) {
+                    if (initAudioEffectsGraph()) {
+                        if (audioCtx && audioCtx.state === 'suspended') {
+                            audioCtx.resume().catch(() => {});
+                        }
+                        applyAudioEffectNodes(cleanMode);
+                    }
+                }
+            } else if (audioFxGraphReady) {
+                applyAudioEffectNodes('off');
+            }
+
+            setMediaVolume(lastVolume);
+
+            if (audioEffectsValueEl) {
+                audioEffectsValueEl.innerText = getAudioEffectLabel(cleanMode);
+            }
+            if (audioEffectItems) {
+                audioEffectItems.forEach(item => {
+                    item.classList.toggle('is-active', item.getAttribute('data-audio-fx') === cleanMode);
+                });
+            }
+
+            if (!silent) {
+                const names = {
+                    off: 'Audio effects: Off',
+                    boost: 'Audio boost: On',
+                    normalize: 'Audio normalization: On',
+                    whisper: 'Audio whisper: On'
+                };
+                showToast(names[cleanMode], 1800);
+            }
+        }
+
+        function ensureSavedAudioEffectUnlocked() {
+            if (!isMobileMode) return;
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            if (currentAudioEffect !== 'off' && !audioFxGraphReady && !audioFxFailed) {
+                if (initAudioEffectsGraph()) {
+                    applyAudioEffectNodes(currentAudioEffect);
+                    setMediaVolume(lastVolume);
+                }
             }
         }
 
@@ -1515,10 +1843,20 @@
         const statsOverlayWrapper = document.createElement('div');
         statsOverlayWrapper.className = 'stats-overlay';
         statsOverlayWrapper.innerHTML = `
-            <button class="stats-close" type="button" aria-label="Close stats">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="${closeIcon}"/></svg>
-            </button>
-            <div class="stats-content"></div>
+            <button class="stats-close" type="button" aria-label="Close stats">[X]</button>
+            <div class="stats-content">
+                <div class="stats-line"><span class="stats-label">Video ID / sCPN</span><span class="stats-value stats-value-mono stats-val-vid"></span></div>
+                <div class="stats-line"><span class="stats-label">Viewport / Frames</span><span class="stats-value stats-val-viewport"></span></div>
+                <div class="stats-line"><span class="stats-label">Current / Optimal Res</span><span class="stats-value stats-val-res"></span></div>
+                <div class="stats-line"><span class="stats-label">Volume / Normalized</span><span class="stats-value stats-val-vol"></span></div>
+                <div class="stats-line"><span class="stats-label">Codecs</span><span class="stats-value stats-val-codecs"></span></div>
+                <div class="stats-line"><span class="stats-label">Color</span><span class="stats-value stats-val-color"></span></div>
+                <div class="stats-line"><span class="stats-label">Connection Speed</span><span class="stats-value stats-value-graph"><canvas class="stats-graph stats-graph-conn" width="132" height="15"></canvas><span class="stats-metric-num stats-val-conn">0 Kbps</span></span></div>
+                <div class="stats-line"><span class="stats-label">Network Activity</span><span class="stats-value stats-value-graph"><canvas class="stats-graph stats-graph-net" width="132" height="15"></canvas><span class="stats-metric-num stats-val-net">0 KB</span></span></div>
+                <div class="stats-line"><span class="stats-label">Buffer Health</span><span class="stats-value stats-value-graph"><canvas class="stats-graph stats-graph-buf" width="132" height="15"></canvas><span class="stats-metric-num stats-val-buf">0.00 s</span></span></div>
+                <div class="stats-line"><span class="stats-label">Mystery Text</span><span class="stats-value stats-val-mystery"></span></div>
+                <div class="stats-line"><span class="stats-label">Date</span><span class="stats-value stats-val-date"></span></div>
+            </div>
         `;
 
         let topInfoHtml = '';
@@ -1671,6 +2009,37 @@
             `;
         }).join('');
 
+        const sleepOptionsHtml = [
+            { val: 'off', label: 'Off' },
+            { val: '10', label: '10 minutes' },
+            { val: '15', label: '15 minutes' },
+            { val: '20', label: '20 minutes' },
+            { val: '30', label: '30 minutes' },
+            { val: '45', label: '45 minutes' },
+            { val: '60', label: '60 minutes' },
+            { val: 'end', label: 'End of video' }
+        ].map(opt => `
+            <div class="sleep-list-item${opt.val === 'off' ? ' is-active' : ''}" data-sleep-val="${opt.val}">
+                <div class="sleep-checkmark"><svg viewBox="0 0 24 24"><path d="${checkIcon}"/></svg></div>
+                <span>${opt.label}</span>
+            </div>
+        `).join('');
+
+        const audioEffectsOptionsHtml = isMobileMode ? [
+            { val: 'off', label: 'Off', desc: 'Standard audio output' },
+            { val: 'boost', label: 'Audio boost', desc: 'Louder sound with enhanced clarity' },
+            { val: 'normalize', label: 'Audio normalization', desc: 'Balances loud and quiet parts' },
+            { val: 'whisper', label: 'Audio whisper', desc: 'Quiet and gentle for low-volume listening' }
+        ].map(opt => `
+            <div class="audio-effect-item${opt.val === currentAudioEffect ? ' is-active' : ''}" data-audio-fx="${opt.val}">
+                <div class="audio-effect-checkmark"><svg viewBox="0 0 24 24"><path d="${checkIcon}"/></svg></div>
+                <div class="audio-effect-text">
+                    <span>${opt.label}</span>
+                    <span class="audio-effect-desc">${opt.desc}</span>
+                </div>
+            </div>
+        `).join('') : '';
+
         const embedForceQualityOptionsHtml = [
             `<option value="">None (Default)</option>`,
             ...qualities.map(q => `<option value="${escapeHtml(q.label)}">${escapeHtml(q.label)}</option>`)
@@ -1814,7 +2183,24 @@
             ${topInfoHtml}
             ${moreVideosCloseHtml}
             <div class="toast-indicator"></div>
+            <div class="sleep-ended-banner" role="dialog" aria-label="Sleep timer finished">
+                <div class="sleep-ended-title">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${sleepIcon}"/></svg>
+                    <span>Sleep timer ended</span>
+                </div>
+                <div class="sleep-ended-sub">Playback was paused automatically.</div>
+                <div class="sleep-ended-actions">
+                    <button type="button" class="sleep-extend-btn">+10 min</button>
+                    <button type="button" class="sleep-dismiss-btn">Dismiss</button>
+                </div>
+            </div>
             ${isMobileMode ? `
+                <div class="mobile-lock-overlay" aria-hidden="true">
+                    <button type="button" class="mobile-unlock-pill" aria-label="Tap to unlock screen">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${unlockIcon}"/></svg>
+                        <span>Tap to unlock</span>
+                    </button>
+                </div>
                 <div class="mobile-speed-pill" aria-hidden="true">
                     <span class="mobile-speed-pill-text">2x</span>
                     <svg class="mobile-speed-pill-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -1866,7 +2252,25 @@
                     <span class="settings-value loop-value">Off</span>
                     <span class="settings-chevron"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg></span>
                 </button>
+                <button class="settings-row sleep-row" type="button">
+                    <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${sleepIcon}"/></svg></span>
+                    <span class="settings-label">Sleep timer</span>
+                    <span class="settings-value sleep-value">Off</span>
+                    <span class="settings-chevron"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg></span>
+                </button>
                 ${isMobileMode ? `
+                <button class="settings-row audio-effects-row" type="button">
+                    <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${audioEffectIcon}"/></svg></span>
+                    <span class="settings-label">Audio effects</span>
+                    <span class="settings-value audio-effects-value">${escapeHtml(getAudioEffectLabel(currentAudioEffect))}</span>
+                    <span class="settings-chevron"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg></span>
+                </button>
+                <button class="settings-row lock-row" type="button">
+                    <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${lockIcon}"/></svg></span>
+                    <span class="settings-label">Lock screen</span>
+                    <span class="settings-value" style="display:none;"></span>
+                    <span class="settings-chevron" style="opacity: 0;"></span>
+                </button>
                 <button class="settings-row ambient-row" type="button">
                     <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${ambientIcon}"/></svg></span>
                     <span class="settings-label">Ambient mode</span>
@@ -1907,15 +2311,106 @@
                 </div>
             </div>
 
+            <div class="sleep-panel" aria-hidden="true">
+                <div class="sleep-grabber-area">
+                    <div class="sleep-panel-grabber"></div>
+                </div>
+                <div class="sleep-header">
+                    <span class="sleep-header-title">Sleep timer</span>
+                </div>
+                <div class="sleep-list">
+                    ${sleepOptionsHtml}
+                </div>
+            </div>
+
+            ${isMobileMode ? `
+            <div class="audio-effects-panel" aria-hidden="true">
+                <div class="audio-effects-grabber-area">
+                    <div class="audio-effects-panel-grabber"></div>
+                </div>
+                <div class="audio-effects-header">
+                    <span class="audio-effects-header-title">Audio effects</span>
+                </div>
+                <div class="audio-effects-list">
+                    ${audioEffectsOptionsHtml}
+                </div>
+            </div>` : ''}
+
             <div class="subtitles-panel" aria-hidden="true">
                 <div class="subtitles-grabber-area">
                     <div class="subtitles-panel-grabber"></div>
                 </div>
                 <div class="subtitles-header">
                     <span class="subtitles-header-title">Subtitles/CC</span>
+                    <button class="subtitles-customize-btn" type="button">Options</button>
                 </div>
                 <div class="subtitles-list">
                     ${subtitlesListHtml}
+                </div>
+            </div>
+
+            <div class="substyle-panel" aria-hidden="true">
+                <div class="substyle-grabber-area">
+                    <div class="substyle-panel-grabber"></div>
+                </div>
+                <div class="subtitles-header">
+                    <span class="subtitles-header-title">Subtitle Options</span>
+                </div>
+                <div class="substyle-grid">
+                    <div class="substyle-row">
+                        <label>Font family</label>
+                        <select class="substyle-font">
+                            <option value="sans">Proportional Sans-Serif</option>
+                            <option value="mono">Monospace Sans-Serif</option>
+                            <option value="serif">Proportional Serif</option>
+                            <option value="casual">Casual</option>
+                        </select>
+                    </div>
+                    <div class="substyle-row">
+                        <label>Font size</label>
+                        <select class="substyle-size">
+                            <option value="50">50%</option>
+                            <option value="75">75%</option>
+                            <option value="100">100%</option>
+                            <option value="150">150%</option>
+                            <option value="200">200%</option>
+                        </select>
+                    </div>
+                    <div class="substyle-row">
+                        <label>Font color</label>
+                        <select class="substyle-color">
+                            <option value="#ffffff">White</option>
+                            <option value="#ffff00">Yellow</option>
+                            <option value="#00ff00">Green</option>
+                            <option value="#00ffff">Cyan</option>
+                            <option value="#ff00ff">Magenta</option>
+                            <option value="#ff4d4d">Red</option>
+                        </select>
+                    </div>
+                    <div class="substyle-row">
+                        <label>Background opacity</label>
+                        <select class="substyle-bg">
+                            <option value="0">0%</option>
+                            <option value="0.25">25%</option>
+                            <option value="0.5">50%</option>
+                            <option value="0.75">75%</option>
+                            <option value="1">100%</option>
+                        </select>
+                    </div>
+                    <div class="substyle-row">
+                        <label>Character edge</label>
+                        <select class="substyle-edge">
+                            <option value="none">None</option>
+                            <option value="dropshadow">Drop shadow</option>
+                            <option value="raised">Raised</option>
+                            <option value="depressed">Depressed</option>
+                            <option value="uniform">Uniform</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="substyle-actions">
+                    <button type="button" class="substyle-reset-btn">Reset</button>
+                    <button type="button" class="substyle-done-btn">Done</button>
                 </div>
             </div>
 
@@ -2013,6 +2508,7 @@
         if (ambientLayer) wrapper.appendChild(ambientLayer);
         wrapper.appendChild(audio);
         wrapper.appendChild(video);
+        wrapper.appendChild(subtitleOverlay);
         wrapper.appendChild(endOverlay);
         wrapper.appendChild(statsOverlayWrapper);
         wrapper.appendChild(controls);
@@ -2045,6 +2541,7 @@
         }
 
         function unlockAudioOnUserGesture() {
+            ensureSavedAudioEffectUnlocked();
             if (hasUnlockedAudioOnGesture || !isDualPlaying) return;
             if (!audio.paused) {
                 hasUnlockedAudioOnGesture = true;
@@ -2054,27 +2551,32 @@
                 const prevMuted = audio.muted;
                 isPrimingAudio = true;
                 audio.muted = true;
+                syncAudioFxGates();
                 const p = audio.play();
                 if (p && typeof p.then === 'function') {
                     p.then(() => {
-                        if (syncPhase !== 'locked' && syncPhase !== 'verifying-launch') {
+                        if (syncPhase !== 'locked' && syncPhase !== 'verifying-launch' && syncPhase !== 'preroll-audio' && syncPhase !== 'launching-zero') {
                             internalPauseElement(audio);
                         }
                         audio.muted = prevMuted;
                         isPrimingAudio = false;
                         hasUnlockedAudioOnGesture = true;
+                        syncAudioFxGates();
                     }).catch(() => {
                         audio.muted = prevMuted;
                         isPrimingAudio = false;
+                        syncAudioFxGates();
                     });
                 } else {
                     internalPauseElement(audio);
                     audio.muted = prevMuted;
                     isPrimingAudio = false;
                     hasUnlockedAudioOnGesture = true;
+                    syncAudioFxGates();
                 }
             } catch (err) {
                 isPrimingAudio = false;
+                syncAudioFxGates();
             }
         }
 
@@ -2134,7 +2636,12 @@
         }
 
         function isInBufferingPhase() {
-            return syncPhase === 'buffering' || syncPhase === 'aligning' || syncPhase === 'launching-video';
+            return syncPhase === 'buffering' ||
+                syncPhase === 'preparing-launch' ||
+                syncPhase === 'preroll-seek' ||
+                syncPhase === 'preroll-audio' ||
+                syncPhase === 'zero-seek' ||
+                syncPhase === 'launching-zero';
         }
 
         function updateMediaSessionPosition(force = false) {
@@ -2171,6 +2678,103 @@
         }
 
         setupMediaSessionMetadata();
+
+        function applySubStyleToOverlay() {
+            const fontMap = {
+                sans: '"YouTube Noto", Roboto, "PokeTube Flex", Arial, Helvetica, sans-serif',
+                mono: '"Roboto Mono", Consolas, "Courier New", monospace',
+                serif: 'Georgia, "Times New Roman", serif',
+                casual: '"Comic Sans MS", "Segoe Print", "PokeTube Flex", cursive'
+            };
+            const edgeMap = {
+                none: 'none',
+                dropshadow: '2px 2px 3px rgba(0, 0, 0, 0.92), 0 0 6px rgba(0, 0, 0, 0.7)',
+                raised: '0 1px 0 rgba(0, 0, 0, 0.9), 0 2px 0 rgba(0, 0, 0, 0.7), 0 3px 4px rgba(0, 0, 0, 0.65)',
+                depressed: '0 -1px 0 rgba(0, 0, 0, 0.9), 0 1px 1px rgba(255, 255, 255, 0.35)',
+                uniform: '-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 3px #000'
+            };
+            const scaleNum = Math.max(50, Math.min(200, Number(subStyleState.size) || 100)) / 100;
+            const bgAlpha = Math.max(0, Math.min(1, Number(subStyleState.bgOpacity)));
+            const minPx = (13 * scaleNum).toFixed(1);
+            const prefVmin = (3.2 * scaleNum).toFixed(2);
+            const maxPx = (26 * scaleNum).toFixed(1);
+
+            subtitleOverlay.style.setProperty('--sub-font', fontMap[subStyleState.font] || fontMap.sans);
+            subtitleOverlay.style.setProperty('--sub-size', `clamp(${minPx}px, ${prefVmin}vmin, ${maxPx}px)`);
+            subtitleOverlay.style.setProperty('--sub-color', subStyleState.color || '#ffffff');
+            subtitleOverlay.style.setProperty('--sub-bg', `rgba(8, 8, 8, ${Number.isFinite(bgAlpha) ? bgAlpha : 0.75})`);
+            subtitleOverlay.style.setProperty('--sub-edge', edgeMap[subStyleState.edge] || 'none');
+        }
+
+        function renderActiveSubtitles() {
+            subtitleOverlay.textContent = '';
+            const previewOpen = Boolean(substylePanel && substylePanel.classList.contains('is-open'));
+            if (endOverlay.classList.contains('is-visible')) {
+                subtitleOverlay.style.display = 'none';
+                return;
+            }
+            if (activeSubIdx < 0 || !video.textTracks || !video.textTracks[activeSubIdx]) {
+                if (previewOpen) {
+                    subtitleOverlay.style.display = 'flex';
+                    const block = document.createElement('div');
+                    block.className = 'subtitle-cue-block';
+                    const line = document.createElement('span');
+                    line.className = 'subtitle-cue-line';
+                    line.textContent = 'Subtitles look like this';
+                    block.appendChild(line);
+                    subtitleOverlay.appendChild(block);
+                } else {
+                    subtitleOverlay.style.display = 'none';
+                }
+                return;
+            }
+
+            const track = video.textTracks[activeSubIdx];
+            const activeCues = track.activeCues;
+            if (!activeCues || activeCues.length === 0) {
+                if (previewOpen) {
+                    subtitleOverlay.style.display = 'flex';
+                    const block = document.createElement('div');
+                    block.className = 'subtitle-cue-block';
+                    const line = document.createElement('span');
+                    line.className = 'subtitle-cue-line';
+                    line.textContent = 'Subtitles look like this';
+                    block.appendChild(line);
+                    subtitleOverlay.appendChild(block);
+                } else {
+                    subtitleOverlay.style.display = 'none';
+                }
+                return;
+            }
+
+            const seen = new Set();
+            let renderedCount = 0;
+            for (let i = 0; i < activeCues.length; i++) {
+                const cue = activeCues[i];
+                if (!cue) continue;
+                const rawText = String(cue.text || '').trim();
+                if (!rawText || seen.has(rawText)) continue;
+                seen.add(rawText);
+
+                const block = document.createElement('div');
+                block.className = 'subtitle-cue-block';
+                const line = document.createElement('span');
+                line.className = 'subtitle-cue-line';
+                if (typeof cue.getCueAsHTML === 'function') {
+                    try {
+                        line.appendChild(sanitizeCueFragment(cue.getCueAsHTML()));
+                    } catch (e) {
+                        line.textContent = rawText;
+                    }
+                } else {
+                    line.textContent = rawText;
+                }
+                block.appendChild(line);
+                subtitleOverlay.appendChild(block);
+                renderedCount++;
+            }
+            subtitleOverlay.style.display = renderedCount > 0 ? 'flex' : 'none';
+        }
 
         function saveSubPref(idx) {
             try {
@@ -2214,9 +2818,15 @@
             if (shouldSave) saveSubPref(idx);
             if (video.textTracks) {
                 for (let i = 0; i < video.textTracks.length; i++) {
-                    video.textTracks[i].mode = i === idx ? 'showing' : 'disabled';
+                    const track = video.textTracks[i];
+                    if (!track.__pokeCueBound) {
+                        track.__pokeCueBound = true;
+                        track.addEventListener('cuechange', renderActiveSubtitles);
+                    }
+                    track.mode = i === idx ? 'hidden' : 'disabled';
                 }
             }
+            renderActiveSubtitles();
 
             const subValEl = controls.querySelector('.subtitles-value');
             const ccBtnEl = controls.querySelector('.cc-btn');
@@ -2263,6 +2873,11 @@
         const mobileSpeedPill = controls.querySelector('.mobile-speed-pill');
         const seekFeedbackLeft = controls.querySelector('.mobile-seek-feedback.left');
         const seekFeedbackRight = controls.querySelector('.mobile-seek-feedback.right');
+        const mobileLockOverlay = controls.querySelector('.mobile-lock-overlay');
+        const mobileUnlockPill = controls.querySelector('.mobile-unlock-pill');
+        const sleepEndedBanner = controls.querySelector('.sleep-ended-banner');
+        const sleepExtendBtn = controls.querySelector('.sleep-extend-btn');
+        const sleepDismissBtn = controls.querySelector('.sleep-dismiss-btn');
 
         const mobileMorePill = controls.querySelector('.mobile-more-pill');
         const mobileMoreBackdrop = controls.querySelector('.mobile-more-backdrop');
@@ -2325,10 +2940,35 @@
         const qualityValueEl = controls.querySelector('.quality-value');
         const qualityListItems = controls.querySelectorAll('.quality-list-item');
 
+        const sleepRow = controls.querySelector('.sleep-row');
+        const sleepValueEl = controls.querySelector('.sleep-value');
+        const sleepPanel = controls.querySelector('.sleep-panel');
+        const sleepGrabberArea = controls.querySelector('.sleep-grabber-area');
+        const sleepListItems = controls.querySelectorAll('.sleep-list-item');
+
+        const audioEffectsRow = controls.querySelector('.audio-effects-row');
+        const audioEffectsValueEl = controls.querySelector('.audio-effects-value');
+        const audioEffectsPanel = controls.querySelector('.audio-effects-panel');
+        const audioEffectsGrabberArea = controls.querySelector('.audio-effects-grabber-area');
+        const audioEffectItems = controls.querySelectorAll('.audio-effect-item');
+
+        const lockRow = controls.querySelector('.lock-row');
+
         const subtitlesRow = controls.querySelector('.subtitles-row');
         const subtitlesPanel = controls.querySelector('.subtitles-panel');
         const subtitlesGrabberArea = controls.querySelector('.subtitles-grabber-area');
         const subtitleListItems = controls.querySelectorAll('.subtitle-list-item');
+        const subtitlesCustomizeBtn = controls.querySelector('.subtitles-customize-btn');
+
+        const substylePanel = controls.querySelector('.substyle-panel');
+        const substyleGrabberArea = controls.querySelector('.substyle-grabber-area');
+        const substyleFontSel = controls.querySelector('.substyle-font');
+        const substyleSizeSel = controls.querySelector('.substyle-size');
+        const substyleColorSel = controls.querySelector('.substyle-color');
+        const substyleBgSel = controls.querySelector('.substyle-bg');
+        const substyleEdgeSel = controls.querySelector('.substyle-edge');
+        const substyleResetBtn = controls.querySelector('.substyle-reset-btn');
+        const substyleDoneBtn = controls.querySelector('.substyle-done-btn');
 
         const speedRow = controls.querySelector('.speed-row');
         const speedValue = controls.querySelector('.speed-value');
@@ -2358,13 +2998,164 @@
 
         const statsRow = controls.querySelector('.stats-row');
         const statsOverlay = wrapper.querySelector('.stats-overlay');
-        const statsContent = wrapper.querySelector('.stats-content');
         const statsClose = wrapper.querySelector('.stats-close');
+        const statsValVid = statsOverlay.querySelector('.stats-val-vid');
+        const statsValViewport = statsOverlay.querySelector('.stats-val-viewport');
+        const statsValRes = statsOverlay.querySelector('.stats-val-res');
+        const statsValVol = statsOverlay.querySelector('.stats-val-vol');
+        const statsValCodecs = statsOverlay.querySelector('.stats-val-codecs');
+        const statsValColor = statsOverlay.querySelector('.stats-val-color');
+        const statsValConn = statsOverlay.querySelector('.stats-val-conn');
+        const statsValNet = statsOverlay.querySelector('.stats-val-net');
+        const statsValBuf = statsOverlay.querySelector('.stats-val-buf');
+        const statsValMystery = statsOverlay.querySelector('.stats-val-mystery');
+        const statsValDate = statsOverlay.querySelector('.stats-val-date');
+        const statsCanvasConn = statsOverlay.querySelector('.stats-graph-conn');
+        const statsCanvasNet = statsOverlay.querySelector('.stats-graph-net');
+        const statsCanvasBuf = statsOverlay.querySelector('.stats-graph-buf');
 
         const restartBtn = endOverlay.querySelector('.restart-btn');
         const endFsBtn = endOverlay.querySelector('.mobile-end-fs-btn');
         const linkBtn = controls.querySelector('.link-btn');
         const moreVideosBtn = controls.querySelector('.more-videos-pill');
+
+        function syncSubStyleSelects() {
+            if (substyleFontSel) substyleFontSel.value = subStyleState.font;
+            if (substyleSizeSel) substyleSizeSel.value = subStyleState.size;
+            if (substyleColorSel) substyleColorSel.value = subStyleState.color;
+            if (substyleBgSel) substyleBgSel.value = subStyleState.bgOpacity;
+            if (substyleEdgeSel) substyleEdgeSel.value = subStyleState.edge;
+            applySubStyleToOverlay();
+        }
+
+        syncSubStyleSelects();
+
+        video.querySelectorAll('track').forEach(trackEl => {
+            trackEl.addEventListener('load', renderActiveSubtitles);
+        });
+
+        function formatCountdownText(ms) {
+            const totalSec = Math.max(0, Math.ceil(ms / 1000));
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = totalSec % 60;
+            if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+            return `${m}:${String(s).padStart(2, '0')}`;
+        }
+
+        function hideSleepEndedBanner() {
+            if (sleepEndedBanner) sleepEndedBanner.classList.remove('is-visible');
+        }
+
+        function showSleepEndedBanner() {
+            if (sleepEndedBanner) sleepEndedBanner.classList.add('is-visible');
+        }
+
+        function updateSleepUI() {
+            if (!sleepValueEl) return;
+            if (sleepMode === 'off') {
+                sleepValueEl.innerText = 'Off';
+            } else if (sleepMode === 'end') {
+                sleepValueEl.innerText = 'End of video';
+            } else {
+                const remain = Math.max(0, sleepEndTime - Date.now());
+                sleepValueEl.innerText = formatCountdownText(remain);
+            }
+        }
+
+        function setSleepTimer(val, silent = false) {
+            clearInterval(sleepTickInterval);
+            sleepTickInterval = null;
+            hideSleepEndedBanner();
+
+            sleepListItems.forEach(item => {
+                item.classList.toggle('is-active', item.getAttribute('data-sleep-val') === String(val));
+            });
+
+            if (val === 'off') {
+                sleepMode = 'off';
+                sleepEndTime = 0;
+                updateSleepUI();
+                if (!silent) showToast('Sleep timer: Off', 1800);
+                return;
+            }
+
+            if (val === 'end') {
+                sleepMode = 'end';
+                sleepEndTime = 0;
+                updateSleepUI();
+                if (!silent) showToast('Sleep timer: End of video', 2000);
+                return;
+            }
+
+            const mins = parseInt(val, 10);
+            if (!Number.isFinite(mins) || mins <= 0) return;
+
+            sleepMode = 'timer';
+            sleepEndTime = Date.now() + mins * 60 * 1000;
+            updateSleepUI();
+            if (!silent) showToast(`Sleep timer set for ${mins} min`, 2000);
+
+            sleepTickInterval = setInterval(() => {
+                if (sleepMode !== 'timer') {
+                    clearInterval(sleepTickInterval);
+                    sleepTickInterval = null;
+                    return;
+                }
+                const remain = sleepEndTime - Date.now();
+                if (remain <= 0) {
+                    clearInterval(sleepTickInterval);
+                    sleepTickInterval = null;
+                    sleepMode = 'off';
+                    sleepEndTime = 0;
+                    sleepListItems.forEach(item => {
+                        item.classList.toggle('is-active', item.getAttribute('data-sleep-val') === 'off');
+                    });
+                    updateSleepUI();
+                    if (isScreenLocked) setScreenLocked(false, true);
+                    closeAllPanels();
+                    pauseMedia();
+                    showSleepEndedBanner();
+                    showControls(true);
+                } else {
+                    updateSleepUI();
+                }
+            }, 1000);
+        }
+
+        function showLockUnlockPill() {
+            if (!mobileLockOverlay || !isScreenLocked) return;
+            mobileLockOverlay.classList.add('is-pill-visible');
+            clearTimeout(lockPillTimer);
+            lockPillTimer = setTimeout(() => {
+                if (mobileLockOverlay) mobileLockOverlay.classList.remove('is-pill-visible');
+            }, 2500);
+        }
+
+        function setScreenLocked(locked, silent = false) {
+            if (!isMobileMode || !mobileLockOverlay) return;
+            const nextLocked = Boolean(locked);
+            isScreenLocked = nextLocked;
+            clearTimeout(lockPillTimer);
+
+            if (isScreenLocked) {
+                closeAllPanels();
+                clearTimeout(hideTimeout);
+                isControlsVisible = false;
+                controls.classList.add('is-screen-locked');
+                controls.classList.add('is-controls-hidden');
+                wrapper.classList.remove('has-controls-visible');
+                mobileLockOverlay.setAttribute('aria-hidden', 'false');
+                showLockUnlockPill();
+                if (!silent) showToast('Screen locked', 1600);
+            } else {
+                controls.classList.remove('is-screen-locked');
+                mobileLockOverlay.classList.remove('is-pill-visible');
+                mobileLockOverlay.setAttribute('aria-hidden', 'true');
+                showControls();
+                if (!silent) showToast('Screen unlocked', 1600);
+            }
+        }
 
         function updateAutoplayUI(silent = false) {
             if (!autoplayBtn) return;
@@ -2428,9 +3219,9 @@
             }
 
             const ambientConfig = {
-                internalWidth: 32,
-                internalHeight: 18,
-                interval: 150
+                internalWidth: 16,
+                internalHeight: 9,
+                interval: 260
             };
 
             ambientCanvas.width = ambientConfig.internalWidth;
@@ -2442,6 +3233,7 @@
             });
 
             if (ambientCtx) {
+                ambientCtx.imageSmoothingEnabled = true;
                 ambientCtx.fillStyle = '#000000';
                 ambientCtx.fillRect(0, 0, ambientConfig.internalWidth, ambientConfig.internalHeight);
                 ambientCtx.globalAlpha = 0.25;
@@ -2602,7 +3394,7 @@
                 if (video.videoWidth && video.videoHeight) {
                     const ratio = video.videoWidth / video.videoHeight;
                     if (Number.isFinite(ratio) && ratio > 0) {
-                        const nextH = Math.max(12, Math.min(64, Math.round(ambientConfig.internalWidth / ratio)));
+                        const nextH = Math.max(8, Math.min(32, Math.round(ambientConfig.internalWidth / ratio)));
                         if (nextH !== ambientConfig.internalHeight) {
                             ambientConfig.internalHeight = nextH;
                             ambientCanvas.height = nextH;
@@ -2611,6 +3403,7 @@
                     }
                 }
                 if (ambientCtx) {
+                    ambientCtx.imageSmoothingEnabled = true;
                     ambientCtx.globalAlpha = 0.25;
                     frameAlphaSettled = true;
                 }
@@ -2770,6 +3563,48 @@
             return el.readyState >= 4 ? 3.0 : (el.readyState >= 3 ? 0.45 : 0);
         }
 
+        function getTotalBufferedDuration(el) {
+            if (!el) return 0;
+            let total = 0;
+            try {
+                for (let i = 0; i < el.buffered.length; i++) {
+                    total += Math.max(0, el.buffered.end(i) - el.buffered.start(i));
+                }
+            } catch (err) {}
+            return total;
+        }
+
+        function getActiveBufferedRange(el) {
+            if (!el) return { start: 0, end: 0 };
+            const cur = el.currentTime || 0;
+            try {
+                for (let i = 0; i < el.buffered.length; i++) {
+                    const s = el.buffered.start(i);
+                    const e = el.buffered.end(i);
+                    if (s <= cur + 0.5 && e >= cur - 0.25) {
+                        return { start: s, end: e };
+                    }
+                }
+                if (el.buffered.length > 0) {
+                    const idx = el.buffered.length - 1;
+                    return { start: el.buffered.start(idx), end: el.buffered.end(idx) };
+                }
+            } catch (err) {}
+            return { start: 0, end: 0 };
+        }
+
+        function isTimeBuffered(el, targetSec) {
+            if (!el || !Number.isFinite(targetSec)) return false;
+            try {
+                for (let i = 0; i < el.buffered.length; i++) {
+                    if (el.buffered.start(i) <= targetSec + 0.02 && el.buffered.end(i) >= targetSec + 0.05) {
+                        return true;
+                    }
+                }
+            } catch (err) {}
+            return false;
+        }
+
         function getDuration() {
             const aDur = isDualPlaying && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
             const vDur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
@@ -2785,8 +3620,9 @@
             if (isScrubbing && scrubTargetTime !== null) {
                 return scrubTargetTime;
             }
-            if ((syncPhase === 'buffering' || syncPhase === 'aligning') && ((!document.hidden && videoSeekPending) || audioSeekPending || video.seeking || (isDualPlaying && audio.seeking))) {
-                return pendingSeekTime;
+            if ((syncPhase === 'buffering' || syncPhase === 'preparing-launch' || syncPhase === 'preroll-seek' || syncPhase === 'preroll-audio' || syncPhase === 'zero-seek') &&
+                ((!document.hidden && videoSeekPending) || audioSeekPending || video.seeking || (isDualPlaying && audio.seeking) || isPreRollMuted)) {
+                return isPreRollMuted ? launchVideoAnchor : pendingSeekTime;
             }
             const pm = getPrimaryMedia();
             const t = Number.isFinite(pm.currentTime) ? pm.currentTime : 0;
@@ -2804,17 +3640,180 @@
             return t;
         }
 
+        function resetDriftTracking() {
+            driftWindow.length = 0;
+            sustainedDriftCount = 0;
+        }
+
+        function getMedianDrift() {
+            if (driftWindow.length === 0) return latestMeasuredDriftSec;
+            const sorted = driftWindow.slice().sort((a, b) => a - b);
+            const mid = Math.floor(sorted.length / 2);
+            return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) * 0.5;
+        }
+
+        function pushDriftSample(dSec) {
+            if (!Number.isFinite(dSec) || Math.abs(dSec) > 5) return;
+            latestMeasuredDriftSec = dSec;
+            driftWindow.push(dSec);
+            if (driftWindow.length > 8) driftWindow.shift();
+        }
+
+        function performAudioMicroAlign(targetVideoTime) {
+            if (!isDualPlaying || document.hidden || !isIntendedToPlay || audio.paused) return false;
+            const targetRate = getTargetPlaybackRate();
+            const dur = getDuration();
+            const desiredAudio = Math.max(0, Math.min(dur > 0 ? dur - 0.05 : targetVideoTime + 1, targetVideoTime + audioSeekResumeLagSec * targetRate));
+            if (!isTimeBuffered(audio, desiredAudio)) return false;
+
+            isAudioMicroAligning = true;
+            lastSyncActionTime = Date.now();
+            resetDriftTracking();
+
+            if (audioFxGraphReady && audioCtx && audioGateGain) {
+                const t = audioCtx.currentTime;
+                audioGateGain.gain.cancelScheduledValues(t);
+                audioGateGain.gain.setValueAtTime(1, t);
+                audioGateGain.gain.linearRampToValueAtTime(0.05, t + 0.008);
+            }
+
+            try {
+                audio.currentTime = desiredAudio;
+            } catch (e) {
+                isAudioMicroAligning = false;
+                if (audioFxGraphReady && audioCtx && audioGateGain) {
+                    audioGateGain.gain.setValueAtTime(1, audioCtx.currentTime);
+                }
+                return false;
+            }
+            return true;
+        }
+
+        function startVideoHoldForSync() {
+            if (!isDualPlaying || document.hidden || !isIntendedToPlay) return;
+            internalPauseElement(video);
+            videoHoldStartWall = performance.now();
+            syncPhase = 'video-hold';
+            resetDriftTracking();
+            ensureHighFreqLoop();
+        }
+
+        function startBgCatchupSeek(customLeadSec = null) {
+            if (!isDualPlaying || document.hidden || !isIntendedToPlay || isRetrying || isScrubbing) return;
+            if (audio.paused || audio.seeking || audio.readyState < 2) {
+                enterBufferingHold(false, false);
+                return;
+            }
+            const targetRate = getTargetPlaybackRate();
+            const dur = getDuration();
+            const aT = audio.currentTime;
+            if (dur > 0 && aT >= dur - 0.4) {
+                syncPhase = 'locked';
+                if (video.paused && !(video.duration > 0 && video.currentTime >= video.duration - 0.05)) safePlay(video);
+                return;
+            }
+            const leadSec = customLeadSec || Math.max(0.28, Math.min(0.65, videoSeekLatencySec * 1.45 + videoWakeLeadSec + 0.08));
+            const targetV = aT + leadSec * targetRate;
+            if (dur > 0 && targetV >= dur - 0.15) {
+                syncPhase = 'locked';
+                if (video.paused) safePlay(video);
+                return;
+            }
+            internalPauseElement(video);
+            bgCatchupStartWall = performance.now();
+            syncPhase = 'bg-catchup-seek';
+            resetDriftTracking();
+            try {
+                video.currentTime = targetV;
+            } catch (e) {
+                syncPhase = 'locked';
+                safePlay(video);
+            }
+        }
+
+        function onVideoFrame(now, metadata) {
+            videoFrameCbId = 0;
+            if (!metadata) return;
+
+            const vMediaTime = metadata.mediaTime;
+            latestVFrameMediaTime = vMediaTime;
+            latestVFrameWallTime = now;
+
+            if (!fpsWindowStart) fpsWindowStart = now;
+            fpsFrameCount++;
+            if (now - fpsWindowStart >= 1000) {
+                measuredFps = Math.round((fpsFrameCount * 1000) / (now - fpsWindowStart));
+                fpsFrameCount = 0;
+                fpsWindowStart = now;
+            }
+
+            if (isDualPlaying && !document.hidden && isIntendedToPlay && !isScrubbing && !isRetrying) {
+                const targetRate = getTargetPlaybackRate();
+                if (syncPhase === 'verifying-launch') {
+                    if (vMediaTime > launchVerifyBaseVTime + 0.001) {
+                        launchVerifyFrames++;
+                    }
+                } else if (syncPhase === 'locked' && !audio.paused && !video.paused && !audio.seeking && !video.seeking && !isAudioMicroAligning) {
+                    const dtMs = metadata.presentationTime - performance.now();
+                    const leadSec = (Number.isFinite(dtMs) && dtMs > -45 && dtMs < 90) ? (dtMs / 1000) : 0;
+                    const audioAtPres = audio.currentTime + leadSec * targetRate;
+                    const instDrift = audioAtPres - vMediaTime;
+                    const sinceAction = Date.now() - lastSyncActionTime;
+                    if (sinceAction > 450) {
+                        pushDriftSample(instDrift);
+                        const medDrift = getMedianDrift();
+                        const absMed = Math.abs(medDrift);
+                        if (absMed > 0.020) {
+                            sustainedDriftCount++;
+                        } else {
+                            sustainedDriftCount = 0;
+                        }
+
+                        const dur = getDuration();
+                        const nearEnd = dur > 0 && (audio.currentTime >= dur - 0.5 || vMediaTime >= dur - 0.5);
+                        if (!nearEnd && driftWindow.length >= 5) {
+                            const urgent = absMed > 0.120 && sinceAction > 900 && sustainedDriftCount >= 3;
+                            const normal = absMed > 0.020 && sinceAction > 3200 && sustainedDriftCount >= 6;
+                            if (urgent || normal) {
+                                if (medDrift < -0.020 && medDrift > -0.350) {
+                                    lastSyncActionTime = Date.now();
+                                    startVideoHoldForSync();
+                                } else if (medDrift > 0.020 && medDrift <= 0.350) {
+                                    performAudioMicroAlign(vMediaTime);
+                                } else if (absMed > 0.350) {
+                                    lastSyncActionTime = Date.now();
+                                    bgCatchupRetries = 0;
+                                    startBgCatchupSeek();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (isIntendedToPlay && !video.paused && !document.hidden && typeof video.requestVideoFrameCallback === 'function') {
+                videoFrameCbId = video.requestVideoFrameCallback(onVideoFrame);
+            }
+        }
+
+        function ensureVideoFrameCallback() {
+            if (typeof video.requestVideoFrameCallback !== 'function') return;
+            if (!videoFrameCbId && !video.paused && !document.hidden) {
+                videoFrameCbId = video.requestVideoFrameCallback(onVideoFrame);
+            }
+        }
+
         function enterBufferingHold(immediateSpinner = false, isRebuffer = false) {
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
+            setPreRollSilence(false);
+            isAudioMicroAligning = false;
             syncPhase = 'buffering';
             bufferHoldStartTime = Date.now();
             lastBufferProgressTime = Date.now();
             lastObservedBufferEnd = -1;
-            hasAlignedAudioForSeek = false;
-            emaDrift = 0;
-            highDriftStreak = 0;
-            interceptRetries = 0;
+            resetDriftTracking();
+            bgCatchupRetries = 0;
 
             if (isRebuffer) {
                 rebufferCount = Math.min(4, rebufferCount + 1);
@@ -2838,19 +3837,21 @@
         function setCurrentTime(t, fromMediaSession = false) {
             const dur = getDuration();
             const clamped = dur > 0 ? Math.max(0, Math.min(dur, t)) : Math.max(0, t);
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
+            setPreRollSilence(false);
+            isAudioMicroAligning = false;
             lastKnownTime = clamped;
             pendingSeekTime = clamped;
             bufferHoldStartTime = Date.now();
             loadingStallStartTime = Date.now();
             lastBufferProgressTime = Date.now();
             lastObservedBufferEnd = -1;
-            hasAlignedAudioForSeek = false;
             rebufferCount = 0;
-            emaDrift = 0;
-            highDriftStreak = 0;
-            interceptRetries = 0;
+            resetDriftTracking();
+            bgCatchupRetries = 0;
+            latestVFrameMediaTime = clamped;
+            latestVFrameWallTime = performance.now();
 
             if (document.hidden) {
                 syncPhase = 'buffering';
@@ -3010,8 +4011,9 @@
 
         function handleAutoplayBlocked() {
             if (document.hidden) return;
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
+            setPreRollSilence(false);
             isIntendedToPlay = false;
             syncPhase = 'idle';
             internalPauseElement(video);
@@ -3032,6 +4034,9 @@
                 video.muted = true;
                 video.volume = 0;
             }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
             const p = el.play();
             if (p && typeof p.catch === 'function') {
                 p.catch((err) => {
@@ -3051,7 +4056,7 @@
             } else {
                 playPausePathEl.setAttribute('d', playIcon);
                 releaseWakeLock();
-                showControls(true);
+                if (!isScreenLocked) showControls(true);
                 clearTimeout(hideTimeout);
             }
             if ('mediaSession' in navigator) {
@@ -3062,12 +4067,14 @@
 
         function playMedia(fromUserGesture = false) {
             clearAutoplayCountdown();
-            clearInterceptTimer();
+            clearUnmuteTimer();
+            hideSleepEndedBanner();
             if (fromUserGesture) unlockAudioOnUserGesture();
             const dur = getDuration();
             if (endOverlay.classList.contains('is-visible')) {
                 endOverlay.classList.remove('is-visible');
                 controls.style.display = '';
+                renderActiveSubtitles();
             }
             isIntendedToPlay = true;
             hasTriggeredEnd = false;
@@ -3079,17 +4086,17 @@
             } else {
                 syncPhase = 'buffering';
                 bufferHoldStartTime = Date.now();
-                hasAlignedAudioForSeek = false;
-                emaDrift = 0;
-                highDriftStreak = 0;
+                resetDriftTracking();
             }
             updatePlayPauseUI();
             stepPlaybackSync();
         }
 
         function pauseMedia() {
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
+            setPreRollSilence(false);
+            isAudioMicroAligning = false;
             isIntendedToPlay = false;
             syncPhase = 'idle';
             setBuffering(false);
@@ -3112,8 +4119,10 @@
 
         function restartFromEnd() {
             clearAutoplayCountdown();
+            hideSleepEndedBanner();
             endOverlay.classList.remove('is-visible');
             controls.style.display = '';
+            renderActiveSubtitles();
             isNaturalEnd = true;
             hasTriggeredEnd = false;
             autoplayCancelledForEnd = false;
@@ -3172,7 +4181,7 @@
         }
 
         function updateVolumeUI() {
-            const effectiveVolume = isDualPlaying ? (audio.muted ? 0 : audio.volume) : (video.muted ? 0 : video.volume);
+            const effectiveVolume = lastVolume;
             const pct = effectiveVolume * 100;
             if (volFill) volFill.style.height = pct + '%';
             if (volThumb) volThumb.style.bottom = pct + '%';
@@ -3180,20 +4189,23 @@
         }
 
         function setMediaVolume(val) {
-            lastVolume = val;
+            lastVolume = Math.max(0, Math.min(1, val));
+            const fallbackScale = (isMobileMode && !audioFxGraphReady && currentAudioEffect === 'whisper') ? 0.26 : 1;
+            const appliedVol = lastVolume * fallbackScale;
             if (isDualPlaying) {
-                audio.volume = val;
-                if (!isPrimingAudio) {
-                    audio.muted = (val === 0);
+                audio.volume = appliedVol;
+                if (!isPrimingAudio && !isPreRollMuted) {
+                    audio.muted = (lastVolume === 0);
                 }
                 video.muted = true;
                 video.volume = 0;
             } else {
-                video.volume = val;
-                video.muted = (val === 0);
+                video.volume = appliedVol;
+                video.muted = (lastVolume === 0);
                 audio.muted = true;
                 audio.volume = 0;
             }
+            syncAudioFxGates();
             updateVolumeUI();
         }
 
@@ -3216,6 +4228,8 @@
             if (updateState) currentPlaybackRate = r;
             audio.playbackRate = r;
             video.playbackRate = r;
+            resetDriftTracking();
+            lastSyncActionTime = Date.now();
             updateMediaSessionPosition(true);
         }
 
@@ -3274,9 +4288,10 @@
         }
 
         function loadQuality(qualityObj, timeToSeek = 0, nonce = null, silent = false, forceReloadAudio = false) {
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
-            activeLoadGen++;
+            setPreRollSilence(false);
+            isAudioMicroAligning = false;
             activeQualityObj = qualityObj;
             const cand = getActiveCandidate();
             const wasDual = isDualPlaying;
@@ -3292,13 +4307,12 @@
             loadingStallStartTime = Date.now();
             lastBufferProgressTime = Date.now();
             lastObservedBufferEnd = -1;
+            prevVideoBufferedTotal = 0;
             syncPhase = isIntendedToPlay ? 'buffering' : 'idle';
-            hasAlignedAudioForSeek = false;
             rebufferCount = 0;
             stallTimestamps = [];
-            emaDrift = 0;
-            highDriftStreak = 0;
-            interceptRetries = 0;
+            resetDriftTracking();
+            bgCatchupRetries = 0;
             videoSeekPending = pendingSeekTime > 0;
             video.loop = isLooping && !isDualPlaying;
 
@@ -3328,12 +4342,14 @@
                     try { audio.currentTime = pendingSeekTime; } catch (e) {}
                     audio.playbackRate = targetRate;
                 } else {
+                    prevAudioBufferedTotal = 0;
                     audioSeekPending = pendingSeekTime > 0;
                     audio.src = getVideoUrl(140, nonce);
                     try { audio.load(); } catch (e) {}
                     audio.playbackRate = targetRate;
                 }
             } else {
+                prevAudioBufferedTotal = 0;
                 audioSeekPending = false;
                 audio.muted = true;
                 audio.volume = 0;
@@ -3422,10 +4438,13 @@
                     setMobileDescOpen(false);
                     setMoreVideosOpen(false);
                 }
-                if (speedPanel) speedPanel.classList.remove('is-open');
-                if (qualityPanel) qualityPanel.classList.remove('is-open');
-                if (subtitlesPanel) subtitlesPanel.classList.remove('is-open');
-                if (embedPanel) embedPanel.classList.remove('is-open');
+                [speedPanel, qualityPanel, subtitlesPanel, substylePanel, sleepPanel, audioEffectsPanel, embedPanel].forEach(p => {
+                    if (p) {
+                        p.classList.remove('is-open');
+                        p.setAttribute('aria-hidden', 'true');
+                    }
+                });
+                renderActiveSubtitles();
             }
             settingsPanel.style.transform = '';
             settingsPanel.classList.toggle('is-open', open);
@@ -3442,7 +4461,7 @@
             if (isMobileDescOpen) {
                 setSettingsOpen(false);
                 setMoreVideosOpen(false);
-                [speedPanel, qualityPanel, subtitlesPanel].forEach(p => {
+                [speedPanel, qualityPanel, subtitlesPanel, substylePanel, sleepPanel, audioEffectsPanel].forEach(p => {
                     if (p) {
                         p.classList.remove('is-open');
                         p.setAttribute('aria-hidden', 'true');
@@ -3471,7 +4490,7 @@
                 if (isMoreVideosOpen) {
                     setSettingsOpen(false);
                     setMobileDescOpen(false);
-                    [speedPanel, qualityPanel, subtitlesPanel].forEach(p => {
+                    [speedPanel, qualityPanel, subtitlesPanel, substylePanel, sleepPanel, audioEffectsPanel].forEach(p => {
                         if (p) {
                             p.classList.remove('is-open');
                             p.setAttribute('aria-hidden', 'true');
@@ -3506,7 +4525,7 @@
             if (isMoreVideosOpen) {
                 setSettingsOpen(false);
                 setVolumeOpen(false);
-                [speedPanel, qualityPanel, subtitlesPanel, embedPanel].forEach(p => {
+                [speedPanel, qualityPanel, subtitlesPanel, substylePanel, sleepPanel, embedPanel].forEach(p => {
                     if (p) {
                         p.classList.remove('is-open');
                         p.setAttribute('aria-hidden', 'true');
@@ -3546,13 +4565,14 @@
             setVolumeOpen(false);
             setMoreVideosOpen(false);
             setMobileDescOpen(false);
-            [speedPanel, qualityPanel, subtitlesPanel, embedPanel, settingsPanel].forEach(p => {
+            [speedPanel, qualityPanel, subtitlesPanel, substylePanel, sleepPanel, audioEffectsPanel, embedPanel, settingsPanel].forEach(p => {
                 if (p) {
                     p.classList.remove('is-open');
                     p.setAttribute('aria-hidden', 'true');
                     p.style.transform = '';
                 }
             });
+            renderActiveSubtitles();
         }
 
         function getMediaErrorDetails(errCode) {
@@ -3582,9 +4602,10 @@
 
         function showRuntimeError(errCode = 0) {
             clearTimeout(retryTimer);
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
             isRetrying = false;
+            if (isScreenLocked) setScreenLocked(false, true);
             closeAllPanels();
             setBuffering(false);
             pauseMedia();
@@ -3592,6 +4613,7 @@
             video.removeAttribute('poster');
             video.style.display = 'none';
             audio.style.display = 'none';
+            subtitleOverlay.style.display = 'none';
             controls.style.display = 'none';
             playerLink.style.display = 'none';
             if (logoLink && !isMobileMode) logoLink.style.display = '';
@@ -3649,6 +4671,7 @@
                     if (logoLink) logoLink.style.display = 'none';
                     if (posterSrc && !isMobileMode) video.poster = posterSrc;
                     ambientController.apply();
+                    renderActiveSubtitles();
 
                     isIntendedToPlay = true;
                     updatePlayPauseUI();
@@ -3668,8 +4691,9 @@
         function queueRetry(source, errCode = 0) {
             if (errCode === 1) return;
             if (isRetrying) return;
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
+            setPreRollSilence(false);
             setBuffering(true, true);
             lastRetryTimestamp = Date.now();
             const resumeTime = getCurrentTime();
@@ -3876,14 +4900,23 @@
                 speedPanel.classList.contains('is-open') ||
                 qualityPanel.classList.contains('is-open') ||
                 subtitlesPanel.classList.contains('is-open') ||
+                substylePanel.classList.contains('is-open') ||
+                sleepPanel.classList.contains('is-open') ||
+                (audioEffectsPanel && audioEffectsPanel.classList.contains('is-open')) ||
                 (embedPanel && embedPanel.classList.contains('is-open')) ||
                 (volGroup && volGroup.classList.contains('is-volume-open'));
         }
 
         function hideControls() {
             clearTimeout(hideTimeout);
+            if (isScreenLocked) {
+                isControlsVisible = false;
+                wrapper.classList.remove('has-controls-visible');
+                return;
+            }
             if (getPrimaryMedia().paused || !isIntendedToPlay || isAnyPanelOpen() || isScrubbing) return;
             isControlsVisible = false;
+            wrapper.classList.remove('has-controls-visible');
             if (isMobileMode) {
                 controls.classList.add('is-controls-hidden');
             } else {
@@ -3893,8 +4926,10 @@
         }
 
         function showControls(skipAutoHide = false) {
+            if (isScreenLocked) return;
             const wasHidden = !isControlsVisible;
             isControlsVisible = true;
+            wrapper.classList.add('has-controls-visible');
             if (wasHidden) {
                 progressContainer.classList.add('is-scrubbing');
                 updateTime(true);
@@ -3966,12 +5001,156 @@
             embedText.value = `<iframe src="${srcUrl}" width="${w}" height="${h}" frameborder="0" style="${br}"${fqAttr} referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
         }
 
+        function sampleStatsMetrics() {
+            const cand = getActiveCandidate();
+            const vTotal = getTotalBufferedDuration(video);
+            const aTotal = isDualPlaying ? getTotalBufferedDuration(audio) : 0;
+
+            const vDelta = Math.max(0, vTotal - prevVideoBufferedTotal);
+            const aDelta = Math.max(0, aTotal - prevAudioBufferedTotal);
+            prevVideoBufferedTotal = vTotal;
+            prevAudioBufferedTotal = aTotal;
+
+            const fallbackVBitrate = cand.qualityNum >= 2160 ? 14000000 :
+                cand.qualityNum >= 1440 ? 8000000 :
+                cand.qualityNum >= 1080 ? 3600000 :
+                cand.qualityNum >= 720 ? 1900000 : 750000;
+            const vBitrate = cand.bitrate > 0 ? cand.bitrate : fallbackVBitrate;
+            const aBitrate = isDualPlaying ? 128000 : 0;
+            const bytesDown = (vDelta * vBitrate + aDelta * aBitrate) / 8;
+            const kbTick = Math.round(bytesDown / 1024);
+            lastNetKb = kbTick;
+
+            if (kbTick > 0) {
+                const instKbps = Math.round((bytesDown * 8) / 0.5 / 1000);
+                lastEstimatedKbps = lastEstimatedKbps > 0
+                    ? Math.round(lastEstimatedKbps * 0.68 + instKbps * 0.32)
+                    : instKbps;
+            } else if (lastEstimatedKbps === 0) {
+                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (conn && Number.isFinite(conn.downlink) && conn.downlink > 0) {
+                    lastEstimatedKbps = Math.round(conn.downlink * 1000);
+                } else {
+                    lastEstimatedKbps = Math.round((vBitrate + aBitrate) / 1000 * 4);
+                }
+            }
+
+            const pm = getPrimaryMedia();
+            let bufAhead = getBufferAhead(pm);
+            if (isDualPlaying && !document.hidden) {
+                bufAhead = Math.min(getBufferAhead(audio), getBufferAhead(video));
+            }
+
+            const prevPeak = connPeakHistory[connPeakHistory.length - 1] || lastEstimatedKbps;
+            const nextPeak = Math.max(lastEstimatedKbps, Math.round(prevPeak * 0.985));
+
+            connSpeedHistory.push(lastEstimatedKbps);
+            connSpeedHistory.shift();
+            connPeakHistory.push(nextPeak);
+            connPeakHistory.shift();
+            netActivityHistory.push(kbTick);
+            netActivityHistory.shift();
+            bufHealthHistory.push(bufAhead);
+            bufHealthHistory.shift();
+        }
+
+        function drawStatsSparklines() {
+            if (statsCanvasConn) {
+                const ctx = statsCanvasConn.getContext('2d');
+                if (ctx) {
+                    const w = statsCanvasConn.width;
+                    const h = statsCanvasConn.height;
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(0, 0, w, h);
+                    let maxVal = 1000;
+                    for (let i = 0; i < STATS_HISTORY_LEN; i++) {
+                        if (connPeakHistory[i] > maxVal) maxVal = connPeakHistory[i];
+                        if (connSpeedHistory[i] > maxVal) maxVal = connSpeedHistory[i];
+                    }
+                    maxVal *= 1.1;
+                    const step = w / STATS_HISTORY_LEN;
+                    for (let i = 0; i < STATS_HISTORY_LEN; i++) {
+                        const x = Math.floor(i * step);
+                        const bw = Math.ceil(step);
+                        const peakH = Math.round((connPeakHistory[i] / maxVal) * h);
+                        if (peakH > 0) {
+                            ctx.fillStyle = '#66c2a5';
+                            ctx.fillRect(x, h - peakH, bw, peakH);
+                        }
+                        const curH = Math.round((connSpeedHistory[i] / maxVal) * h);
+                        if (curH > 0) {
+                            ctx.fillStyle = '#4393c3';
+                            ctx.fillRect(x, h - curH, bw, Math.min(curH, Math.max(2, Math.round(curH * 0.45))));
+                        }
+                    }
+                }
+            }
+
+            if (statsCanvasNet) {
+                const ctx = statsCanvasNet.getContext('2d');
+                if (ctx) {
+                    const w = statsCanvasNet.width;
+                    const h = statsCanvasNet.height;
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(0, 0, w, h);
+                    let maxVal = 64;
+                    for (let i = 0; i < STATS_HISTORY_LEN; i++) {
+                        if (netActivityHistory[i] > maxVal) maxVal = netActivityHistory[i];
+                    }
+                    const step = w / STATS_HISTORY_LEN;
+                    for (let i = 0; i < STATS_HISTORY_LEN; i++) {
+                        const v = netActivityHistory[i];
+                        if (v <= 0) continue;
+                        const x = Math.floor(i * step);
+                        const bw = Math.max(2, Math.ceil(step));
+                        const bh = Math.max(2, Math.round((v / maxVal) * h));
+                        ctx.fillStyle = '#66c2a5';
+                        ctx.fillRect(x, h - bh, bw, bh);
+                        ctx.fillStyle = '#b8e186';
+                        ctx.fillRect(x, h - bh, bw, Math.min(2, bh));
+                    }
+                }
+            }
+
+            if (statsCanvasBuf) {
+                const ctx = statsCanvasBuf.getContext('2d');
+                if (ctx) {
+                    const w = statsCanvasBuf.width;
+                    const h = statsCanvasBuf.height;
+                    ctx.fillStyle = '#000000';
+                    ctx.fillRect(0, 0, w, h);
+                    let maxVal = 10;
+                    for (let i = 0; i < STATS_HISTORY_LEN; i++) {
+                        if (bufHealthHistory[i] > maxVal) maxVal = bufHealthHistory[i];
+                    }
+                    maxVal *= 1.1;
+                    const step = w / STATS_HISTORY_LEN;
+                    for (let i = 0; i < STATS_HISTORY_LEN; i++) {
+                        const v = bufHealthHistory[i];
+                        if (v <= 0) continue;
+                        const x = Math.floor(i * step);
+                        const bw = Math.ceil(step);
+                        const bh = Math.max(1, Math.round((v / maxVal) * h));
+                        const isRecent = i >= STATS_HISTORY_LEN - 10;
+                        ctx.fillStyle = isRecent ? '#e6f598' : '#fdae61';
+                        ctx.fillRect(x, h - bh, bw, bh);
+                        if (!isRecent && bh > 2) {
+                            ctx.fillStyle = '#e6f598';
+                            ctx.fillRect(x, h - bh, bw, 1);
+                        }
+                    }
+                }
+            }
+        }
+
         function updateStats() {
             if (document.hidden || !statsOverlay.classList.contains('is-visible')) return;
             const vW = video.videoWidth || 0;
             const vH = video.videoHeight || 0;
             const cW = wrapper.clientWidth || 0;
             const cH = wrapper.clientHeight || 0;
+            const dpr = window.devicePixelRatio || 1;
+            const dprStr = Math.abs(dpr - 1) > 0.01 ? `*${Number(dpr.toFixed(2))}` : '';
             const vol = Math.round(lastVolume * 100);
             const pm = getPrimaryMedia();
             const cand = getActiveCandidate();
@@ -3980,8 +5159,11 @@
             let total = 0;
             if (typeof video.getVideoPlaybackQuality === 'function') {
                 const pq = video.getVideoPlaybackQuality();
-                dropped = pq.droppedVideoFrames;
-                total = pq.totalVideoFrames;
+                dropped = pq.droppedVideoFrames || 0;
+                total = pq.totalVideoFrames || 0;
+            } else if (typeof video.webkitDecodedFrameCount === 'number') {
+                dropped = video.webkitDroppedFrameCount || 0;
+                total = video.webkitDecodedFrameCount || 0;
             }
 
             let bufferHealth = getBufferAhead(pm);
@@ -3989,28 +5171,44 @@
                 bufferHealth = Math.min(getBufferAhead(audio), getBufferAhead(video));
             }
 
-            const resStr = vW && vH ? `${vW}x${vH}` : '0x0';
+            const curFps = measuredFps > 0 ? measuredFps : (cand.fps || 30);
             const optW = cand.width || vW;
             const optH = cand.height || vH;
-            const optimalRes = `${optW}x${optH}@${cand.fps || 30}`;
+            const optFps = cand.fps || 30;
             const vCodec = extractCodecName(cand.type);
             const codecStr = cand.muxed ? `${vCodec} (${cand.itag})` : `${vCodec} (${cand.itag}) / mp4a.40.2 (140)`;
-            const absDriftSec = isDualPlaying ? Math.abs(audio.currentTime - video.currentTime) : 0;
-            const syncInfoStr = `${absDriftSec.toFixed(3)}s`;
+            const colorStr = cand.isHdr ? 'bt2020 / smpte2084' : 'bt709 / bt709';
 
-            statsContent.innerHTML = `
-                <div class="stats-line"><span class="stats-label">Video ID / sCPN</span><span class="stats-value">${escapeHtml(videoId)} / ${sCPN}</span></div>
-                <div class="stats-line"><span class="stats-label">Viewport / Frames</span><span class="stats-value">${cW}x${cH} / ${dropped} dropped of ${total}</span></div>
-                <div class="stats-line"><span class="stats-label">Current / Optimal Res</span><span class="stats-value">${resStr} / ${optimalRes}</span></div>
-                <div class="stats-line"><span class="stats-label">Volume / Normalized</span><span class="stats-value">${vol}% / ${vol}% (content loudness 0.0dB)</span></div>
-                <div class="stats-line"><span class="stats-label">Codecs</span><span class="stats-value">${escapeHtml(codecStr)}</span></div>
-                <div class="stats-line"><span class="stats-label">Color</span><span class="stats-value">bt709 / bt709</span></div>
-                <div class="stats-line"><span class="stats-label">Client</span><span class="stats-value">${isMobileMode ? 'MOBILE_WEB_PLAYER' : 'WEB_EMBEDDED_PLAYER'}</span></div>
-                <div class="stats-line"><span class="stats-label">Buffer Health</span><span class="stats-value">${bufferHealth.toFixed(2)} s</span></div>
-                <div class="stats-line"><span class="stats-label">A/V Sync</span><span class="stats-value">${escapeHtml(syncInfoStr)}</span></div>
-                <div class="stats-line"><span class="stats-label">Network Activity</span><span class="stats-value">${pm.networkState === 2 ? 'Downloading' : 'Idle'}</span></div>
-                <div class="stats-line"><span class="stats-label">Mystery Text</span><span class="stats-value">vd:y, q:${escapeHtml(activeQualityObj.label)}, itag:${cand.itag}, sync:${syncInfoStr}, r:${retryCount}</span></div>
-            `;
+            let normVol = vol;
+            let loudnessText = 'content loudness 0.0dB';
+            if (isMobileMode && currentAudioEffect === 'boost') {
+                normVol = Math.min(240, Math.round(vol * 2.4));
+                loudnessText = 'boost +7.6dB';
+            } else if (isMobileMode && currentAudioEffect === 'normalize') {
+                normVol = Math.round(vol * 0.85);
+                loudnessText = 'cont.0.0dB tgt.-14.0dB';
+            } else if (isMobileMode && currentAudioEffect === 'whisper') {
+                normVol = Math.round(vol * 0.26);
+                loudnessText = 'whisper -11.7dB';
+            }
+
+            const cur = getCurrentTime();
+            const bufRange = getActiveBufferedRange(video);
+            const absDriftMs = isDualPlaying ? Math.round(Math.abs(getMedianDrift()) * 1000) : 0;
+
+            if (statsValVid) statsValVid.textContent = `${videoId} / ${sCPN}`;
+            if (statsValViewport) statsValViewport.textContent = `${cW}x${cH}${dprStr} / ${dropped} dropped of ${total}`;
+            if (statsValRes) statsValRes.textContent = `${vW}x${vH}@${curFps} / ${optW}x${optH}@${optFps}`;
+            if (statsValVol) statsValVol.textContent = `${vol}%/${normVol}% (${loudnessText})`;
+            if (statsValCodecs) statsValCodecs.textContent = codecStr;
+            if (statsValColor) statsValColor.textContent = colorStr;
+            if (statsValConn) statsValConn.textContent = `${lastEstimatedKbps} Kbps`;
+            if (statsValNet) statsValNet.textContent = `${lastNetKb} KB`;
+            if (statsValBuf) statsValBuf.textContent = `${bufferHealth.toFixed(2)} s`;
+            if (statsValMystery) statsValMystery.textContent = `POKE, vd:y, s:${absDriftMs}ms t:${cur.toFixed(2)} b:${bufRange.start.toFixed(3)}-${bufRange.end.toFixed(3)} q:${activeQualityObj.label}`;
+            if (statsValDate) statsValDate.textContent = new Date().toString();
+
+            drawStatsSparklines();
         }
 
         function checkReadyWhilePaused() {
@@ -4037,10 +5235,26 @@
             const cur = getCurrentTime();
             if (isDualPlaying && dur > 0 && (dur - cur) > 0.6) return;
 
+            if (sleepMode === 'end') {
+                setSleepTimer('off', true);
+                if (isScreenLocked) setScreenLocked(false, true);
+                hasTriggeredEnd = true;
+                autoplayCancelledForEnd = true;
+                closeAllPanels();
+                pauseMedia();
+                showSleepEndedBanner();
+                showControls(true);
+                return;
+            }
+
             if (isLooping) {
                 setCurrentTime(0);
                 playMedia(false);
                 return;
+            }
+
+            if (isScreenLocked) {
+                setScreenLocked(false, true);
             }
 
             if (isMobileMode) {
@@ -4051,6 +5265,7 @@
                 pauseMedia();
                 renderMobileEndCard();
                 endOverlay.classList.add('is-visible');
+                subtitleOverlay.style.display = 'none';
                 controls.style.display = 'none';
                 return;
             }
@@ -4059,6 +5274,7 @@
                 hasTriggeredEnd = true;
                 closeAllPanels();
                 endOverlay.classList.add('is-visible');
+                subtitleOverlay.style.display = 'none';
                 controls.style.display = 'none';
                 pauseMedia();
             } else {
@@ -4067,82 +5283,40 @@
             }
         }
 
-        function triggerInterceptResume() {
-            clearInterceptTimer();
-            if (!isDualPlaying || document.hidden || !isIntendedToPlay || syncPhase !== 'waiting-intercept') return;
+        function launchVideoNowFromPreroll(estAudioTime) {
             const targetRate = getTargetPlaybackRate();
             video.playbackRate = targetRate;
             audio.playbackRate = targetRate;
-            interceptResumeBaseVTime = video.currentTime;
-            interceptResumeWall = performance.now();
-            syncPhase = 'verifying-intercept';
-            ensureHighFreqLoop();
-            safePlay(video);
-        }
-
-        function checkInterceptWakeup() {
-            if (syncPhase !== 'waiting-intercept') return;
-            if (!isDualPlaying || document.hidden || !isIntendedToPlay || audio.paused) {
-                clearInterceptTimer();
-                return;
+            video.style.opacity = '1';
+            launchVerifyStartWall = performance.now();
+            launchVerifyBaseVTime = video.currentTime;
+            launchVerifyFrames = 0;
+            launchCameFromPreroll = true;
+            syncPhase = 'verifying-launch';
+            setBuffering(false);
+            if (isSwitchingQuality) {
+                isSwitchingQuality = false;
+                showToast(`Switched to ${activeQualityObj.label}`, 2000);
             }
-            const targetRate = getTargetPlaybackRate();
-            const remainingSec = ((video.currentTime - audio.currentTime) / targetRate) - videoPlayLatencySec;
-            if (remainingSec <= 0.003) {
-                triggerInterceptResume();
+
+            const unmuteDelayMs = Math.max(0, Math.round(((launchVideoAnchor - estAudioTime) / targetRate) * 1000));
+            if (unmuteDelayMs <= 4) {
+                setPreRollSilence(false);
             } else {
-                clearInterceptTimer();
-                interceptTimer = setTimeout(checkInterceptWakeup, Math.max(1, Math.floor(remainingSec * 1000) - 1));
-            }
-        }
-
-        function startVideoClockIntercept(forceLeadSec = null) {
-            clearInterceptTimer();
-            if (!isDualPlaying || document.hidden || !isIntendedToPlay || isRetrying || isScrubbing) return;
-            if (audio.paused || audio.seeking || audio.readyState < 2) {
-                enterBufferingHold(false, false);
-                return;
-            }
-            const targetRate = getTargetPlaybackRate();
-            const dur = getDuration();
-            const aT = audio.currentTime;
-            const vT = video.currentTime;
-
-            if (dur > 0 && aT >= dur - 0.35) {
-                syncPhase = 'locked';
-                stopHighFreqLoop();
-                if (video.paused && !(video.duration > 0 && vT >= video.duration - 0.05)) safePlay(video);
-                return;
+                clearUnmuteTimer();
+                unmuteTimer = setTimeout(() => {
+                    unmuteTimer = null;
+                    if (isIntendedToPlay && isPreRollMuted && syncPhase !== 'preroll-audio') {
+                        setPreRollSilence(false);
+                    }
+                }, unmuteDelayMs);
             }
 
-            const aheadSec = (vT - aT) / targetRate;
-            if (!video.seeking && video.readyState >= 2 && aheadSec > (videoPlayLatencySec + 0.004) && aheadSec < 0.65) {
-                internalPauseElement(video);
-                syncPhase = 'waiting-intercept';
-                ensureHighFreqLoop();
-                checkInterceptWakeup();
-                return;
-            }
-
-            const leadSec = forceLeadSec || Math.max(0.11, Math.min(0.45, videoSeekLatencySec * 1.35 + videoPlayLatencySec + 0.04));
-            const interceptTarget = aT + leadSec * targetRate;
-            if (dur > 0 && interceptTarget >= dur - 0.15) {
-                syncPhase = 'locked';
-                stopHighFreqLoop();
-                if (video.paused && !(video.duration > 0 && vT >= video.duration - 0.05)) safePlay(video);
-                return;
-            }
-
-            internalPauseElement(video);
-            interceptSeekStartWall = performance.now();
-            syncPhase = 'intercepting';
-            try {
-                video.currentTime = interceptTarget;
-            } catch (e) {
-                syncPhase = 'locked';
-                stopHighFreqLoop();
-                safePlay(video);
-            }
+            const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
+            if (!atVideoEnd) safePlay(video);
+            ensureVideoFrameCallback();
+            ensureHighFreqLoop();
+            updateMediaSessionPosition(true);
         }
 
         function stepPlaybackSync() {
@@ -4163,7 +5337,11 @@
                 }
             }
 
-            if (isIntendedToPlay && !pendingAnySeek && syncPhase !== 'buffering' && syncPhase !== 'aligning' && dur > 0 && getCurrentTime() >= dur - 0.2) {
+            if (isIntendedToPlay && !pendingAnySeek && !isInBufferingPhase() && dur > 0 && getCurrentTime() >= dur - 0.2) {
+                if (sleepMode === 'end') {
+                    onEndedHandler();
+                    return;
+                }
                 if (isLooping) {
                     setCurrentTime(0);
                     playMedia(false);
@@ -4175,6 +5353,7 @@
 
             if (!isIntendedToPlay) {
                 stopHighFreqLoop();
+                setPreRollSilence(false);
                 if (!video.paused) internalPauseElement(video);
                 if (isDualPlaying && !audio.paused) internalPauseElement(audio);
                 checkReadyWhilePaused();
@@ -4184,8 +5363,9 @@
             const targetRate = getTargetPlaybackRate();
 
             if (document.hidden) {
-                clearInterceptTimer();
+                clearUnmuteTimer();
                 stopHighFreqLoop();
+                setPreRollSilence(false);
                 if (!isDualPlaying) {
                     if (video.ended && !isLooping) return;
                     if (videoSeekPending && video.readyState >= 1) {
@@ -4257,7 +5437,7 @@
                 const nearEnd = dur > 0 && video.currentTime >= dur - 0.5;
                 const vBufAhead = getBufferAhead(video);
                 const minNeeded = syncPhase === 'buffering'
-                    ? (nearEnd ? 0.05 : (rebufferCount > 0 ? Math.min(2.2, 0.7 + rebufferCount * 0.5) : 0.45))
+                    ? (nearEnd ? 0.05 : (rebufferCount > 0 ? Math.min(2.4, 0.8 + rebufferCount * 0.5) : 0.5))
                     : 0.1;
                 const vReady = !video.seeking && video.readyState >= 2 && (video.readyState >= 4 || vBufAhead >= minNeeded || (syncPhase === 'buffering' && now - bufferHoldStartTime > 2000 && video.readyState >= 3));
                 if (!vReady) {
@@ -4280,6 +5460,7 @@
                 if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
                 const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
                 if (video.paused && !atVideoEnd) safePlay(video);
+                ensureVideoFrameCallback();
                 return;
             }
 
@@ -4306,6 +5487,7 @@
                 if (isMobileMode && audio.readyState < 2 && !audio.seeking && !isPrimingAudio && (now - bufferHoldStartTime > 350)) {
                     isPrimingAudio = true;
                     audio.muted = true;
+                    syncAudioFxGates();
                     safePlay(audio);
                     return;
                 }
@@ -4313,16 +5495,17 @@
                     internalPauseElement(audio);
                     audio.muted = (lastVolume === 0);
                     isPrimingAudio = false;
+                    syncAudioFxGates();
                 }
 
                 const nearEnd = dur > 0 && (video.currentTime >= dur - 0.7 || audio.currentTime >= dur - 0.7);
-                const targetBuffer = nearEnd ? 0.05 : (rebufferCount > 0 ? Math.min(2.6, 0.75 + rebufferCount * 0.55) : 0.5);
+                const targetBuffer = nearEnd ? 0.05 : (rebufferCount > 0 ? Math.min(2.8, 0.9 + rebufferCount * 0.55) : 0.6);
                 const waitElapsed = now - bufferHoldStartTime;
                 const vBufAhead = getBufferAhead(video);
                 const aBufAhead = getBufferAhead(audio);
 
-                const vOk = !video.seeking && video.readyState >= 2 && (video.readyState >= 4 || vBufAhead >= targetBuffer || (waitElapsed > 1200 && video.readyState >= 3 && vBufAhead >= 0.25) || (waitElapsed > 2500 && video.readyState >= 2));
-                const aOk = !audio.seeking && audio.readyState >= 2 && (audio.readyState >= 4 || aBufAhead >= targetBuffer || (waitElapsed > 1200 && audio.readyState >= 3 && aBufAhead >= 0.25) || (waitElapsed > 2500 && audio.readyState >= 2));
+                const vOk = !video.seeking && video.readyState >= 2 && (video.readyState >= 4 || (video.readyState >= 3 && vBufAhead >= targetBuffer) || (waitElapsed > 1300 && video.readyState >= 3 && vBufAhead >= 0.25) || (waitElapsed > 2600 && video.readyState >= 2));
+                const aOk = !audio.seeking && audio.readyState >= 2 && (audio.readyState >= 4 || (audio.readyState >= 3 && aBufAhead >= targetBuffer) || (waitElapsed > 1300 && audio.readyState >= 3 && aBufAhead >= 0.25) || (waitElapsed > 2600 && audio.readyState >= 2));
 
                 if (!vOk || !aOk) {
                     if (stallTimestamps.length >= 3 && !activeQualityObj.muxed && waitElapsed > 3500) {
@@ -4337,212 +5520,285 @@
                     return;
                 }
 
-                syncPhase = 'aligning';
+                syncPhase = 'preparing-launch';
             }
 
-            if (syncPhase === 'aligning') {
+            if (syncPhase === 'preparing-launch') {
                 if (isPrimingAudio) {
                     isPrimingAudio = false;
                     audio.muted = (lastVolume === 0);
+                    syncAudioFxGates();
                 }
                 if (!video.paused) internalPauseElement(video);
                 if (!audio.paused) internalPauseElement(audio);
                 if (video.seeking || audio.seeking) return;
 
-                const anchorTime = video.currentTime || 0;
-                const nearVeryEnd = dur > 0 && anchorTime >= dur - 0.18;
-                const prestageLead = nearVeryEnd ? 0 : (Math.max(0.045, audioStartLatencySec + 0.025) * targetRate);
-                const desiredAudioStageTime = nearVeryEnd
-                    ? anchorTime
-                    : (dur > 0 ? Math.min(dur - 0.05, anchorTime + prestageLead) : (anchorTime + prestageLead));
+                const vAnchor = video.currentTime || 0;
+                launchVideoAnchor = vAnchor;
+                lastKnownTime = vAnchor;
+                video.style.opacity = '1';
 
-                if (!hasAlignedAudioForSeek) {
-                    hasAlignedAudioForSeek = true;
-                    if (Math.abs(audio.currentTime - desiredAudioStageTime) > 0.004) {
-                        try { audio.currentTime = desiredAudioStageTime; } catch (e) {}
+                const preRollOffset = 0.14 * targetRate;
+                const canUsePreroll = vAnchor >= (0.16 * targetRate) && (hasUnlockedAudioOnGesture || !isAutoplayLaunch);
+
+                if (canUsePreroll) {
+                    const preTarget = Math.max(0, vAnchor - preRollOffset);
+                    setPreRollSilence(true);
+                    audio.playbackRate = targetRate;
+                    video.playbackRate = targetRate;
+                    syncPhase = 'preroll-seek';
+                    if (Math.abs(audio.currentTime - preTarget) > 0.005) {
+                        try { audio.currentTime = preTarget; } catch (e) {}
+                        return;
+                    }
+                } else {
+                    setPreRollSilence(false);
+                    audio.playbackRate = targetRate;
+                    video.playbackRate = targetRate;
+                    syncPhase = 'zero-seek';
+                    if (Math.abs(audio.currentTime - vAnchor) > 0.005) {
+                        try { audio.currentTime = vAnchor; } catch (e) {}
                         return;
                     }
                 }
+            }
 
-                if (audio.seeking) return;
-
-                video.playbackRate = targetRate;
+            if (syncPhase === 'preroll-seek') {
+                if (audio.seeking || audio.readyState < 2) return;
+                setPreRollSilence(true);
                 audio.playbackRate = targetRate;
-                video.style.opacity = '1';
-                lastKnownTime = anchorTime;
-                launchBaseVTime = anchorTime;
-                launchAudioStagedTime = audio.currentTime;
-                launchWallStart = performance.now();
-                syncPhase = 'launching-video';
+                video.playbackRate = targetRate;
+                prerollStartAudioTime = audio.currentTime;
+                prerollWallStart = performance.now();
+                audioClockRefTime = audio.currentTime;
+                audioClockRefWall = prerollWallStart;
+                audioHasMovedInPreroll = false;
+                syncPhase = 'preroll-audio';
                 ensureHighFreqLoop();
-                const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
-                if (!atVideoEnd) safePlay(video);
+                safePlay(audio);
                 return;
             }
 
-            if (syncPhase === 'launching-video') {
-                const elapsedMs = performance.now() - launchWallStart;
-                const triggerTime = Math.max(launchBaseVTime, launchAudioStagedTime - audioStartLatencySec * targetRate);
-                const videoMoved = !video.paused && !video.seeking && (video.currentTime > launchBaseVTime + 0.0005);
-                const reachedTrigger = videoMoved && (video.currentTime >= triggerTime - 0.003);
-                if (reachedTrigger || (videoMoved && elapsedMs > 220) || elapsedMs > 450) {
-                    audio.muted = (lastVolume === 0);
-                    audio.playbackRate = targetRate;
-                    video.playbackRate = targetRate;
-                    launchAudioStartBase = audio.currentTime;
-                    launchAudioWall = performance.now();
-                    syncPhase = 'verifying-launch';
-                    setBuffering(false);
-                    if (isSwitchingQuality) {
-                        isSwitchingQuality = false;
-                        showToast(`Switched to ${activeQualityObj.label}`, 2000);
+            if (syncPhase === 'preroll-audio') {
+                const nowPerf = performance.now();
+                const aCur = audio.currentTime;
+                if (aCur > prerollStartAudioTime + 0.002) {
+                    if (aCur !== audioClockRefTime) {
+                        audioClockRefTime = aCur;
+                        audioClockRefWall = nowPerf;
                     }
-                    const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
-                    if (!atAudioEnd) safePlay(audio);
-                    updateMediaSessionPosition(true);
-                } else if (video.paused && !video.seeking) {
-                    safePlay(video);
+                    audioHasMovedInPreroll = true;
                 }
-                return;
-            }
+                const estAudioTime = audioHasMovedInPreroll
+                    ? (audioClockRefTime + ((nowPerf - audioClockRefWall) / 1000) * targetRate)
+                    : aCur;
+                const remainWallSec = (launchVideoAnchor - estAudioTime) / targetRate;
+                const elapsedMs = nowPerf - prerollWallStart;
 
-            if (syncPhase === 'verifying-launch') {
-                const elapsedMs = performance.now() - launchAudioWall;
-                const audioStarted = !audio.paused && !audio.seeking && (audio.currentTime > launchAudioStartBase + 0.002);
-                if (audioStarted || elapsedMs > 300) {
-                    const aT = audio.currentTime;
-                    const vT = video.currentTime;
-                    const residual = vT - aT;
-                    if (audioStarted && Math.abs(residual) < 0.25) {
-                        audioStartLatencySec = Math.max(0, Math.min(0.11, audioStartLatencySec + residual * 0.4));
-                    }
-                    emaDrift = 0;
-                    highDriftStreak = 0;
-                    lastSyncActionTime = now;
-                    if (Math.abs(aT - vT) > 0.024) {
-                        interceptRetries = 0;
-                        startVideoClockIntercept();
-                    } else {
-                        syncPhase = 'locked';
-                        stopHighFreqLoop();
-                    }
+                if ((audioHasMovedInPreroll && remainWallSec <= videoWakeLeadSec) || estAudioTime >= launchVideoAnchor - 0.002 || elapsedMs > 900) {
+                    launchVideoNowFromPreroll(estAudioTime);
                 } else if (audio.paused && !audio.seeking) {
                     safePlay(audio);
                 }
                 return;
             }
 
-            if (syncPhase === 'intercepting') {
+            if (syncPhase === 'zero-seek') {
+                if (audio.seeking || audio.readyState < 2) return;
+                setPreRollSilence(false);
+                audio.playbackRate = targetRate;
+                video.playbackRate = targetRate;
+                zeroStartAudioTime = audio.currentTime;
+                zeroWallStart = performance.now();
+                syncPhase = 'launching-zero';
+                ensureHighFreqLoop();
+                const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
+                if (!atAudioEnd) safePlay(audio);
+                return;
+            }
+
+            if (syncPhase === 'launching-zero') {
+                const nowPerf = performance.now();
+                const audioMoved = !audio.paused && !audio.seeking && (audio.currentTime > zeroStartAudioTime + 0.0005);
+                if (audioMoved || (nowPerf - zeroWallStart > 400)) {
+                    if (audioMoved) hasUnlockedAudioOnGesture = true;
+                    video.playbackRate = targetRate;
+                    video.style.opacity = '1';
+                    launchVerifyStartWall = nowPerf;
+                    launchVerifyBaseVTime = video.currentTime;
+                    launchVerifyFrames = 0;
+                    launchCameFromPreroll = false;
+                    syncPhase = 'verifying-launch';
+                    setBuffering(false);
+                    if (isSwitchingQuality) {
+                        isSwitchingQuality = false;
+                        showToast(`Switched to ${activeQualityObj.label}`, 2000);
+                    }
+                    const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
+                    if (!atVideoEnd) safePlay(video);
+                    ensureVideoFrameCallback();
+                    updateMediaSessionPosition(true);
+                } else if (audio.paused && !audio.seeking) {
+                    safePlay(audio);
+                }
+                return;
+            }
+
+            if (syncPhase === 'verifying-launch') {
+                if (isPreRollMuted && audio.currentTime >= launchVideoAnchor - 0.005) {
+                    setPreRollSilence(false);
+                }
+                const nowPerf = performance.now();
+                const elapsedMs = nowPerf - launchVerifyStartWall;
+                const videoMoving = !video.paused && !video.seeking && (launchVerifyFrames >= 2 || video.currentTime > launchVerifyBaseVTime + 0.03);
+                if (videoMoving || elapsedMs > 240) {
+                    setPreRollSilence(false);
+                    const vRef = (typeof video.requestVideoFrameCallback === 'function' && latestVFrameMediaTime >= 0 && (nowPerf - latestVFrameWallTime < 80))
+                        ? (latestVFrameMediaTime + ((nowPerf - latestVFrameWallTime) / 1000) * targetRate)
+                        : video.currentTime;
+                    const err = audio.currentTime - vRef;
+
+                    if (launchCameFromPreroll && videoMoving && Math.abs(err) < 0.14) {
+                        videoWakeLeadSec = Math.max(0, Math.min(0.055, videoWakeLeadSec + err * 0.35));
+                    }
+
+                    resetDriftTracking();
+                    latestMeasuredDriftSec = err;
+                    lastSyncActionTime = now;
+
+                    if (Math.abs(err) <= 0.020) {
+                        syncPhase = 'locked';
+                        stopHighFreqLoop();
+                    } else if (err < -0.020 && err > -0.250) {
+                        startVideoHoldForSync();
+                    } else if (err > 0.020 && err < 0.320) {
+                        performAudioMicroAlign(vRef);
+                        syncPhase = 'locked';
+                        stopHighFreqLoop();
+                    } else {
+                        syncPhase = 'locked';
+                        stopHighFreqLoop();
+                    }
+                } else {
+                    if (video.paused && !video.seeking) safePlay(video);
+                    if (audio.paused && !audio.seeking) safePlay(audio);
+                }
+                return;
+            }
+
+            if (syncPhase === 'video-hold') {
+                setPreRollSilence(false);
                 if (audio.paused && !audio.seeking) {
                     const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
                     if (!atAudioEnd) safePlay(audio);
                 }
-                if (audio.readyState < 3 && getBufferAhead(audio) < 0.08 && !(dur > 0 && audio.currentTime >= dur - 0.5)) {
+                if (audio.readyState < 2) {
                     enterBufferingHold(false, true);
                     return;
                 }
-                const elapsedMs = performance.now() - interceptSeekStartWall;
+                const nowPerf = performance.now();
+                const remainWallSec = ((video.currentTime - audio.currentTime) / targetRate) - videoWakeLeadSec;
+                if (remainWallSec <= 0.002 || (nowPerf - videoHoldStartWall > 380)) {
+                    video.playbackRate = targetRate;
+                    audio.playbackRate = targetRate;
+                    syncPhase = 'locked';
+                    stopHighFreqLoop();
+                    resetDriftTracking();
+                    lastSyncActionTime = now;
+                    const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
+                    if (!atVideoEnd) safePlay(video);
+                    ensureVideoFrameCallback();
+                }
+                return;
+            }
+
+            if (syncPhase === 'bg-catchup-seek') {
+                setPreRollSilence(false);
+                if (audio.paused && !audio.seeking) {
+                    const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
+                    if (!atAudioEnd) safePlay(audio);
+                }
+                if (audio.readyState < 2) {
+                    enterBufferingHold(false, true);
+                    return;
+                }
+                const elapsedMs = performance.now() - bgCatchupStartWall;
                 if (elapsedMs > 1800) {
                     enterBufferingHold(false, true);
                     return;
                 }
                 if (!video.seeking && video.readyState >= 2) {
                     const measuredSeekSec = elapsedMs / 1000;
-                    videoSeekLatencySec = Math.max(0.03, Math.min(0.4, videoSeekLatencySec * 0.65 + measuredSeekSec * 0.35));
+                    videoSeekLatencySec = Math.max(0.05, Math.min(0.45, videoSeekLatencySec * 0.65 + measuredSeekSec * 0.35));
                     video.style.opacity = '1';
-                    const remainSec = ((video.currentTime - audio.currentTime) / targetRate) - videoPlayLatencySec;
-                    if (remainSec >= -0.008) {
-                        syncPhase = 'waiting-intercept';
-                        ensureHighFreqLoop();
-                        checkInterceptWakeup();
-                    } else if (interceptRetries < 2) {
-                        interceptRetries++;
-                        const nextLead = Math.min(0.55, Math.max(videoSeekLatencySec * 1.5, measuredSeekSec * 1.4) + videoPlayLatencySec + 0.06);
-                        startVideoClockIntercept(nextLead);
+                    const remainWallSec = ((video.currentTime - audio.currentTime) / targetRate) - videoWakeLeadSec;
+                    if (remainWallSec >= -0.012) {
+                        startVideoHoldForSync();
+                    } else if (bgCatchupRetries < 2) {
+                        bgCatchupRetries++;
+                        startBgCatchupSeek(Math.min(0.75, measuredSeekSec * 1.45 + videoWakeLeadSec + 0.1));
                     } else {
-                        interceptRetries = 0;
+                        bgCatchupRetries = 0;
                         enterBufferingHold(false, false);
                     }
                 }
                 return;
             }
 
-            if (syncPhase === 'waiting-intercept') {
-                if (audio.paused && !audio.seeking) {
-                    const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
-                    if (!atAudioEnd) safePlay(audio);
-                }
-                checkInterceptWakeup();
-                return;
-            }
-
-            if (syncPhase === 'verifying-intercept') {
-                const elapsedMs = performance.now() - interceptResumeWall;
-                const videoResumed = !video.paused && !video.seeking && (video.currentTime > interceptResumeBaseVTime + 0.0005);
-                if (videoResumed || elapsedMs > 280) {
-                    const aT = audio.currentTime;
-                    const vT = video.currentTime;
-                    const err = aT - vT;
-                    if (videoResumed && Math.abs(err) < 0.2) {
-                        videoPlayLatencySec = Math.max(0, Math.min(0.14, videoPlayLatencySec + err * 0.4));
-                    }
-                    emaDrift = 0;
-                    highDriftStreak = 0;
-                    lastSyncActionTime = now;
-                    setBuffering(false);
-                    if (Math.abs(err) > 0.04 && interceptRetries < 1) {
-                        interceptRetries++;
-                        startVideoClockIntercept();
-                    } else {
-                        interceptRetries = 0;
-                        syncPhase = 'locked';
-                        stopHighFreqLoop();
-                    }
-                } else if (video.paused && !video.seeking) {
-                    safePlay(video);
-                }
-                return;
-            }
-
             if (syncPhase === 'locked') {
+                if (isPreRollMuted) setPreRollSilence(false);
                 if (Math.abs(audio.playbackRate - targetRate) > 0.001) audio.playbackRate = targetRate;
                 if (Math.abs(video.playbackRate - targetRate) > 0.001) video.playbackRate = targetRate;
 
                 const nearEnd = dur > 0 && (audio.currentTime >= dur - 0.5 || video.currentTime >= dur - 0.5);
                 if (!nearEnd) {
-                    const aDry = audio.readyState < 3 && getBufferAhead(audio) < 0.08;
-                    const vDry = video.readyState < 3 && getBufferAhead(video) < 0.08;
+                    const aDry = !isAudioMicroAligning && audio.readyState < 3 && getBufferAhead(audio) < 0.12;
+                    const vDry = video.readyState < 3 && getBufferAhead(video) < 0.12;
                     if (aDry || vDry) {
                         enterBufferingHold(false, true);
                         return;
+                    }
+                    if (typeof video.requestVideoFrameCallback === 'function' && latestVFrameWallTime > 0 && !video.paused && !audio.paused && !video.seeking && !audio.seeking) {
+                        if ((performance.now() - latestVFrameWallTime > 520) && getBufferAhead(video) < 0.35) {
+                            enterBufferingHold(false, true);
+                            return;
+                        }
                     }
                 }
 
                 const atAudioEnd = audio.duration > 0 && audio.currentTime >= audio.duration - 0.05;
                 const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
                 if (audio.paused && !atAudioEnd) safePlay(audio);
-                if (video.paused && !atVideoEnd) safePlay(video);
+                if (video.paused && !atVideoEnd) {
+                    safePlay(video);
+                    ensureVideoFrameCallback();
+                }
 
-                if (!nearEnd && !video.seeking && !audio.seeking && !video.paused && !audio.paused) {
-                    const aT = audio.currentTime;
-                    const vT = video.currentTime;
-                    const diff = aT - vT;
-                    const absDiff = Math.abs(diff);
+                if (typeof video.requestVideoFrameCallback !== 'function' && !nearEnd && !video.seeking && !audio.seeking && !video.paused && !audio.paused && !isAudioMicroAligning) {
+                    const sinceAction = now - lastSyncActionTime;
+                    if (sinceAction > 450) {
+                        const instDrift = audio.currentTime - video.currentTime;
+                        pushDriftSample(instDrift);
+                        const medDrift = getMedianDrift();
+                        const absMed = Math.abs(medDrift);
+                        if (absMed > 0.020) sustainedDriftCount++;
+                        else sustainedDriftCount = 0;
 
-                    emaDrift = emaDrift * 0.65 + diff * 0.35;
-                    if (absDiff > 0.019 && Math.abs(emaDrift) > 0.018) {
-                        highDriftStreak++;
-                    } else {
-                        highDriftStreak = 0;
-                    }
-
-                    if (now - lastSyncActionTime > 4000) {
-                        if (absDiff > 0.065 || highDriftStreak >= 4) {
-                            lastSyncActionTime = now;
-                            highDriftStreak = 0;
-                            emaDrift = 0;
-                            interceptRetries = 0;
-                            startVideoClockIntercept();
+                        if (driftWindow.length >= 4) {
+                            const urgent = absMed > 0.120 && sinceAction > 900 && sustainedDriftCount >= 2;
+                            const normal = absMed > 0.020 && sinceAction > 3200 && sustainedDriftCount >= 4;
+                            if (urgent || normal) {
+                                if (medDrift < -0.020 && medDrift > -0.350) {
+                                    lastSyncActionTime = now;
+                                    startVideoHoldForSync();
+                                } else if (medDrift > 0.020 && medDrift <= 0.350) {
+                                    performAudioMicroAlign(video.currentTime);
+                                } else if (absMed > 0.350) {
+                                    lastSyncActionTime = now;
+                                    bgCatchupRetries = 0;
+                                    startBgCatchupSeek();
+                                }
+                            }
                         }
                     }
                 }
@@ -4612,6 +5868,7 @@
                 internalPauseElement(audio);
                 audio.muted = (lastVolume === 0);
                 isPrimingAudio = false;
+                syncAudioFxGates();
             }
             checkReadyWhilePaused();
             stepPlaybackSync();
@@ -4626,11 +5883,18 @@
             if (syncPhase === 'buffering') stepPlaybackSync();
         });
 
+        video.addEventListener('play', () => {
+            latestVFrameWallTime = performance.now();
+            ensureVideoFrameCallback();
+        });
+
         video.addEventListener('playing', () => {
             if (isMobileMode && video.hasAttribute('poster')) {
                 video.removeAttribute('poster');
             }
             video.style.opacity = '1';
+            latestVFrameWallTime = performance.now();
+            ensureVideoFrameCallback();
             updatePlayPauseUI();
             updateMediaSessionPosition(true);
             stepPlaybackSync();
@@ -4641,6 +5905,9 @@
                 internalPauseElement(audio);
                 return;
             }
+            if (!isPreRollMuted && !isPrimingAudio) {
+                hasUnlockedAudioOnGesture = true;
+            }
             updatePlayPauseUI();
             updateMediaSessionPosition(true);
             stepPlaybackSync();
@@ -4648,29 +5915,29 @@
 
         video.addEventListener('waiting', () => {
             if (isRetrying || (isDualPlaying && document.hidden)) return;
-            if (syncPhase === 'intercepting' || syncPhase === 'waiting-intercept' || syncPhase === 'buffering') return;
+            if (syncPhase === 'bg-catchup-seek' || syncPhase === 'video-hold' || syncPhase === 'buffering' || syncPhase === 'preroll-audio' || syncPhase === 'preroll-seek') return;
             const dur = getDuration();
             if (dur > 0 && video.currentTime >= dur - 0.45) return;
-            if (getBufferAhead(video) < 0.25) {
+            if (!video.seeking && video.readyState < 3) {
                 enterBufferingHold(false, true);
             }
         });
 
         audio.addEventListener('waiting', () => {
-            if (!isDualPlaying || isRetrying || isPrimingAudio) return;
+            if (!isDualPlaying || isRetrying || isPrimingAudio || isAudioMicroAligning) return;
             const dur = getDuration();
             if (dur > 0 && audio.currentTime >= dur - 0.45) return;
             if (document.hidden) {
                 setBuffering(true, false);
                 return;
             }
-            if (getBufferAhead(audio) < 0.25 && syncPhase !== 'buffering') {
+            if (!audio.seeking && audio.readyState < 3 && syncPhase !== 'buffering') {
                 enterBufferingHold(false, true);
             }
         });
 
         audio.addEventListener('stalled', () => {
-            if (!isDualPlaying || isRetrying || isPrimingAudio) return;
+            if (!isDualPlaying || isRetrying || isPrimingAudio || isAudioMicroAligning) return;
             const dur = getDuration();
             if (dur > 0 && audio.currentTime >= dur - 0.45) return;
             if (getBufferAhead(audio) < 0.2) {
@@ -4713,6 +5980,7 @@
                 internalPauseElement(audio);
                 audio.muted = (lastVolume === 0);
                 isPrimingAudio = false;
+                syncAudioFxGates();
             }
             checkReadyWhilePaused();
             stepPlaybackSync();
@@ -4748,6 +6016,9 @@
         video.addEventListener('seeked', () => {
             video.style.opacity = '1';
             videoSeekPending = false;
+            latestVFrameMediaTime = video.currentTime;
+            latestVFrameWallTime = performance.now();
+            renderActiveSubtitles();
             checkReadyWhilePaused();
             updateMediaSessionPosition(true);
             stepPlaybackSync();
@@ -4756,6 +6027,20 @@
         audio.addEventListener('seeked', () => {
             if (!isDualPlaying) return;
             audioSeekPending = false;
+            if (isAudioMicroAligning) {
+                isAudioMicroAligning = false;
+                if (audioFxGraphReady && audioCtx && audioGateGain) {
+                    const t = audioCtx.currentTime;
+                    audioGateGain.gain.cancelScheduledValues(t);
+                    audioGateGain.gain.linearRampToValueAtTime(1, t + 0.012);
+                }
+                const postErr = audio.currentTime - video.currentTime;
+                if (Math.abs(postErr) < 0.08) {
+                    audioSeekResumeLagSec = Math.max(0.002, Math.min(0.035, audioSeekResumeLagSec - postErr * 0.25));
+                }
+                resetDriftTracking();
+                return;
+            }
             checkReadyWhilePaused();
             updateMediaSessionPosition(true);
             stepPlaybackSync();
@@ -4783,10 +6068,17 @@
             }
         }, 200);
 
+        setInterval(() => {
+            if (!document.hidden && video.getAttribute('src')) {
+                sampleStatsMetrics();
+            }
+        }, 500);
+
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
-                clearInterceptTimer();
+                clearUnmuteTimer();
                 stopHighFreqLoop();
+                setPreRollSilence(false);
                 releaseWakeLock();
                 if (isIntendedToPlay && !isRetrying) {
                     if (isDualPlaying) {
@@ -4804,8 +6096,8 @@
                     if (isDualPlaying) {
                         if (!audio.paused && !audio.seeking && audio.readyState >= 2) {
                             videoSeekPending = false;
-                            interceptRetries = 0;
-                            startVideoClockIntercept();
+                            bgCatchupRetries = 0;
+                            startBgCatchupSeek();
                         } else {
                             syncPhase = 'buffering';
                             bufferHoldStartTime = Date.now();
@@ -4813,6 +6105,7 @@
                         }
                     } else if (video.paused && !(video.duration > 0 && video.currentTime >= video.duration - 0.05)) {
                         safePlay(video);
+                        ensureVideoFrameCallback();
                     }
                     if (isControlsVisible) updateTime(true);
                 } else {
@@ -4849,11 +6142,66 @@
         });
         audio.addEventListener('seeking', () => {
             const dur = getDuration();
-            if (isDualPlaying && dur && (dur - getCurrentTime() <= 20)) {
+            if (isDualPlaying && !isAudioMicroAligning && !isPreRollMuted && dur && (dur - getCurrentTime() <= 20)) {
                 hasSeekedNearEnd = true;
                 isNaturalEnd = false;
             }
         });
+
+        wrapper.addEventListener('pointerdown', () => {
+            ensureSavedAudioEffectUnlocked();
+        }, { passive: true, capture: true });
+
+        if (sleepExtendBtn) {
+            sleepExtendBtn.addEventListener('click', (evt) => {
+                evt.stopPropagation();
+                hideSleepEndedBanner();
+                setSleepTimer('10', false);
+                playMedia(true);
+                showControls();
+            });
+        }
+        if (sleepDismissBtn) {
+            sleepDismissBtn.addEventListener('click', (evt) => {
+                evt.stopPropagation();
+                hideSleepEndedBanner();
+                showControls();
+            });
+        }
+        if (sleepEndedBanner) {
+            sleepEndedBanner.addEventListener('click', (evt) => evt.stopPropagation());
+        }
+
+        if (mobileLockOverlay) {
+            const swallowLockedEvt = (evt) => {
+                if (!isScreenLocked) return;
+                evt.stopPropagation();
+            };
+            ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'pointerdown', 'pointermove', 'pointerup'].forEach(evName => {
+                mobileLockOverlay.addEventListener(evName, swallowLockedEvt);
+            });
+            mobileLockOverlay.addEventListener('click', (evt) => {
+                if (!isScreenLocked) return;
+                evt.stopPropagation();
+                if (evt.target.closest('.mobile-unlock-pill') && mobileLockOverlay.classList.contains('is-pill-visible')) {
+                    setScreenLocked(false, false);
+                } else {
+                    showLockUnlockPill();
+                }
+            });
+        }
+
+        if (mobileUnlockPill) {
+            mobileUnlockPill.addEventListener('click', (evt) => {
+                if (!isScreenLocked) return;
+                evt.stopPropagation();
+                if (mobileLockOverlay.classList.contains('is-pill-visible')) {
+                    setScreenLocked(false, false);
+                } else {
+                    showLockUnlockPill();
+                }
+            });
+        }
 
         if (volGroup) {
             volGroup.addEventListener('click', (event) => event.stopPropagation());
@@ -4908,13 +6256,19 @@
 
         makeDraggable(settingsPanel, settingsGrabberArea);
         makeDraggable(qualityPanel, qualityGrabberArea);
+        makeDraggable(sleepPanel, sleepGrabberArea);
+        makeDraggable(audioEffectsPanel, audioEffectsGrabberArea);
         makeDraggable(speedPanel, speedGrabberArea);
         makeDraggable(subtitlesPanel, subtitlesGrabberArea);
+        makeDraggable(substylePanel, substyleGrabberArea);
 
         settingsPanel.addEventListener('click', (evt) => evt.stopPropagation());
         qualityPanel.addEventListener('click', (evt) => evt.stopPropagation());
+        sleepPanel.addEventListener('click', (evt) => evt.stopPropagation());
+        if (audioEffectsPanel) audioEffectsPanel.addEventListener('click', (evt) => evt.stopPropagation());
         speedPanel.addEventListener('click', (evt) => evt.stopPropagation());
         subtitlesPanel.addEventListener('click', (evt) => evt.stopPropagation());
+        substylePanel.addEventListener('click', (evt) => evt.stopPropagation());
         if (embedPanel) embedPanel.addEventListener('click', (evt) => evt.stopPropagation());
         statsOverlay.addEventListener('click', (evt) => evt.stopPropagation());
         if (bottomArea) bottomArea.addEventListener('click', (evt) => evt.stopPropagation());
@@ -5020,11 +6374,13 @@
             event.stopPropagation();
         });
         progressContainer.addEventListener('pointerdown', (event) => {
+            if (isScreenLocked) return;
             event.preventDefault();
             event.stopPropagation();
             closeAllPanels();
-            clearInterceptTimer();
+            clearUnmuteTimer();
             stopHighFreqLoop();
+            setPreRollSilence(false);
             isScrubbing = true;
             clearTimeout(hideTimeout);
             internalPauseElement(video);
@@ -5160,6 +6516,10 @@
             'm': () => { toggleMute(); return true; },
             'c': () => { toggleSubtitles(); return true; },
             'escape': () => {
+                if (isScreenLocked) {
+                    setScreenLocked(false, false);
+                    return true;
+                }
                 if (isAnyPanelOpen()) {
                     closeAllPanels();
                     return true;
@@ -5201,6 +6561,8 @@
             const rawKey = evt.key;
             const lowerKey = rawKey.toLowerCase();
 
+            if (isScreenLocked && lowerKey !== 'escape') return;
+
             if (evt.shiftKey && (lowerKey === 'arrowright' || lowerKey === 'arrowleft')) {
                 evt.preventDefault();
                 seekBy(lowerKey === 'arrowright' ? SEEK_STEP_BIG : -SEEK_STEP_BIG);
@@ -5233,6 +6595,48 @@
             });
         });
 
+        sleepRow.addEventListener('click', (event) => {
+            event.stopPropagation();
+            setSettingsOpen(false);
+            sleepPanel.style.transform = '';
+            sleepPanel.classList.add('is-open');
+            sleepPanel.setAttribute('aria-hidden', 'false');
+        });
+
+        sleepListItems.forEach(item => {
+            item.addEventListener('click', () => {
+                const val = item.getAttribute('data-sleep-val');
+                setSleepTimer(val, false);
+                closeAllPanels();
+            });
+        });
+
+        if (audioEffectsRow && audioEffectsPanel) {
+            audioEffectsRow.addEventListener('click', (event) => {
+                event.stopPropagation();
+                setSettingsOpen(false);
+                audioEffectsPanel.style.transform = '';
+                audioEffectsPanel.classList.add('is-open');
+                audioEffectsPanel.setAttribute('aria-hidden', 'false');
+            });
+
+            audioEffectItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    const mode = item.getAttribute('data-audio-fx');
+                    hasUnlockedAudioOnGesture = true;
+                    setAudioEffectMode(mode, true, false);
+                    closeAllPanels();
+                });
+            });
+        }
+
+        if (lockRow) {
+            lockRow.addEventListener('click', (event) => {
+                event.stopPropagation();
+                setScreenLocked(true, false);
+            });
+        }
+
         if (subtitlesRow) {
             subtitlesRow.addEventListener('click', (event) => {
                 event.stopPropagation();
@@ -5250,6 +6654,54 @@
                 closeAllPanels();
             });
         });
+
+        if (subtitlesCustomizeBtn) {
+            subtitlesCustomizeBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                subtitlesPanel.classList.remove('is-open');
+                subtitlesPanel.setAttribute('aria-hidden', 'true');
+                substylePanel.style.transform = '';
+                substylePanel.classList.add('is-open');
+                substylePanel.setAttribute('aria-hidden', 'false');
+                renderActiveSubtitles();
+            });
+        }
+
+        function onSubStyleChange() {
+            subStyleState = {
+                font: substyleFontSel ? substyleFontSel.value : 'sans',
+                size: substyleSizeSel ? substyleSizeSel.value : '100',
+                color: substyleColorSel ? substyleColorSel.value : '#ffffff',
+                bgOpacity: substyleBgSel ? substyleBgSel.value : '0.75',
+                edge: substyleEdgeSel ? substyleEdgeSel.value : 'none'
+            };
+            writeSubStylePref(subStyleState);
+            applySubStyleToOverlay();
+            renderActiveSubtitles();
+        }
+
+        [substyleFontSel, substyleSizeSel, substyleColorSel, substyleBgSel, substyleEdgeSel].forEach(sel => {
+            if (sel) sel.addEventListener('change', onSubStyleChange);
+        });
+
+        if (substyleResetBtn) {
+            substyleResetBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                subStyleState = Object.assign({}, defaultSubStyle);
+                writeSubStylePref(subStyleState);
+                syncSubStyleSelects();
+                renderActiveSubtitles();
+                showToast('Subtitle style reset', 1500);
+            });
+        }
+
+        if (substyleDoneBtn) {
+            substyleDoneBtn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                closeAllPanels();
+                showControls();
+            });
+        }
 
         speedRow.addEventListener('click', (event) => {
             event.stopPropagation();
@@ -5330,7 +6782,9 @@
             setSettingsOpen(false);
             statsOverlay.classList.toggle('is-visible');
             if (statsOverlay.classList.contains('is-visible')) {
+                sampleStatsMetrics();
                 updateStats();
+                clearInterval(statsUpdateInterval);
                 statsUpdateInterval = setInterval(updateStats, 500);
             } else {
                 clearInterval(statsUpdateInterval);
@@ -5592,7 +7046,7 @@
             let doubleTapResetTimer = null;
 
             function startHold2x() {
-                if (isPinchZooming || isHolding2x || getPrimaryMedia().paused || !isIntendedToPlay || isAnyPanelOpen()) return;
+                if (isScreenLocked || isPinchZooming || isHolding2x || getPrimaryMedia().paused || !isIntendedToPlay || isAnyPanelOpen()) return;
                 isHolding2x = true;
                 setPlaybackRate(2, false);
                 if (mobileSpeedPill) mobileSpeedPill.classList.add('is-visible');
@@ -5614,6 +7068,7 @@
             }
 
             wrapper.addEventListener('touchstart', (evt) => {
+                if (isScreenLocked) return;
                 if (!evt.touches || evt.touches.length < 2) return;
                 if (endOverlay.classList.contains('is-visible') || isAnyPanelOpen()) return;
                 gActive = false;
@@ -5630,6 +7085,7 @@
             }, { passive: true });
 
             wrapper.addEventListener('touchmove', (evt) => {
+                if (isScreenLocked) return;
                 if (!isPinchZooming || !evt.touches || evt.touches.length < 2) return;
                 if (evt.cancelable) evt.preventDefault();
                 const dist = getTouchDistance(evt.touches);
@@ -5660,7 +7116,7 @@
             wrapper.addEventListener('touchcancel', finishPinchZoom, { passive: true });
 
             wrapper.addEventListener('pointerdown', (evt) => {
-                if (isPinchZooming) return;
+                if (isScreenLocked || isPinchZooming) return;
                 if (evt.button !== 0 && evt.pointerType === 'mouse') return;
                 if (endOverlay.classList.contains('is-visible')) return;
                 if (evt.target && evt.target.closest('.progress-container, .mobile-stats-pill')) return;
@@ -5690,7 +7146,7 @@
                 clearTimeout(gHoldTimer);
                 if (!gBottomPullOnly) {
                     gHoldTimer = setTimeout(() => {
-                        if (gActive && !gMoved && !isPinchZooming) {
+                        if (gActive && !gMoved && !isPinchZooming && !isScreenLocked) {
                             startHold2x();
                         }
                     }, 450);
@@ -5698,7 +7154,7 @@
             });
 
             wrapper.addEventListener('pointermove', (evt) => {
-                if (isPinchZooming) {
+                if (isScreenLocked || isPinchZooming) {
                     gActive = false;
                     clearTimeout(gHoldTimer);
                     return;
@@ -5745,7 +7201,7 @@
             });
 
             const handleGestureEnd = (evt) => {
-                if (isPinchZooming) {
+                if (isScreenLocked || isPinchZooming) {
                     gActive = false;
                     clearTimeout(gHoldTimer);
                     return;
@@ -5860,6 +7316,7 @@
             wrapper.addEventListener('mouseleave', () => {
                 if (!getPrimaryMedia().paused && !isAnyPanelOpen()) {
                     controls.style.opacity = '0';
+                    wrapper.classList.remove('has-controls-visible');
                 }
             });
         }
@@ -5872,6 +7329,10 @@
                 closeAllPanels();
             }
         });
+
+        if (isMobileMode && currentAudioEffect !== 'off') {
+            setAudioEffectMode(currentAudioEffect, !isAutoplayLaunch, true);
+        }
 
         updateTime(true);
         setBuffering(true, true);
@@ -5891,4 +7352,4 @@
             initVideoPlayer(true);
         }
     }
-  })();
+})();
