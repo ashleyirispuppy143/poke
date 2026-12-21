@@ -87,6 +87,11 @@
         ? Number(invvid.likeCount)
         : ((typeof engagement !== 'undefined' && engagement !== null && engagement.likes !== undefined && engagement.likes !== null) ? Number(engagement.likes) : null);
 
+    const videoDislikeCount = (typeof engagement !== 'undefined' && engagement !== null && engagement.dislikes !== undefined && engagement.dislikes !== null)
+        ? Number(engagement.dislikes)
+        : null;
+
+    const videoLengthSeconds = (hasInvvid && invvid.lengthSeconds !== undefined && invvid.lengthSeconds !== null) ? Number(invvid.lengthSeconds) : 0;
     const videoPublished = (hasInvvid && invvid.published !== undefined && invvid.published !== null) ? Number(invvid.published) : null;
     const videoPublishedText = (hasInvvid && invvid.publishedText) ? String(invvid.publishedText) : '';
     const videoDescriptionHtml = (hasInvvid && invvid.descriptionHtml) ? String(invvid.descriptionHtml) : '';
@@ -203,7 +208,7 @@
     }
 
     const rToken = Math.random().toString(36).substring(2, 15);
-const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken : '';
+    const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken : '';
 
     const embedConfig = {
         mode: isShowHow ? 'showhow' : (isAudioType ? 'audio' : (isMobileType ? 'mobile' : 'video')),
@@ -224,6 +229,8 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
             avatar: proxiedAvatarUrl,
             viewCount: videoViewCount,
             likeCount: videoLikeCount,
+            dislikeCount: videoDislikeCount,
+            lengthSeconds: videoLengthSeconds,
             published: videoPublished,
             publishedText: videoPublishedText,
             descriptionHtml: videoDescriptionHtml,
@@ -444,9 +451,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
             height: 100%;
             pointer-events: none;
             image-rendering: auto;
-            transform: scale(1.06) translateZ(0);
+            transform: scale(1.12) translateZ(0);
             backface-visibility: hidden;
-            opacity: 0.68;
+            opacity: 0.78;
         }
 
         .player-link {
@@ -667,7 +674,7 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
             object-fit: contain;
             background-color: #000;
             z-index: 5;
-            transition: opacity 0.2s ease;
+            transition: opacity 0.16s ease;
             pointer-events: none;
         }
 
@@ -679,29 +686,69 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
             display: none !important;
         }
 
+        video::cue {
+            opacity: 0 !important;
+            color: transparent !important;
+            background: transparent !important;
+            text-shadow: none !important;
+        }
+
         .subtitle-overlay {
             position: absolute;
             left: 50%;
-            bottom: 12%;
+            bottom: 5.5%;
             transform: translateX(-50%);
-            max-width: 86%;
+            max-width: 88%;
+            width: max-content;
             text-align: center;
             z-index: 18;
             pointer-events: none;
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 4px;
-            transition: bottom 0.2s ease;
+            gap: 3px;
+            transition: bottom 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            box-sizing: border-box;
+            padding: 0 12px;
         }
 
-        .subtitle-cue {
-            display: inline-block;
-            padding: 4px 10px;
-            border-radius: 6px;
-            line-height: 1.35;
+        .video-wrapper.has-controls-visible .subtitle-overlay {
+            bottom: 106px;
+        }
+
+        body.mode-mobile .subtitle-overlay {
+            bottom: max(14px, env(safe-area-inset-bottom));
+        }
+
+        body.mode-mobile .video-wrapper.has-controls-visible .subtitle-overlay {
+            bottom: 72px;
+        }
+
+        body.mode-mobile .video-wrapper.is-fullscreen.has-controls-visible .subtitle-overlay {
+            bottom: 122px;
+        }
+
+        .subtitle-cue-block {
+            max-width: 100%;
+            line-height: 1.38;
+        }
+
+        .subtitle-cue-line {
+            display: inline;
+            background: var(--sub-bg, rgba(8, 8, 8, 0.75));
+            color: var(--sub-color, #ffffff);
+            font-family: var(--sub-font, "YouTube Noto", Roboto, "PokeTube Flex", Arial, Helvetica, sans-serif);
+            font-size: var(--sub-size, clamp(13px, 3.2vmin, 26px));
+            font-weight: 500;
+            line-height: 1.38;
+            padding: 0.08em 0.36em;
+            border-radius: 3px;
+            box-decoration-break: clone;
+            -webkit-box-decoration-break: clone;
+            text-shadow: var(--sub-edge, none);
             white-space: pre-wrap;
             word-break: break-word;
+            -webkit-font-smoothing: antialiased;
         }
 
         .custom-controls {
@@ -929,6 +976,85 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         }
         .toast-indicator.is-visible {
             opacity: 1;
+        }
+
+        .sleep-ended-banner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.96);
+            background: rgba(20, 20, 20, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-radius: 16px;
+            padding: 18px 22px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            z-index: 62;
+            color: #fff;
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+            max-width: min(320px, calc(100% - 32px));
+            text-align: center;
+            font-family: "PokeTube Flex", Arial, sans-serif;
+        }
+
+        .sleep-ended-banner.is-visible {
+            display: flex;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .sleep-ended-title {
+            font-size: 16px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sleep-ended-title svg {
+            width: 20px;
+            height: 20px;
+            color: #ffabcc;
+        }
+
+        .sleep-ended-sub {
+            font-size: 13px;
+            color: #bdbdbd;
+            line-height: 1.35;
+        }
+
+        .sleep-ended-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 2px;
+        }
+
+        .sleep-extend-btn {
+            background: #ffabcc;
+            color: #0f0f0f;
+            border: none;
+            border-radius: 999px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: "PokeTube Flex", Arial, sans-serif;
+        }
+
+        .sleep-dismiss-btn {
+            background: rgba(255, 255, 255, 0.12);
+            color: #fff;
+            border: none;
+            border-radius: 999px;
+            padding: 8px 16px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: "PokeTube Flex", Arial, sans-serif;
         }
 
         .center-play-overlay {
@@ -1312,7 +1438,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         .quality-grabber-area,
         .speed-grabber-area,
         .subtitles-grabber-area,
-        .substyle-grabber-area {
+        .substyle-grabber-area,
+        .sleep-grabber-area,
+        .audio-effects-grabber-area {
             padding: 12px;
             cursor: grab;
             display: flex;
@@ -1328,7 +1456,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         .quality-grabber-area:active,
         .speed-grabber-area:active,
         .subtitles-grabber-area:active,
-        .substyle-grabber-area:active {
+        .substyle-grabber-area:active,
+        .sleep-grabber-area:active,
+        .audio-effects-grabber-area:active {
             cursor: grabbing;
         }
 
@@ -1336,7 +1466,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         .quality-panel-grabber,
         .speed-panel-grabber,
         .subtitles-panel-grabber,
-        .substyle-panel-grabber {
+        .substyle-panel-grabber,
+        .sleep-panel-grabber,
+        .audio-effects-panel-grabber {
             width: 40px;
             height: 4px;
             background: rgba(255, 255, 255, 0.26);
@@ -1413,7 +1545,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         .speed-panel,
         .subtitles-panel,
         .substyle-panel,
-        .quality-panel {
+        .quality-panel,
+        .sleep-panel,
+        .audio-effects-panel {
             position: absolute;
             left: 50%;
             bottom: 58px;
@@ -1436,7 +1570,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         }
 
         .subtitles-panel,
-        .quality-panel {
+        .quality-panel,
+        .sleep-panel,
+        .audio-effects-panel {
             padding: 0 0 10px 0;
             max-height: min(380px, calc(100% - 80px));
             display: flex;
@@ -1452,14 +1588,18 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         .speed-panel.is-open,
         .subtitles-panel.is-open,
         .substyle-panel.is-open,
-        .quality-panel.is-open {
+        .quality-panel.is-open,
+        .sleep-panel.is-open,
+        .audio-effects-panel.is-open {
             opacity: 1;
             transform: translate(-50%, 0);
             pointer-events: auto;
         }
 
         .subtitles-header,
-        .quality-header {
+        .quality-header,
+        .sleep-header,
+        .audio-effects-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -1469,7 +1609,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         }
 
         .subtitles-header-title,
-        .quality-header-title {
+        .quality-header-title,
+        .sleep-header-title,
+        .audio-effects-header-title {
             font-size: 15px;
             font-weight: 700;
         }
@@ -1492,7 +1634,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         }
 
         .subtitles-list,
-        .quality-list {
+        .quality-list,
+        .sleep-list,
+        .audio-effects-list {
             overflow-y: auto;
             touch-action: pan-y;
             flex: 1;
@@ -1504,7 +1648,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         }
 
         .subtitle-list-item,
-        .quality-list-item {
+        .quality-list-item,
+        .sleep-list-item,
+        .audio-effect-item {
             display: flex;
             align-items: center;
             padding: 11px 16px;
@@ -1516,12 +1662,29 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         }
 
         .subtitle-list-item:hover,
-        .quality-list-item:hover {
+        .quality-list-item:hover,
+        .sleep-list-item:hover,
+        .audio-effect-item:hover {
             background: rgba(255, 255, 255, 0.08);
         }
 
+        .audio-effect-text {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 0;
+        }
+
+        .audio-effect-desc {
+            font-size: 12px;
+            font-weight: 400;
+            color: #a8a8a8;
+        }
+
         .subtitle-checkmark,
-        .quality-checkmark {
+        .quality-checkmark,
+        .sleep-checkmark,
+        .audio-effect-checkmark {
             width: 24px;
             display: flex;
             align-items: center;
@@ -1532,18 +1695,24 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         }
 
         .subtitle-checkmark svg,
-        .quality-checkmark svg {
+        .quality-checkmark svg,
+        .sleep-checkmark svg,
+        .audio-effect-checkmark svg {
             width: 18px;
             height: 18px;
             fill: #ffabcc;
         }
 
         .subtitle-list-item.is-active .subtitle-checkmark,
-        .quality-list-item.is-active .quality-checkmark {
+        .quality-list-item.is-active .quality-checkmark,
+        .sleep-list-item.is-active .sleep-checkmark,
+        .audio-effect-item.is-active .audio-effect-checkmark {
             opacity: 1;
         }
 
-        .quality-list-item.is-active {
+        .quality-list-item.is-active,
+        .sleep-list-item.is-active,
+        .audio-effect-item.is-active {
             color: #ffffff;
             font-weight: 600;
         }
@@ -1890,20 +2059,22 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
             position: absolute;
             top: 10px;
             left: 10px;
-            background: rgba(0, 0, 0, 0.65);
-            color: #eee;
-            padding: 12px 16px;
-            border-radius: 2px;
-            font-family: Consolas, "Courier New", monospace;
-            font-size: 11px;
-            line-height: 1.5;
+            background: rgba(18, 18, 18, 0.88);
+            color: #f1f1f1;
+            padding: 10px 14px 12px 14px;
+            border-radius: 6px;
+            font-family: "YouTube Noto", Roboto, "PokeTube Flex", Arial, Helvetica, sans-serif;
+            font-size: 12px;
+            line-height: 1.48;
             z-index: 60;
             pointer-events: auto;
             display: none;
-            width: min(440px, calc(100% - 20px));
-            backdrop-filter: blur(2px);
-            -webkit-backdrop-filter: blur(2px);
+            width: min(590px, calc(100% - 20px));
+            max-height: calc(100% - 20px);
+            overflow-y: auto;
             box-sizing: border-box;
+            -webkit-user-select: text;
+            user-select: text;
         }
 
         .stats-overlay.is-visible {
@@ -1912,51 +2083,86 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
 
         .stats-close {
             position: absolute;
-            top: 4px;
-            right: 4px;
+            top: 8px;
+            right: 10px;
             background: transparent;
             border: none;
-            color: #fff;
+            color: #eee;
             cursor: pointer;
-            padding: 4px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
+            padding: 2px 4px;
+            font-family: "YouTube Noto", Roboto, Arial, sans-serif;
+            font-size: 12px;
+            font-weight: 500;
+            line-height: 1;
+            z-index: 2;
         }
 
         .stats-close:hover {
-            background: rgba(255,255,255,0.2);
+            color: #ffffff;
         }
 
-        .stats-close svg {
-            width: 14px;
-            height: 14px;
+        .stats-content {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
         }
 
         .stats-line {
             display: flex;
-            justify-content: flex-start;
-            margin-bottom: 4px;
-        }
-
-        .stats-line:last-child {
-            margin-bottom: 0;
+            align-items: center;
+            gap: 10px;
+            min-height: 18px;
         }
 
         .stats-label {
-            color: #ccc;
-            width: 140px;
+            color: #f1f1f1;
+            width: 136px;
             flex-shrink: 0;
+            text-align: right;
+            font-weight: 700;
+            white-space: nowrap;
         }
 
         .stats-value {
-            color: #fff;
+            color: #f1f1f1;
             text-align: left;
             flex: 1;
+            min-width: 0;
+            font-weight: 400;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            padding-right: 26px;
+        }
+
+        .stats-value-mono {
+            font-family: Consolas, "Roboto Mono", "Courier New", monospace;
+            letter-spacing: 0.01em;
+        }
+
+        .stats-value-graph {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding-right: 0;
+            overflow: visible;
+        }
+
+        .stats-graph {
+            width: 132px;
+            height: 15px;
+            background: #000000;
+            display: block;
+            flex-shrink: 0;
+        }
+
+        .stats-metric-num {
+            margin-left: auto;
+            text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+            color: #f1f1f1;
         }
 
         .end-overlay {
@@ -2054,6 +2260,75 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         body.mode-mobile .custom-controls.is-controls-hidden .mobile-center-controls *,
         body.mode-mobile .custom-controls.is-controls-hidden .bottom-area * {
             pointer-events: none !important;
+        }
+
+        body.mode-mobile .custom-controls.is-screen-locked .mobile-controls-scrim,
+        body.mode-mobile .custom-controls.is-screen-locked .top-video-info,
+        body.mode-mobile .custom-controls.is-screen-locked .top-right-group,
+        body.mode-mobile .custom-controls.is-screen-locked .mobile-center-controls,
+        body.mode-mobile .custom-controls.is-screen-locked .bottom-area,
+        body.mode-mobile .custom-controls.is-screen-locked .mobile-more-bar {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+
+        .mobile-lock-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 85;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            padding-bottom: max(22px, calc(16px + env(safe-area-inset-bottom)));
+            box-sizing: border-box;
+            background: transparent;
+            touch-action: none;
+            pointer-events: auto;
+        }
+
+        body.mode-mobile .custom-controls.is-screen-locked .mobile-lock-overlay {
+            display: flex;
+        }
+
+        .mobile-unlock-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(18, 18, 18, 0.86);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            color: #ffffff;
+            border-radius: 999px;
+            padding: 10px 20px;
+            font-family: "PokeTube Flex", Arial, sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+            opacity: 0;
+            transform: translateY(8px);
+            pointer-events: none;
+            transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.15s ease;
+        }
+
+        .mobile-lock-overlay.is-pill-visible .mobile-unlock-pill {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+        .mobile-unlock-pill:active {
+            transform: scale(0.95);
+            background: rgba(36, 36, 36, 0.94);
+        }
+
+        .mobile-unlock-pill svg {
+            width: 18px;
+            height: 18px;
+            display: block;
+            flex-shrink: 0;
         }
 
         body.mode-mobile .custom-controls.is-mobile-more-open .mobile-controls-scrim,
@@ -3046,7 +3321,10 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         body.mode-mobile .settings-panel,
         body.mode-mobile .quality-panel,
         body.mode-mobile .speed-panel,
-        body.mode-mobile .subtitles-panel {
+        body.mode-mobile .subtitles-panel,
+        body.mode-mobile .substyle-panel,
+        body.mode-mobile .sleep-panel,
+        body.mode-mobile .audio-effects-panel {
             bottom: max(10px, env(safe-area-inset-bottom));
             max-height: calc(100% - 24px);
             border-radius: 16px;
@@ -3054,7 +3332,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
 
         body.mode-mobile .settings-row,
         body.mode-mobile .subtitle-list-item,
-        body.mode-mobile .quality-list-item {
+        body.mode-mobile .quality-list-item,
+        body.mode-mobile .sleep-list-item,
+        body.mode-mobile .audio-effect-item {
             min-height: 48px;
         }
 
@@ -3084,7 +3364,9 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
             .quality-panel,
             .speed-panel,
             .subtitles-panel,
-            .substyle-panel {
+            .substyle-panel,
+            .sleep-panel,
+            .audio-effects-panel {
                 left: 50%;
                 bottom: 56px;
                 width: calc(100% - 16px);
@@ -3115,8 +3397,21 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
             }
 
             .stats-overlay {
-                width: calc(100% - 20px);
-                min-width: 0;
+                width: calc(100% - 16px);
+                top: 8px;
+                left: 8px;
+                padding: 8px 10px;
+                font-size: 10px;
+                line-height: 1.4;
+            }
+
+            .stats-label {
+                width: 98px;
+            }
+
+            .stats-graph {
+                width: 74px;
+                height: 12px;
             }
 
             .end-overlay-title {
@@ -3646,7 +3941,7 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         </main>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=11december2026v7"></script>
+        <script src="/static/player-embed-base.js?v=21december"></script>
     <% } else if (isAudioType) { %>
         <div class="audio-wrapper">
             <a href="#" class="audio-start-link player-link">
@@ -3659,7 +3954,7 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=11december2026v7"></script>
+        <script src="/static/player-embed-base.js?v=21december"></script>
     <% } else { %>
         <div class="video-wrapper">
             <a href="/watch?v=<%- encodeURIComponent(v) %>" target="<%= isMobileType ? '_self' : '_blank' %>" rel="noopener noreferrer" class="player-link">
@@ -3696,7 +3991,7 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
                         <span><%= formatCount(engagement.likes) %></span>
                     </span>
                     <span class="stat-item" title="Dislikes">
-                        <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22L1.14 11.27c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.58-6.59c.37-.36.59-.86.59-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+                        <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22L1.14 11.27c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0-.41.17.79.44 1.06L9.83 23l6.58-6.59c.37-.36.59-.86.59-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
                         <span><%= formatCount(engagement.dislikes) %></span>
                     </span>
                 </div>
@@ -3717,7 +4012,7 @@ const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=11december2026v7"></script>
+        <script src="/static/player-embed-base.js?v=21december"></script>
     <% } %>
 
 </body></html>
