@@ -257,6 +257,11 @@
     .chip .label { font-weight: 500; font-size: 14px; color: var(--text-primary); }
     .chip .hint { font-size: 12px; color: var(--text-secondary); }
 
+    .download-form {
+      margin: 0;
+      flex-shrink: 0;
+    }
+
     .btn {
       display: inline-flex; align-items: center; gap: 6px;
       flex-shrink: 0;
@@ -264,6 +269,7 @@
       border-radius: var(--radius-pill);
       background: var(--bg-active);
       color: var(--text-inverse);
+      font-family: inherit;
       font-weight: 600;
       font-size: 13px;
       border: none;
@@ -478,6 +484,7 @@
     <p>downloading videos are disabled on this instance by the instance owner</p>
   </main>
   <% } else { %>
+  <% const formAction = (typeof downloadActionUrl !== 'undefined' && downloadActionUrl) ? downloadActionUrl : '/companion/download'; %>
   <main class="container">
     <div class="yt-primary">
       <a href="/watch?v=<%= v %>" class="player-wrap" aria-label="Play Video">
@@ -602,7 +609,12 @@ cd /sdcard/Download
                     Audio + Video<%= fmt.fps ? ` • ${fmt.fps}fps` : '' %><%= fmt.bitrateKbps ? ` • ${fmt.bitrateKbps}` : '' %><%= fmt.sizeLabel ? ` • ${fmt.sizeLabel}` : '' %>
                   </span>
                 </div>
-                <a class="btn" href="/api/video/download?v=<%= v %>&q=<%= fmt.itag %>&f=<%= fmt.ext %>"><i class="fa-light fa-download"></i> Get</a>
+                <form class="download-form" action="<%= formAction %>" method="post" rel="noopener noreferrer" target="_blank">
+                  <input type="hidden" name="id" value="<%= v %>" />
+                  <input type="hidden" name="title" value="<%= title %>" />
+                  <input type="hidden" name="download_widget" value="<%= fmt.downloadWidget || JSON.stringify({ itag: Number(fmt.itag), ext: fmt.downloadExt || fmt.ext || 'mp4' }) %>" />
+                  <button type="submit" class="btn"><i class="fa-light fa-download"></i> Get</button>
+                </form>
               </article>
             <% }) %>
           <% } else { %>
@@ -611,7 +623,12 @@ cd /sdcard/Download
                 <span class="label">MP4 / 360p</span>
                 <span class="hint">Audio + Video • Ready to play</span>
               </div>
-              <a class="btn" href="/api/video/download?v=<%= v %>&q=18"><i class="fa-light fa-download"></i> Get</a>
+              <form class="download-form" action="<%= formAction %>" method="post" rel="noopener noreferrer" target="_blank">
+                <input type="hidden" name="id" value="<%= v %>" />
+                <input type="hidden" name="title" value="<%= title %>" />
+                <input type="hidden" name="download_widget" value='{"itag":18,"ext":"mp4"}' />
+                <button type="submit" class="btn"><i class="fa-light fa-download"></i> Get</button>
+              </form>
             </article>
           <% } %>
         </div>
@@ -629,7 +646,12 @@ cd /sdcard/Download
                     <%= [fmt.encodingLabel, fmt.audioSampleRate ? `${(fmt.audioSampleRate / 1000).toFixed(1)}kHz` : null, fmt.sizeLabel].filter(Boolean).join(' • ') %>
                   </span>
                 </div>
-                <a class="btn" href="/api/video/download?v=<%= v %>&q=<%= fmt.itag %>&f=<%= fmt.ext %>"><i class="fa-light fa-download"></i> Get</a>
+                <form class="download-form" action="<%= formAction %>" method="post" rel="noopener noreferrer" target="_blank">
+                  <input type="hidden" name="id" value="<%= v %>" />
+                  <input type="hidden" name="title" value="<%= title %>" />
+                  <input type="hidden" name="download_widget" value="<%= fmt.downloadWidget || JSON.stringify({ itag: Number(fmt.itag), ext: fmt.downloadExt || 'mp4' }) %>" />
+                  <button type="submit" class="btn"><i class="fa-light fa-download"></i> Get</button>
+                </form>
               </article>
             <% }) %>
           <% } else { %>
@@ -653,7 +675,12 @@ cd /sdcard/Download
                     <%= [fmt.encodingLabel, fmt.fps && fmt.fps > 30 ? `${fmt.fps}fps` : null, fmt.sizeLabel].filter(Boolean).join(' • ') %>
                   </span>
                 </div>
-                <a class="btn" href="/api/video/download?v=<%= v %>&q=<%= fmt.itag %>&f=<%= fmt.ext %>" aria-label="Download <%= fmt.qualityLabel || fmt.resolution %> <%= fmt.containerLabel %>"><i class="fa-light fa-download"></i></a>
+                <form class="download-form" action="<%= formAction %>" method="post" rel="noopener noreferrer" target="_blank">
+                  <input type="hidden" name="id" value="<%= v %>" />
+                  <input type="hidden" name="title" value="<%= title %>" />
+                  <input type="hidden" name="download_widget" value="<%= fmt.downloadWidget || JSON.stringify({ itag: Number(fmt.itag), ext: fmt.downloadExt || fmt.ext || 'mp4' }) %>" />
+                  <button type="submit" class="btn" aria-label="Download <%= fmt.qualityLabel || fmt.resolution %> <%= fmt.containerLabel %>"><i class="fa-light fa-download"></i></button>
+                </form>
               </article>
             <% }) %>
           <% } else { %>
@@ -661,6 +688,28 @@ cd /sdcard/Download
           <% } %>
         </div>
       </section>
+
+      <% if (typeof captions !== 'undefined' && captions && captions.length > 0) { %>
+      <section class="section">
+        <h2 id="subtitles"><span><i class="fa-light fa-closed-captioning"></i> Subtitles</span></h2>
+        <div class="grid">
+          <% captions.forEach((cap) => { %>
+            <article class="chip" tabindex="0">
+              <div class="meta">
+                <span class="label"><%= cap.label %></span>
+                <span class="hint">Subtitles • .<%= cap.ext %></span>
+              </div>
+              <form class="download-form" action="<%= formAction %>" method="post" rel="noopener noreferrer" target="_blank">
+                <input type="hidden" name="id" value="<%= v %>" />
+                <input type="hidden" name="title" value="<%= title %>" />
+                <input type="hidden" name="download_widget" value="<%= cap.downloadWidget || JSON.stringify({ label: cap.label, ext: cap.ext || 'vtt' }) %>" />
+                <button type="submit" class="btn"><i class="fa-light fa-download"></i> Get</button>
+              </form>
+            </article>
+          <% }) %>
+        </div>
+      </section>
+      <% } %>
     </div>
   </main>
   <% } %>
@@ -736,6 +785,7 @@ cd /sdcard/Download
           if (e.target !== btn && !btn.contains(e.target)) btn.click();
         });
         chip.addEventListener('keydown', e => {
+          if (e.target === btn || btn.contains(e.target)) return;
           if (e.key === 'Enter' || e.key === ' ') { 
             e.preventDefault(); 
             btn.click(); 
