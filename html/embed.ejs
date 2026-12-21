@@ -759,8 +759,15 @@
             bottom: 0;
             z-index: 20;
             opacity: 1;
-            transition: opacity 0.3s ease;
+            visibility: visible;
+            transition: opacity 0.24s ease, visibility 0s linear 0s;
             pointer-events: none;
+        }
+
+        body:not(.mode-mobile) .custom-controls.is-controls-hidden {
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.24s ease, visibility 0s linear 0.24s;
         }
 
         .custom-controls > * {
@@ -773,7 +780,7 @@
             background: rgba(0, 0, 0, 0.28);
             z-index: 16;
             pointer-events: none !important;
-            transition: opacity 0.22s ease;
+            transition: opacity 0.22s ease, visibility 0s linear 0s;
         }
 
         .top-right-group {
@@ -2243,7 +2250,8 @@
         body.mode-mobile .custom-controls .top-right-group,
         body.mode-mobile .custom-controls .mobile-center-controls,
         body.mode-mobile .custom-controls .bottom-area {
-            transition: opacity 0.22s ease;
+            transition: opacity 0.22s ease, visibility 0s linear 0s;
+            visibility: visible;
         }
 
         body.mode-mobile .custom-controls.is-controls-hidden .mobile-controls-scrim,
@@ -2252,6 +2260,8 @@
         body.mode-mobile .custom-controls.is-controls-hidden .mobile-center-controls,
         body.mode-mobile .custom-controls.is-controls-hidden .bottom-area {
             opacity: 0 !important;
+            visibility: hidden !important;
+            transition: opacity 0.22s ease, visibility 0s linear 0.22s;
             pointer-events: none !important;
         }
 
@@ -3941,7 +3951,7 @@
         </main>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=21december"></script>
+        <script src="/static/player-embed-base.js?v=21decemberv2"></script>
     <% } else if (isAudioType) { %>
         <div class="audio-wrapper">
             <a href="#" class="audio-start-link player-link">
@@ -3954,7 +3964,7 @@
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=21december"></script>
+        <script src="/static/player-embed-base.js?v=21decemberv2"></script>
     <% } else { %>
         <div class="video-wrapper">
             <a href="/watch?v=<%- encodeURIComponent(v) %>" target="<%= isMobileType ? '_self' : '_blank' %>" rel="noopener noreferrer" class="player-link">
@@ -4012,7 +4022,7 @@
         </div>
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
-        <script src="/static/player-embed-base.js?v=21december"></script>
+        <script src="/static/player-embed-base.js?v=21decemberv2"></script>
     <% } %>
 
-</body></html>
+</body></html> 
