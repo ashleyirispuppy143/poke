@@ -586,6 +586,423 @@
         return '';
     }
 
+    function readFourCC(view, pos) {
+        return String.fromCharCode(
+            view.getUint8(pos),
+            view.getUint8(pos + 1),
+            view.getUint8(pos + 2),
+            view.getUint8(pos + 3)
+        );
+    }
+
+    function mp4MoovHasMvex(view, start, end) {
+        let p = start;
+        while (p + 8 <= end) {
+            let sz = view.getUint32(p, false);
+            const t = readFourCC(view, p + 4);
+            let h = 8;
+            if (sz === 1) {
+                if (p + 16 > end) break;
+                sz = view.getUint32(p + 8, false) * 4294967296 + view.getUint32(p + 12, false);
+                h = 16;
+            } else if (sz === 0) {
+                sz = end - p;
+            }
+            if (sz < h) break;
+            if (t === 'mvex') return true;
+            p += sz;
+        }
+        return false;
+    }
+
+    function parseMp4DashBuffer(arrayBuffer) {
+        const len = arrayBuffer.byteLength;
+        if (len < 16) return null;
+        const view = new DataView(arrayBuffer);
+        let pos = 0;
+        let moovEnd = 0;
+        let hasMvex = false;
+
+        while (pos + 8 <= len) {
+            let size = view.getUint32(pos, false);
+            const type = readFourCC(view, pos + 4);
+            let headerSize = 8;
+            if (size === 1) {
+                if (pos + 16 > len) return { needBytes: pos + 65536 };
+                size = view.getUint32(pos + 8, false) * 4294967296 + view.getUint32(pos + 12, false);
+                headerSize = 16;
+            }
+            if (size < headerSize) return null;
+            const boxEnd = pos + size;
+
+            if (type === 'moov') {
+                if (boxEnd > len) {
+                    return boxEnd <= 1048576 ? { needBytes: boxEnd + 32768 } : null;
+                }
+                moovEnd = boxEnd;
+                hasMvex = mp4MoovHasMvex(view, pos + headerSize, boxEnd);
+            } else if (type === 'sidx') {
+                if (boxEnd > len) {
+                    return boxEnd <= 2097152 ? { needBytes: boxEnd } : null;
+                }
+                if (!moovEnd || !hasMvex) return null;
+                let p = pos + headerSize;
+                if (p + 12 > boxEnd) return null;
+                const version = view.getUint8(p);
+                p += 4;
+                p += 4;
+                const timescale = view.getUint32(p, false);
+                p += 4;
+                if (!timescale) return null;
+
+                let earliestPresentationTime = 0;
+                let firstOffset = 0;
+                if (version === 0) {
+                    if (p + 8 > boxEnd) return null;
+                    earliestPresentationTime = view.getUint32(p, false);
+                    firstOffset = view.getUint32(p + 4, false);
+                    p += 8;
+                } else {
+                    if (p + 16 > boxEnd) return null;
+                    earliestPresentationTime = view.getUint32(p, false) * 4294967296 + view.getUint32(p + 4, false);
+                    firstOffset = view.getUint32(p + 8, false) * 4294967296 + view.getUint32(p + 12, false);
+                    p += 16;
+                }
+
+                if (p + 4 > boxEnd) return null;
+                p += 2;
+                const refCount = view.getUint16(p, false);
+                p += 2;
+                if (refCount === 0 || p + refCount * 12 > boxEnd) return null;
+
+                let byteCursor = boxEnd + firstOffset;
+                let timeCursor = earliestPresentationTime;
+                const segments = [];
+
+                for (let i = 0; i < refCount; i++) {
+                    const refWord = view.getUint32(p, false);
+                    const refType = (refWord >>> 31) & 1;
+                    const refSize = refWord & 0x7FFFFFFF;
+                    const subsegDur = view.getUint32(p + 4, false);
+                    p += 12;
+                    if (refType !== 0) return null;
+                    if (refSize > 0) {
+                        const startSec = timeCursor / timescale;
+                        const durSec = subsegDur / timescale;
+                        segments.push({
+                            startByte: byteCursor,
+                            endByte: byteCursor + refSize - 1,
+                            startTime: startSec,
+                            endTime: startSec + durSec,
+                            duration: durSec
+                        });
+                    }
+                    byteCursor += refSize;
+                    timeCursor += subsegDur;
+                }
+
+                if (segments.length === 0) return null;
+                return {
+                    format: 'mp4',
+                    initSegment: arrayBuffer.slice(0, moovEnd),
+                    segments: segments,
+                    duration: timeCursor / timescale
+                };
+            } else if (type === 'moof' || type === 'mdat') {
+                return null;
+            }
+            pos = boxEnd;
+        }
+        return null;
+    }
+
+    function readEbmlId(bytes, pos, limit) {
+        if (pos >= limit) return null;
+        const b0 = bytes[pos];
+        let len = 0;
+        let mask = 0x80;
+        for (let i = 1; i <= 4; i++) {
+            if (b0 & mask) {
+                len = i;
+                break;
+            }
+            mask >>= 1;
+        }
+        if (!len || pos + len > limit) return null;
+        let id = 0;
+        for (let i = 0; i < len; i++) {
+            id = id * 256 + bytes[pos + i];
+        }
+        return { id, len };
+    }
+
+    function readEbmlSize(bytes, pos, limit) {
+        if (pos >= limit) return null;
+        const b0 = bytes[pos];
+        let len = 0;
+        let mask = 0x80;
+        for (let i = 1; i <= 8; i++) {
+            if (b0 & mask) {
+                len = i;
+                break;
+            }
+            mask >>= 1;
+        }
+        if (!len || pos + len > limit) return null;
+        const firstMask = (1 << (8 - len)) - 1;
+        let val = b0 & firstMask;
+        let allOnes = val === firstMask;
+        for (let i = 1; i < len; i++) {
+            const bi = bytes[pos + i];
+            if (bi !== 0xFF) allOnes = false;
+            val = val * 256 + bi;
+        }
+        return { size: allOnes ? -1 : val, len, unknown: allOnes };
+    }
+
+    function readEbmlUint(bytes, pos, len) {
+        let v = 0;
+        for (let i = 0; i < len; i++) {
+            v = v * 256 + bytes[pos + i];
+        }
+        return v;
+    }
+
+    function parseWebmCuesBytes(bytes, start, end, segmentDataOffset, timestampScale) {
+        const points = [];
+        let p = start;
+        const scaleSec = timestampScale / 1e9;
+
+        while (p < end) {
+            const idObj = readEbmlId(bytes, p, end);
+            if (!idObj) break;
+            p += idObj.len;
+            const szObj = readEbmlSize(bytes, p, end);
+            if (!szObj || szObj.unknown) break;
+            p += szObj.len;
+            const elemEnd = Math.min(end, p + szObj.size);
+
+            if (idObj.id === 0xBB) {
+                let cp = p;
+                let cueTime = -1;
+                let clusterPos = -1;
+                while (cp < elemEnd) {
+                    const cid = readEbmlId(bytes, cp, elemEnd);
+                    if (!cid) break;
+                    cp += cid.len;
+                    const csz = readEbmlSize(bytes, cp, elemEnd);
+                    if (!csz || csz.unknown) break;
+                    cp += csz.len;
+                    const ce = Math.min(elemEnd, cp + csz.size);
+                    if (cid.id === 0xB3) {
+                        cueTime = readEbmlUint(bytes, cp, ce - cp);
+                    } else if (cid.id === 0xB7) {
+                        let tp = cp;
+                        while (tp < ce) {
+                            const tid = readEbmlId(bytes, tp, ce);
+                            if (!tid) break;
+                            tp += tid.len;
+                            const tsz = readEbmlSize(bytes, tp, ce);
+                            if (!tsz || tsz.unknown) break;
+                            tp += tsz.len;
+                            const te = Math.min(ce, tp + tsz.size);
+                            if (tid.id === 0xF1) {
+                                clusterPos = readEbmlUint(bytes, tp, te - tp);
+                            }
+                            tp = te;
+                        }
+                    }
+                    cp = ce;
+                }
+                if (cueTime >= 0 && clusterPos >= 0) {
+                    points.push({
+                        timeSec: cueTime * scaleSec,
+                        startByte: segmentDataOffset + clusterPos
+                    });
+                }
+            }
+            p = elemEnd;
+        }
+        return points;
+    }
+
+    async function parseWebmDashStream(initialBuffer, fetchRangeFn) {
+        const bytes = new Uint8Array(initialBuffer);
+        const view = new DataView(initialBuffer);
+        const len = bytes.length;
+        if (len < 16) return null;
+
+        const ebmlId = readEbmlId(bytes, 0, len);
+        if (!ebmlId || ebmlId.id !== 0x1A45DFA3) return null;
+        const ebmlSz = readEbmlSize(bytes, ebmlId.len, len);
+        if (!ebmlSz || ebmlSz.unknown) return null;
+
+        let pos = ebmlId.len + ebmlSz.len + ebmlSz.size;
+        const segId = readEbmlId(bytes, pos, len);
+        if (!segId || segId.id !== 0x18538067) return null;
+        pos += segId.len;
+        const segSz = readEbmlSize(bytes, pos, len);
+        if (!segSz) return null;
+        pos += segSz.len;
+
+        const segmentDataOffset = pos;
+        let timestampScale = 1000000;
+        let durationTicks = 0;
+        let tracksEnd = 0;
+        let firstClusterPos = 0;
+        let inlineCuesStart = 0;
+        let inlineCuesDataStart = 0;
+        let inlineCuesEnd = 0;
+        let seekCuesAbs = 0;
+
+        while (pos < len) {
+            const elemStart = pos;
+            const idObj = readEbmlId(bytes, pos, len);
+            if (!idObj) break;
+            pos += idObj.len;
+            const szObj = readEbmlSize(bytes, pos, len);
+            if (!szObj) break;
+            pos += szObj.len;
+            const dataStart = pos;
+            const elemEnd = szObj.unknown ? len : dataStart + szObj.size;
+
+            if (idObj.id === 0x1F43B675) {
+                firstClusterPos = elemStart;
+                break;
+            } else if (idObj.id === 0x114D9B74 && elemEnd <= len) {
+                let sp = dataStart;
+                while (sp < elemEnd) {
+                    const sid = readEbmlId(bytes, sp, elemEnd);
+                    if (!sid) break;
+                    sp += sid.len;
+                    const ssz = readEbmlSize(bytes, sp, elemEnd);
+                    if (!ssz || ssz.unknown) break;
+                    sp += ssz.len;
+                    const se = Math.min(elemEnd, sp + ssz.size);
+                    if (sid.id === 0x4DBB) {
+                        let kp = sp;
+                        let targetId = 0;
+                        let targetPos = -1;
+                        while (kp < se) {
+                            const kid = readEbmlId(bytes, kp, se);
+                            if (!kid) break;
+                            kp += kid.len;
+                            const ksz = readEbmlSize(bytes, kp, se);
+                            if (!ksz || ksz.unknown) break;
+                            kp += ksz.len;
+                            const ke = Math.min(se, kp + ksz.size);
+                            if (kid.id === 0x53AB) {
+                                targetId = readEbmlUint(bytes, kp, ke - kp);
+                            } else if (kid.id === 0x53AC) {
+                                targetPos = readEbmlUint(bytes, kp, ke - kp);
+                            }
+                            kp = ke;
+                        }
+                        if (targetId === 0x1C53BB6B && targetPos >= 0) {
+                            seekCuesAbs = segmentDataOffset + targetPos;
+                        }
+                    }
+                    sp = se;
+                }
+            } else if (idObj.id === 0x1549A966 && elemEnd <= len) {
+                let ip = dataStart;
+                while (ip < elemEnd) {
+                    const iid = readEbmlId(bytes, ip, elemEnd);
+                    if (!iid) break;
+                    ip += iid.len;
+                    const isz = readEbmlSize(bytes, ip, elemEnd);
+                    if (!isz || isz.unknown) break;
+                    ip += isz.len;
+                    const ie = Math.min(elemEnd, ip + isz.size);
+                    if (iid.id === 0x2AD7B1) {
+                        timestampScale = readEbmlUint(bytes, ip, ie - ip) || 1000000;
+                    } else if (iid.id === 0x4489) {
+                        const flen = ie - ip;
+                        if (flen === 4) durationTicks = view.getFloat32(ip, false);
+                        else if (flen === 8) durationTicks = view.getFloat64(ip, false);
+                    }
+                    ip = ie;
+                }
+            } else if (idObj.id === 0x1654AE6B) {
+                if (elemEnd > len) return null;
+                tracksEnd = elemEnd;
+            } else if (idObj.id === 0x1C53BB6B) {
+                inlineCuesStart = elemStart;
+                inlineCuesDataStart = dataStart;
+                inlineCuesEnd = elemEnd;
+            }
+
+            if (szObj.unknown || elemEnd > len) break;
+            pos = elemEnd;
+        }
+
+        if (!tracksEnd) return null;
+        const initEnd = firstClusterPos > 0
+            ? firstClusterPos
+            : (inlineCuesStart > tracksEnd ? inlineCuesStart : tracksEnd);
+        const initSegment = initialBuffer.slice(0, initEnd);
+        const durationSec = durationTicks > 0 ? (durationTicks * (timestampScale / 1e9)) : 0;
+
+        let cuePoints = [];
+        let cuesAtEndOffset = 0;
+
+        if (inlineCuesStart > 0 && inlineCuesEnd > inlineCuesDataStart) {
+            if (inlineCuesEnd <= len) {
+                cuePoints = parseWebmCuesBytes(bytes, inlineCuesDataStart, inlineCuesEnd, segmentDataOffset, timestampScale);
+            } else if (inlineCuesEnd - inlineCuesStart <= 2097152) {
+                const cuesBuf = await fetchRangeFn(inlineCuesDataStart, inlineCuesEnd - 1);
+                if (!cuesBuf) return null;
+                cuePoints = parseWebmCuesBytes(new Uint8Array(cuesBuf), 0, cuesBuf.byteLength, segmentDataOffset, timestampScale);
+            }
+        } else if (seekCuesAbs > 0) {
+            const cuesBuf = await fetchRangeFn(seekCuesAbs, -1);
+            if (!cuesBuf || cuesBuf.byteLength < 8) return null;
+            const cb = new Uint8Array(cuesBuf);
+            const cid = readEbmlId(cb, 0, cb.length);
+            if (!cid || cid.id !== 0x1C53BB6B) return null;
+            const csz = readEbmlSize(cb, cid.len, cb.length);
+            if (!csz) return null;
+            const cDataStart = cid.len + csz.len;
+            const cDataEnd = csz.unknown ? cb.length : Math.min(cb.length, cDataStart + csz.size);
+            cuesAtEndOffset = seekCuesAbs;
+            cuePoints = parseWebmCuesBytes(cb, cDataStart, cDataEnd, segmentDataOffset, timestampScale);
+        }
+
+        if (cuePoints.length === 0) return null;
+        cuePoints.sort((a, b) => a.startByte - b.startByte);
+
+        const deduped = [];
+        for (let i = 0; i < cuePoints.length; i++) {
+            if (i === 0 || cuePoints[i].startByte > cuePoints[i - 1].startByte) {
+                deduped.push(cuePoints[i]);
+            }
+        }
+
+        const segments = [];
+        for (let i = 0; i < deduped.length; i++) {
+            const cur = deduped[i];
+            const next = deduped[i + 1];
+            const endByte = next ? (next.startByte - 1) : (cuesAtEndOffset > cur.startByte ? (cuesAtEndOffset - 1) : -1);
+            const endTime = next
+                ? next.timeSec
+                : (durationSec > cur.timeSec ? durationSec : (cur.timeSec + 5));
+            segments.push({
+                startByte: cur.startByte,
+                endByte: endByte,
+                startTime: cur.timeSec,
+                endTime: endTime,
+                duration: Math.max(0.1, endTime - cur.timeSec)
+            });
+        }
+
+        return {
+            format: 'webm',
+            initSegment: initSegment,
+            segments: segments,
+            duration: durationSec || segments[segments.length - 1].endTime
+        };
+    }
+
     function buildQualityList(rawFormats, mobilePref) {
         const probe = document.createElement('video');
         const list = Array.isArray(rawFormats) ? rawFormats : [];
@@ -1318,7 +1735,16 @@
         let currentAudioEffect = isMobileMode ? readAudioEffectPref() : 'off';
         let subStyleState = readSubStylePref();
 
-        let isDualPlaying = !activeQualityObj.muxed;
+        const NativeMSE = window.MediaSource || window.ManagedMediaSource || null;
+        const isManagedMseOnly = !window.MediaSource && Boolean(window.ManagedMediaSource);
+        const AUDIO_MIME_140 = 'audio/mp4; codecs="mp4a.40.2"';
+
+        let mseDisabledGlobally = !NativeMSE;
+        let isMseActive = false;
+        let mseState = null;
+        let mseSessionGen = 0;
+
+        let isDualPlaying = false;
         let isIntendedToPlay = true;
         let isLooping = false;
         let lastVolume = 1;
@@ -1439,6 +1865,7 @@
         let prevAudioBufferedTotal = 0;
         let lastEstimatedKbps = 0;
         let lastNetKb = 0;
+        let mseBytesAccumInTick = 0;
 
         let lastPlayToggle = 0;
         let qualityChangeTimestamps = [];
@@ -1529,15 +1956,17 @@
         }
 
         function isHighFreqPhase() {
-            return syncPhase === 'warming-video' ||
+            return isDualPlaying && (
+                syncPhase === 'warming-video' ||
                 syncPhase === 'syncing-audio-seek' ||
                 syncPhase === 'syncing-audio-verify' ||
-                syncPhase === 'bg-catchup-wait';
+                syncPhase === 'bg-catchup-wait'
+            );
         }
 
         function runHighFreqLoop() {
             highFreqRafId = 0;
-            if (document.hidden || !isIntendedToPlay || isRetrying || isScrubbing) return;
+            if (document.hidden || !isIntendedToPlay || isRetrying || isScrubbing || !isDualPlaying) return;
             if (isHighFreqPhase()) {
                 stepPlaybackSync();
                 if (isHighFreqPhase()) {
@@ -1547,7 +1976,7 @@
         }
 
         function ensureHighFreqLoop() {
-            if (!highFreqRafId && !document.hidden) {
+            if (!highFreqRafId && !document.hidden && isDualPlaying) {
                 highFreqRafId = requestAnimationFrame(runHighFreqLoop);
             }
         }
@@ -1593,6 +2022,674 @@
             return s.length % 2 === 1 ? s[m] : (s[m - 1] + s[m]) * 0.5;
         }
 
+        function recordRealNetworkTransfer(bytes, durationMs) {
+            if (!Number.isFinite(bytes) || bytes <= 0) return;
+            mseBytesAccumInTick += bytes;
+            const sec = Math.max(0.008, (durationMs || 50) / 1000);
+            const kbps = Math.round((bytes * 8) / sec / 1000);
+            if (Number.isFinite(kbps) && kbps > 0) {
+                lastEstimatedKbps = lastEstimatedKbps > 0
+                    ? Math.round(lastEstimatedKbps * 0.65 + kbps * 0.35)
+                    : kbps;
+            }
+        }
+
+        function normalizeMseMime(typeStr) {
+            const raw = String(typeStr || '').trim();
+            if (!raw) return '';
+            if (/codecs\s*=/i.test(raw)) return raw;
+            return '';
+        }
+
+        function canUseMseForCandidate(cand) {
+            if (mseDisabledGlobally || !NativeMSE || !cand || cand.muxed) return false;
+            const vMime = normalizeMseMime(cand.type);
+            if (!vMime) return false;
+            try {
+                return Boolean(NativeMSE.isTypeSupported(vMime) && NativeMSE.isTypeSupported(AUDIO_MIME_140));
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function fetchByteRangeStrict(url, startByte, endByte, signal) {
+            const rangeVal = endByte >= startByte ? `bytes=${startByte}-${endByte}` : `bytes=${startByte}-`;
+            const t0 = performance.now();
+            const res = await fetch(url, {
+                method: 'GET',
+                mode: 'cors',
+                credentials: 'omit',
+                headers: { Range: rangeVal },
+                signal: signal
+            });
+            if (res.status !== 206) {
+                try {
+                    if (res.body && typeof res.body.cancel === 'function') {
+                        res.body.cancel();
+                    }
+                } catch (e) {}
+                const err = new Error('RANGE_NOT_SUPPORTED');
+                err.code = 'RANGE_NOT_SUPPORTED';
+                throw err;
+            }
+            const buf = await res.arrayBuffer();
+            recordRealNetworkTransfer(buf.byteLength, performance.now() - t0);
+            return buf;
+        }
+
+        async function probeDashTrackIndex(url, mime, signal) {
+            const isWebm = /^video\/webm|^audio\/webm/i.test(mime);
+            let headBuf = await fetchByteRangeStrict(url, 0, 65535, signal);
+            if (!headBuf || headBuf.byteLength < 16) return null;
+
+            if (isWebm) {
+                const fetchSub = (s, e) => fetchByteRangeStrict(url, s, e, signal);
+                return await parseWebmDashStream(headBuf, fetchSub);
+            }
+
+            let parsed = parseMp4DashBuffer(headBuf);
+            if (parsed && parsed.needBytes) {
+                const extraEnd = Math.min(2097151, parsed.needBytes - 1);
+                headBuf = await fetchByteRangeStrict(url, 0, extraEnd, signal);
+                parsed = parseMp4DashBuffer(headBuf);
+            }
+            if (!parsed || !parsed.segments || parsed.segments.length === 0) return null;
+            return parsed;
+        }
+
+        function findSegmentIndexForTime(segments, timeSec) {
+            if (!segments || segments.length === 0) return 0;
+            if (timeSec <= segments[0].startTime) return 0;
+            let lo = 0;
+            let hi = segments.length - 1;
+            let ans = segments.length - 1;
+            while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                const seg = segments[mid];
+                if (timeSec < seg.startTime) {
+                    hi = mid - 1;
+                } else if (timeSec >= seg.endTime - 0.002) {
+                    lo = mid + 1;
+                } else {
+                    return mid;
+                }
+                if (seg.startTime <= timeSec) ans = mid;
+            }
+            return Math.max(0, Math.min(segments.length - 1, ans));
+        }
+
+        function getTrackBufferedAhead(sb, curTime) {
+            if (!sb) return 0;
+            try {
+                const br = sb.buffered;
+                for (let i = 0; i < br.length; i++) {
+                    const s = br.start(i);
+                    const e = br.end(i);
+                    if (s <= curTime + 0.35 && e >= curTime - 0.05) {
+                        return Math.max(0, e - curTime);
+                    }
+                }
+            } catch (e) {}
+            return 0;
+        }
+
+        function isTimeInsideSourceBuffer(sb, t) {
+            if (!sb) return false;
+            try {
+                const br = sb.buffered;
+                for (let i = 0; i < br.length; i++) {
+                    if (br.start(i) <= t + 0.15 && br.end(i) >= t + 0.15) return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function createSbQueue(sb, isAliveFn) {
+            let chain = Promise.resolve();
+
+            function waitUpdateEnd() {
+                return new Promise((resolve, reject) => {
+                    if (!sb.updating) {
+                        resolve();
+                        return;
+                    }
+                    const onEnd = () => { cleanup(); resolve(); };
+                    const onErr = () => { cleanup(); reject(new Error('SB_UPDATE_ERROR')); };
+                    const cleanup = () => {
+                        sb.removeEventListener('updateend', onEnd);
+                        sb.removeEventListener('error', onErr);
+                    };
+                    sb.addEventListener('updateend', onEnd, { once: true });
+                    sb.addEventListener('error', onErr, { once: true });
+                });
+            }
+
+            function enqueue(fn) {
+                const task = chain.then(async () => {
+                    if (!isAliveFn()) return;
+                    if (sb.updating) await waitUpdateEnd();
+                    if (!isAliveFn()) return;
+                    await fn();
+                    if (sb.updating) await waitUpdateEnd();
+                });
+                chain = task.catch(() => {});
+                return task;
+            }
+
+            async function removeRangeNow(start, end) {
+                if (!isAliveFn() || end <= start) return;
+                try {
+                    const br = sb.buffered;
+                    if (!br || br.length === 0) return;
+                    const minS = br.start(0);
+                    const maxE = br.end(br.length - 1);
+                    const s = Math.max(start, minS);
+                    const e = Math.min(end, maxE);
+                    if (e - s < 0.05) return;
+                    sb.remove(s, e);
+                    if (sb.updating) await waitUpdateEnd();
+                } catch (err) {}
+            }
+
+            return {
+                append(buf, getCurTime) {
+                    return enqueue(async () => {
+                        try {
+                            sb.appendBuffer(buf);
+                        } catch (err) {
+                            if (err && err.name === 'QuotaExceededError') {
+                                const cur = getCurTime();
+                                if (cur > 4) {
+                                    await removeRangeNow(0, cur - 3);
+                                }
+                                await removeRangeNow(cur + 14, 1e9);
+                                if (!isAliveFn()) return;
+                                sb.appendBuffer(buf);
+                            } else {
+                                throw err;
+                            }
+                        }
+                    });
+                },
+                remove(start, end) {
+                    return enqueue(async () => {
+                        await removeRangeNow(start, end);
+                    });
+                },
+                changeType(mime) {
+                    return enqueue(async () => {
+                        sb.changeType(mime);
+                    });
+                },
+                abort() {
+                    return enqueue(async () => {
+                        try { sb.abort(); } catch (e) {}
+                    });
+                },
+                waitIdle() {
+                    return chain;
+                }
+            };
+        }
+
+        function destroyMse(clearVideoSrc = true) {
+            mseSessionGen++;
+            const st = mseState;
+            mseState = null;
+            isMseActive = false;
+            if (!st) return;
+            st.destroyed = true;
+            if (st.pumpTimer) {
+                clearInterval(st.pumpTimer);
+                st.pumpTimer = null;
+            }
+            if (st.initAbort) {
+                try { st.initAbort.abort(); } catch (e) {}
+            }
+            ['video', 'audio'].forEach(k => {
+                const tr = st.tracks && st.tracks[k];
+                if (tr && tr.abortCtrl) {
+                    try { tr.abortCtrl.abort(); } catch (e) {}
+                    tr.abortCtrl = null;
+                }
+            });
+            if (st.objectUrl) {
+                try { URL.revokeObjectURL(st.objectUrl); } catch (e) {}
+                st.objectUrl = null;
+            }
+            if (clearVideoSrc) {
+                try {
+                    video.srcObject = null;
+                } catch (e) {}
+                try {
+                    video.removeAttribute('src');
+                } catch (e) {}
+            }
+        }
+
+        function tryBridgeMseGap() {
+            if (!isMseActive || !mseState || mseState.destroyed || video.seeking) return;
+            try {
+                const cur = video.currentTime;
+                const br = video.buffered;
+                if (!br || br.length === 0) return;
+                for (let i = 0; i < br.length; i++) {
+                    const s = br.start(i);
+                    const e = br.end(i);
+                    if (cur >= s - 0.02 && cur <= e) return;
+                    if (s > cur && (s - cur) <= 0.45 && e > s + 0.05) {
+                        video.currentTime = s + 0.005;
+                        return;
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function mseCheckEndOfStream(st) {
+            if (!st || st.destroyed || st !== mseState) return;
+            if (!st.mediaSource || st.mediaSource.readyState !== 'open') return;
+            const vT = st.tracks.video;
+            const aT = st.tracks.audio;
+            if (!vT || !aT || !vT.eof || !aT.eof) return;
+            if (vT.pumping || aT.pumping) return;
+            if ((vT.sb && vT.sb.updating) || (aT.sb && aT.sb.updating)) return;
+            try {
+                st.mediaSource.endOfStream();
+            } catch (e) {}
+        }
+
+        async function msePumpTrack(st, trackKey) {
+            if (!st || st.destroyed || st !== mseState) return;
+            const track = st.tracks[trackKey];
+            if (!track || track.pumping || track.eof || !track.sb || !track.index) return;
+            if (!st.mediaSource || st.mediaSource.readyState === 'closed') return;
+            if (st.isManaged && st.mediaSource.streaming === false) return;
+
+            track.pumping = true;
+            const localGen = st.seekGen;
+
+            try {
+                while (!st.destroyed && st === mseState && localGen === st.seekGen && !track.eof) {
+                    if (st.isManaged && st.mediaSource.streaming === false) break;
+
+                    const cur = Number.isFinite(st.pendingSeek) ? st.pendingSeek : (video.currentTime || 0);
+                    const keepBehind = isMobileMode ? 8 : 15;
+                    const evictThreshold = isMobileMode ? 14 : 24;
+                    try {
+                        if (track.sb.buffered.length > 0 && (cur - track.sb.buffered.start(0)) > evictThreshold) {
+                            await track.queue.remove(0, Math.max(0, cur - keepBehind));
+                        }
+                    } catch (e) {}
+
+                    if (st.destroyed || st !== mseState || localGen !== st.seekGen) break;
+
+                    const targetAhead = trackKey === 'video'
+                        ? (isMobileMode ? 20 : 32)
+                        : (isMobileMode ? 26 : 36);
+                    const bufAhead = getTrackBufferedAhead(track.sb, cur);
+
+                    if (bufAhead >= targetAhead) break;
+
+                    const segs = track.index.segments;
+                    let nextIdx = track.nextSegIdx;
+                    if (nextIdx < 0) {
+                        nextIdx = findSegmentIndexForTime(segs, cur + Math.max(0, bufAhead - 0.1));
+                    }
+                    while (nextIdx < segs.length && segs[nextIdx].endTime <= cur + bufAhead + 0.05 && bufAhead > 0.2) {
+                        nextIdx++;
+                    }
+                    if (nextIdx >= segs.length) {
+                        track.eof = true;
+                        mseCheckEndOfStream(st);
+                        break;
+                    }
+
+                    let endIdx = nextIdx;
+                    const maxBatchBytes = bufAhead < 2 ? 0 : (isMobileMode ? 2200000 : 3800000);
+                    const maxBatchSegs = bufAhead < 2 ? 1 : 2;
+                    let batchBytes = segs[nextIdx].endByte >= 0 ? (segs[nextIdx].endByte - segs[nextIdx].startByte + 1) : 0;
+
+                    while (endIdx + 1 < segs.length && (endIdx - nextIdx + 1) < maxBatchSegs && maxBatchBytes > 0) {
+                        const prevS = segs[endIdx];
+                        const nextS = segs[endIdx + 1];
+                        if (prevS.endByte < 0 || nextS.startByte !== prevS.endByte + 1) break;
+                        const nextSz = nextS.endByte >= 0 ? (nextS.endByte - nextS.startByte + 1) : maxBatchBytes + 1;
+                        if (batchBytes + nextSz > maxBatchBytes) break;
+                        batchBytes += nextSz;
+                        endIdx++;
+                    }
+
+                    const startByte = segs[nextIdx].startByte;
+                    const endByte = segs[endIdx].endByte;
+
+                    const ac = new AbortController();
+                    track.abortCtrl = ac;
+                    const chunkBuf = await fetchByteRangeStrict(track.url, startByte, endByte, ac.signal);
+                    track.abortCtrl = null;
+
+                    if (st.destroyed || st !== mseState || localGen !== st.seekGen) break;
+
+                    await track.queue.append(chunkBuf, () => video.currentTime || 0);
+                    if (st.destroyed || st !== mseState || localGen !== st.seekGen) break;
+
+                    track.nextSegIdx = endIdx + 1;
+                    track.errorCount = 0;
+                    if (track.nextSegIdx >= segs.length) {
+                        track.eof = true;
+                    }
+
+                    if (st.pendingSeek !== null) {
+                        const vHas = getTrackBufferedAhead(st.tracks.video.sb, st.pendingSeek) > 0.1;
+                        const aHas = getTrackBufferedAhead(st.tracks.audio.sb, st.pendingSeek) > 0.1;
+                        if (vHas && aHas) {
+                            const seekGoal = st.pendingSeek;
+                            st.pendingSeek = null;
+                            try {
+                                if (Math.abs(video.currentTime - seekGoal) > 0.05) {
+                                    video.currentTime = seekGoal;
+                                }
+                            } catch (e) {}
+                            tryBridgeMseGap();
+                            setBuffering(false);
+                            video.style.opacity = '1';
+                            if (isIntendedToPlay && video.paused) {
+                                safePlay(video);
+                            }
+                        }
+                    } else {
+                        tryBridgeMseGap();
+                    }
+
+                    updateBufferBar(false);
+                    mseCheckEndOfStream(st);
+                }
+            } catch (err) {
+                track.abortCtrl = null;
+                if (err && err.name === 'AbortError') return;
+                if (st.destroyed || st !== mseState) return;
+                track.errorCount = (track.errorCount || 0) + 1;
+                if (track.errorCount >= 3) {
+                    const resumeAt = getCurrentTime();
+                    destroyMse(true);
+                    queueRetry(trackKey, 2);
+                    return;
+                }
+            } finally {
+                track.pumping = false;
+            }
+        }
+
+        function msePumpBoth(st) {
+            if (!st || st.destroyed || st !== mseState) return;
+            msePumpTrack(st, 'video');
+            msePumpTrack(st, 'audio');
+        }
+
+        function mseSeekTo(targetTime) {
+            const st = mseState;
+            if (!isMseActive || !st || st.destroyed) return false;
+            const dur = getDuration();
+            const clamped = dur > 0 ? Math.max(0, Math.min(dur, targetTime)) : Math.max(0, targetTime);
+            lastKnownTime = clamped;
+
+            const vIn = isTimeInsideSourceBuffer(st.tracks.video.sb, clamped);
+            const aIn = isTimeInsideSourceBuffer(st.tracks.audio.sb, clamped);
+
+            if (vIn && aIn) {
+                st.pendingSeek = null;
+                try { video.currentTime = clamped; } catch (e) {}
+                tryBridgeMseGap();
+                updateTime(true);
+                updateMediaSessionPosition(true);
+                msePumpBoth(st);
+                return true;
+            }
+
+            st.seekGen++;
+            ['video', 'audio'].forEach(k => {
+                const tr = st.tracks[k];
+                if (tr.abortCtrl) {
+                    try { tr.abortCtrl.abort(); } catch (e) {}
+                    tr.abortCtrl = null;
+                }
+                tr.eof = false;
+                tr.nextSegIdx = findSegmentIndexForTime(tr.index.segments, clamped);
+            });
+
+            st.pendingSeek = clamped;
+            if (isIntendedToPlay) setBuffering(true, false);
+            try { video.currentTime = clamped; } catch (e) {}
+            updateTime(true);
+            updateMediaSessionPosition(true);
+            msePumpBoth(st);
+            return true;
+        }
+
+        async function mseSwitchVideoInPlace(qualityObj, cand, nonce) {
+            const st = mseState;
+            if (!isMseActive || !st || st.destroyed || !st.tracks.video || !st.tracks.audio) return false;
+            const newMime = normalizeMseMime(cand.type);
+            if (!newMime || !NativeMSE.isTypeSupported(newMime)) return false;
+
+            const vTrack = st.tracks.video;
+            const canChangeType = newMime === vTrack.mime || typeof vTrack.sb.changeType === 'function';
+            if (!canChangeType) return false;
+
+            const switchGen = mseSessionGen;
+            const newVideoUrl = getVideoUrl(cand.itag, nonce);
+            const ac = new AbortController();
+
+            try {
+                const newIndex = await probeDashTrackIndex(newVideoUrl, newMime, ac.signal);
+                if (!newIndex || switchGen !== mseSessionGen || st !== mseState || st.destroyed) return false;
+
+                if (newIndex.format !== vTrack.index.format && typeof vTrack.sb.changeType !== 'function') {
+                    return false;
+                }
+
+                st.seekGen++;
+                if (vTrack.abortCtrl) {
+                    try { vTrack.abortCtrl.abort(); } catch (e) {}
+                    vTrack.abortCtrl = null;
+                }
+
+                await vTrack.queue.waitIdle();
+                if (switchGen !== mseSessionGen || st !== mseState || st.destroyed) return false;
+
+                const cur = video.currentTime || 0;
+                if (newMime !== vTrack.mime) {
+                    await vTrack.queue.changeType(newMime);
+                }
+
+                await vTrack.queue.remove(cur + 0.35, 1e9);
+                await vTrack.queue.append(newIndex.initSegment, () => video.currentTime || 0);
+                if (switchGen !== mseSessionGen || st !== mseState || st.destroyed) return false;
+
+                vTrack.url = newVideoUrl;
+                vTrack.mime = newMime;
+                vTrack.index = newIndex;
+                vTrack.eof = false;
+                vTrack.errorCount = 0;
+                vTrack.nextSegIdx = findSegmentIndexForTime(newIndex.segments, cur);
+
+                activeQualityObj = qualityObj;
+                updateQualityUI();
+                if (isMobileMode) ambientController.syncBounds();
+                isSwitchingQuality = false;
+                showToast(`Switched to ${qualityObj.label}`, 2000);
+                msePumpTrack(st, 'video');
+                return true;
+            } catch (err) {
+                return false;
+            }
+        }
+
+        async function startMseSession(qualityObj, cand, startTime, nonce) {
+            const sessionId = ++mseSessionGen;
+            destroyMse(true);
+            mseSessionGen = sessionId;
+
+            const vMime = normalizeMseMime(cand.type);
+            const aMime = AUDIO_MIME_140;
+            const vUrl = getVideoUrl(cand.itag, nonce);
+            const aUrl = getVideoUrl(140, nonce);
+
+            const initAbort = new AbortController();
+            const st = {
+                id: sessionId,
+                destroyed: false,
+                isManaged: isManagedMseOnly,
+                initAbort: initAbort,
+                mediaSource: null,
+                objectUrl: null,
+                pumpTimer: null,
+                seekGen: 0,
+                pendingSeek: startTime > 0 ? startTime : null,
+                tracks: { video: null, audio: null }
+            };
+            mseState = st;
+
+            try {
+                const [vIndex, aIndex] = await Promise.all([
+                    probeDashTrackIndex(vUrl, vMime, initAbort.signal),
+                    probeDashTrackIndex(aUrl, aMime, initAbort.signal)
+                ]);
+
+                if (st.destroyed || sessionId !== mseSessionGen) return false;
+                if (!vIndex || !aIndex) return false;
+
+                const ms = new NativeMSE();
+                st.mediaSource = ms;
+
+                const opened = new Promise((resolve, reject) => {
+                    const onOpen = () => {
+                        ms.removeEventListener('sourceopen', onOpen);
+                        resolve();
+                    };
+                    ms.addEventListener('sourceopen', onOpen, { once: true });
+                    setTimeout(() => reject(new Error('MSE_OPEN_TIMEOUT')), 4000);
+                });
+
+                internalPauseElement(audio);
+                audio.muted = true;
+                audio.volume = 0;
+                audio.removeAttribute('src');
+                try { audio.load(); } catch (e) {}
+
+                if (isManagedMseOnly) {
+                    video.disableRemotePlayback = true;
+                    video.removeAttribute('src');
+                    video.srcObject = ms;
+                    ms.addEventListener('startstreaming', () => msePumpBoth(st));
+                } else {
+                    const objUrl = URL.createObjectURL(ms);
+                    st.objectUrl = objUrl;
+                    video.src = objUrl;
+                }
+
+                await opened;
+                if (st.destroyed || sessionId !== mseSessionGen) return false;
+
+                if (st.objectUrl) {
+                    try { URL.revokeObjectURL(st.objectUrl); } catch (e) {}
+                    st.objectUrl = null;
+                }
+
+                const vSb = ms.addSourceBuffer(vMime);
+                const aSb = ms.addSourceBuffer(aMime);
+
+                const resolvedDur = Math.max(vIndex.duration || 0, aIndex.duration || 0, lastKnownDuration || 0);
+                if (resolvedDur > 0 && Number.isFinite(resolvedDur)) {
+                    lastKnownDuration = resolvedDur;
+                    try { ms.duration = resolvedDur; } catch (e) {}
+                }
+
+                const isAlive = () => !st.destroyed && sessionId === mseSessionGen && ms.readyState !== 'closed';
+                const vQueue = createSbQueue(vSb, isAlive);
+                const aQueue = createSbQueue(aSb, isAlive);
+
+                st.tracks.video = {
+                    url: vUrl,
+                    mime: vMime,
+                    index: vIndex,
+                    sb: vSb,
+                    queue: vQueue,
+                    nextSegIdx: findSegmentIndexForTime(vIndex.segments, startTime),
+                    eof: false,
+                    pumping: false,
+                    abortCtrl: null,
+                    errorCount: 0
+                };
+                st.tracks.audio = {
+                    url: aUrl,
+                    mime: aMime,
+                    index: aIndex,
+                    sb: aSb,
+                    queue: aQueue,
+                    nextSegIdx: findSegmentIndexForTime(aIndex.segments, startTime),
+                    eof: false,
+                    pumping: false,
+                    abortCtrl: null,
+                    errorCount: 0
+                };
+
+                await Promise.all([
+                    vQueue.append(vIndex.initSegment, () => video.currentTime || 0),
+                    aQueue.append(aIndex.initSegment, () => video.currentTime || 0)
+                ]);
+                if (st.destroyed || sessionId !== mseSessionGen) return false;
+
+                isMseActive = true;
+                isDualPlaying = false;
+                video.loop = false;
+                video.playbackRate = getTargetPlaybackRate();
+                setMediaVolume(lastVolume);
+
+                if (startTime > 0) {
+                    try { video.currentTime = startTime; } catch (e) {}
+                }
+
+                st.pumpTimer = setInterval(() => {
+                    if (st.destroyed || st !== mseState) return;
+                    msePumpBoth(st);
+                    if (isIntendedToPlay && !video.paused && video.readyState < 3) {
+                        tryBridgeMseGap();
+                    }
+                }, 350);
+
+                await Promise.all([
+                    msePumpTrack(st, 'video'),
+                    msePumpTrack(st, 'audio')
+                ]);
+                if (st.destroyed || sessionId !== mseSessionGen) return false;
+
+                tryBridgeMseGap();
+                video.style.opacity = '1';
+                setBuffering(false);
+                if (isSwitchingQuality) {
+                    isSwitchingQuality = false;
+                    showToast(`Switched to ${qualityObj.label}`, 2000);
+                }
+
+                syncPhase = isIntendedToPlay ? 'locked' : 'idle';
+                if (isIntendedToPlay) {
+                    safePlay(video);
+                }
+                updatePlayPauseUI();
+                updateTime(true);
+                updateMediaSessionPosition(true);
+                return true;
+            } catch (err) {
+                if (sessionId === mseSessionGen) {
+                    destroyMse(true);
+                }
+                if (err && err.code === 'RANGE_NOT_SUPPORTED') {
+                    mseDisabledGlobally = true;
+                }
+                return false;
+            }
+        }
+
         function syncAudioFxGates() {
             if (!audioFxGraphReady || !audioCtx || !videoGateGain || !audioGateGain) return;
             const now = audioCtx.currentTime;
@@ -1615,6 +2712,7 @@
 
         function initAudioEffectsGraph() {
             if (!isMobileMode || audioFxGraphReady || audioFxFailed) return audioFxGraphReady;
+            if (isManagedMseOnly && isMseActive) return false;
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (!Ctx) {
                 audioFxFailed = true;
@@ -3699,6 +4797,9 @@
             if (isScrubbing && scrubTargetTime !== null) {
                 return scrubTargetTime;
             }
+            if (isMseActive && mseState && mseState.pendingSeek !== null) {
+                return mseState.pendingSeek;
+            }
             if (syncPhase === 'buffering' && ((!document.hidden && videoSeekPending) || audioSeekPending || video.seeking || (isDualPlaying && audio.seeking))) {
                 return pendingSeekTime;
             }
@@ -3771,7 +4872,7 @@
                 if (hotSnapPostCheckTimer) clearTimeout(hotSnapPostCheckTimer);
                 hotSnapPostCheckTimer = setTimeout(() => {
                     hotSnapPostCheckTimer = null;
-                    if (expectedEpoch !== syncEpoch || !isIntendedToPlay || syncPhase !== 'locked' || document.hidden) return;
+                    if (expectedEpoch !== syncEpoch || !isIntendedToPlay || syncPhase !== 'locked' || document.hidden || !isDualPlaying) return;
                     if (audio.seeking || video.seeking || audio.paused || video.paused) return;
                     const pNow = performance.now();
                     const residual = getInterpolatedAudioTime(pNow) - getInterpolatedVideoTime(pNow);
@@ -3798,7 +4899,7 @@
 
             function stepBurst() {
                 confirmBurstRafId = 0;
-                if (!isConfirmingDrift || confirmBurstEpoch !== syncEpoch || syncPhase !== 'locked' || document.hidden || !isIntendedToPlay || isScrubbing || isRetrying || isAudioHotSnapping) {
+                if (!isConfirmingDrift || confirmBurstEpoch !== syncEpoch || syncPhase !== 'locked' || document.hidden || !isIntendedToPlay || isScrubbing || isRetrying || isAudioHotSnapping || !isDualPlaying) {
                     stopConfirmBurst();
                     return;
                 }
@@ -3883,29 +4984,37 @@
             }
         }
 
+        function shouldRunRVFC() {
+            if (!hasRVFC || document.hidden || video.paused || !isIntendedToPlay) return false;
+            if (statsOverlay.classList.contains('is-visible')) return true;
+            if (isDualPlaying && syncPhase === 'warming-video') return true;
+            return false;
+        }
+
         function onVideoFrame(now, metadata) {
             videoFrameCbId = 0;
             if (metadata) {
                 lastFrameWallTime = now;
-                if (syncPhase === 'warming-video' && metadata.mediaTime > warmStartVideoTime + 0.002) {
+                if (isDualPlaying && syncPhase === 'warming-video' && metadata.mediaTime > warmStartVideoTime + 0.002) {
                     warmAdvancedFrames++;
                 }
-                if (!fpsWindowStart) fpsWindowStart = now;
-                fpsFrameCount++;
-                if (now - fpsWindowStart >= 1000) {
-                    measuredFps = Math.round((fpsFrameCount * 1000) / (now - fpsWindowStart));
-                    fpsFrameCount = 0;
-                    fpsWindowStart = now;
+                if (statsOverlay.classList.contains('is-visible')) {
+                    if (!fpsWindowStart) fpsWindowStart = now;
+                    fpsFrameCount++;
+                    if (now - fpsWindowStart >= 1000) {
+                        measuredFps = Math.round((fpsFrameCount * 1000) / (now - fpsWindowStart));
+                        fpsFrameCount = 0;
+                        fpsWindowStart = now;
+                    }
                 }
             }
-            if (isIntendedToPlay && !video.paused && !document.hidden && hasRVFC) {
+            if (shouldRunRVFC()) {
                 videoFrameCbId = video.requestVideoFrameCallback(onVideoFrame);
             }
         }
 
         function ensureVideoFrameCallback() {
-            if (!hasRVFC) return;
-            if (!videoFrameCbId && !video.paused && !document.hidden) {
+            if (!videoFrameCbId && shouldRunRVFC()) {
                 videoFrameCbId = video.requestVideoFrameCallback(onVideoFrame);
             }
         }
@@ -3930,7 +5039,7 @@
                 stallTimestamps.push(now);
             }
 
-            if (!document.hidden) {
+            if (!isMseActive && !document.hidden) {
                 internalPauseElement(video);
                 if (isDualPlaying) {
                     internalPauseElement(audio);
@@ -3945,6 +5054,12 @@
         function setCurrentTime(t, fromMediaSession = false) {
             const dur = getDuration();
             const clamped = dur > 0 ? Math.max(0, Math.min(dur, t)) : Math.max(0, t);
+
+            if (isMseActive && mseState && !mseState.destroyed) {
+                mseSeekTo(clamped);
+                return;
+            }
+
             syncEpoch++;
             clearAllSyncTimers();
             setAudioSyncSilenced(false);
@@ -4191,6 +5306,20 @@
             loadingStallStartTime = Date.now();
             resetSupervisorTracking();
             resetMediaClockSamples();
+
+            if (isMseActive && mseState && !mseState.destroyed) {
+                syncPhase = 'locked';
+                if (dur > 0 && getCurrentTime() >= dur - 0.25) {
+                    mseSeekTo(0);
+                } else {
+                    tryBridgeMseGap();
+                    safePlay(video);
+                    msePumpBoth(mseState);
+                }
+                updatePlayPauseUI();
+                return;
+            }
+
             if (dur > 0 && getCurrentTime() >= dur - 0.25) {
                 setCurrentTime(0);
             } else {
@@ -4379,7 +5508,7 @@
             } else {
                 bufferingShowTimer = setTimeout(() => {
                     bufferingShowTimer = null;
-                    if (isIntendedToPlay && isInBufferingPhase()) {
+                    if (isIntendedToPlay && (isInBufferingPhase() || (isMseActive && video.readyState < 3))) {
                         applyBufferingDom(true);
                     }
                 }, 140);
@@ -4397,7 +5526,8 @@
             }
         }
 
-        function loadQuality(qualityObj, timeToSeek = 0, nonce = null, silent = false, forceReloadAudio = false) {
+        function loadQualityLegacy(qualityObj, timeToSeek = 0, nonce = null, silent = false, forceReloadAudio = false) {
+            destroyMse(true);
             syncEpoch++;
             clearAllSyncTimers();
             setAudioSyncSilenced(false);
@@ -4476,6 +5606,55 @@
             updatePlayPauseUI();
             updateTime(true);
             stepPlaybackSync();
+        }
+
+        function loadQuality(qualityObj, timeToSeek = 0, nonce = null, silent = false, forceReloadAudio = false) {
+            activeQualityObj = qualityObj;
+            const cand = getActiveCandidate();
+
+            if (!cand.muxed && canUseMseForCandidate(cand)) {
+                const startT = Math.max(0, timeToSeek || 0);
+                if (isMseActive && mseState && !mseState.destroyed && !forceReloadAudio && !nonce) {
+                    if (!silent) {
+                        isSwitchingQuality = true;
+                        showToast(`Switching to ${qualityObj.label}...`, 0);
+                    }
+                    updateQualityUI();
+                    mseSwitchVideoInPlace(qualityObj, cand, nonce).then((switched) => {
+                        if (switched) return;
+                        if (activeQualityObj !== qualityObj) return;
+                        startMseSession(qualityObj, cand, getCurrentTime(), nonce).then((ok) => {
+                            if (!ok && activeQualityObj === qualityObj) {
+                                loadQualityLegacy(qualityObj, getCurrentTime(), nonce, silent, true);
+                            }
+                        });
+                    });
+                    return;
+                }
+
+                syncEpoch++;
+                clearAllSyncTimers();
+                setAudioSyncSilenced(false);
+                internalPauseElement(video);
+                internalPauseElement(audio);
+                video.style.opacity = '0';
+                setBuffering(true, true);
+                if (!silent) {
+                    isSwitchingQuality = true;
+                    showToast(`Switching to ${qualityObj.label}...`, 0);
+                }
+                updateQualityUI();
+                if (isMobileMode) ambientController.syncBounds();
+
+                startMseSession(qualityObj, cand, startT, nonce).then((ok) => {
+                    if (!ok && activeQualityObj === qualityObj) {
+                        loadQualityLegacy(qualityObj, startT, nonce, silent, true);
+                    }
+                });
+                return;
+            }
+
+            loadQualityLegacy(qualityObj, timeToSeek, nonce, silent, forceReloadAudio);
         }
 
         function requestQualityChange(qualityObj) {
@@ -4713,6 +5892,7 @@
 
         function showRuntimeError(errCode = 0) {
             clearTimeout(retryTimer);
+            destroyMse(true);
             syncEpoch++;
             clearAllSyncTimers();
             isRetrying = false;
@@ -4802,6 +5982,7 @@
         function queueRetry(source, errCode = 0) {
             if (errCode === 1) return;
             if (isRetrying) return;
+            destroyMse(true);
             syncEpoch++;
             clearAllSyncTimers();
             setAudioSyncSilenced(false);
@@ -5109,37 +6290,50 @@
 
         function sampleStatsMetrics() {
             const cand = getActiveCandidate();
-            const vTotal = getTotalBufferedDuration(video);
-            const aTotal = isDualPlaying ? getTotalBufferedDuration(audio) : 0;
+            let kbTick = 0;
 
-            const vDelta = Math.max(0, vTotal - prevVideoBufferedTotal);
-            const aDelta = Math.max(0, aTotal - prevAudioBufferedTotal);
-            prevVideoBufferedTotal = vTotal;
-            prevAudioBufferedTotal = aTotal;
+            if (isMseActive) {
+                kbTick = Math.round(mseBytesAccumInTick / 1024);
+                mseBytesAccumInTick = 0;
+                if (lastEstimatedKbps === 0) {
+                    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                    if (conn && Number.isFinite(conn.downlink) && conn.downlink > 0) {
+                        lastEstimatedKbps = Math.round(conn.downlink * 1000);
+                    }
+                }
+            } else {
+                const vTotal = getTotalBufferedDuration(video);
+                const aTotal = isDualPlaying ? getTotalBufferedDuration(audio) : 0;
+                const vDelta = Math.max(0, vTotal - prevVideoBufferedTotal);
+                const aDelta = Math.max(0, aTotal - prevAudioBufferedTotal);
+                prevVideoBufferedTotal = vTotal;
+                prevAudioBufferedTotal = aTotal;
 
-            const fallbackVBitrate = cand.qualityNum >= 2160 ? 14000000 :
-                cand.qualityNum >= 1440 ? 8000000 :
-                cand.qualityNum >= 1080 ? 3600000 :
-                cand.qualityNum >= 720 ? 1900000 : 750000;
-            const vBitrate = cand.bitrate > 0 ? cand.bitrate : fallbackVBitrate;
-            const aBitrate = isDualPlaying ? 128000 : 0;
-            const bytesDown = (vDelta * vBitrate + aDelta * aBitrate) / 8;
-            const kbTick = Math.round(bytesDown / 1024);
-            lastNetKb = kbTick;
+                const fallbackVBitrate = cand.qualityNum >= 2160 ? 14000000 :
+                    cand.qualityNum >= 1440 ? 8000000 :
+                    cand.qualityNum >= 1080 ? 3600000 :
+                    cand.qualityNum >= 720 ? 1900000 : 750000;
+                const vBitrate = cand.bitrate > 0 ? cand.bitrate : fallbackVBitrate;
+                const aBitrate = isDualPlaying ? 128000 : 0;
+                const bytesDown = (vDelta * vBitrate + aDelta * aBitrate) / 8;
+                kbTick = Math.round(bytesDown / 1024);
 
-            if (kbTick > 0) {
-                const instKbps = Math.round((bytesDown * 8) / 0.5 / 1000);
-                lastEstimatedKbps = lastEstimatedKbps > 0
-                    ? Math.round(lastEstimatedKbps * 0.68 + instKbps * 0.32)
-                    : instKbps;
-            } else if (lastEstimatedKbps === 0) {
-                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-                if (conn && Number.isFinite(conn.downlink) && conn.downlink > 0) {
-                    lastEstimatedKbps = Math.round(conn.downlink * 1000);
-                } else {
-                    lastEstimatedKbps = Math.round((vBitrate + aBitrate) / 1000 * 4);
+                if (kbTick > 0) {
+                    const instKbps = Math.round((bytesDown * 8) / 0.5 / 1000);
+                    lastEstimatedKbps = lastEstimatedKbps > 0
+                        ? Math.round(lastEstimatedKbps * 0.68 + instKbps * 0.32)
+                        : instKbps;
+                } else if (lastEstimatedKbps === 0) {
+                    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                    if (conn && Number.isFinite(conn.downlink) && conn.downlink > 0) {
+                        lastEstimatedKbps = Math.round(conn.downlink * 1000);
+                    } else {
+                        lastEstimatedKbps = Math.round((vBitrate + aBitrate) / 1000 * 4);
+                    }
                 }
             }
+
+            lastNetKb = kbTick;
 
             const pm = getPrimaryMedia();
             let bufAhead = getBufferAhead(pm);
@@ -5305,6 +6499,7 @@
                 const pNow = performance.now();
                 absDriftMs = Math.round(Math.abs(getInterpolatedAudioTime(pNow) - getInterpolatedVideoTime(pNow)) * 1000);
             }
+            const engineTag = isMseActive ? 'MSE' : (isDualPlaying ? 'DUAL' : 'MUX');
 
             if (statsValVid) statsValVid.textContent = `${videoId} / ${sCPN}`;
             if (statsValViewport) statsValViewport.textContent = `${cW}x${cH}${dprStr} / ${dropped} dropped of ${total}`;
@@ -5315,7 +6510,7 @@
             if (statsValConn) statsValConn.textContent = `${lastEstimatedKbps} Kbps`;
             if (statsValNet) statsValNet.textContent = `${lastNetKb} KB`;
             if (statsValBuf) statsValBuf.textContent = `${bufferHealth.toFixed(2)} s`;
-            if (statsValMystery) statsValMystery.textContent = `POKE, vd:y, s:${absDriftMs}ms t:${cur.toFixed(2)} b:${bufRange.start.toFixed(3)}-${bufRange.end.toFixed(3)} q:${activeQualityObj.label}`;
+            if (statsValMystery) statsValMystery.textContent = `${engineTag}, vd:y, s:${absDriftMs}ms t:${cur.toFixed(2)} b:${bufRange.start.toFixed(3)}-${bufRange.end.toFixed(3)} q:${activeQualityObj.label}`;
             if (statsValDate) statsValDate.textContent = new Date().toString();
 
             drawStatsSparklines();
@@ -5443,6 +6638,29 @@
 
         function stepPlaybackSync() {
             if (isRetrying || isScrubbing) return;
+
+            if (isMseActive) {
+                if (!mseState || mseState.destroyed) return;
+                if (!isIntendedToPlay) {
+                    if (!video.paused) internalPauseElement(video);
+                    return;
+                }
+                const targetRate = getTargetPlaybackRate();
+                if (Math.abs(video.playbackRate - targetRate) > 0.001) {
+                    video.playbackRate = targetRate;
+                }
+                if (mseState.pendingSeek === null && video.readyState >= 3) {
+                    setBuffering(false);
+                    video.style.opacity = '1';
+                    const atVideoEnd = video.duration > 0 && video.currentTime >= video.duration - 0.05;
+                    if (video.paused && !atVideoEnd && !video.ended) {
+                        safePlay(video);
+                    }
+                } else {
+                    tryBridgeMseGap();
+                }
+                return;
+            }
 
             const pm = getPrimaryMedia();
             if (!pm.getAttribute('src')) return;
@@ -5881,11 +7099,6 @@
                     prevSupVTime = vT;
                     prevSupATime = aT;
 
-                    if (hasRVFC && lastFrameWallTime > 0 && (performance.now() - lastFrameWallTime > 550) && getBufferAhead(video) < 0.4) {
-                        enterBufferingHold(false, true);
-                        return;
-                    }
-
                     const rawDrift = aT - vT;
                     const absDrift = Math.abs(rawDrift);
                     const sinceAction = now - lastSyncActionTime;
@@ -5928,7 +7141,7 @@
                 video.muted = true;
                 video.volume = 0;
             }
-            if (videoSeekPending && (!document.hidden || !isDualPlaying)) {
+            if (!isMseActive && videoSeekPending && (!document.hidden || !isDualPlaying)) {
                 const target = pendingSeekTime;
                 videoSeekPending = false;
                 if (target > 0) {
@@ -5940,7 +7153,7 @@
             }
             updateTime(true);
             updateMediaSessionPosition(true);
-            stepPlaybackSync();
+            if (!isMseActive) stepPlaybackSync();
         });
 
         audio.addEventListener('loadedmetadata', () => {
@@ -5969,7 +7182,7 @@
                 video.style.opacity = '1';
             }
             checkReadyWhilePaused();
-            stepPlaybackSync();
+            if (!isMseActive) stepPlaybackSync();
         });
 
         audio.addEventListener('loadeddata', () => {
@@ -5985,11 +7198,11 @@
 
         video.addEventListener('progress', () => {
             updateBufferBar(false);
-            if (syncPhase === 'buffering') stepPlaybackSync();
+            if (!isMseActive && syncPhase === 'buffering') stepPlaybackSync();
         });
         audio.addEventListener('progress', () => {
             updateBufferBar(false);
-            if (syncPhase === 'buffering') stepPlaybackSync();
+            if (isDualPlaying && syncPhase === 'buffering') stepPlaybackSync();
         });
 
         video.addEventListener('play', () => {
@@ -6002,11 +7215,14 @@
                 video.removeAttribute('poster');
             }
             video.style.opacity = '1';
+            if (isMseActive) {
+                setBuffering(false);
+            }
             lastFrameWallTime = performance.now();
             ensureVideoFrameCallback();
             updatePlayPauseUI();
             updateMediaSessionPosition(true);
-            stepPlaybackSync();
+            if (!isMseActive) stepPlaybackSync();
         });
 
         audio.addEventListener('playing', () => {
@@ -6023,7 +7239,18 @@
         });
 
         video.addEventListener('waiting', () => {
-            if (isRetrying || (isDualPlaying && document.hidden)) return;
+            if (isRetrying) return;
+            if (isMseActive) {
+                if (mseState && !mseState.destroyed) {
+                    tryBridgeMseGap();
+                    msePumpBoth(mseState);
+                }
+                if (isIntendedToPlay && video.readyState < 3) {
+                    setBuffering(true, false);
+                }
+                return;
+            }
+            if (isDualPlaying && document.hidden) return;
             if (syncPhase === 'bg-catchup-seek' || syncPhase === 'bg-catchup-wait' || syncPhase === 'buffering' || syncPhase === 'warming-video') return;
             const dur = getDuration();
             if (dur > 0 && video.currentTime >= dur - 0.45) return;
@@ -6088,7 +7315,7 @@
 
         function handleExternalPause(sourceEl) {
             if (Date.now() < internalPauseUntil) return;
-            if (isRetrying || isScrubbing || syncPhase !== 'locked' || (!document.hidden && videoSeekPending) || audioSeekPending || hasTriggeredEnd) return;
+            if (isRetrying || isScrubbing || (!isMseActive && syncPhase !== 'locked') || (!document.hidden && videoSeekPending) || audioSeekPending || hasTriggeredEnd) return;
             if (sourceEl.ended || sourceEl.seeking) return;
             const isPrimary = sourceEl === getPrimaryMedia();
             if (!isPrimary) return;
@@ -6113,8 +7340,13 @@
             if (!video.seeking && video.readyState >= 2) {
                 video.style.opacity = '1';
             }
+            if (isMseActive) {
+                if (!mseState || mseState.pendingSeek === null) {
+                    setBuffering(false);
+                }
+            }
             checkReadyWhilePaused();
-            stepPlaybackSync();
+            if (!isMseActive) stepPlaybackSync();
         });
         audio.addEventListener('canplay', () => {
             if (isPrimingAudio) {
@@ -6126,12 +7358,22 @@
             checkReadyWhilePaused();
             stepPlaybackSync();
         });
-        video.addEventListener('canplaythrough', stepPlaybackSync);
-        audio.addEventListener('canplaythrough', stepPlaybackSync);
+        video.addEventListener('canplaythrough', () => {
+            if (isMseActive) setBuffering(false);
+            else stepPlaybackSync();
+        });
+        audio.addEventListener('canplaythrough', () => {
+            if (isDualPlaying) stepPlaybackSync();
+        });
 
         bindMediaEvent('timeupdate', () => {
             const pm = getPrimaryMedia();
-            if (pm.currentTime > 0 && !isRetrying && syncPhase === 'locked') {
+            if (isMseActive && mseState && !mseState.destroyed) {
+                if (pm.currentTime > 0 && retryCount > 0 && Date.now() - lastRetryTimestamp > 12000) {
+                    retryCount = 0;
+                }
+                msePumpBoth(mseState);
+            } else if (pm.currentTime > 0 && !isRetrying && syncPhase === 'locked') {
                 if (retryCount > 0 && Date.now() - lastRetryTimestamp > 12000 && (pm.currentTime - pendingSeekTime) > 8.0) {
                     if (isDualPlaying && (document.hidden || video.readyState >= 3) && audio.readyState >= 3) {
                         retryCount = 0;
@@ -6161,7 +7403,12 @@
             renderActiveSubtitles();
             checkReadyWhilePaused();
             updateMediaSessionPosition(true);
-            stepPlaybackSync();
+            if (isMseActive && mseState && !mseState.destroyed) {
+                if (video.readyState >= 3) setBuffering(false);
+                msePumpBoth(mseState);
+            } else {
+                stepPlaybackSync();
+            }
         });
 
         audio.addEventListener('seeked', () => {
@@ -6187,8 +7434,14 @@
         });
 
         video.addEventListener('error', () => {
-            if (video.getAttribute('src')) {
+            if (video.getAttribute('src') || video.srcObject) {
                 const code = video.error ? video.error.code : 0;
+                if (isMseActive) {
+                    const resumeT = getCurrentTime();
+                    destroyMse(true);
+                    loadQualityLegacy(activeQualityObj, resumeT, Date.now() + '-msefb', true, true);
+                    return;
+                }
                 queueRetry('video', code);
             }
         });
@@ -6203,23 +7456,24 @@
         audio.addEventListener('ended', onEndedHandler);
 
         setInterval(() => {
-            if (isIntendedToPlay && !isRetrying && !isScrubbing) {
+            if (isIntendedToPlay && !isRetrying && !isScrubbing && !isMseActive) {
                 stepPlaybackSync();
             }
         }, 150);
 
         setInterval(() => {
-            if (!document.hidden && !video.paused && video.getAttribute('src')) {
+            if (!document.hidden && !video.paused && (video.getAttribute('src') || video.srcObject)) {
                 sampleStatsMetrics();
             }
         }, 500);
 
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
+                releaseWakeLock();
+                if (isMseActive) return;
                 syncEpoch++;
                 clearAllSyncTimers();
                 setAudioSyncSilenced(false);
-                releaseWakeLock();
                 if (isIntendedToPlay && !isRetrying) {
                     if (isDualPlaying) {
                         internalPauseElement(video);
@@ -6232,6 +7486,14 @@
                 }
                 lastBufferProgressTime = Date.now();
                 if (isIntendedToPlay) requestWakeLock();
+                if (isMseActive) {
+                    if (mseState && !mseState.destroyed) {
+                        msePumpBoth(mseState);
+                        if (isIntendedToPlay && video.paused && !video.ended) safePlay(video);
+                    }
+                    if (isControlsVisible) updateTime(true);
+                    return;
+                }
                 if (isIntendedToPlay && !isRetrying) {
                     if (isDualPlaying) {
                         if (!audio.paused && !audio.seeking && audio.readyState >= 2) {
@@ -6265,6 +7527,8 @@
             if (isErrVisible) {
                 const retryBtn = errContainer.querySelector('.retry-btn');
                 if (retryBtn) retryBtn.click();
+            } else if (isMseActive && mseState && !mseState.destroyed) {
+                msePumpBoth(mseState);
             } else if (isRetrying || bufferingWrapper.classList.contains('is-buffering')) {
                 retryCount = 0;
                 isRetrying = false;
@@ -6546,7 +7810,13 @@
             try { progressContainer.releasePointerCapture(event.pointerId); } catch (err) {}
             updateScrubPreview(event, true);
             lastDragEndTime = Date.now();
-            stepPlaybackSync();
+            if (isMseActive) {
+                if (isIntendedToPlay && mseState && mseState.pendingSeek === null) {
+                    safePlay(video);
+                }
+            } else {
+                stepPlaybackSync();
+            }
             showControls();
         };
         progressContainer.addEventListener('pointerup', endScrub);
@@ -6873,7 +8143,7 @@
         loopRow.addEventListener('click', (event) => {
             event.stopPropagation();
             isLooping = !isLooping;
-            video.loop = isLooping && !isDualPlaying;
+            video.loop = isLooping && !isDualPlaying && !isMseActive;
             loopValue.innerText = isLooping ? 'On' : 'Off';
             showControls(true);
         });
@@ -6922,6 +8192,9 @@
             setSettingsOpen(false);
             statsOverlay.classList.toggle('is-visible');
             if (statsOverlay.classList.contains('is-visible')) {
+                fpsFrameCount = 0;
+                fpsWindowStart = 0;
+                ensureVideoFrameCallback();
                 sampleStatsMetrics();
                 updateStats();
                 clearInterval(statsUpdateInterval);
@@ -7467,6 +8740,10 @@
             if (!controls.contains(event.target) && !endOverlay.contains(event.target)) {
                 closeAllPanels();
             }
+        });
+
+        window.addEventListener('pagehide', () => {
+            destroyMse(false);
         });
 
         if (isMobileMode && currentAudioEffect !== 'off') {
