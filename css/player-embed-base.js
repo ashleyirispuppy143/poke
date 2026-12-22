@@ -380,11 +380,11 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             .progress-fill {
                 position: relative;
                 z-index: 1;
-                transition: width 0.15s linear;
+                transition: width 0.08s linear;
             }
             .progress-thumb {
                 z-index: 2;
-                transition: left 0.15s linear, transform 0.15s ease;
+                transition: left 0.08s linear, transform 0.15s ease;
             }
             .progress-container.is-scrubbing .progress-fill,
             .progress-container.is-scrubbing .progress-thumb {
@@ -1709,7 +1709,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         if ('disablePictureInPicture' in video) {
             video.disablePictureInPicture = !isMobileMode;
         }
-        compat.lockPitch(video);
+        if (!isDualPlaying) {
+            compat.lockPitch(video);
+        }
 
         if (Array.isArray(invMeta.captions)) {
             invMeta.captions.forEach((cap) => {
@@ -1780,6 +1782,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         let isLooping = false;
         let lastVolume = 1;
         let currentPlaybackRate = 1;
+        let lastAppliedRate = 1;
         let isSwitchingQuality = false;
         let isMoreVideosOpen = false;
         let isMobileDescOpen = false;
@@ -1788,9 +1791,15 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         let isScreenLocked = false;
         let lockPillTimer = null;
         let videoZoomScale = 1;
+        let videoPanX = 0;
+        let videoPanY = 0;
         let isPinchZooming = false;
         let pinchStartDist = 0;
         let pinchStartScale = 1;
+        let pinchMinScale = 1;
+        let pinchLastScale = 1;
+        let pinchLastMidX = 0;
+        let pinchLastMidY = 0;
 
         let sleepMode = 'off';
         let sleepEndTime = 0;
@@ -1885,6 +1894,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             aStallMs: 0,
             steadyPlaybackSince: 0,
             playGraceUntil: 0,
+            rateSteerAfter: 0,
+            videoRateFactor: 1,
             startupShieldUntil: compat.now() + syncConfig.startupProtectionMs,
             hasUserGesture: !isAutoplayLaunch,
             tabWakeUntil: 0,
@@ -1978,6 +1989,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         let revealFallbackTimer = 0;
         let speedDebounceTimer = 0;
         let pendingSpeedRate = null;
+        let lastSpeedSliderApplyAt = 0;
+        let lastUiTimeTickAt = 0;
         let topRightResizeObserver = null;
 
         const SEEK_STEP = 10;
@@ -2121,28 +2134,68 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
         }
 
+        function getRenderedVideoBox() {
+            const wW = wrapper.clientWidth || 0;
+            const wH = wrapper.clientHeight || 0;
+            if (!wW || !wH) return { wW: 0, wH: 0, renderW: 0, renderH: 0 };
+            const cand = getActiveCandidate();
+            const vW = video.videoWidth || (cand && cand.width) || 16;
+            const vH = video.videoHeight || (cand && cand.height) || 9;
+            const videoRatio = (vW > 0 && vH > 0) ? (vW / vH) : (16 / 9);
+            const wrapperRatio = wW / wH;
+            let renderW = wW;
+            let renderH = wH;
+            if (wrapperRatio > videoRatio) {
+                renderH = wH;
+                renderW = wH * videoRatio;
+            } else {
+                renderW = wW;
+                renderH = wW / videoRatio;
+            }
+            return { wW: wW, wH: wH, renderW: renderW, renderH: renderH };
+        }
+
+        function clampVideoPan() {
+            if (videoZoomScale <= 1.005) {
+                videoPanX = 0;
+                videoPanY = 0;
+                return;
+            }
+            const box = getRenderedVideoBox();
+            if (!box.wW || !box.wH) return;
+            const maxPanX = Math.max(0, (box.renderW * videoZoomScale - box.wW) / 2);
+            const maxPanY = Math.max(0, (box.renderH * videoZoomScale - box.wH) / 2);
+            videoPanX = Math.max(-maxPanX, Math.min(maxPanX, videoPanX));
+            videoPanY = Math.max(-maxPanY, Math.min(maxPanY, videoPanY));
+        }
+
+        function resetVideoZoom() {
+            videoZoomScale = 1;
+            videoPanX = 0;
+            videoPanY = 0;
+        }
+
         function applyVideoTransform(usingAmbientLayout) {
             if (!isMobileMode) {
                 video.style.transform = 'translateZ(0)';
                 return;
             }
+            video.style.transition = 'none';
+            video.style.transformOrigin = '50% 50%';
             if (usingAmbientLayout) {
-                const scalePart = videoZoomScale > 1.005 ? ` scale(${videoZoomScale.toFixed(3)})` : '';
                 video.style.left = '50%';
                 video.style.top = '50%';
-                video.style.transform = `translate3d(-50%, -50%, 0)${scalePart}`;
-            } else if (videoZoomScale > 1.005) {
-                video.style.left = '50%';
-                video.style.top = '50%';
-                video.style.width = '100%';
-                video.style.height = '100%';
-                video.style.transform = `translate3d(-50%, -50%, 0) scale(${videoZoomScale.toFixed(3)})`;
+                video.style.transform = 'translate3d(-50%, -50%, 0)';
             } else {
                 video.style.left = '0';
                 video.style.top = '0';
                 video.style.width = '100%';
                 video.style.height = '100%';
-                video.style.transform = 'none';
+                if (videoZoomScale > 1.005 || (isPinchZooming && Math.abs(videoZoomScale - 1) > 0.005)) {
+                    video.style.transform = `translate3d(${videoPanX.toFixed(2)}px, ${videoPanY.toFixed(2)}px, 0) scale(${videoZoomScale.toFixed(4)})`;
+                } else {
+                    video.style.transform = 'none';
+                }
             }
         }
 
@@ -2659,7 +2712,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             `;
         }).join('');
 
-        const sleepOptionsHtml = [
+        const sleepOptionsHtml = isMobileMode ? [
             { val: 'off', label: 'Off' },
             { val: '10', label: '10 minutes' },
             { val: '15', label: '15 minutes' },
@@ -2673,7 +2726,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 <div class="sleep-checkmark"><svg viewBox="0 0 24 24"><path d="${checkIcon}"/></svg></div>
                 <span>${opt.label}</span>
             </div>
-        `).join('');
+        `).join('') : '';
 
         const audioEffectsOptionsHtml = isMobileMode ? [
             { val: 'off', label: 'Off', desc: 'Standard audio output' },
@@ -2849,6 +2902,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             ${topInfoHtml}
             ${moreVideosCloseHtml}
             <div class="toast-indicator"></div>
+            ${isMobileMode ? `
             <div class="sleep-ended-banner" role="dialog" aria-label="Sleep timer finished">
                 <div class="sleep-ended-title">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${sleepIcon}"/></svg>
@@ -2859,7 +2913,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     <button type="button" class="sleep-extend-btn">+10 min</button>
                     <button type="button" class="sleep-dismiss-btn">Dismiss</button>
                 </div>
-            </div>
+            </div>` : ''}
             ${isMobileMode ? `
                 <div class="mobile-lock-overlay" aria-hidden="true">
                     <button type="button" class="mobile-unlock-pill" aria-label="Tap to unlock screen">
@@ -2918,13 +2972,13 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     <span class="settings-value loop-value">Off</span>
                     <span class="settings-chevron"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg></span>
                 </button>
+                ${isMobileMode ? `
                 <button class="settings-row sleep-row" type="button">
                     <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${sleepIcon}"/></svg></span>
                     <span class="settings-label">Sleep timer</span>
                     <span class="settings-value sleep-value">Off</span>
                     <span class="settings-chevron"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${chevronIcon}"/></svg></span>
                 </button>
-                ${isMobileMode ? `
                 <button class="settings-row audio-effects-row" type="button">
                     <span class="settings-icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${audioEffectIcon}"/></svg></span>
                     <span class="settings-label">Audio effects</span>
@@ -2977,6 +3031,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 </div>
             </div>
 
+            ${isMobileMode ? `
             <div class="sleep-panel" aria-hidden="true">
                 <div class="sleep-grabber-area">
                     <div class="sleep-panel-grabber"></div>
@@ -2987,7 +3042,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 <div class="sleep-list">
                     ${sleepOptionsHtml}
                 </div>
-            </div>
+            </div>` : ''}
 
             ${isMobileMode ? `
             <div class="audio-effects-panel" aria-hidden="true">
@@ -3478,10 +3533,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         }
 
         function getMinResumeBuffer() {
-            if (isUltraLongVideo()) return syncConfig.ultraLongMinResumeBuffer;
-            if (isHighResVideo()) return syncConfig.highResMinResumeBuffer;
-            if (isLongVideo()) return syncConfig.longMinResumeBuffer;
-            return syncConfig.minResumeBuffer;
+            let base = syncConfig.minResumeBuffer;
+            if (isUltraLongVideo()) base = syncConfig.ultraLongMinResumeBuffer;
+            else if (isHighResVideo()) base = syncConfig.highResMinResumeBuffer;
+            else if (isLongVideo()) base = syncConfig.longMinResumeBuffer;
+            const rateScale = Math.min(1.4, Math.max(1, getTargetPlaybackRate() * 0.7));
+            return base * rateScale;
         }
 
         function getRequiredAudioBuffer(baseLead) {
@@ -3496,6 +3553,15 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
         function getTargetPlaybackRate() {
             return isHolding2x ? 2 : currentPlaybackRate;
+        }
+
+        function getDesiredVideoPlaybackRate(baseRate) {
+            const base = baseRate !== undefined ? baseRate : getTargetPlaybackRate();
+            if (!isDualPlaying || isEffectivelyHidden() || state.buffering || state.userSeeking || !state.wantPlaying) {
+                return base;
+            }
+            const factor = typeof state.videoRateFactor === 'number' && isFinite(state.videoRateFactor) ? state.videoRateFactor : 1;
+            return Math.max(0.25, Math.min(3.5, Math.round(base * factor * 100) / 100));
         }
 
         function isTabWaking() {
@@ -3950,7 +4016,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
         function enforceRateAndVolume(force) {
             const baseRate = getTargetPlaybackRate();
-            if (Math.abs(video.playbackRate - baseRate) > 0.001) video.playbackRate = baseRate;
+            const desiredVideoRate = getDesiredVideoPlaybackRate(baseRate);
+            if (Math.abs(video.playbackRate - desiredVideoRate) > 0.001) video.playbackRate = desiredVideoRate;
             if (!isHolding2x && Math.abs(video.defaultPlaybackRate - currentPlaybackRate) > 0.001) {
                 video.defaultPlaybackRate = currentPlaybackRate;
             }
@@ -3996,8 +4063,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
         function setPlaybackRate(r, updateState = true) {
             const clamped = Math.max(0.25, Math.min(2, Math.round(Number(r) * 20) / 20));
-            const prevRate = getTargetPlaybackRate();
+            const prevApplied = lastAppliedRate;
             if (updateState) currentPlaybackRate = clamped;
+            state.videoRateFactor = 1;
             if (Math.abs(video.playbackRate - clamped) > 0.001) {
                 video.playbackRate = clamped;
             }
@@ -4012,10 +4080,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     audio.defaultPlaybackRate = clamped;
                 }
             }
-            if (Math.abs(prevRate - clamped) > 0.001) {
+            if (Math.abs(prevApplied - clamped) > 0.001) {
+                lastAppliedRate = clamped;
                 const now = compat.now();
-                state.playGraceUntil = Math.max(state.playGraceUntil, now + 800);
-                state.steadyPlaybackSince = Math.max(state.steadyPlaybackSince, now + 1500);
+                state.playGraceUntil = Math.max(state.playGraceUntil, now + 650);
+                state.steadyPlaybackSince = Math.max(state.steadyPlaybackSince, now + 1100);
+                state.rateSteerAfter = now + 150;
                 state.lastCorrectionAt = now;
                 state.vStallMs = 0;
                 state.aStallMs = 0;
@@ -4124,6 +4194,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             state.tabWakeUntil = 0;
             state.playGraceUntil = 0;
             state.steadyPlaybackSince = 0;
+            state.videoRateFactor = 1;
             state.vStallMs = 0;
             state.aStallMs = 0;
             state.endStallSince = 0;
@@ -4162,6 +4233,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         function prepareCleanAudioResume() {
             const now = compat.now();
             state.playGraceUntil = Math.max(state.playGraceUntil, now + 600);
+            state.rateSteerAfter = now + 150;
             state.lastCorrectionAt = now;
             state.persistentDriftSince = 0;
             state.persistentDriftSign = 0;
@@ -4185,7 +4257,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 } else if (nativeGetVPaused() && !nativeGetVEnded() && video.readyState >= 2) {
                     runInternal(function() { compat.safePlay(nativeVideoPlay); });
                     ensureFpsCounter();
-                } else if (!nativeGetVPaused() && !nativeGetVEnded() && Math.abs(nativeGetVTime() - vStart) < 0.001 && Math.abs(nativeGetATime() - nativeGetVTime()) > 0.25 * Math.max(1, getTargetPlaybackRate())) {
+                } else if (!nativeGetVPaused() && !nativeGetVEnded() && Math.abs(nativeGetVTime() - vStart) < 0.001 && Math.abs(nativeGetATime() - nativeGetVTime()) > 0.85 * Math.max(1, getTargetPlaybackRate())) {
                     resyncVideoToLiveAudioOnWake(0);
                 }
             }, 280);
@@ -4216,10 +4288,13 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 markFrameStatsUnsteady(1400);
                 state.playGraceUntil = resumeNow + 600;
                 state.steadyPlaybackSince = resumeNow + 1400;
+                state.rateSteerAfter = resumeNow + 150;
+                state.videoRateFactor = 1;
                 state.lastCorrectionAt = resumeNow;
                 state.lastRawVSample = vRes;
                 state.lastRawVSampleAt = resumeNow;
                 state.avPipelineBias = vRes - aRes;
+                enforceRateAndVolume(false);
                 if (nativeGetVPaused() && !nativeGetVEnded()) {
                     runInternal(function() { compat.safePlay(nativeVideoPlay); });
                     ensureFpsCounter();
@@ -4255,17 +4330,20 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             const dur = getAuthoritativeDuration() || 0;
             const minWakeBuf = isStreamNearItsEnd(video, true) ? 0 : Math.min(0.25, getMinPlayBuffer());
 
-            if (Math.abs(vNow - aNow) <= 0.055 * baseRate && video.readyState >= 2 && !video.seeking && bufferMonitor.ahead(video, vNow) >= minWakeBuf) {
+            if (Math.abs(vNow - aNow) <= 0.12 * Math.max(1, baseRate) && video.readyState >= 2 && !video.seeking && bufferMonitor.ahead(video, vNow) >= minWakeBuf) {
                 state.lastHiddenDurationMs = 0;
                 state.tabWakeUntil = 0;
                 state.liveSnapUntil = 0;
                 markFrameStatsUnsteady(1400);
                 state.playGraceUntil = compat.now() + 550;
-                state.steadyPlaybackSince = compat.now() + 1400;
+                state.steadyPlaybackSince = compat.now() + 1200;
+                state.rateSteerAfter = compat.now() + 120;
+                state.videoRateFactor = 1;
                 state.lastCorrectionAt = compat.now();
                 state.lastRawVSample = vNow;
                 state.lastRawVSampleAt = compat.now();
                 state.avPipelineBias = vNow - aNow;
+                enforceRateAndVolume(false);
                 if (nativeGetVPaused() && !nativeGetVEnded()) {
                     runInternal(function() { compat.safePlay(nativeVideoPlay); });
                     ensureFpsCounter();
@@ -4274,7 +4352,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 return;
             }
 
-            if (vNow > aNow + 0.055 * baseRate && vNow - aNow <= 0.42 * baseRate && video.readyState >= 2 && !video.seeking && bufferMonitor.ahead(video, vNow) >= minWakeBuf) {
+            if (vNow > aNow + 0.12 * Math.max(1, baseRate) && vNow - aNow <= 0.55 * Math.max(1, baseRate) && video.readyState >= 2 && !video.seeking && bufferMonitor.ahead(video, vNow) >= minWakeBuf) {
                 state.lastHiddenDurationMs = 0;
                 pauseVideoOnly();
                 scheduleWakeHoldResume(vNow - aNow, baseRate);
@@ -4311,6 +4389,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
 
             state.wakeSyncing = true;
+            state.videoRateFactor = 1;
             markFrameStatsUnsteady(1600);
             const wakeSeq = state.sequence;
             const seekStartedAt = compat.now();
@@ -4357,7 +4436,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     return;
                 }
 
-                if (delta < -0.065 * baseRate) {
+                const rScale = Math.max(1, baseRate);
+                if (delta < -0.85 * rScale) {
                     const nextLead = Math.min(0.65, Math.max(minEst, actualSeekSec + 0.05)) * baseRate;
                     if (tryNum < 1 && actualSeekSec < 0.35 && bufferMonitor.isTimeBuffered(video, aAfter + nextLead, 0.12)) {
                         resyncVideoToLiveAudioOnWake(tryNum + 1, actualSeekSec);
@@ -4365,7 +4445,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     }
                 }
 
-                if (delta > 0.04 * baseRate && delta <= 0.42 * baseRate && !nativeGetAPaused() && !audio.ended) {
+                if (delta > 0.45 * rScale && delta <= 1.1 * rScale && !nativeGetAPaused() && !audio.ended) {
                     scheduleWakeHoldResume(delta, baseRate);
                     return;
                 }
@@ -4374,11 +4454,13 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 state.liveSnapUntil = 0;
                 markFrameStatsUnsteady(1400);
                 state.playGraceUntil = compat.now() + 600;
-                state.steadyPlaybackSince = compat.now() + 1400;
+                state.steadyPlaybackSince = compat.now() + 1200;
+                state.rateSteerAfter = compat.now() + 80;
                 state.lastCorrectionAt = compat.now();
                 state.lastRawVSample = vAfter;
                 state.lastRawVSampleAt = compat.now();
                 state.avPipelineBias = vAfter - aAfter;
+                enforceRateAndVolume(false);
                 if (nativeGetVPaused() && !nativeGetVEnded()) {
                     runInternal(function() { compat.safePlay(nativeVideoPlay); });
                     ensureFpsCounter();
@@ -4398,6 +4480,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             state.pendingBackgroundAutoplay = false;
             state.startupShieldUntil = 0;
             state.playGraceUntil = 0;
+            state.videoRateFactor = 1;
             state.launchingPlay = false;
             state.audioStarting = false;
             state.alignedForAnchor = null;
@@ -4733,9 +4816,11 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             state.audioStarting = false;
             state.alignedForAnchor = null;
             state.alignAttemptCount = 0;
+            state.videoRateFactor = 1;
             prepareCleanAudioResume();
             markFrameStatsUnsteady(1500);
             state.playGraceUntil = compat.now() + 650;
+            state.rateSteerAfter = compat.now() + 120;
             state.vStallMs = 0;
             state.aStallMs = 0;
             state.persistentDriftSince = 0;
@@ -4801,7 +4886,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     state.pendingBackgroundAutoplay = false;
                     hasUnlockedAudioOnGesture = true;
                     state.playGraceUntil = finishNow + 650;
-                    state.steadyPlaybackSince = finishNow + 1400;
+                    state.steadyPlaybackSince = finishNow + 1200;
+                    state.rateSteerAfter = finishNow + 100;
                     markFrameStatsUnsteady(1400);
                     setBufferSpinner(false);
                     clearWatchdog();
@@ -4823,9 +4909,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     if (!isEffectivelyHidden()) {
                         const baseRateLaunch = Math.max(1, getTargetPlaybackRate());
                         const launchGap = aStarted - vStarted;
-                        if (launchGap > 0.28 * baseRateLaunch) {
+                        if (launchGap > 1.25 * baseRateLaunch) {
                             resyncVideoToLiveAudioOnWake(0);
-                        } else if (launchGap < -0.22 * baseRateLaunch && Math.abs(launchGap) <= 0.45 * baseRateLaunch) {
+                        } else if (launchGap < -0.65 * baseRateLaunch && Math.abs(launchGap) <= 1.25 * baseRateLaunch) {
                             pauseVideoOnly();
                             scheduleWakeHoldResume(-launchGap, getTargetPlaybackRate());
                         }
@@ -5102,6 +5188,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             state.seekAlignRetried = false;
             state.internalVideoSeeking = false;
             state.internalAudioSeeking = false;
+            state.videoRateFactor = 1;
             state.launchingPlay = false;
             state.audioStarting = false;
             state.seekTarget = clamped;
@@ -5262,7 +5349,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
             let vInterp = vCur;
             if (state.wantPlaying && !state.buffering && !state.userSeeking && !nativeGetVPaused() && !nativeGetAPaused() && !video.seeking && !audio.seeking) {
-                const frameStep = state.lastRawVSampleAt > 0 ? Math.max(0, Math.min(0.042, ((now - state.lastRawVSampleAt) / 1000) * activeRate)) : 0;
+                const frameStep = state.lastRawVSampleAt > 0 ? Math.max(0, Math.min(0.042 * activeRate, ((now - state.lastRawVSampleAt) / 1000) * activeRate)) : 0;
                 vInterp = vCur + frameStep;
             }
             const rawDelta = vInterp - aCur;
@@ -5328,6 +5415,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             if (currentlyHidden === state.hidden) return;
             state.hidden = currentlyHidden;
             state.steadyPlaybackSince = 0;
+            state.videoRateFactor = 1;
             markFrameStatsUnsteady(1500);
             cancelVideoHold();
             cancelWakeSync();
@@ -5515,11 +5603,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 state.userSeeking = false;
                 state.internalVideoSeeking = false;
                 state.internalAudioSeeking = false;
+                state.videoRateFactor = 1;
                 state.launchingPlay = false;
                 state.audioStarting = false;
                 state.endStallSince = 0;
 
-                if (sleepMode === 'end') {
+                if (isMobileMode && sleepMode === 'end') {
                     setSleepTimer('off', true);
                     if (isScreenLocked) setScreenLocked(false, true);
                     const endDurS = getAuthoritativeDuration() || Math.max(nativeGetVTime() || 0, isDualPlaying ? (nativeGetATime() || 0) : 0, state.savedMasterTime || 0);
@@ -5703,6 +5792,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             state.initialAutoplayAttempt = false;
             state.pendingBackgroundAutoplay = false;
             state.playGraceUntil = 0;
+            state.videoRateFactor = 1;
             state.wantPlaying = false;
             state.alignedForAnchor = null;
             state.alignAttemptCount = 0;
@@ -6072,6 +6162,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         }
 
         function setSleepTimer(val, silent = false) {
+            if (!isMobileMode) return;
             clearInterval(sleepTickInterval);
             sleepTickInterval = null;
             hideSleepEndedBanner();
@@ -6225,6 +6316,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 }
             }
             if (!fs && isMobileMode) {
+                resetVideoZoom();
                 setMobileDescOpen(false);
                 setMoreVideosOpen(false);
                 controls.classList.remove('is-mobile-more-dragging');
@@ -6242,6 +6334,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     }
                 } catch (e) {}
             } else if (fs && isMobileMode) {
+                clampVideoPan();
                 requestAnimationFrame(() => {
                     ambientController.syncBounds();
                     syncTopTitleBounds();
@@ -6336,9 +6429,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
 
             const ambientConfig = {
-                internalWidth: 10,
-                internalHeight: 6,
-                interval: 550
+                internalWidth: 12,
+                internalHeight: 7,
+                interval: 90
             };
 
             const prefersReducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -6351,16 +6444,16 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             let hasAmbientSpace = false;
             let running = false;
             let drawTimer = 0;
-            let frameAlphaSettled = false;
+
+            const isZoomingActive = () =>
+                Boolean((isPinchZooming && Math.abs(videoZoomScale - pinchMinScale) > 0.005) || videoZoomScale > 1.005);
 
             const canRun = () =>
                 ambientEnabled &&
                 Boolean(ambientCtx && ambientLayer) &&
                 hasAmbientSpace &&
                 state.videoRevealed &&
-                videoZoomScale <= 1.04 &&
-                !isHolding2x &&
-                currentPlaybackRate <= 1.5 &&
+                !isZoomingActive() &&
                 !prefersReducedMotion &&
                 isVisible &&
                 !document.hidden &&
@@ -6384,7 +6477,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             function destroyAmbientDom() {
                 drawPause();
                 hasAmbientSpace = false;
-                frameAlphaSettled = false;
                 if (observer) {
                     try { observer.disconnect(); } catch (_) {}
                     observer = null;
@@ -6428,7 +6520,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     ambientCtx.imageSmoothingEnabled = true;
                     ambientCtx.fillStyle = '#000000';
                     ambientCtx.fillRect(0, 0, ambientConfig.internalWidth, ambientConfig.internalHeight);
-                    ambientCtx.globalAlpha = 0.3;
+                    ambientCtx.globalAlpha = 0.65;
                 }
 
                 if ('IntersectionObserver' in window) {
@@ -6455,7 +6547,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
 
             function drawFrame(overrideAlpha) {
-                if (!ambientCtx || !ambientEnabled || !hasAmbientSpace || !state.videoRevealed || videoZoomScale > 1.04 || video.seeking || isSwitchingQuality || video.readyState < 2 || !video.videoWidth || !video.videoHeight || video.style.display === 'none') return;
+                if (!ambientCtx || !ambientEnabled || !hasAmbientSpace || !state.videoRevealed || isZoomingActive() || video.seeking || isSwitchingQuality || video.readyState < 2 || !video.videoWidth || !video.videoHeight || video.style.display === 'none') return;
                 const prevAlpha = ambientCtx.globalAlpha;
                 if (typeof overrideAlpha === 'number') {
                     ambientCtx.globalAlpha = overrideAlpha;
@@ -6471,7 +6563,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             function drawStart() {
                 if (!ambientEnabled || !ambientCtx || running || !canRun()) return;
                 running = true;
-                drawFrame();
+                drawFrame(0.85);
                 drawTimer = setInterval(() => {
                     if (!running || !canRun()) {
                         drawPause();
@@ -6488,11 +6580,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 video.style.maxHeight = '100%';
                 video.style.minHeight = '0';
                 video.style.objectFit = 'contain';
+                clampVideoPan();
                 applyVideoTransform(false);
             }
 
             function syncBounds() {
-                if (!ambientEnabled || videoZoomScale > 1.04 || video.style.display === 'none') {
+                if (!ambientEnabled || isZoomingActive() || video.style.display === 'none') {
                     hasAmbientSpace = false;
                     if (!ambientEnabled) {
                         destroyAmbientDom();
@@ -6588,7 +6681,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 ambientLayer.style.clipPath = 'none';
                 ambientLayer.style.display = 'block';
                 if (video.readyState >= 2 && !video.seeking) {
-                    drawFrame(frameAlphaSettled ? 0.55 : 0.85);
+                    drawFrame(1);
                 }
                 drawStart();
             }
@@ -6611,8 +6704,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 }
                 if (ambientCtx) {
                     ambientCtx.imageSmoothingEnabled = true;
-                    ambientCtx.globalAlpha = 0.3;
-                    frameAlphaSettled = true;
+                    ambientCtx.globalAlpha = 0.65;
                 }
                 syncBounds();
             }
@@ -6643,32 +6735,43 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             video.addEventListener('loadeddata', () => {
                 if (!ambientEnabled) return;
                 syncBounds();
-                if (hasAmbientSpace && state.videoRevealed) drawFrame(0.85);
+                if (hasAmbientSpace && state.videoRevealed) drawFrame(1);
             }, { passive: true });
             video.addEventListener('play', () => {
                 if (!ambientEnabled) return;
                 syncBounds();
+                if (hasAmbientSpace && state.videoRevealed) drawFrame(1);
                 drawStart();
             }, { passive: true });
             video.addEventListener('playing', () => {
                 if (!ambientEnabled) return;
                 syncBounds();
                 if (hasAmbientSpace && state.videoRevealed) {
-                    drawFrame(0.45);
+                    drawFrame(1);
                     drawStart();
                 }
             }, { passive: true });
-            video.addEventListener('pause', drawPause, { passive: true });
+            video.addEventListener('pause', () => {
+                if (ambientEnabled && hasAmbientSpace && state.videoRevealed && video.readyState >= 2 && !video.seeking) {
+                    drawFrame(1);
+                }
+                drawPause();
+            }, { passive: true });
             video.addEventListener('ended', drawPause, { passive: true });
             video.addEventListener('seeked', () => {
                 if (!ambientEnabled || !hasAmbientSpace || !state.videoRevealed) return;
-                drawFrame(0.85);
+                drawFrame(1);
+                requestAnimationFrame(() => {
+                    if (ambientEnabled && hasAmbientSpace && state.videoRevealed && !video.seeking) {
+                        drawFrame(1);
+                    }
+                });
                 drawStart();
             }, { passive: true });
 
             const onResize = () => {
                 markFrameStatsUnsteady(1200);
-                if (!ambientEnabled) {
+                if (!ambientEnabled || isZoomingActive()) {
                     applyFullSizeVideo();
                     return;
                 }
@@ -6685,6 +6788,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     if (ambientEnabled) {
                         requestAnimationFrame(() => {
                             syncBounds();
+                            if (hasAmbientSpace && state.videoRevealed) drawFrame(1);
                             drawStart();
                         });
                     }
@@ -6716,7 +6820,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 sync: syncFromStorage,
                 syncBounds,
                 drawOnce() {
-                    if (ambientEnabled && hasAmbientSpace && state.videoRevealed) drawFrame(0.85);
+                    if (ambientEnabled && hasAmbientSpace && state.videoRevealed) drawFrame(1);
                 },
                 hide() {
                     destroyAmbientDom();
@@ -6773,6 +6877,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             state.alignedForAnchor = null;
             state.alignAttemptCount = 0;
             state.bgAudioAllowed = false;
+            state.videoRateFactor = 1;
             state.lastRawVSample = -1;
             state.lastRawVSampleAt = 0;
             state.avPipelineBias = 0;
@@ -6819,7 +6924,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 try { video.load(); } catch (e) {}
                 video.playbackRate = targetRate;
                 video.defaultPlaybackRate = targetRate;
-                compat.lockPitch(video);
 
                 if (canReuseAudio) {
                     state.audioSeekPending = false;
@@ -7741,7 +7845,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 qualityPanel.classList.contains('is-open') ||
                 subtitlesPanel.classList.contains('is-open') ||
                 substylePanel.classList.contains('is-open') ||
-                sleepPanel.classList.contains('is-open') ||
+                (sleepPanel && sleepPanel.classList.contains('is-open')) ||
                 (audioEffectsPanel && audioEffectsPanel.classList.contains('is-open')) ||
                 (embedPanel && embedPanel.classList.contains('is-open')) ||
                 (volGroup && volGroup.classList.contains('is-volume-open'));
@@ -7806,19 +7910,24 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
         function applySpeedDebounced(newSpeed) {
             pendingSpeedRate = Math.max(0.25, Math.min(2, newSpeed));
+            const now = compat.now();
+            if (!lastSpeedSliderApplyAt || now - lastSpeedSliderApplyAt >= 40) {
+                lastSpeedSliderApplyAt = now;
+                const rate = pendingSpeedRate;
+                pendingSpeedRate = null;
+                setPlaybackRate(rate, true);
+                return;
+            }
             if (speedDebounceTimer) return;
             speedDebounceTimer = setTimeout(() => {
                 speedDebounceTimer = 0;
                 if (pendingSpeedRate !== null) {
+                    lastSpeedSliderApplyAt = compat.now();
                     const rate = pendingSpeedRate;
                     pendingSpeedRate = null;
                     setPlaybackRate(rate, true);
-                    if (isMobileMode) {
-                        if (rate > 1.5) ambientController.pause();
-                        else ambientController.start();
-                    }
                 }
-            }, 90);
+            }, 40);
         }
 
         function updateSpeedState(newSpeed) {
@@ -7828,11 +7937,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 speedDebounceTimer = 0;
             }
             pendingSpeedRate = null;
+            lastSpeedSliderApplyAt = compat.now();
             setPlaybackRate(clamped, true);
-            if (isMobileMode) {
-                if (clamped > 1.5) ambientController.pause();
-                else ambientController.start();
-            }
         }
 
         function updateEmbedCode() {
@@ -8230,6 +8336,11 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 return;
             }
 
+            if ((isControlsVisible || isScrubbing) && now - lastUiTimeTickAt >= 80) {
+                lastUiTimeTickAt = now;
+                updateTime(false);
+            }
+
             const liveVideo = nativeGetVTime() || 0;
             const liveAudio = isDualPlaying ? (nativeGetATime() || 0) : liveVideo;
 
@@ -8483,6 +8594,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             if (hiddenEffective) {
                 state.persistentDriftSince = 0;
                 state.persistentDriftSign = 0;
+                state.videoRateFactor = 1;
                 resetStallTrackers();
                 if (!vPaused) pauseVideoOnly();
                 if (!state.bgAudioAllowed) {
@@ -8510,6 +8622,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             if (state.buffering) {
                 state.persistentDriftSince = 0;
                 state.persistentDriftSign = 0;
+                state.videoRateFactor = 1;
                 resetStallTrackers();
                 if (!aPaused || !vPaused) freezeBothStreams();
                 const bufNeedV = getMinResumeBuffer();
@@ -8533,6 +8646,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
             const vNow = liveVideo;
             const aNow = liveAudio;
+            const baseRate = getTargetPlaybackRate();
+            const activeRate = Math.max(1, baseRate);
 
             const videoStarved = !mainThreadPaused && !vNearEndNow && !video.seeking && vSameFrame && ((video.readyState < 2 && vCurAhead < 0.08) || (video.readyState < 3 && vCurAhead < 0.04));
             const audioStarved = !mainThreadPaused && !aNearEndNow && !audio.seeking && aSameFrame && ((audio.readyState < 2 && aCurAhead < 0.08) || (audio.readyState < 3 && aCurAhead < 0.04));
@@ -8564,7 +8679,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     return;
                 }
                 if (vPaused && !aPaused && !vNearEndNow && !video.seeking && video.readyState >= 2) {
-                    if (Math.abs(vNow - aNow) <= 0.14 && (vCurAhead >= Math.min(0.25, getMinPlayBuffer()) || vNearEndNow)) {
+                    if (Math.abs(vNow - aNow) <= 0.20 * activeRate && (vCurAhead >= Math.min(0.25, getMinPlayBuffer()) || vNearEndNow)) {
                         runInternal(function() { compat.safePlay(nativeVideoPlay); });
                         ensureFpsCounter();
                         return;
@@ -8592,10 +8707,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
             const vStalledDur = state.vStallMs;
             const aStalledDur = state.aStallMs;
-            const activeRate = Math.max(1, getTargetPlaybackRate());
-            const rateScale = Math.max(1, 1 / Math.max(0.25, getTargetPlaybackRate()));
+            const rateScale = Math.max(1, 1 / Math.max(0.25, baseRate));
             const activeDrift = Math.abs(vNow - aNow);
-            const minDivergenceForSeek = 0.18 * activeRate;
+            const minDivergenceForSeek = 0.22 * activeRate;
 
             if (!inGrace && !aPaused && !aEndedNative && !aNearEndNow && aStalledDur >= Math.round(950 * rateScale) && !vNotMoving && activeDrift > minDivergenceForSeek) {
                 resetStallTrackers();
@@ -8658,6 +8772,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             if (video.seeking || audio.seeking) {
                 state.vStallMs = 0;
                 state.aStallMs = 0;
+                state.videoRateFactor = 1;
                 return;
             }
 
@@ -8666,6 +8781,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 state.persistentDriftSign = 0;
                 state.vStallMs = 0;
                 state.aStallMs = 0;
+                state.videoRateFactor = 1;
                 const bothNearEnd = (rawVDurNow > 0 && rawVDurNow - vNow <= 1.2) && (rawADurNow > 0 && rawADurNow - aNow <= 1.2);
                 const bothStoppedEnd = (vSameFrame || vEndedNative) && (aSameFrame || aEndedNative);
                 if (bothNearEnd && bothStoppedEnd && (vPaused || video.readyState >= 3 || video.networkState !== 2) && (aPaused || audio.readyState >= 3 || audio.networkState !== 2)) {
@@ -8682,31 +8798,60 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
             state.endStallSince = 0;
 
-            if (!inGrace && now >= state.steadyPlaybackSince && (now - state.lastCorrectionAt) >= syncConfig.syncCooldownMs) {
+            if (now >= state.rateSteerAfter) {
                 const rawGap = vNow - aNow;
                 const absRawGap = Math.abs(rawGap);
-                const severeDriftLimit = 0.25 * activeRate;
-                if (absRawGap > severeDriftLimit) {
-                    const sign = rawGap > 0 ? 1 : -1;
-                    if (sign !== state.persistentDriftSign || !state.persistentDriftSince) {
-                        state.persistentDriftSign = sign;
-                        state.persistentDriftSince = now;
-                    } else if (now - state.persistentDriftSince >= 1400) {
-                        state.persistentDriftSince = 0;
-                        state.persistentDriftSign = 0;
-                        state.lastCorrectionAt = now;
-                        if (rawGap > 0 && rawGap <= 0.42 * activeRate) {
-                            pauseVideoOnly();
-                            scheduleWakeHoldResume(rawGap, getTargetPlaybackRate());
-                        } else {
-                            resyncVideoToLiveAudioOnWake(0);
-                        }
-                    }
-                } else {
+                const deadband = 0.035 * activeRate;
+                const severeDriftLimit = 1.45 * activeRate;
+
+                if (absRawGap <= deadband) {
+                    state.videoRateFactor = 1;
                     state.persistentDriftSince = 0;
                     state.persistentDriftSign = 0;
+                    if (Math.abs(video.playbackRate - baseRate) > 0.005) {
+                        enforceRateAndVolume(false);
+                    }
+                } else if (absRawGap <= severeDriftLimit) {
+                    state.persistentDriftSince = 0;
+                    state.persistentDriftSign = 0;
+                    if (rawGap < 0) {
+                        const behind = -rawGap;
+                        const boost = Math.min(0.35, Math.max(0.05, (behind / activeRate) * 0.45));
+                        state.videoRateFactor = 1 + boost;
+                    } else {
+                        const ahead = rawGap;
+                        const slow = Math.min(0.35, Math.max(0.05, (ahead / activeRate) * 0.45));
+                        state.videoRateFactor = 1 - slow;
+                    }
+                    const desiredVRate = getDesiredVideoPlaybackRate(baseRate);
+                    if (Math.abs(video.playbackRate - desiredVRate) > 0.015) {
+                        enforceRateAndVolume(false);
+                    }
+                } else {
+                    state.videoRateFactor = 1;
+                    if (!inGrace && now >= state.steadyPlaybackSince && (now - state.lastCorrectionAt) >= syncConfig.syncCooldownMs) {
+                        const sign = rawGap > 0 ? 1 : -1;
+                        if (sign !== state.persistentDriftSign || !state.persistentDriftSince) {
+                            state.persistentDriftSign = sign;
+                            state.persistentDriftSince = now;
+                        } else if (now - state.persistentDriftSince >= 1100) {
+                            state.persistentDriftSince = 0;
+                            state.persistentDriftSign = 0;
+                            state.lastCorrectionAt = now;
+                            if (rawGap > 0 && rawGap <= 0.65 * activeRate) {
+                                pauseVideoOnly();
+                                scheduleWakeHoldResume(rawGap, baseRate);
+                            } else {
+                                resyncVideoToLiveAudioOnWake(0);
+                            }
+                        }
+                    } else {
+                        state.persistentDriftSince = 0;
+                        state.persistentDriftSign = 0;
+                    }
                 }
             } else {
+                state.videoRateFactor = 1;
                 state.persistentDriftSince = 0;
                 state.persistentDriftSign = 0;
             }
@@ -8908,7 +9053,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
         settingsPanel.addEventListener('click', (evt) => evt.stopPropagation());
         qualityPanel.addEventListener('click', (evt) => evt.stopPropagation());
-        sleepPanel.addEventListener('click', (evt) => evt.stopPropagation());
+        if (sleepPanel) sleepPanel.addEventListener('click', (evt) => evt.stopPropagation());
         if (audioEffectsPanel) audioEffectsPanel.addEventListener('click', (evt) => evt.stopPropagation());
         speedPanel.addEventListener('click', (evt) => evt.stopPropagation());
         subtitlesPanel.addEventListener('click', (evt) => evt.stopPropagation());
@@ -9222,13 +9367,15 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             });
         });
 
-        sleepRow.addEventListener('click', (event) => {
-            event.stopPropagation();
-            setSettingsOpen(false);
-            sleepPanel.style.transform = '';
-            sleepPanel.classList.add('is-open');
-            sleepPanel.setAttribute('aria-hidden', 'false');
-        });
+        if (sleepRow && sleepPanel) {
+            sleepRow.addEventListener('click', (event) => {
+                event.stopPropagation();
+                setSettingsOpen(false);
+                sleepPanel.style.transform = '';
+                sleepPanel.classList.add('is-open');
+                sleepPanel.setAttribute('aria-hidden', 'false');
+            });
+        }
 
         sleepListItems.forEach(item => {
             item.addEventListener('click', () => {
@@ -9660,6 +9807,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             let gPointerId = null;
             let gStartX = 0;
             let gStartY = 0;
+            let gStartPanX = 0;
+            let gStartPanY = 0;
             let gLastDy = 0;
             let gMoved = false;
             let gType = null;
@@ -9675,11 +9824,14 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             let doubleTapResetTimer = null;
 
             function startHold2x() {
-                if (isScreenLocked || isPinchZooming || isHolding2x || !state.wantPlaying || nativeGetVPaused() || isAnyPanelOpen()) return;
+                if (isScreenLocked || isPinchZooming || isHolding2x || !state.wantPlaying || state.buffering || isAnyPanelOpen()) return;
+                if (isDualPlaying ? nativeGetAPaused() : nativeGetVPaused()) return;
                 isHolding2x = true;
-                ambientController.pause();
                 setPlaybackRate(2, false);
                 if (mobileSpeedPill) mobileSpeedPill.classList.add('is-visible');
+                if (gPointerId !== null) {
+                    try { wrapper.setPointerCapture(gPointerId); } catch (_) {}
+                }
             }
 
             function stopHold2x() {
@@ -9687,9 +9839,22 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 if (!isHolding2x) return;
                 isHolding2x = false;
                 setPlaybackRate(currentPlaybackRate, false);
-                if (currentPlaybackRate <= 1.5) ambientController.start();
                 if (mobileSpeedPill) mobileSpeedPill.classList.remove('is-visible');
+                if (gPointerId !== null) {
+                    try { wrapper.releasePointerCapture(gPointerId); } catch (_) {}
+                }
             }
+
+            window.addEventListener('blur', () => {
+                gActive = false;
+                stopHold2x();
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    gActive = false;
+                    stopHold2x();
+                }
+            });
 
             function getTouchDistance(touches) {
                 if (!touches || touches.length < 2) return 0;
@@ -9698,34 +9863,76 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 return Math.hypot(dx, dy);
             }
 
+            function getTouchMidpointOffset(touches, rect) {
+                const midX = (touches[0].clientX + touches[1].clientX) / 2;
+                const midY = (touches[0].clientY + touches[1].clientY) / 2;
+                return {
+                    dx: midX - rect.left - rect.width / 2,
+                    dy: midY - rect.top - rect.height / 2
+                };
+            }
+
+            function initPinchState(touches) {
+                const dist = getTouchDistance(touches);
+                if (dist <= 8) return false;
+                const rect = wrapper.getBoundingClientRect();
+                const mid = getTouchMidpointOffset(touches, rect);
+                const box = getRenderedVideoBox();
+                const curVisW = parseFloat(video.style.width) || box.renderW;
+                const usingAmbientNow = Boolean(videoZoomScale <= 1.005 && !video.classList.contains('is-ambient-off') && box.renderW > 0);
+                const baseScale = usingAmbientNow ? Math.max(0.5, Math.min(1, curVisW / box.renderW)) : videoZoomScale;
+                isPinchZooming = true;
+                pinchMinScale = usingAmbientNow ? baseScale : 1;
+                pinchStartDist = dist;
+                pinchStartScale = baseScale;
+                pinchLastScale = baseScale;
+                pinchLastMidX = mid.dx;
+                pinchLastMidY = mid.dy;
+                return true;
+            }
+
             wrapper.addEventListener('touchstart', (evt) => {
                 if (isScreenLocked) return;
                 if (!evt.touches || evt.touches.length < 2) return;
                 if (endOverlay.classList.contains('is-visible') || isAnyPanelOpen()) return;
+                if (evt.target && evt.target.closest('.progress-container, .mobile-stats-pill')) return;
                 gActive = false;
                 clearTimeout(gHoldTimer);
                 clearTimeout(singleTapTimer);
                 stopHold2x();
-
-                const dist = getTouchDistance(evt.touches);
-                if (dist > 8) {
-                    isPinchZooming = true;
-                    pinchStartDist = dist;
-                    pinchStartScale = videoZoomScale;
-                }
+                initPinchState(evt.touches);
             }, { passive: true });
 
             wrapper.addEventListener('touchmove', (evt) => {
                 if (isScreenLocked) return;
-                if (!isPinchZooming || !evt.touches || evt.touches.length < 2) return;
+                if (gActive && gType === 'pan' && evt.touches && evt.touches.length === 1) {
+                    if (evt.cancelable) evt.preventDefault();
+                    return;
+                }
+                if (!evt.touches || evt.touches.length < 2) return;
+                if (!isPinchZooming) {
+                    if (endOverlay.classList.contains('is-visible') || isAnyPanelOpen()) return;
+                    if (!initPinchState(evt.touches)) return;
+                }
                 if (evt.cancelable) evt.preventDefault();
                 const dist = getTouchDistance(evt.touches);
                 if (pinchStartDist > 0 && dist > 0) {
-                    const nextScale = Math.max(1, Math.min(4, pinchStartScale * (dist / pinchStartDist)));
-                    if (Math.abs(nextScale - videoZoomScale) > 0.005) {
+                    const rect = wrapper.getBoundingClientRect();
+                    const mid = getTouchMidpointOffset(evt.touches, rect);
+                    const nextScale = Math.max(pinchMinScale, Math.min(4, pinchStartScale * (dist / pinchStartDist)));
+                    if (nextScale > pinchMinScale + 0.005 || videoZoomScale > 1.005) {
                         videoZoomScale = nextScale;
+                        videoPanX = mid.dx - ((pinchLastMidX - videoPanX) / pinchLastScale) * nextScale;
+                        videoPanY = mid.dy - ((pinchLastMidY - videoPanY) / pinchLastScale) * nextScale;
+                        clampVideoPan();
+                        pinchLastScale = nextScale;
+                        pinchLastMidX = mid.dx;
+                        pinchLastMidY = mid.dy;
                         ambientController.syncBounds();
                         showToast(videoZoomScale <= 1.03 ? 'Original' : `${videoZoomScale.toFixed(1)}x`, 900);
+                    } else {
+                        pinchLastMidX = mid.dx;
+                        pinchLastMidY = mid.dy;
                     }
                 }
             }, { passive: false });
@@ -9735,7 +9942,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 if (evt.touches && evt.touches.length >= 2) return;
                 isPinchZooming = false;
                 if (videoZoomScale < 1.04) {
-                    videoZoomScale = 1;
+                    resetVideoZoom();
+                } else {
+                    clampVideoPan();
                 }
                 ambientController.syncBounds();
                 lastDragEndTime = compat.now();
@@ -9746,6 +9955,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
             wrapper.addEventListener('pointerdown', (evt) => {
                 if (isScreenLocked || isPinchZooming) return;
+                if (!evt.isPrimary && evt.pointerType === 'touch') return;
                 if (evt.button !== 0 && evt.pointerType === 'mouse') return;
                 if (endOverlay.classList.contains('is-visible')) return;
                 if (evt.target && evt.target.closest('.progress-container, .mobile-stats-pill')) return;
@@ -9766,6 +9976,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 gPointerId = evt.pointerId;
                 gStartX = evt.clientX;
                 gStartY = evt.clientY;
+                gStartPanX = videoPanX;
+                gStartPanY = videoPanY;
                 gLastDy = 0;
                 gMoved = false;
                 gType = null;
@@ -9794,12 +10006,26 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 const dy = evt.clientY - gStartY;
                 gLastDy = dy;
 
-                if (!gMoved && Math.hypot(dx, dy) > 10) {
-                    gMoved = true;
-                    clearTimeout(gHoldTimer);
+                if (!gMoved && Math.hypot(dx, dy) > 6) {
+                    if (videoZoomScale > 1.04 && !gBottomPullOnly && !isAnyPanelOpen()) {
+                        gMoved = true;
+                        gType = 'pan';
+                        clearTimeout(gHoldTimer);
+                    } else if (Math.hypot(dx, dy) > 10) {
+                        gMoved = true;
+                        clearTimeout(gHoldTimer);
+                    }
                 }
 
                 if (isHolding2x || isAnyPanelOpen()) return;
+
+                if (gType === 'pan') {
+                    videoPanX = gStartPanX + dx;
+                    videoPanY = gStartPanY + dy;
+                    clampVideoPan();
+                    applyVideoTransform(false);
+                    return;
+                }
 
                 if (!gType) {
                     const pullThreshold = gFromBottomCenter ? 12 : 18;
@@ -9842,6 +10068,11 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
                 if (isHolding2x) {
                     stopHold2x();
+                    return;
+                }
+
+                if (gType === 'pan') {
+                    lastDragEndTime = compat.now();
                     return;
                 }
 
@@ -9922,6 +10153,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
             wrapper.addEventListener('pointerup', handleGestureEnd);
             wrapper.addEventListener('pointercancel', handleGestureEnd);
+            window.addEventListener('pointerup', handleGestureEnd);
+            window.addEventListener('pointercancel', handleGestureEnd);
         } else {
             wrapper.addEventListener('click', (event) => {
                 if (compat.now() - lastDragEndTime < 200) return;
