@@ -1895,6 +1895,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             steadyPlaybackSince: 0,
             playGraceUntil: 0,
             rateSteerAfter: 0,
+            lastRateSteerAt: 0,
+            pendingAudioRateTimer: 0,
             videoRateFactor: 1,
             startupShieldUntil: compat.now() + syncConfig.startupProtectionMs,
             hasUserGesture: !isAutoplayLaunch,
@@ -2116,6 +2118,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
         function onFpsFrame(now) {
             rvfId = 0;
+            if (!statsOverlay.classList.contains('is-visible')) return;
             if (!fpsWindowStart) fpsWindowStart = now;
             fpsFrameCount++;
             if (now - fpsWindowStart >= 1000) {
@@ -2129,7 +2132,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         }
 
         function ensureFpsCounter() {
-            if (!rvfId && typeof video.requestVideoFrameCallback === 'function' && !nativeGetVPaused() && !document.hidden) {
+            if (!rvfId && statsOverlay.classList.contains('is-visible') && typeof video.requestVideoFrameCallback === 'function' && !nativeGetVPaused() && !document.hidden) {
                 rvfId = video.requestVideoFrameCallback(onFpsFrame);
             }
         }
@@ -2194,7 +2197,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 if (videoZoomScale > 1.005 || (isPinchZooming && Math.abs(videoZoomScale - 1) > 0.005)) {
                     video.style.transform = `translate3d(${videoPanX.toFixed(2)}px, ${videoPanY.toFixed(2)}px, 0) scale(${videoZoomScale.toFixed(4)})`;
                 } else {
-                    video.style.transform = 'none';
+                    video.style.transform = 'translateZ(0)';
                 }
             }
         }
@@ -3440,6 +3443,13 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             internalPauseUntil = Math.max(internalPauseUntil, compat.now() + ms);
         }
 
+        function clearPendingAudioRateTimer() {
+            if (state.pendingAudioRateTimer) {
+                clearTimeout(state.pendingAudioRateTimer);
+                state.pendingAudioRateTimer = 0;
+            }
+        }
+
         function pauseVideoOnly() {
             runInternal(function() {
                 if (!nativeGetVPaused()) {
@@ -3561,7 +3571,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 return base;
             }
             const factor = typeof state.videoRateFactor === 'number' && isFinite(state.videoRateFactor) ? state.videoRateFactor : 1;
-            return Math.max(0.25, Math.min(3.5, Math.round(base * factor * 100) / 100));
+            const steered = Math.round(base * factor * 20) / 20;
+            return Math.max(0.25, Math.min(2.0, steered));
         }
 
         function isTabWaking() {
@@ -4021,7 +4032,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             if (!isHolding2x && Math.abs(video.defaultPlaybackRate - currentPlaybackRate) > 0.001) {
                 video.defaultPlaybackRate = currentPlaybackRate;
             }
-            if (isDualPlaying) {
+            if (isDualPlaying && !state.pendingAudioRateTimer) {
                 if (Math.abs(audio.playbackRate - baseRate) > 0.001) audio.playbackRate = baseRate;
                 if (!isHolding2x && Math.abs(audio.defaultPlaybackRate - currentPlaybackRate) > 0.001) {
                     audio.defaultPlaybackRate = currentPlaybackRate;
@@ -4066,18 +4077,42 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             const prevApplied = lastAppliedRate;
             if (updateState) currentPlaybackRate = clamped;
             state.videoRateFactor = 1;
+            clearPendingAudioRateTimer();
             if (Math.abs(video.playbackRate - clamped) > 0.001) {
                 video.playbackRate = clamped;
             }
             if (updateState && Math.abs(video.defaultPlaybackRate - clamped) > 0.001) {
                 video.defaultPlaybackRate = clamped;
             }
+            const shouldDelayAudioStep = Boolean(
+                isDualPlaying &&
+                clamped > prevApplied &&
+                state.wantPlaying &&
+                !state.buffering &&
+                !state.userSeeking &&
+                !nativeGetVPaused() &&
+                !nativeGetAPaused() &&
+                !isEffectivelyHidden()
+            );
             if (isDualPlaying) {
-                if (Math.abs(audio.playbackRate - clamped) > 0.001) {
-                    audio.playbackRate = clamped;
-                }
-                if (updateState && Math.abs(audio.defaultPlaybackRate - clamped) > 0.001) {
-                    audio.defaultPlaybackRate = clamped;
+                if (shouldDelayAudioStep) {
+                    const targetAudioRate = clamped;
+                    state.pendingAudioRateTimer = setTimeout(() => {
+                        state.pendingAudioRateTimer = 0;
+                        if (Math.abs(audio.playbackRate - targetAudioRate) > 0.001) {
+                            audio.playbackRate = targetAudioRate;
+                        }
+                        if (!isHolding2x && Math.abs(audio.defaultPlaybackRate - currentPlaybackRate) > 0.001) {
+                            audio.defaultPlaybackRate = currentPlaybackRate;
+                        }
+                    }, 45);
+                } else {
+                    if (Math.abs(audio.playbackRate - clamped) > 0.001) {
+                        audio.playbackRate = clamped;
+                    }
+                    if (updateState && Math.abs(audio.defaultPlaybackRate - clamped) > 0.001) {
+                        audio.defaultPlaybackRate = clamped;
+                    }
                 }
             }
             if (Math.abs(prevApplied - clamped) > 0.001) {
@@ -4085,7 +4120,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 const now = compat.now();
                 state.playGraceUntil = Math.max(state.playGraceUntil, now + 650);
                 state.steadyPlaybackSince = Math.max(state.steadyPlaybackSince, now + 1100);
-                state.rateSteerAfter = now + 150;
+                state.rateSteerAfter = now + 220;
+                state.lastRateSteerAt = now;
                 state.lastCorrectionAt = now;
                 state.vStallMs = 0;
                 state.aStallMs = 0;
@@ -4187,6 +4223,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             cancelVideoHold();
             cancelWakeSync();
             clearWakeFrameCheck();
+            clearPendingAudioRateTimer();
             state.sequence++;
             state.launchingPlay = false;
             state.audioStarting = false;
@@ -4233,7 +4270,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         function prepareCleanAudioResume() {
             const now = compat.now();
             state.playGraceUntil = Math.max(state.playGraceUntil, now + 600);
-            state.rateSteerAfter = now + 150;
+            state.rateSteerAfter = now + 180;
+            state.lastRateSteerAt = now;
             state.lastCorrectionAt = now;
             state.persistentDriftSince = 0;
             state.persistentDriftSign = 0;
@@ -4287,8 +4325,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 const aRes = nativeGetATime();
                 markFrameStatsUnsteady(1400);
                 state.playGraceUntil = resumeNow + 600;
-                state.steadyPlaybackSince = resumeNow + 1400;
-                state.rateSteerAfter = resumeNow + 150;
+                state.steadyPlaybackSince = resumeNow + 1200;
+                state.rateSteerAfter = resumeNow + 180;
+                state.lastRateSteerAt = resumeNow;
                 state.videoRateFactor = 1;
                 state.lastCorrectionAt = resumeNow;
                 state.lastRawVSample = vRes;
@@ -4337,7 +4376,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 markFrameStatsUnsteady(1400);
                 state.playGraceUntil = compat.now() + 550;
                 state.steadyPlaybackSince = compat.now() + 1200;
-                state.rateSteerAfter = compat.now() + 120;
+                state.rateSteerAfter = compat.now() + 160;
+                state.lastRateSteerAt = compat.now();
                 state.videoRateFactor = 1;
                 state.lastCorrectionAt = compat.now();
                 state.lastRawVSample = vNow;
@@ -4362,10 +4402,10 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             const isColdWake = Boolean(state.lastHiddenDurationMs > 10000 || state.lastRawVSample < 0);
             state.lastHiddenDurationMs = 0;
 
-            const minEst = isHighResVideo() ? (isColdWake ? 0.14 : 0.08) : (isColdWake ? 0.10 : 0.04);
+            const minEst = isHighResVideo() ? (isColdWake ? 0.16 : 0.10) : (isColdWake ? 0.12 : 0.06);
             const baseLead = (typeof prevSeekSec === 'number' && prevSeekSec > 0)
-                ? Math.min(0.65, Math.max(minEst, prevSeekSec + 0.05))
-                : Math.min(0.38, Math.max(minEst, state.avgVideoSeekSec + (isColdWake ? 0.045 : 0.025)));
+                ? Math.min(0.75, Math.max(minEst, prevSeekSec + 0.06))
+                : Math.min(0.55, Math.max(minEst, state.avgVideoSeekSec + (isColdWake ? 0.06 : 0.04)));
             const leadSec = baseLead * baseRate;
             let dest = aNow + leadSec;
             if (dur > 0 && isFinite(dur) && dest >= dur - 0.06) {
@@ -4437,9 +4477,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 }
 
                 const rScale = Math.max(1, baseRate);
-                if (delta < -0.85 * rScale) {
-                    const nextLead = Math.min(0.65, Math.max(minEst, actualSeekSec + 0.05)) * baseRate;
-                    if (tryNum < 1 && actualSeekSec < 0.35 && bufferMonitor.isTimeBuffered(video, aAfter + nextLead, 0.12)) {
+                if (delta < -0.75 * rScale) {
+                    const nextLead = Math.min(0.75, Math.max(minEst, actualSeekSec + 0.06)) * baseRate;
+                    if (tryNum < 1 && actualSeekSec < 0.45 && bufferMonitor.isTimeBuffered(video, aAfter + nextLead, 0.12)) {
                         resyncVideoToLiveAudioOnWake(tryNum + 1, actualSeekSec);
                         return;
                     }
@@ -4455,7 +4495,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 markFrameStatsUnsteady(1400);
                 state.playGraceUntil = compat.now() + 600;
                 state.steadyPlaybackSince = compat.now() + 1200;
-                state.rateSteerAfter = compat.now() + 80;
+                state.rateSteerAfter = compat.now() + 160;
+                state.lastRateSteerAt = compat.now();
                 state.lastCorrectionAt = compat.now();
                 state.lastRawVSample = vAfter;
                 state.lastRawVSampleAt = compat.now();
@@ -4820,7 +4861,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             prepareCleanAudioResume();
             markFrameStatsUnsteady(1500);
             state.playGraceUntil = compat.now() + 650;
-            state.rateSteerAfter = compat.now() + 120;
+            state.rateSteerAfter = compat.now() + 180;
+            state.lastRateSteerAt = compat.now();
             state.vStallMs = 0;
             state.aStallMs = 0;
             state.persistentDriftSince = 0;
@@ -4887,7 +4929,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     hasUnlockedAudioOnGesture = true;
                     state.playGraceUntil = finishNow + 650;
                     state.steadyPlaybackSince = finishNow + 1200;
-                    state.rateSteerAfter = finishNow + 100;
+                    state.rateSteerAfter = finishNow + 160;
+                    state.lastRateSteerAt = finishNow;
                     markFrameStatsUnsteady(1400);
                     setBufferSpinner(false);
                     clearWatchdog();
@@ -4909,9 +4952,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     if (!isEffectivelyHidden()) {
                         const baseRateLaunch = Math.max(1, getTargetPlaybackRate());
                         const launchGap = aStarted - vStarted;
-                        if (launchGap > 1.25 * baseRateLaunch) {
+                        if (launchGap > 0.75 * baseRateLaunch) {
                             resyncVideoToLiveAudioOnWake(0);
-                        } else if (launchGap < -0.65 * baseRateLaunch && Math.abs(launchGap) <= 1.25 * baseRateLaunch) {
+                        } else if (launchGap < -0.55 * baseRateLaunch && Math.abs(launchGap) <= 1.25 * baseRateLaunch) {
                             pauseVideoOnly();
                             scheduleWakeHoldResume(-launchGap, getTargetPlaybackRate());
                         }
@@ -6429,9 +6472,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
 
             const ambientConfig = {
-                internalWidth: 12,
-                internalHeight: 7,
-                interval: 90
+                internalWidth: 8,
+                internalHeight: 5,
+                interval: 140
             };
 
             const prefersReducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -6469,7 +6512,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             function drawPause() {
                 running = false;
                 if (drawTimer) {
-                    clearInterval(drawTimer);
+                    clearTimeout(drawTimer);
                     drawTimer = 0;
                 }
             }
@@ -6498,6 +6541,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 ambientLayer = document.createElement('div');
                 ambientLayer.className = 'ambient-layer';
                 ambientLayer.setAttribute('aria-hidden', 'true');
+                ambientLayer.style.filter = 'none';
+                ambientLayer.style.backdropFilter = 'none';
                 ambientCanvas = document.createElement('canvas');
                 ambientCanvas.className = 'ambient-canvas';
                 ambientCanvas.setAttribute('aria-hidden', 'true');
@@ -6505,8 +6550,8 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 ambientCanvas.height = ambientConfig.internalHeight;
                 Object.assign(ambientCanvas.style, {
                     imageRendering: 'auto',
-                    filter: 'blur(8px) saturate(1.25) brightness(0.74)',
-                    transform: 'scale(1.12)',
+                    filter: 'saturate(1.3) brightness(0.74)',
+                    transform: 'scale(1.14) translateZ(0)',
                     opacity: '0.78'
                 });
                 ambientLayer.appendChild(ambientCanvas);
@@ -6520,7 +6565,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     ambientCtx.imageSmoothingEnabled = true;
                     ambientCtx.fillStyle = '#000000';
                     ambientCtx.fillRect(0, 0, ambientConfig.internalWidth, ambientConfig.internalHeight);
-                    ambientCtx.globalAlpha = 0.65;
+                    ambientCtx.globalAlpha = 0.72;
                 }
 
                 if ('IntersectionObserver' in window) {
@@ -6560,17 +6605,29 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 }
             }
 
-            function drawStart() {
-                if (!ambientEnabled || !ambientCtx || running || !canRun()) return;
-                running = true;
-                drawFrame(0.85);
-                drawTimer = setInterval(() => {
+            function scheduleNextTick() {
+                if (!running || !canRun()) {
+                    drawPause();
+                    return;
+                }
+                const fastMode = getTargetPlaybackRate() > 1.25;
+                const delay = fastMode ? 250 : ambientConfig.interval;
+                drawTimer = setTimeout(() => {
+                    drawTimer = 0;
                     if (!running || !canRun()) {
                         drawPause();
                         return;
                     }
-                    drawFrame();
-                }, ambientConfig.interval);
+                    drawFrame(fastMode ? 0.85 : 0.72);
+                    scheduleNextTick();
+                }, delay);
+            }
+
+            function drawStart() {
+                if (!ambientEnabled || !ambientCtx || running || !canRun()) return;
+                running = true;
+                drawFrame(0.88);
+                scheduleNextTick();
             }
 
             function applyFullSizeVideo() {
@@ -6694,7 +6751,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 if (ambientCanvas && video.videoWidth && video.videoHeight) {
                     const ratio = video.videoWidth / video.videoHeight;
                     if (Number.isFinite(ratio) && ratio > 0) {
-                        const nextH = Math.max(4, Math.min(18, Math.round(ambientConfig.internalWidth / ratio)));
+                        const nextH = Math.max(4, Math.min(14, Math.round(ambientConfig.internalWidth / ratio)));
                         if (nextH !== ambientConfig.internalHeight) {
                             ambientConfig.internalHeight = nextH;
                             ambientCanvas.height = nextH;
@@ -6704,7 +6761,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 }
                 if (ambientCtx) {
                     ambientCtx.imageSmoothingEnabled = true;
-                    ambientCtx.globalAlpha = 0.65;
+                    ambientCtx.globalAlpha = 0.72;
                 }
                 syncBounds();
             }
@@ -6859,6 +6916,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             clearWakeFrameCheck();
             clearWatchdog();
             clearPendingWait();
+            clearPendingAudioRateTimer();
 
             activeQualityObj = qualityObj;
             const cand = getActiveCandidate();
@@ -8801,40 +8859,54 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             if (now >= state.rateSteerAfter) {
                 const rawGap = vNow - aNow;
                 const absRawGap = Math.abs(rawGap);
-                const deadband = 0.035 * activeRate;
-                const severeDriftLimit = 1.45 * activeRate;
+                const deadband = 0.045 * activeRate;
+                const canSteerRate = (now - state.lastRateSteerAt) >= 350;
+                const canSeekCatchup = baseRate >= 1.9 ? (rawGap < -0.55 * activeRate) : (absRawGap > 1.35 * activeRate);
 
                 if (absRawGap <= deadband) {
                     state.videoRateFactor = 1;
                     state.persistentDriftSince = 0;
                     state.persistentDriftSign = 0;
-                    if (Math.abs(video.playbackRate - baseRate) > 0.005) {
+                    if (Math.abs(video.playbackRate - baseRate) > 0.01 && canSteerRate) {
+                        state.lastRateSteerAt = now;
                         enforceRateAndVolume(false);
                     }
-                } else if (absRawGap <= severeDriftLimit) {
+                } else if (!canSeekCatchup && absRawGap <= 1.35 * activeRate) {
                     state.persistentDriftSince = 0;
                     state.persistentDriftSign = 0;
-                    if (rawGap < 0) {
-                        const behind = -rawGap;
-                        const boost = Math.min(0.35, Math.max(0.05, (behind / activeRate) * 0.45));
-                        state.videoRateFactor = 1 + boost;
-                    } else {
-                        const ahead = rawGap;
-                        const slow = Math.min(0.35, Math.max(0.05, (ahead / activeRate) * 0.45));
-                        state.videoRateFactor = 1 - slow;
-                    }
-                    const desiredVRate = getDesiredVideoPlaybackRate(baseRate);
-                    if (Math.abs(video.playbackRate - desiredVRate) > 0.015) {
-                        enforceRateAndVolume(false);
+                    if (canSteerRate) {
+                        let nextFactor = 1;
+                        if (rawGap < 0) {
+                            const behind = -rawGap;
+                            if (baseRate < 1.9) {
+                                const boost = Math.min(0.20, Math.max(0.05, (behind / activeRate) * 0.35));
+                                nextFactor = 1 + boost;
+                            } else {
+                                nextFactor = 1;
+                            }
+                        } else {
+                            const ahead = rawGap;
+                            const slow = Math.min(0.20, Math.max(0.05, (ahead / activeRate) * 0.35));
+                            nextFactor = 1 - slow;
+                        }
+                        state.videoRateFactor = nextFactor;
+                        const desiredVRate = getDesiredVideoPlaybackRate(baseRate);
+                        if (Math.abs(video.playbackRate - desiredVRate) > 0.01) {
+                            state.lastRateSteerAt = now;
+                            enforceRateAndVolume(false);
+                        }
                     }
                 } else {
                     state.videoRateFactor = 1;
-                    if (!inGrace && now >= state.steadyPlaybackSince && (now - state.lastCorrectionAt) >= syncConfig.syncCooldownMs) {
+                    if (Math.abs(video.playbackRate - baseRate) > 0.01) {
+                        enforceRateAndVolume(false);
+                    }
+                    if (!inGrace && now >= state.steadyPlaybackSince && (now - state.lastCorrectionAt) >= 3000) {
                         const sign = rawGap > 0 ? 1 : -1;
                         if (sign !== state.persistentDriftSign || !state.persistentDriftSince) {
                             state.persistentDriftSign = sign;
                             state.persistentDriftSince = now;
-                        } else if (now - state.persistentDriftSince >= 1100) {
+                        } else if (now - state.persistentDriftSince >= 750) {
                             state.persistentDriftSince = 0;
                             state.persistentDriftSign = 0;
                             state.lastCorrectionAt = now;
@@ -8900,6 +8972,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 clearTimeout(speedDebounceTimer);
                 speedDebounceTimer = 0;
             }
+            clearPendingAudioRateTimer();
             if (topRightResizeObserver) {
                 try { topRightResizeObserver.disconnect(); } catch (_) {}
                 topRightResizeObserver = null;
@@ -9560,6 +9633,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             setSettingsOpen(false);
             statsOverlay.classList.toggle('is-visible');
             if (statsOverlay.classList.contains('is-visible')) {
+                ensureFpsCounter();
                 sampleStatsMetrics();
                 updateStats();
                 clearInterval(statsUpdateInterval);
@@ -9991,7 +10065,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                         if (gActive && !gMoved && !isPinchZooming && !isScreenLocked) {
                             startHold2x();
                         }
-                    }, 450);
+                    }, 380);
                 }
             });
 
@@ -10011,7 +10085,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                         gMoved = true;
                         gType = 'pan';
                         clearTimeout(gHoldTimer);
-                    } else if (Math.hypot(dx, dy) > 10) {
+                    } else if (Math.hypot(dx, dy) > 14) {
                         gMoved = true;
                         clearTimeout(gHoldTimer);
                     }
