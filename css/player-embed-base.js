@@ -2415,6 +2415,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         video.preload = 'auto';
         video.controls = false;
         video.removeAttribute('controls');
+        if (isMobileMode) {
+            video.crossOrigin = 'anonymous';
+        }
         video.disableRemotePlayback = true;
         video.style.backgroundColor = '#000';
         video.style.opacity = '0';
@@ -2447,6 +2450,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         audio.preload = 'auto';
         audio.playsInline = true;
         audio.disableRemotePlayback = true;
+        if (isMobileMode) {
+            audio.crossOrigin = 'anonymous';
+        }
         audio.setAttribute('playsinline', '');
         audio.setAttribute('x-webkit-airplay', 'allow');
         audio.style.display = 'none';
@@ -8136,6 +8142,9 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             pauseVideoOnly();
             pauseAudioOnly();
 
+            if (isMobileMode && audio.crossOrigin !== 'anonymous') {
+                audio.crossOrigin = 'anonymous';
+            }
             audio.loop = false;
             audio.preload = 'auto';
             audio.src = getVideoUrl(140, nonce);
@@ -8217,6 +8226,11 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
 
             const targetRate = getTargetPlaybackRate();
+
+            if (isMobileMode) {
+                if (video.crossOrigin !== 'anonymous') video.crossOrigin = 'anonymous';
+                if (audio.crossOrigin !== 'anonymous') audio.crossOrigin = 'anonymous';
+            }
 
             if (isDualPlaying) {
                 const canReuseAudio = wasDual && !forceReloadAudio && !nonce && Boolean(audio.getAttribute('src')) && audio.readyState >= 1;
@@ -11653,7 +11667,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         });
 
         if (isMobileMode && currentAudioEffect !== 'off') {
-            setAudioEffectMode(currentAudioEffect, false, true);
+            setAudioEffectMode(currentAudioEffect, !isAutoplayLaunch, true);
         }
 
         updateTime(true);
