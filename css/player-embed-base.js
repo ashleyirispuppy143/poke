@@ -2415,9 +2415,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         video.preload = 'auto';
         video.controls = false;
         video.removeAttribute('controls');
-        if (isMobileMode && !isDualPlaying && currentAudioEffect !== 'off') {
-            video.crossOrigin = 'anonymous';
-        }
         video.disableRemotePlayback = true;
         video.style.backgroundColor = '#000';
         video.style.opacity = '0';
@@ -2450,9 +2447,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         audio.preload = 'auto';
         audio.playsInline = true;
         audio.disableRemotePlayback = true;
-        if (isMobileMode && currentAudioEffect !== 'off') {
-            audio.crossOrigin = 'anonymous';
-        }
         audio.setAttribute('playsinline', '');
         audio.setAttribute('x-webkit-airplay', 'allow');
         audio.style.display = 'none';
@@ -2532,11 +2526,13 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         let audioSrcConnected = false;
         let videoGateGain = null;
         let audioGateGain = null;
-        let fxLowShelf = null;
-        let fxHighShelf = null;
-        let fxCompressor = null;
-        let fxMakeupGain = null;
-        let fxLimiter = null;
+        let fxAnalyzer = null;
+        let fxGainNode = null;
+        let fxCompressorNode = null;
+        let fxNormalizerInterval = null;
+        let fxDataArray = null;
+        let currentAutoGain = 1.0;
+        let targetGainValue = 1.0;
         let lastAudioGateDual = null;
 
         const shield = createBackgroundShield();
@@ -2933,23 +2929,79 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
         }
 
+        function gainToDb(gain) {
+            if (!Number.isFinite(gain) || gain <= 0) return -Infinity;
+            return 20 * Math.log10(gain);
+        }
+
+        function roundDb(db) {
+            if (!Number.isFinite(db)) return db;
+            const rounded = Number(db.toFixed(2));
+            return Object.is(rounded, -0) ? 0 : rounded;
+        }
+
+        function formatDb(db) {
+            if (!Number.isFinite(db)) return '-Infinity dB';
+            const normalized = roundDb(db);
+            return (normalized > 0 ? '+' : '') + normalized.toFixed(2) + ' dB';
+        }
+
+        function getAudioDb() {
+            const isInitialized = Boolean(audioCtx && fxGainNode);
+            const liveGain = isInitialized ? fxGainNode.gain.value : targetGainValue;
+            const gainDb = gainToDb(liveGain);
+            const targetDb = gainToDb(targetGainValue);
+
+            let compressorReductionDb = 0;
+            if (fxCompressorNode) {
+                compressorReductionDb = typeof fxCompressorNode.reduction === 'number'
+                    ? fxCompressorNode.reduction
+                    : (fxCompressorNode.reduction && typeof fxCompressorNode.reduction.value === 'number'
+                        ? fxCompressorNode.reduction.value
+                        : 0);
+            }
+
+            const totalDb = gainDb + compressorReductionDb;
+
+            return {
+                mode: currentAudioEffect === 'off' ? 'none' : currentAudioEffect,
+                active: Boolean(isInitialized && audioCtx.state === 'running'),
+                gain: Number(liveGain.toFixed(4)),
+                gainDb: roundDb(gainDb),
+                targetDb: roundDb(targetDb),
+                compressorReductionDb: roundDb(compressorReductionDb),
+                totalDb: roundDb(totalDb),
+                formatted: formatDb(totalDb)
+            };
+        }
+
+        window.getAudioDb = getAudioDb;
+        try {
+            Object.defineProperty(window, 'audioDb', {
+                get: getAudioDb,
+                configurable: true
+            });
+        } catch (_) {}
+
         function connectActiveAudioFxSource() {
-            if (!audioFxGraphReady || !audioCtx || !fxLowShelf) return;
+            if (!audioFxGraphReady || !audioCtx || !fxAnalyzer) return;
             try {
                 if (isDualPlaying) {
                     if (!audioSrcConnected) {
                         const aSrc = audioCtx.createMediaElementSource(audio);
                         audioGateGain = audioCtx.createGain();
+                        audioGateGain.gain.value = 1;
                         aSrc.connect(audioGateGain);
-                        audioGateGain.connect(fxLowShelf);
+                        audioGateGain.connect(fxAnalyzer);
                         audioSrcConnected = true;
                     }
                 } else {
                     if (!videoSrcConnected) {
                         const vSrc = audioCtx.createMediaElementSource(video);
                         videoGateGain = audioCtx.createGain();
+                        videoGateGain.gain.value = 1;
                         vSrc.connect(videoGateGain);
-                        videoGateGain.connect(fxLowShelf);
+                        videoGateGain.connect(fxAnalyzer);
                         videoSrcConnected = true;
                     }
                 }
@@ -2985,34 +3037,38 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             try {
                 if (!audioCtx) {
                     audioCtx = new Ctx();
+                    audioCtx.onstatechange = () => {
+                        if (audioCtx && audioCtx.state === 'suspended' && state.wantPlaying && !state.isRetrying && state.hasUserGesture) {
+                            audioCtx.resume().catch(() => {});
+                        }
+                    };
                 }
-                if (audioCtx.state === 'suspended') {
-                    audioCtx.resume().catch(() => {});
-                }
-                fxLowShelf = audioCtx.createBiquadFilter();
-                fxLowShelf.type = 'lowshelf';
-                fxLowShelf.frequency.value = 120;
-                fxHighShelf = audioCtx.createBiquadFilter();
-                fxHighShelf.type = 'highshelf';
-                fxHighShelf.frequency.value = 3400;
-                fxCompressor = audioCtx.createDynamicsCompressor();
-                fxMakeupGain = audioCtx.createGain();
-                fxLimiter = audioCtx.createDynamicsCompressor();
-                fxLimiter.threshold.value = -1.0;
-                fxLimiter.knee.value = 2;
-                fxLimiter.ratio.value = 20;
-                fxLimiter.attack.value = 0.001;
-                fxLimiter.release.value = 0.05;
 
-                fxLowShelf.connect(fxHighShelf);
-                fxHighShelf.connect(fxCompressor);
-                fxCompressor.connect(fxMakeupGain);
-                fxMakeupGain.connect(fxLimiter);
-                fxLimiter.connect(audioCtx.destination);
+                fxAnalyzer = audioCtx.createAnalyser();
+                fxAnalyzer.fftSize = 2048;
+                fxDataArray = new Float32Array(fxAnalyzer.frequencyBinCount);
+
+                fxGainNode = audioCtx.createGain();
+                fxGainNode.gain.value = 1.0;
+
+                fxCompressorNode = audioCtx.createDynamicsCompressor();
+                fxCompressorNode.knee.value = 0;
+                fxCompressorNode.attack.value = 0.003;
+                fxCompressorNode.release.value = 0.25;
+                fxCompressorNode.threshold.value = 0;
+                fxCompressorNode.ratio.value = 1;
+
+                fxAnalyzer.connect(fxGainNode);
+                fxGainNode.connect(fxCompressorNode);
+                fxCompressorNode.connect(audioCtx.destination);
 
                 audioFxGraphReady = true;
                 connectActiveAudioFxSource();
                 syncAudioFxGates(true);
+
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
                 return true;
             } catch (err) {
                 audioFxFailed = true;
@@ -3021,52 +3077,59 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         }
 
         function applyAudioEffectNodes(mode) {
-            if (!audioFxGraphReady || !audioCtx) return;
-            const t = audioCtx.currentTime;
-            if (mode === 'boost') {
-                fxLowShelf.frequency.setTargetAtTime(120, t, 0.03);
-                fxLowShelf.gain.setTargetAtTime(2.5, t, 0.04);
-                fxHighShelf.frequency.setTargetAtTime(3200, t, 0.03);
-                fxHighShelf.gain.setTargetAtTime(2.2, t, 0.04);
-                fxCompressor.threshold.setTargetAtTime(-18, t, 0.04);
-                fxCompressor.knee.setTargetAtTime(16, t, 0.04);
-                fxCompressor.ratio.setTargetAtTime(4, t, 0.04);
-                fxCompressor.attack.setTargetAtTime(0.005, t, 0.04);
-                fxCompressor.release.setTargetAtTime(0.15, t, 0.04);
-                fxMakeupGain.gain.setTargetAtTime(2.4, t, 0.04);
-                fxLimiter.threshold.setTargetAtTime(-0.8, t, 0.04);
-            } else if (mode === 'normalize') {
-                fxLowShelf.gain.setTargetAtTime(0, t, 0.04);
-                fxHighShelf.gain.setTargetAtTime(0, t, 0.04);
-                fxCompressor.threshold.setTargetAtTime(-26, t, 0.04);
-                fxCompressor.knee.setTargetAtTime(22, t, 0.04);
-                fxCompressor.ratio.setTargetAtTime(9, t, 0.04);
-                fxCompressor.attack.setTargetAtTime(0.004, t, 0.04);
-                fxCompressor.release.setTargetAtTime(0.18, t, 0.04);
-                fxMakeupGain.gain.setTargetAtTime(1.65, t, 0.04);
-                fxLimiter.threshold.setTargetAtTime(-1.5, t, 0.04);
+            if (!audioFxGraphReady || !audioCtx || !fxGainNode || !fxCompressorNode) return;
+            const now = audioCtx.currentTime;
+            const smoothTime = 0.05;
+
+            if (fxNormalizerInterval) {
+                clearInterval(fxNormalizerInterval);
+                fxNormalizerInterval = null;
+            }
+
+            if (mode === 'normalize') {
+                targetGainValue = currentAutoGain;
+                fxGainNode.gain.setTargetAtTime(currentAutoGain, now, smoothTime);
+                fxCompressorNode.threshold.setTargetAtTime(-3, now, smoothTime);
+                fxCompressorNode.ratio.setTargetAtTime(20, now, smoothTime);
+
+                fxNormalizerInterval = setInterval(() => {
+                    const activeEl = isDualPlaying ? audio : video;
+                    if (!activeEl || activeEl.paused || !audioCtx || audioCtx.state !== 'running') return;
+
+                    fxAnalyzer.getFloatTimeDomainData(fxDataArray);
+
+                    let sumSquares = 0.0;
+                    for (let i = 0; i < fxDataArray.length; i++) {
+                        sumSquares += fxDataArray[i] * fxDataArray[i];
+                    }
+
+                    const rms = Math.sqrt(sumSquares / fxDataArray.length);
+                    let targetGain = 1.0;
+
+                    if (rms > 0.005) {
+                        targetGain = 0.08 / rms;
+                        targetGain = Math.max(0.3, Math.min(targetGain, 1.8));
+                    }
+
+                    currentAutoGain = currentAutoGain * 0.9 + targetGain * 0.1;
+                    targetGainValue = currentAutoGain;
+                    fxGainNode.gain.setTargetAtTime(currentAutoGain, audioCtx.currentTime, 0.4);
+                }, 300);
+            } else if (mode === 'boost') {
+                targetGainValue = 2.5;
+                fxGainNode.gain.setTargetAtTime(2.5, now, smoothTime);
+                fxCompressorNode.threshold.setTargetAtTime(-2, now, smoothTime);
+                fxCompressorNode.ratio.setTargetAtTime(20, now, smoothTime);
             } else if (mode === 'whisper') {
-                fxLowShelf.frequency.setTargetAtTime(110, t, 0.03);
-                fxLowShelf.gain.setTargetAtTime(-4.0, t, 0.04);
-                fxHighShelf.frequency.setTargetAtTime(5500, t, 0.03);
-                fxHighShelf.gain.setTargetAtTime(-3.5, t, 0.04);
-                fxCompressor.threshold.setTargetAtTime(-30, t, 0.04);
-                fxCompressor.knee.setTargetAtTime(24, t, 0.04);
-                fxCompressor.ratio.setTargetAtTime(12, t, 0.04);
-                fxCompressor.attack.setTargetAtTime(0.003, t, 0.04);
-                fxCompressor.release.setTargetAtTime(0.2, t, 0.04);
-                fxMakeupGain.gain.setTargetAtTime(0.26, t, 0.04);
-                fxLimiter.threshold.setTargetAtTime(-6.0, t, 0.04);
+                targetGainValue = 0.025;
+                fxGainNode.gain.setTargetAtTime(0.025, now, smoothTime);
+                fxCompressorNode.threshold.setTargetAtTime(-40, now, smoothTime);
+                fxCompressorNode.ratio.setTargetAtTime(20, now, smoothTime);
             } else {
-                fxLowShelf.gain.setTargetAtTime(0, t, 0.04);
-                fxHighShelf.gain.setTargetAtTime(0, t, 0.04);
-                fxCompressor.threshold.setTargetAtTime(0, t, 0.04);
-                fxCompressor.knee.setTargetAtTime(0, t, 0.04);
-                fxCompressor.ratio.setTargetAtTime(1, t, 0.04);
-                fxCompressor.attack.setTargetAtTime(0.003, t, 0.04);
-                fxCompressor.release.setTargetAtTime(0.25, t, 0.04);
-                fxMakeupGain.gain.setTargetAtTime(1.0, t, 0.04);
-                fxLimiter.threshold.setTargetAtTime(-1.0, t, 0.04);
+                targetGainValue = 1.0;
+                fxGainNode.gain.setTargetAtTime(1.0, now, smoothTime);
+                fxCompressorNode.threshold.setTargetAtTime(0, now, smoothTime);
+                fxCompressorNode.ratio.setTargetAtTime(1, now, smoothTime);
             }
             syncAudioFxGates(true);
         }
@@ -3078,29 +3141,21 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             return 'Off';
         }
 
-        function setAudioEffectMode(mode, fromGesture = false, silent = false) {
+        function setAudioEffectMode(mode, isUserInteraction = false, silent = false) {
             if (!isMobileMode) return;
             const cleanMode = (mode === 'boost' || mode === 'normalize' || mode === 'whisper') ? mode : 'off';
             currentAudioEffect = cleanMode;
             writeAudioEffectPref(cleanMode);
 
-            if (cleanMode !== 'off') {
-                if (audio.getAttribute('src') && audio.crossOrigin !== 'anonymous') {
-                    audio.crossOrigin = 'anonymous';
-                }
-                if (fromGesture || hasUnlockedAudioOnGesture) {
-                    if (initAudioEffectsGraph()) {
-                        if (audioCtx && audioCtx.state === 'suspended') {
-                            audioCtx.resume().catch(() => {});
-                        }
-                        applyAudioEffectNodes(cleanMode);
-                    }
-                }
-            } else if (audioFxGraphReady) {
-                applyAudioEffectNodes('off');
+            if (cleanMode === 'normalize') {
+                targetGainValue = currentAutoGain;
+            } else if (cleanMode === 'boost') {
+                targetGainValue = 2.5;
+            } else if (cleanMode === 'whisper') {
+                targetGainValue = 0.025;
+            } else {
+                targetGainValue = 1.0;
             }
-
-            setMediaVolume(lastVolume);
 
             if (audioEffectsValueEl) {
                 audioEffectsValueEl.innerText = getAudioEffectLabel(cleanMode);
@@ -3110,6 +3165,22 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     item.classList.toggle('is-active', item.getAttribute('data-audio-fx') === cleanMode);
                 });
             }
+
+            if (fxNormalizerInterval) {
+                clearInterval(fxNormalizerInterval);
+                fxNormalizerInterval = null;
+            }
+
+            if (!(cleanMode === 'off' && !audioCtx)) {
+                if (isUserInteraction && initAudioEffectsGraph()) {
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(() => {});
+                    }
+                    applyAudioEffectNodes(cleanMode);
+                }
+            }
+
+            setMediaVolume(lastVolume);
 
             if (!silent) {
                 const names = {
@@ -3127,7 +3198,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             if (audioCtx && audioCtx.state === 'suspended') {
                 audioCtx.resume().catch(() => {});
             }
-            if (currentAudioEffect !== 'off' && !audioFxFailed) {
+            if (currentAudioEffect !== 'off' && !audioFxGraphReady && !audioFxFailed) {
                 if (initAudioEffectsGraph()) {
                     applyAudioEffectNodes(currentAudioEffect);
                     setMediaVolume(lastVolume);
@@ -4777,7 +4848,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     try { audio.defaultPlaybackRate = baseRate; } catch (_) {}
                 }
             }
-            const fallbackScale = (isMobileMode && !audioFxGraphReady && currentAudioEffect === 'whisper') ? 0.26 : 1;
+            const fallbackScale = (isMobileMode && audioFxFailed && currentAudioEffect === 'whisper') ? 0.025 : 1;
             const appliedVol = Math.max(0, Math.min(1, lastVolume * fallbackScale));
             if (isDualPlaying) {
                 if (Math.abs(audio.volume - appliedVol) > 0.0005) audio.volume = appliedVol;
@@ -7301,7 +7372,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             const prefersReducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
             let ambientEnabled = initialAmbientEnabled;
             let ambientLayer = null;
-            let ambientBox = null;
             let canvas1 = null;
             let ctx1 = null;
             let sampleCanvas = null;
@@ -7330,7 +7400,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
             const isSurfaceReady = () =>
                 ambientEnabled &&
-                Boolean(ambientLayer && ambientBox && canvas1 && ctx1 && sampleCanvas && sampleCtx) &&
+                Boolean(ambientLayer && canvas1 && ctx1 && sampleCanvas && sampleCtx) &&
                 !isZoomingActive() &&
                 !document.hidden &&
                 (isVisible || isInFullscreen()) &&
@@ -7447,7 +7517,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     ambientLayer.parentNode.removeChild(ambientLayer);
                 }
                 ambientLayer = null;
-                ambientBox = null;
                 canvas1 = null;
                 ctx1 = null;
                 sampleCanvas = null;
@@ -7494,7 +7563,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
 
             function ensureAmbientDom() {
-                if (ambientLayer && ambientBox && canvas1 && ctx1 && sampleCanvas && sampleCtx) return true;
+                if (ambientLayer && canvas1 && ctx1 && sampleCanvas && sampleCtx) return true;
 
                 ambientLayer = document.createElement('div');
                 ambientLayer.className = 'ambient-layer';
@@ -7512,18 +7581,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 });
                 ambientLayer.addEventListener('contextmenu', (evt) => evt.preventDefault());
 
-                ambientBox = document.createElement('div');
-                ambientBox.setAttribute('aria-hidden', 'true');
-                Object.assign(ambientBox.style, {
-                    position: 'absolute',
-                    left: '50%',
-                    top: '50%',
-                    transform: 'translate3d(-50%, -50%, 0)',
-                    overflow: 'hidden',
-                    pointerEvents: 'none',
-                    backgroundColor: '#000'
-                });
-
                 sampleCanvas = document.createElement('canvas');
                 sampleCanvas.width = CONFIG.internalWidth;
                 sampleCanvas.height = CONFIG.internalHeight;
@@ -7540,31 +7597,21 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 canvas1.height = 27;
                 Object.assign(canvas1.style, {
                     position: 'absolute',
-                    inset: '0',
+                    top: '0',
+                    left: '0',
                     width: '100%',
                     height: '100%',
                     display: 'block',
                     imageRendering: 'auto',
                     pointerEvents: 'none',
                     filter: 'none',
-                    opacity: '0.74',
+                    opacity: '0.72',
                     transform: 'translateZ(0)',
                     backfaceVisibility: 'hidden',
                     contain: 'strict'
                 });
 
-                const edgeFade = document.createElement('div');
-                edgeFade.setAttribute('aria-hidden', 'true');
-                Object.assign(edgeFade.style, {
-                    position: 'absolute',
-                    inset: '0',
-                    pointerEvents: 'none',
-                    background: 'radial-gradient(50% 50% at 50% 50%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.06) 54%, rgba(0, 0, 0, 0.48) 80%, #000000 98%)'
-                });
-
-                ambientBox.appendChild(canvas1);
-                ambientBox.appendChild(edgeFade);
-                ambientLayer.appendChild(ambientBox);
+                ambientLayer.appendChild(canvas1);
                 wrapper.insertBefore(ambientLayer, wrapper.firstChild);
 
                 ctx1 = canvas1.getContext('2d', {
@@ -7833,13 +7880,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                     video.style.backgroundColor = '#000';
                     applyVideoTransform(true);
 
-                    const extraW = Math.max(Math.round(fitW * 0.34), Math.min(wW - fitW + 84, Math.round(fitW * 0.52)));
-                    const extraH = Math.max(Math.round(fitH * 0.36), Math.min(wH - fitH + 84, Math.round(fitH * 0.95)));
-                    const glowW = Math.max(fitW + 48, fitW + extraW);
-                    const glowH = Math.max(fitH + 48, fitH + extraH);
-                    ambientBox.style.width = glowW + 'px';
-                    ambientBox.style.height = glowH + 'px';
-
                     hasAmbientSpace = (wW - fitW > 2) || (wH - fitH > 2);
                 }
 
@@ -8096,9 +8136,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             pauseVideoOnly();
             pauseAudioOnly();
 
-            if (isMobileMode && currentAudioEffect !== 'off') {
-                audio.crossOrigin = 'anonymous';
-            }
             audio.loop = false;
             audio.preload = 'auto';
             audio.src = getVideoUrl(140, nonce);
@@ -8183,9 +8220,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
             if (isDualPlaying) {
                 const canReuseAudio = wasDual && !forceReloadAudio && !nonce && Boolean(audio.getAttribute('src')) && audio.readyState >= 1;
-                if (video.hasAttribute('crossorigin')) {
-                    video.removeAttribute('crossorigin');
-                }
                 video.muted = true;
                 video.volume = 0;
                 video.preload = keepBgAudio ? 'metadata' : 'auto';
@@ -8205,9 +8239,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 } else {
                     netTracker.aState.ready = false;
                     state.audioSeekPending = clampedStart > 0.05;
-                    if (isMobileMode && currentAudioEffect !== 'off') {
-                        audio.crossOrigin = 'anonymous';
-                    }
                     audio.preload = 'auto';
                     audio.src = getVideoUrl(140, nonce);
                     try { audio.load(); } catch (e) {}
@@ -8223,11 +8254,6 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 audio.removeAttribute('src');
                 try { audio.load(); } catch (e) {}
 
-                if (isMobileMode && currentAudioEffect !== 'off') {
-                    video.crossOrigin = 'anonymous';
-                } else if (video.hasAttribute('crossorigin')) {
-                    video.removeAttribute('crossorigin');
-                }
                 video.preload = 'auto';
                 video.src = getVideoUrl(cand.itag, nonce);
                 try { video.load(); } catch (e) {}
@@ -8983,15 +9009,10 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
 
             let normVol = vol;
             let loudnessText = 'content loudness 0.0dB';
-            if (isMobileMode && currentAudioEffect === 'boost') {
-                normVol = Math.min(240, Math.round(vol * 2.4));
-                loudnessText = 'boost +7.6dB';
-            } else if (isMobileMode && currentAudioEffect === 'normalize') {
-                normVol = Math.round(vol * 0.85);
-                loudnessText = 'cont.0.0dB tgt.-14.0dB';
-            } else if (isMobileMode && currentAudioEffect === 'whisper') {
-                normVol = Math.round(vol * 0.26);
-                loudnessText = 'whisper -11.7dB';
+            if (isMobileMode && currentAudioEffect !== 'off') {
+                const dbInfo = getAudioDb();
+                normVol = Math.round(vol * dbInfo.gain);
+                loudnessText = `${currentAudioEffect} ${dbInfo.formatted}`;
             }
 
             const cur = getCurrentTime();
@@ -9381,6 +9402,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 pauseVideoOnly();
                 return;
             }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            if (isMobileMode && !isDualPlaying && currentAudioEffect !== 'off' && !audioCtx && state.hasUserGesture) {
+                setAudioEffectMode(currentAudioEffect, true, true);
+            }
             enforceRateAndVolume(false);
             ensureFpsCounter();
         });
@@ -9390,6 +9417,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 video.removeAttribute('poster');
             }
             if (!isDualPlaying) state.stallProgressSinceV = 0;
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            if (isMobileMode && !isDualPlaying && currentAudioEffect !== 'off' && !audioCtx && state.hasUserGesture) {
+                setAudioEffectMode(currentAudioEffect, true, true);
+            }
             enforceRateAndVolume(false);
             revealVideoWhenFrameReady();
             ensureFpsCounter();
@@ -9401,6 +9434,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 pauseAudioOnly();
                 return;
             }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            if (isMobileMode && currentAudioEffect !== 'off' && !audioCtx && state.hasUserGesture) {
+                setAudioEffectMode(currentAudioEffect, true, true);
+            }
             enforceRateAndVolume(false);
         });
 
@@ -9411,6 +9450,12 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             }
             hasUnlockedAudioOnGesture = true;
             state.stallProgressSinceA = 0;
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            if (isMobileMode && currentAudioEffect !== 'off' && !audioCtx && state.hasUserGesture) {
+                setAudioEffectMode(currentAudioEffect, true, true);
+            }
             enforceRateAndVolume(false);
             onDataBuffered();
         });
@@ -10288,6 +10333,10 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
                 clearTimeout(speedDebounceTimer);
                 speedDebounceTimer = 0;
             }
+            if (fxNormalizerInterval) {
+                clearInterval(fxNormalizerInterval);
+                fxNormalizerInterval = null;
+            }
             clearPostRateSyncTimer();
             if (topRightResizeObserver) {
                 try { topRightResizeObserver.disconnect(); } catch (_) {}
@@ -10331,8 +10380,15 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         wrapper.addEventListener('pointerdown', () => {
             state.hasUserGesture = true;
             state.initialAutoplayAttempt = false;
-            ensureSavedAudioEffectUnlocked();
         }, { passive: true, capture: true });
+
+        ['click', 'touchend', 'keydown'].forEach(evName => {
+            wrapper.addEventListener(evName, () => {
+                state.hasUserGesture = true;
+                state.initialAutoplayAttempt = false;
+                ensureSavedAudioEffectUnlocked();
+            }, { passive: true, capture: true });
+        });
 
         if (sleepExtendBtn) {
             sleepExtendBtn.addEventListener('click', (evt) => {
@@ -10788,9 +10844,11 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
             });
 
             audioEffectItems.forEach(item => {
-                item.addEventListener('click', () => {
+                item.addEventListener('click', (event) => {
+                    event.stopPropagation();
                     const mode = item.getAttribute('data-audio-fx');
                     hasUnlockedAudioOnGesture = true;
+                    state.hasUserGesture = true;
                     setAudioEffectMode(mode, true, false);
                     closeAllPanels();
                 });
@@ -11595,7 +11653,7 @@ window.SIMPLY_EMBED_HTML = SIMPLY_EMBED_HTML;
         });
 
         if (isMobileMode && currentAudioEffect !== 'off') {
-            setAudioEffectMode(currentAudioEffect, !isAutoplayLaunch, true);
+            setAudioEffectMode(currentAudioEffect, false, true);
         }
 
         updateTime(true);
