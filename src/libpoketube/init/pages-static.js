@@ -2,6 +2,7 @@ const { getRandomArbitrary } = require("../ptutils/libpt-coreutils.js");
 const { translate } = require("../translate-backend.js");
 const path = require("node:path");
 const fs = require("node:fs");
+const { Readable } = require("node:stream");
 const CleanCSS = require("clean-css");
 const { minify: terserMinify } = require("terser");
 
@@ -20,6 +21,17 @@ function getJson(str) {
  */
 function getWholeRandom(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function isAllowedTenorUrl(urlStr) {
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === "tenor.com" || host.endsWith(".tenor.com");
+  } catch {
+    return false;
+  }
 }
 
 module.exports = function (app, config, renderTemplate) {
@@ -713,25 +725,26 @@ module.exports = function (app, config, renderTemplate) {
     renderTemplate(res, req, "license.ejs");
   });
 
+  const TENOR_API_KEY = "3Z0688EVWYKH";
+  const TENOR_SEARCH_ALIASES = { yaoi: "boys kissing anime" };
+
   app.get("/gifs", async function (req, res) {
     const query = req.query.q || "";
     const pos = req.query.pos || "";
     const mediaproxy = `${config.media_proxy}/proxy?url=`;
-    const API_KEY = "3Z0688EVWYKH";
     const LIMIT = 30;
-    const searchAliases = { yaoi: "boys kissing anime" };
-    const apiQuery = searchAliases[query.toLowerCase().trim()] || query;
+    const apiQuery = TENOR_SEARCH_ALIASES[query.toLowerCase().trim()] || query;
 
     let apiUrl = apiQuery
-      ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(apiQuery)}&key=${API_KEY}&limit=${LIMIT}`
-      : `https://g.tenor.com/v1/trending?key=${API_KEY}&limit=${LIMIT}`;
+      ? `https://g.tenor.com/v1/search?q=${encodeURIComponent(apiQuery)}&key=${TENOR_API_KEY}&limit=${LIMIT}`
+      : `https://g.tenor.com/v1/trending?key=${TENOR_API_KEY}&limit=${LIMIT}`;
 
-    if (pos) apiUrl += `&pos=${pos}`;
+    if (pos) apiUrl += `&pos=${encodeURIComponent(pos)}`;
 
     try {
       const [gifsRes, catsRes] = await Promise.all([
         fetch(apiUrl),
-        fetch(`https://g.tenor.com/v1/categories?key=${API_KEY}`),
+        fetch(`https://g.tenor.com/v1/categories?key=${TENOR_API_KEY}`),
       ]);
 
       const gifsData = await gifsRes.json();
@@ -741,17 +754,219 @@ module.exports = function (app, config, renderTemplate) {
       const next = gifsData.next || "";
       const categories = (catsData.tags || []).slice(0, 15).map((t) => t.searchterm);
 
-      renderTemplate(res, req, "gifs.ejs", { mediaproxy, results, categories, query, next });
+      renderTemplate(res, req, "gifs.ejs", {
+        mediaproxy,
+        results,
+        categories,
+        query,
+        next,
+        viewGif: null,
+        viewQuality: "hd",
+      });
     } catch {
-      renderTemplate(res, req, "gifs.ejs", { mediaproxy, results: [], categories: [], query, next: "" });
+      renderTemplate(res, req, "gifs.ejs", {
+        mediaproxy,
+        results: [],
+        categories: [],
+        query,
+        next: "",
+        viewGif: null,
+        viewQuality: "hd",
+      });
+    }
+  });
+
+  app.get("/gifs/download", async function (req, res) {
+    try {
+      let targetUrl = (req.query.url || "").toString().trim();
+      let defaultName = "pokegif";
+
+      if (!targetUrl && req.query.id) {
+        const rawId = req.query.id.toString().trim();
+        const idMatch = rawId.match(/(?:^|-)(\d+)$/);
+        const gifId = idMatch ? idMatch[1] : "";
+        if (!gifId) {
+          return res.status(400).send("Invalid GIF ID");
+        }
+
+        const qual = (req.query.quality || "hd").toString().toLowerCase();
+        const metaRes = await fetch(
+          `https://g.tenor.com/v1/gifs?ids=${encodeURIComponent(gifId)}&key=${TENOR_API_KEY}`,
+          { headers, signal: AbortSignal.timeout(10000) }
+        );
+        if (!metaRes.ok) {
+          return res.status(502).send("Failed to look up GIF");
+        }
+        const metaData = await metaRes.json();
+        const gif = metaData.results?.[0];
+        if (!gif || !gif.media || !gif.media[0]) {
+          return res.status(404).send("GIF not found");
+        }
+
+        const fullObj = gif.media[0].gif || gif.media[0].tinygif;
+        const mediumObj = gif.media[0].mediumgif || fullObj;
+        const tinyObj = gif.media[0].tinygif || mediumObj;
+        const chosen = qual === "sd" ? tinyObj : qual === "md" ? mediumObj : fullObj;
+
+        if (!chosen || !chosen.url) {
+          return res.status(404).send("GIF media not found");
+        }
+
+        targetUrl = chosen.url;
+        defaultName = `pokegif-${gifId}-${qual}`;
+      }
+
+      if (!targetUrl || !isAllowedTenorUrl(targetUrl)) {
+        return res.status(400).send("Invalid GIF URL");
+      }
+
+      const upstream = await fetch(targetUrl, {
+        headers,
+        signal: AbortSignal.timeout(20000),
+      });
+
+      if (!upstream.ok) {
+        return res.status(upstream.status === 404 ? 404 : 502).send("Failed to fetch GIF");
+      }
+
+      if (!isAllowedTenorUrl(upstream.url)) {
+        return res.status(400).send("Invalid redirect target");
+      }
+
+      const contentType = (upstream.headers.get("content-type") || "image/gif")
+        .split(";")[0]
+        .trim()
+        .toLowerCase();
+
+      const allowedTypes = {
+        "image/gif": "gif",
+        "image/webp": "webp",
+        "image/png": "png",
+        "image/jpeg": "jpg",
+        "video/mp4": "mp4",
+        "video/webm": "webm",
+      };
+
+      const ext = allowedTypes[contentType];
+      if (!ext) {
+        return res.status(400).send("Unsupported media type");
+      }
+
+      const rawName = (req.query.name || defaultName).toString();
+      const safeName =
+        rawName
+          .toLowerCase()
+          .replace(/\.[a-z0-9]+$/i, "")
+          .replace(/[^a-z0-9_-]+/g, "-")
+          .replace(/^-+|-+$/g, "")
+          .slice(0, 80) || "pokegif";
+
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Content-Disposition", `attachment; filename="${safeName}.${ext}"`);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+
+      const contentLength = upstream.headers.get("content-length");
+      if (contentLength) {
+        res.setHeader("Content-Length", contentLength);
+      }
+
+      if (upstream.body) {
+        const nodeStream = Readable.fromWeb(upstream.body);
+        nodeStream.on("error", () => {
+          if (!res.headersSent) res.status(502).end();
+          else res.end();
+        });
+        res.on("close", () => {
+          if (!res.writableEnded) nodeStream.destroy();
+        });
+        nodeStream.pipe(res);
+      } else {
+        const buffer = Buffer.from(await upstream.arrayBuffer());
+        res.send(buffer);
+      }
+    } catch {
+      if (!res.headersSent) {
+        res.status(500).send("Failed to download GIF");
+      } else {
+        res.end();
+      }
+    }
+  });
+
+  app.get("/gifs/view/:id", async function (req, res) {
+    const rawParam = (req.params.id || "").trim();
+    const idMatch = rawParam.match(/(?:^|-)(\d+)$/);
+    const gifId = idMatch ? idMatch[1] : "";
+
+    if (!gifId) {
+      res.status(404);
+      return renderTemplate(res, req, "404.ejs", {
+        isMobile: req.useragent?.isMobile,
+      });
+    }
+
+    const mediaproxy = `${config.media_proxy}/proxy?url=`;
+    const LIMIT = 30;
+    const rawQual = (req.query.quality || "hd").toString().toLowerCase();
+    const viewQuality = ["sd", "md", "hd"].includes(rawQual) ? rawQual : "hd";
+
+    try {
+      const [singleRes, trendingRes, catsRes] = await Promise.all([
+        fetch(`https://g.tenor.com/v1/gifs?ids=${encodeURIComponent(gifId)}&key=${TENOR_API_KEY}`),
+        fetch(`https://g.tenor.com/v1/trending?key=${TENOR_API_KEY}&limit=${LIMIT}`),
+        fetch(`https://g.tenor.com/v1/categories?key=${TENOR_API_KEY}`),
+      ]);
+
+      const [singleData, trendingData, catsData] = await Promise.all([
+        singleRes.json(),
+        trendingRes.json(),
+        catsRes.json(),
+      ]);
+
+      const viewGif = singleData.results?.[0] || null;
+
+      if (!viewGif || !viewGif.media || !viewGif.media[0]) {
+        res.status(404);
+        return renderTemplate(res, req, "404.ejs", {
+          isMobile: req.useragent?.isMobile,
+        });
+      }
+
+      const results = trendingData.results || [];
+      const next = trendingData.next || "";
+      const categories = (catsData.tags || []).slice(0, 15).map((t) => t.searchterm);
+
+      renderTemplate(res, req, "gifs.ejs", {
+        mediaproxy,
+        results,
+        categories,
+        query: "",
+        next,
+        viewGif,
+        viewQuality,
+      });
+    } catch {
+      res.status(502);
+      return renderTemplate(res, req, "502.ejs");
     }
   });
 
   app.get("/api/tenor", async function (req, res) {
     try {
-      const endpoint = req.query.endpoint || "search";
-      const API_KEY = "3Z0688EVWYKH";
-      const searchAliases = { yaoi: "boys kissing anime" };
+      const endpoint = (req.query.endpoint || "search").toString();
+      const allowedEndpoints = new Set([
+        "search",
+        "trending",
+        "categories",
+        "gifs",
+        "autocomplete",
+        "search_suggestions",
+        "trending_terms",
+      ]);
+
+      if (!allowedEndpoints.has(endpoint)) {
+        return res.status(400).json({ error: "Invalid endpoint" });
+      }
 
       const url = new URL(`https://g.tenor.com/v1/${endpoint}`);
       for (const [key, value] of Object.entries(req.query)) {
@@ -761,12 +976,12 @@ module.exports = function (app, config, renderTemplate) {
       }
 
       if (req.query.q) {
-        const apiQuery = searchAliases[req.query.q.toLowerCase().trim()] || req.query.q;
+        const apiQuery = TENOR_SEARCH_ALIASES[req.query.q.toLowerCase().trim()] || req.query.q;
         url.searchParams.append("q", apiQuery);
       }
 
       if (!url.searchParams.has("key")) {
-        url.searchParams.append("key", API_KEY);
+        url.searchParams.append("key", TENOR_API_KEY);
       }
 
       const response = await fetch(url);
