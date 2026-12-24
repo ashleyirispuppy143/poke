@@ -166,24 +166,45 @@ function resolveAltchaWidgetFile() {
     return cachedAltchaWidgetFile;
   }
 
+  const candidateFiles = [];
+
   try {
-    const pkgPath = require.resolve("altcha/package.json");
-    const pkgDir = path.dirname(pkgPath);
-    const candidates = [
+    const mainEntry = require.resolve("altcha");
+    const entryDir = path.dirname(mainEntry);
+    candidateFiles.push(
+      path.join(entryDir, "altcha.min.js"),
+      path.join(entryDir, "altcha.js"),
+      path.join(entryDir, "..", "main", "altcha.min.js"),
+      path.join(entryDir, "..", "main", "altcha.js"),
+      path.join(entryDir, "..", "altcha.min.js"),
+      path.join(entryDir, "..", "altcha.js"),
+      mainEntry
+    );
+  } catch (err) {
+    console.error("[ALTCHA] Failed to resolve altcha entry:", err.message);
+  }
+
+  const searchBases = [
+    process.cwd(),
+    path.resolve(__dirname, "..", "..", ".."),
+    ...module.paths.map((p) => path.dirname(p)),
+  ];
+
+  for (const baseDir of searchBases) {
+    const pkgDir = path.join(baseDir, "node_modules", "altcha");
+    candidateFiles.push(
       path.join(pkgDir, "dist", "main", "altcha.min.js"),
       path.join(pkgDir, "dist", "main", "altcha.js"),
       path.join(pkgDir, "dist", "altcha.min.js"),
-      path.join(pkgDir, "dist", "altcha.js"),
-    ];
-    for (const filePath of candidates) {
-      if (fs.existsSync(filePath)) {
-        cachedAltchaWidgetFile = filePath;
-        return filePath;
-      }
+      path.join(pkgDir, "dist", "altcha.js")
+    );
+  }
+
+  for (const filePath of candidateFiles) {
+    if (fs.existsSync(filePath)) {
+      cachedAltchaWidgetFile = filePath;
+      return filePath;
     }
-  } catch {
-    cachedAltchaWidgetFile = null;
-    return null;
   }
 
   cachedAltchaWidgetFile = null;
@@ -1350,7 +1371,7 @@ module.exports = function (app, config, renderTemplate) {
     const widgetFile = resolveAltchaWidgetFile();
     if (!widgetFile) {
       console.error(
-        "[ALTCHA] Could not find altcha widget bundle. Run: npm install altcha altcha-lib"
+        "[ALTCHA] Could not find altcha widget bundle."
       );
       return res.status(503).send("ALTCHA widget bundle unavailable");
     }
@@ -1382,7 +1403,7 @@ module.exports = function (app, config, renderTemplate) {
       return res.json(challenge);
     } catch (err) {
       console.error(
-        "[ALTCHA] Failed to create challenge (did you run npm install altcha altcha-lib?):",
+        "[ALTCHA] Failed to create challenge.",
         err.message
       );
       return res.status(503).json({ error: "Verification service unavailable" });
