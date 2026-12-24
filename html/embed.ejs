@@ -2,16 +2,45 @@
     const isShowHow = typeof showHow !== 'undefined' && (showHow === true || showHow === 'true');
     const isAudioType = typeof type !== 'undefined' && type === 'audio';
     const isMobileType = typeof type !== 'undefined' && type === 'mobile';
-    const isAltchaRequired = typeof altchaRequired !== 'undefined' && altchaRequired === true;
-    const activeVideoError = typeof videoError !== 'undefined' ? videoError : null;
-    const activePayload = typeof embedPayload !== 'undefined' && embedPayload ? embedPayload : null;
-    const embedConfig = activePayload ? activePayload.embedConfig : null;
-    const viewData = activePayload ? activePayload.viewData : null;
-    const actualHost = typeof hostname !== 'undefined' && hostname ? hostname : 'poketube.fun';
-    const pageForceQuality = typeof forcequality !== 'undefined' && forcequality ? forcequality : '';
-    const pageTitle = isAltchaRequired
-        ? 'Poke'
-        : ((viewData && viewData.videoTitle ? viewData.videoTitle : v) + (isShowHow ? ' - Embed Guide' : ''));
+
+    function formatCompact(num) {
+        if (num === null || num === undefined || isNaN(Number(num))) return '0';
+        const n = Number(num);
+        if (n >= 1e9) return n >= 1e10 ? Math.floor(n / 1e9) + 'B' : (Math.floor(n / 1e8) / 10).toString().replace(/\.0$/, '') + 'B';
+        if (n >= 1e6) return n >= 1e7 ? Math.floor(n / 1e6) + 'M' : (Math.floor(n / 1e5) / 10).toString().replace(/\.0$/, '') + 'M';
+        if (n >= 1e3) return n >= 1e4 ? Math.floor(n / 1e3) + 'K' : (Math.floor(n / 1e2) / 10).toString().replace(/\.0$/, '') + 'K';
+        return String(Math.floor(n));
+    }
+
+    function formatCount(num) {
+        if (num === null || num === undefined) return '0';
+        return new Intl.NumberFormat('en-US', { notation: 'compact', compactDisplay: 'short' }).format(num);
+    }
+
+    function formatLength(s, padMinutes) {
+        if (!s || isNaN(s)) return '';
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = Math.floor(s % 60);
+        if (h > 0) return h + ':' + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+        return (padMinutes ? String(m).padStart(2, '0') : String(m)) + ':' + String(sec).padStart(2, '0');
+    }
+
+    function formatRecViews(rec) {
+        if (!rec) return '';
+        if (rec.viewCount !== undefined && rec.viewCount !== null && !isNaN(Number(rec.viewCount))) {
+            return formatCompact(Number(rec.viewCount));
+        }
+        if (rec.viewCountText) {
+            const cleaned = String(rec.viewCountText).replace(/\s*views?$/i, '').trim();
+            if (/^[\d,.\s]+$/.test(cleaned)) {
+                const parsed = parseInt(cleaned.replace(/[^\d]/g, ''), 10);
+                if (!isNaN(parsed)) return formatCompact(parsed);
+            }
+            return cleaned;
+        }
+        return '';
+    }
 
     function safeJson(val) {
         return JSON.stringify(val)
@@ -22,16 +51,196 @@
             .replace(/\u2029/g, '\\u2029');
     }
 
-    const altchaGateConfig = isAltchaRequired ? {
-        v: v,
-        type: typeof type !== 'undefined' && type ? String(type) : '',
-        forcequality: pageForceQuality,
-        isAudio: isAudioType,
+    function parseDimensions(sizeStr) {
+        if (!sizeStr || typeof sizeStr !== 'string') return { width: 0, height: 0 };
+        const parts = sizeStr.toLowerCase().split('x');
+        if (parts.length !== 2) return { width: 0, height: 0 };
+        return {
+            width: parseInt(parts[0], 10) || 0,
+            height: parseInt(parts[1], 10) || 0
+        };
+    }
+
+    function parseQualityNum(label, w, h) {
+        if (label) {
+            const m = String(label).match(/(\d+)p/i);
+            if (m) return parseInt(m[1], 10) || 0;
+        }
+        if (w && h) return Math.min(w, h);
+        return h || 0;
+    }
+
+    const actualHost = typeof hostname !== 'undefined' && hostname ? hostname : 'poketube.fun';
+    const proxyBase = typeof media_proxy !== 'undefined' && media_proxy ? media_proxy : '';
+
+    const hasInvvid = typeof invvid !== 'undefined' && invvid !== null;
+    const videoTitle = hasInvvid && invvid.title ? invvid.title : '';
+    const channelName = hasInvvid && invvid.author ? invvid.author : '';
+    const channelUrl = hasInvvid && invvid.authorId ? '/channel?id=' + invvid.authorId : (hasInvvid && invvid.authorUrl ? invvid.authorUrl : '#');
+    const authorVerified = Boolean(hasInvvid && invvid.authorVerified);
+
+    const videoViewCount = (hasInvvid && invvid.viewCount !== undefined && invvid.viewCount !== null)
+        ? Number(invvid.viewCount)
+        : ((typeof engagement !== 'undefined' && engagement !== null && engagement.viewCount !== undefined && engagement.viewCount !== null) ? Number(engagement.viewCount) : null);
+
+    const videoLikeCount = (hasInvvid && invvid.likeCount !== undefined && invvid.likeCount !== null)
+        ? Number(invvid.likeCount)
+        : ((typeof engagement !== 'undefined' && engagement !== null && engagement.likes !== undefined && engagement.likes !== null) ? Number(engagement.likes) : null);
+
+    const videoDislikeCount = (typeof engagement !== 'undefined' && engagement !== null && engagement.dislikes !== undefined && engagement.dislikes !== null)
+        ? Number(engagement.dislikes)
+        : null;
+
+    const videoLengthSeconds = (hasInvvid && invvid.lengthSeconds !== undefined && invvid.lengthSeconds !== null) ? Number(invvid.lengthSeconds) : 0;
+    const videoPublished = (hasInvvid && invvid.published !== undefined && invvid.published !== null) ? Number(invvid.published) : null;
+    const videoPublishedText = (hasInvvid && invvid.publishedText) ? String(invvid.publishedText) : '';
+    const videoDescriptionHtml = (hasInvvid && invvid.descriptionHtml) ? String(invvid.descriptionHtml) : '';
+    const videoDescription = (hasInvvid && invvid.description) ? String(invvid.description) : '';
+
+    let rawAvatarUrl = '';
+    if (hasInvvid && Array.isArray(invvid.authorThumbnails) && invvid.authorThumbnails.length > 0) {
+        const pickedAvatar = invvid.authorThumbnails[invvid.authorThumbnails.length - 1] || invvid.authorThumbnails[0];
+        rawAvatarUrl = pickedAvatar.url || '';
+    }
+    const proxiedAvatarUrl = rawAvatarUrl ? `${proxyBase}/proxy?url=${encodeURIComponent(rawAvatarUrl)}` : '';
+
+    const recVideos = (hasInvvid && Array.isArray(invvid.recommendedVideos)) ? invvid.recommendedVideos : [];
+
+    function getRecThumbUrl(rec) {
+        if (!rec) return '';
+        if (rec.videoId) {
+            return `${proxyBase}/proxy?url=https://i.ytimg.com/vi/${rec.videoId}/mqdefault.jpg`;
+        }
+        if (Array.isArray(rec.videoThumbnails) && rec.videoThumbnails.length > 0) {
+            const t = rec.videoThumbnails.find(x => x.quality === 'medium' || x.quality === 'high') || rec.videoThumbnails[0];
+            if (t && t.url) {
+                const fullUrl = t.url.startsWith('http') ? t.url : `https://i.ytimg.com/vi/${rec.videoId}/mqdefault.jpg`;
+                return `${proxyBase}/proxy?url=${encodeURIComponent(fullUrl)}`;
+            }
+        }
+        return '';
+    }
+
+    const firstRecThumb = recVideos.length > 0 ? getRecThumbUrl(recVideos[0]) : '';
+
+    const clientRecs = recVideos.slice(0, 20).map(r => ({
+        videoId: r.videoId || '',
+        title: r.title || '',
+        author: r.author || '',
+        publishedText: r.publishedText || '',
+        lengthSeconds: Number(r.lengthSeconds) || 0,
+        lengthText: formatLength(r.lengthSeconds, false),
+        lengthTextPadded: formatLength(r.lengthSeconds, true),
+        viewCount: (r.viewCount !== undefined && r.viewCount !== null) ? Number(r.viewCount) : null,
+        viewCountText: r.viewCountText || '',
+        shortViewCount: formatRecViews(r),
+        thumb: getRecThumbUrl(r)
+    }));
+
+    const clientCaptions = (hasInvvid && Array.isArray(invvid.captions)) ? invvid.captions.map(x => ({
+        src: `/api/subtitles?v=${encodeURIComponent(invvid.videoId || v)}&h=${encodeURIComponent(x.label || '')}`,
+        label: (x.label || '').replace("United States", "Simplified - USA"),
+        lang: x.language_code || x.languageCode || ''
+    })) : [];
+
+    const rawAdaptive = (hasInvvid && Array.isArray(invvid.adaptiveFormats)) ? invvid.adaptiveFormats : [];
+    const rawStreams = (hasInvvid && Array.isArray(invvid.formatStreams)) ? invvid.formatStreams : [];
+    const clientVideoFormats = [];
+
+    for (let i = 0; i < rawAdaptive.length; i++) {
+        const f = rawAdaptive[i];
+        if (!f || !f.itag) continue;
+        const typeStr = String(f.type || '');
+        if (!typeStr.startsWith('video/')) continue;
+        const dims = parseDimensions(f.size);
+        let label = f.qualityLabel || f.resolution || '';
+        const qNum = parseQualityNum(label, dims.width, dims.height);
+        if (!qNum) continue;
+        const fpsNum = Number(f.fps) || 0;
+        if (!label) {
+            label = qNum + 'p' + (fpsNum >= 48 ? Math.round(fpsNum) : '');
+        } else if (fpsNum >= 48 && /^\d+p$/i.test(label.trim())) {
+            label = label.trim() + Math.round(fpsNum);
+        }
+        clientVideoFormats.push({
+            itag: parseInt(f.itag, 10) || f.itag,
+            label: label.trim(),
+            qualityNum: qNum,
+            width: dims.width,
+            height: dims.height,
+            fps: fpsNum || 30,
+            type: typeStr,
+            bitrate: Number(f.bitrate) || 0,
+            encoding: String(f.encoding || ''),
+            muxed: false
+        });
+    }
+
+    const muxed18 = rawStreams.find(f => f && String(f.itag) === '18');
+    if (muxed18) {
+        const dims18 = parseDimensions(muxed18.size);
+        const label18 = (muxed18.qualityLabel || muxed18.resolution || '360p').trim();
+        clientVideoFormats.push({
+            itag: 18,
+            label: label18,
+            qualityNum: parseQualityNum(label18, dims18.width, dims18.height) || 360,
+            width: dims18.width || 640,
+            height: dims18.height || 360,
+            fps: Number(muxed18.fps) || 30,
+            type: String(muxed18.type || 'video/mp4; codecs="avc1.42001E, mp4a.40.2"'),
+            bitrate: Number(muxed18.bitrate) || 0,
+            encoding: String(muxed18.encoding || 'h264'),
+            muxed: true
+        });
+    }
+
+    let encodedVidUrl = '';
+    if (typeof vidurl !== 'undefined' && vidurl) {
+        for (let i = 0; i < vidurl.length; i++) {
+            encodedVidUrl += vidurl.charCodeAt(i).toString(16) + '-';
+        }
+    }
+
+    const pathStr = "/companion/latest_version?id=" + v + "&itag=18&local=true";
+    const pathArr = [];
+    for (let i = 0; i < pathStr.length; i++) {
+        pathArr.push(pathStr.charCodeAt(i) ^ 0x5A);
+    }
+
+    const rToken = Math.random().toString(36).substring(2, 15);
+    const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken : '';
+
+    const embedConfig = {
+        mode: isShowHow ? 'showhow' : (isAudioType ? 'audio' : (isMobileType ? 'mobile' : 'video')),
         isMobile: isMobileType,
-        scriptUrl: typeof altchaScriptUrl !== 'undefined' ? altchaScriptUrl : '/api/embed/altcha.js',
-        challengeUrl: typeof altchaChallengeUrl !== 'undefined' ? altchaChallengeUrl : ('/api/embed/altcha/challenge?v=' + encodeURIComponent(v)),
-        unlockUrl: typeof altchaUnlockUrl !== 'undefined' ? altchaUnlockUrl : '/api/embed/unlock'
-    } : null;
+        v: v,
+        actualHost: actualHost,
+        proxyBase: proxyBase,
+        encodedVidUrl: encodedVidUrl,
+        obfPath: pathArr,
+        rToken: rToken,
+        checkToken: checkToken,
+        forcequality: typeof forcequality !== 'undefined' ? forcequality : '',
+        invMeta: {
+            title: videoTitle,
+            author: channelName,
+            authorUrl: channelUrl,
+            authorVerified: authorVerified,
+            avatar: proxiedAvatarUrl,
+            viewCount: videoViewCount,
+            likeCount: videoLikeCount,
+            dislikeCount: videoDislikeCount,
+            lengthSeconds: videoLengthSeconds,
+            published: videoPublished,
+            publishedText: videoPublishedText,
+            descriptionHtml: videoDescriptionHtml,
+            description: videoDescription,
+            firstRecThumb: firstRecThumb,
+            recommendations: clientRecs,
+            captions: clientCaptions,
+            formats: clientVideoFormats
+        }
+    };
 %><!DOCTYPE html><html lang="en"><head>
     <meta charset="UTF-8">
     <% if (isMobileType) { %>
@@ -39,7 +248,7 @@
     <% } else { %>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <% } %>
-    <title><%= pageTitle %></title>
+    <title><%= videoTitle ? videoTitle : v %><%= isShowHow ? ' - Embed Guide' : '' %></title>
     <style>
         @font-face {
             font-family: "PokeTube Flex";
@@ -96,73 +305,6 @@
         }
         :-ms-fullscreen {
             border-radius: 0 !important;
-        }
-
-        .altcha-gate-screen {
-            position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100vh;
-            background-color: #000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 50;
-        }
-
-        body.mode-audio .altcha-gate-screen {
-            background-color: #121212;
-        }
-
-        .altcha-gate-spinner {
-            width: 44px;
-            height: 44px;
-            border: 3.5px solid rgba(255, 255, 255, 0.18);
-            border-top-color: #ffffff;
-            border-radius: 50%;
-            animation: buffering-spin 0.8s linear infinite;
-        }
-
-        body.mode-audio .altcha-gate-spinner {
-            width: 22px;
-            height: 22px;
-            border-width: 2.5px;
-        }
-
-        .altcha-hidden-mount {
-            position: fixed;
-            width: 0;
-            height: 0;
-            overflow: hidden;
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .altcha-audio-error {
-            width: 100vw;
-            height: 100vh;
-            background-color: #121212;
-            color: #f1f1f1;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 0 16px;
-            box-sizing: border-box;
-            font-size: 13px;
-        }
-
-        .altcha-audio-error-btn {
-            background-color: #ffffff;
-            color: #0f0f0f;
-            border: none;
-            border-radius: 999px;
-            padding: 6px 14px;
-            font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            font-family: "PokeTube Flex", Arial, sans-serif;
-            flex-shrink: 0;
         }
 
         .video-error-container {
@@ -4051,9 +4193,9 @@
                 font-size: 20px;
             }
         }
-    </style></head><body class="<%= isShowHow ? 'mode-showhow' : (isAudioType ? 'mode-audio' : (isMobileType ? 'mode-video mode-mobile' : 'mode-video')) %>" data-forcequality="<%= pageForceQuality %>">
+    </style></head><body class="<%= isShowHow ? 'mode-showhow' : (isAudioType ? 'mode-audio' : (isMobileType ? 'mode-video mode-mobile' : 'mode-video')) %>" data-forcequality="<%= typeof forcequality !== 'undefined' ? forcequality : '' %>">
 
-    <% if (!isShowHow && !isMobileType && !activeVideoError) { %>
+    <% if (!isShowHow && !isMobileType && (typeof VideoError === 'undefined' || !VideoError)) { %>
     <script>
      (function() {
     var params = new URLSearchParams(window.location.search);
@@ -4063,17 +4205,17 @@
         return;
     }
 
-    var isDirectVisit = false;
+    var _isDir = false;
     try {
-        isDirectVisit = window.self === window.top;
+        _isDir = window.self === window.top;
     } catch (e) {
-        isDirectVisit = false;
+        _isDir = false;
     }
 
     var style = document.createElement('style');
     style.textContent =
         'html.pt-blocked body { background-color: #0f0f0f; }' +
-        'html.pt-blocked .video-wrapper, html.pt-blocked .audio-wrapper, html.pt-blocked .altcha-gate-screen { display: none !important; }';
+        'html.pt-blocked .video-wrapper, html.pt-blocked .audio-wrapper { display: none !important; }';
     (document.head || document.documentElement).appendChild(style);
 
     function onBodyReady(fn) {
@@ -4105,7 +4247,7 @@
         return el;
     }
 
-    if (isDirectVisit) {
+    if (_isDir) {
         window._failsBotCheck = false;
         document.documentElement.classList.add('pt-blocked');
         onBodyReady(function() {
@@ -4123,7 +4265,7 @@
         return;
     }
 
-    var minSize = 10;
+    var MIN_SIZE = 10;
     var isAutomated = Boolean(navigator.webdriver);
     window._failsBotCheck = isAutomated;
 
@@ -4175,7 +4317,7 @@
         var w = Math.max(window.innerWidth || 0, rect.width || 0);
         var h = Math.max(window.innerHeight || 0, rect.height || 0);
 
-        applyBlockState(w < minSize || h < minSize);
+        applyBlockState(w < MIN_SIZE || h < MIN_SIZE);
     }
 
     if (isAutomated) {
@@ -4205,13 +4347,13 @@
     </script>
     <% } %>
 
-    <% if (activeVideoError) { %>
+    <% if (typeof VideoError !== 'undefined' && VideoError) { %>
         <div class="video-error-container">
             <svg class="error-icon" viewBox="0 0 24 24">
                 <path fill="currentColor" d="M13,13h-2V7h2V13z M13,17h-2v-2h2V17z M12,2C6.48,2,2,6.48,2,12c0,5.52,4.48,10,10,10s10-4.48,10-10C22,6.48,17.52,2,12,2z M12,21c-4.96,0-9-4.04-9-9c0-4.96,4.04-9,9-9c4.96,0,9,4.04,9,9C21,16.96,16.96,21,12,21z"/>
             </svg>
             <div class="error-text">
-                <div class="error-title"><%= activeVideoError.message %></div>
+                <div class="error-title"><%= VideoError.message %></div>
             </div>
             <% if (!isMobileType) { %>
             <a href="/" target="_blank" rel="noopener noreferrer" class="logo-link">
@@ -4270,360 +4412,6 @@
 
         <script>window.__POKE_EMBED_DATA__ = <%- safeJson(embedConfig) %>;</script>
         <script src="/static/player-embed-base.js?v=23122026v6"></script>
-    <% } else if (isAltchaRequired) { %>
-        <div class="altcha-gate-screen" id="altchaGateScreen" aria-busy="true" aria-label="Loading player">
-            <div class="altcha-gate-spinner"></div>
-        </div>
-        <div class="altcha-hidden-mount" id="altchaMount" aria-hidden="true"></div>
-
-        <script>
-        (function() {
-            'use strict';
-
-            var gateConfig = <%- safeJson(altchaGateConfig) %>;
-            var gateScreen = document.getElementById('altchaGateScreen');
-            var altchaMount = document.getElementById('altchaMount');
-            var unlockStarted = false;
-            var gateFailed = false;
-            var solveTimeout = 0;
-
-            function escapeHtml(str) {
-                return String(str || '')
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/'/g, '&#39;');
-            }
-
-            function cleanupGateElements() {
-                if (solveTimeout) {
-                    clearTimeout(solveTimeout);
-                    solveTimeout = 0;
-                }
-                if (gateScreen && gateScreen.parentNode) {
-                    gateScreen.parentNode.removeChild(gateScreen);
-                }
-                if (altchaMount && altchaMount.parentNode) {
-                    altchaMount.parentNode.removeChild(altchaMount);
-                }
-            }
-
-            function showVideoError(message) {
-                if (gateFailed) return;
-                gateFailed = true;
-                cleanupGateElements();
-
-                var container = document.createElement('div');
-                container.className = 'video-error-container';
-                container.innerHTML =
-                    '<svg class="error-icon" viewBox="0 0 24 24">' +
-                    '<path fill="currentColor" d="M13,13h-2V7h2V13z M13,17h-2v-2h2V17z M12,2C6.48,2,2,6.48,2,12c0,5.52,4.48,10,10,10s10-4.48,10-10C22,6.48,17.52,2,12,2z M12,21c-4.96,0-9-4.04-9-9c0-4.96,4.04-9,9-9c4.96,0,9,4.04,9,9C21,16.96,16.96,21,12,21z"/>' +
-                    '</svg>' +
-                    '<div class="error-text"><div class="error-title">' + escapeHtml(message || 'Video unavailable') + '</div></div>' +
-                    (gateConfig.isMobile ? '' : '<a href="/" target="_blank" rel="noopener noreferrer" class="logo-link"><img src="/css/logo-poke.svg?v=10112026" alt="Poke Logo" class="logo-img"></a>');
-
-                document.body.appendChild(container);
-            }
-
-            function showGateFailure(title, subtitle) {
-                if (gateFailed) return;
-                gateFailed = true;
-                cleanupGateElements();
-
-                if (gateConfig.isAudio) {
-                    var audioErr = document.createElement('div');
-                    audioErr.className = 'altcha-audio-error';
-                    audioErr.innerHTML =
-                        '<span>' + escapeHtml(title || 'Verification failed') + '</span>' +
-                        '<button type="button" class="altcha-audio-error-btn">Refresh</button>';
-                    var audioBtn = audioErr.querySelector('.altcha-audio-error-btn');
-                    if (audioBtn) {
-                        audioBtn.addEventListener('click', function() {
-                            window.location.reload();
-                        });
-                    }
-                    document.body.appendChild(audioErr);
-                    return;
-                }
-
-                var errEl = document.createElement('div');
-                errEl.className = 'pt-cfg-error';
-                errEl.id = 'pt-altcha-error';
-                errEl.innerHTML =
-                    '<div class="pt-cfg-content">' +
-                        '<a href="/" target="_blank" rel="noopener noreferrer" style="text-decoration: none; display: inline-block;">' +
-                            '<img src="/css/logo-poke.svg?v=10112026" alt="Poke" class="pt-cfg-logo">' +
-                        '</a>' +
-                        '<div class="pt-cfg-title">' + escapeHtml(title || 'Verification failed') + '</div>' +
-                        '<div class="pt-cfg-sub">' + escapeHtml(subtitle || 'Refresh the page to confirm you are not a bot') + '</div>' +
-                        '<a href="#" class="pt-cfg-btn">Refresh page</a>' +
-                    '</div>';
-                var retryLink = errEl.querySelector('.pt-cfg-btn');
-                if (retryLink) {
-                    retryLink.addEventListener('click', function(ev) {
-                        ev.preventDefault();
-                        window.location.reload();
-                    });
-                }
-                document.body.appendChild(errEl);
-            }
-
-            function hydrateAndBootPlayer(embedConfig, viewData) {
-                cleanupGateElements();
-
-                var vd = viewData || {};
-                document.title = vd.videoTitle ? vd.videoTitle : gateConfig.v;
-
-                if (gateConfig.isAudio) {
-                    var audioWrapper = document.createElement('div');
-                    audioWrapper.className = 'audio-wrapper';
-                    audioWrapper.innerHTML =
-                        '<a href="#" class="audio-start-link player-link">' +
-                            '<div class="audio-play-btn">' +
-                                '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="8,5 8,19 19,12" /></svg>' +
-                            '</div>' +
-                            '<span style="font-weight: 500; font-size: 14px;">Click to play audio</span>' +
-                            '<img src="/css/logo-poke.svg?v=10112026" class="audio-logo" style="margin-left: auto;">' +
-                        '</a>';
-                    document.body.appendChild(audioWrapper);
-                } else {
-                    var wrapper = document.createElement('div');
-                    wrapper.className = 'video-wrapper';
-
-                    var link = document.createElement('a');
-                    link.href = '/watch?v=' + encodeURIComponent(gateConfig.v);
-                    link.target = gateConfig.isMobile ? '_self' : '_blank';
-                    link.rel = 'noopener noreferrer';
-                    link.className = 'player-link';
-
-                    var img = document.createElement('img');
-                    img.src = vd.posterMaxResUrl || '';
-                    img.alt = 'Play Video';
-                    img.className = 'player-image';
-                    img.onerror = function() {
-                        img.onerror = null;
-                        if (vd.posterFallbackUrl) img.src = vd.posterFallbackUrl;
-                    };
-                    link.appendChild(img);
-
-                    if (!gateConfig.isMobile && (vd.videoTitle || vd.channelName || vd.proxiedAvatarUrl)) {
-                        var topInfo = document.createElement('div');
-                        topInfo.className = 'top-video-info';
-
-                        if (vd.proxiedAvatarUrl) {
-                            var avatarWrap = document.createElement('span');
-                            avatarWrap.className = 'top-channel-avatar-link';
-                            var avatarImg = document.createElement('img');
-                            avatarImg.src = vd.proxiedAvatarUrl;
-                            avatarImg.alt = vd.channelName || '';
-                            avatarImg.className = 'top-channel-avatar';
-                            avatarWrap.appendChild(avatarImg);
-                            topInfo.appendChild(avatarWrap);
-                        }
-
-                        var metaDiv = document.createElement('div');
-                        metaDiv.className = 'top-video-meta';
-                        if (vd.videoTitle) {
-                            var titleSpan = document.createElement('span');
-                            titleSpan.className = 'top-video-title';
-                            titleSpan.textContent = vd.videoTitle;
-                            metaDiv.appendChild(titleSpan);
-                        }
-                        if (vd.channelName) {
-                            var channelSpan = document.createElement('span');
-                            channelSpan.className = 'top-channel-name';
-                            channelSpan.textContent = vd.channelName;
-                            metaDiv.appendChild(channelSpan);
-                        }
-                        topInfo.appendChild(metaDiv);
-                        link.appendChild(topInfo);
-                    }
-
-                    if (!gateConfig.isMobile && vd.hasEngagement) {
-                        var statsDiv = document.createElement('div');
-                        statsDiv.className = 'engagement-stats';
-                        var statsHtml = '';
-                        if (vd.hasViewCount) {
-                            statsHtml +=
-                                '<span class="stat-item" title="Views">' +
-                                    '<svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>' +
-                                    '<span>' + escapeHtml(vd.viewCountText) + '</span>' +
-                                '</span>';
-                        }
-                        statsHtml +=
-                            '<span class="stat-item" title="Likes">' +
-                                '<svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>' +
-                                '<span>' + escapeHtml(vd.likesText) + '</span>' +
-                            '</span>' +
-                            '<span class="stat-item" title="Dislikes">' +
-                                '<svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22L1.14 11.27c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.58-6.59c.37-.36.59-.86.59-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>' +
-                                '<span>' + escapeHtml(vd.dislikesText) + '</span>' +
-                            '</span>';
-                        statsDiv.innerHTML = statsHtml;
-                        link.appendChild(statsDiv);
-                    }
-
-                    var playBtn = document.createElement('div');
-                    playBtn.className = 'play-button';
-                    playBtn.innerHTML = '<svg class="play-triangle" viewBox="0 0 24 24"><polygon points="8,5 8,19 19,12" /></svg>';
-                    link.appendChild(playBtn);
-                    wrapper.appendChild(link);
-
-                    if (!gateConfig.isMobile) {
-                        var logoAnchor = document.createElement('a');
-                        logoAnchor.href = '/';
-                        logoAnchor.target = '_blank';
-                        logoAnchor.rel = 'noopener noreferrer';
-                        logoAnchor.className = 'logo-link';
-                        logoAnchor.innerHTML = '<img src="/css/logo-poke.svg?v=10112026" alt="Poke Logo" class="logo-img">';
-                        wrapper.appendChild(logoAnchor);
-                    }
-
-                    document.body.appendChild(wrapper);
-                }
-
-                window.__POKE_EMBED_DATA__ = embedConfig;
-
-                var playerScript = document.createElement('script');
-                playerScript.src = '/static/player-embed-base.js?v=23122026v6';
-                playerScript.onerror = function() {
-                    showGateFailure('Failed to load player', 'Refresh the page to try again');
-                };
-                document.body.appendChild(playerScript);
-            }
-
-            function submitSolution(payload) {
-                if (unlockStarted || gateFailed) return;
-                if (!payload || typeof payload !== 'string') {
-                    showGateFailure('Verification failed', 'Refresh the page to confirm you are not a bot');
-                    return;
-                }
-                if (window._failsBotCheck || document.documentElement.classList.contains('pt-blocked')) {
-                    cleanupGateElements();
-                    return;
-                }
-
-                unlockStarted = true;
-                if (solveTimeout) {
-                    clearTimeout(solveTimeout);
-                    solveTimeout = 0;
-                }
-
-                fetch(gateConfig.unlockUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    credentials: 'omit',
-                    body: JSON.stringify({
-                        v: gateConfig.v,
-                        type: gateConfig.type,
-                        forcequality: gateConfig.forcequality,
-                        altcha: payload
-                    })
-                })
-                .then(function(res) {
-                    return res.json().catch(function() {
-                        return { ok: false };
-                    }).then(function(data) {
-                        return { status: res.status, ok: res.ok, data: data };
-                    });
-                })
-                .then(function(result) {
-                    if (window._failsBotCheck || document.documentElement.classList.contains('pt-blocked')) {
-                        cleanupGateElements();
-                        return;
-                    }
-                    if (!result.ok || !result.data || result.data.ok !== true || !result.data.embedConfig) {
-                        if (result.data && result.data.videoError && result.data.videoError.message) {
-                            showVideoError(result.data.videoError.message);
-                            return;
-                        }
-                        showGateFailure('Verification failed', 'Refresh the page to confirm you are not a bot');
-                        return;
-                    }
-                    hydrateAndBootPlayer(result.data.embedConfig, result.data.viewData);
-                })
-                .catch(function() {
-                    showGateFailure('Verification failed', 'Refresh the page to confirm you are not a bot');
-                });
-            }
-
-            function startAltchaGate() {
-                if (window._failsBotCheck || document.documentElement.classList.contains('pt-blocked')) {
-                    cleanupGateElements();
-                    return;
-                }
-
-                if (!window.isSecureContext || !window.crypto || !window.crypto.subtle) {
-                    showGateFailure('Verification unavailable', 'HTTPS is required for verification');
-                    return;
-                }
-
-                var widget = document.createElement('altcha-widget');
-                widget.setAttribute('challenge', gateConfig.challengeUrl);
-                widget.setAttribute('display', 'invisible');
-                widget.setAttribute('auto', 'onload');
-                widget.setAttribute('configuration', JSON.stringify({
-                    minDuration: 0,
-                    hideLogo: true,
-                    hideFooter: true
-                }));
-
-                widget.addEventListener('verified', function(ev) {
-                    var payload = ev && ev.detail ? ev.detail.payload : '';
-                    submitSolution(payload);
-                });
-
-                widget.addEventListener('statechange', function(ev) {
-                    var detail = ev && ev.detail ? ev.detail : {};
-                    if (detail.state === 'verified' && detail.payload) {
-                        submitSolution(detail.payload);
-                    } else if (detail.state === 'error' || detail.state === 'expired') {
-                        showGateFailure('Verification failed', 'Refresh the page to confirm you are not a bot');
-                    }
-                });
-
-                widget.addEventListener('load', function() {
-                    setTimeout(function() {
-                        if (unlockStarted || gateFailed) return;
-                        var currentState = typeof widget.getState === 'function' ? widget.getState() : '';
-                        if (!currentState || currentState === 'unverified') {
-                            if (typeof widget.verify === 'function') {
-                                widget.verify();
-                            }
-                        }
-                    }, 120);
-                });
-
-                if (altchaMount) {
-                    altchaMount.appendChild(widget);
-                }
-
-                solveTimeout = setTimeout(function() {
-                    if (!unlockStarted && !gateFailed) {
-                        showGateFailure('Verification timed out', 'Refresh the page to try again');
-                    }
-                }, 25000);
-
-                var script = document.createElement('script');
-                script.type = 'module';
-                script.async = true;
-                script.src = gateConfig.scriptUrl;
-                script.onerror = function() {
-                    showGateFailure('Verification failed', 'Refresh the page to confirm you are not a bot');
-                };
-                (document.head || document.documentElement).appendChild(script);
-            }
-
-            requestAnimationFrame(function() {
-                requestAnimationFrame(function() {
-                    setTimeout(startAltchaGate, 0);
-                });
-            });
-        })();
-        </script>
     <% } else if (isAudioType) { %>
         <div class="audio-wrapper">
             <a href="#" class="audio-start-link player-link">
@@ -4640,41 +4428,41 @@
     <% } else { %>
         <div class="video-wrapper">
             <a href="/watch?v=<%- encodeURIComponent(v) %>" target="<%= isMobileType ? '_self' : '_blank' %>" rel="noopener noreferrer" class="player-link">
-                <img src="<%- viewData ? viewData.posterMaxResUrl : '' %>" alt="Play Video" class="player-image" onerror="this.onerror=null;this.src='<%- viewData ? viewData.posterFallbackUrl : '' %>';">
+                <img src="<%- proxyBase %>/proxy?url=https://i.ytimg.com/vi/<%- encodeURIComponent(v) %>/maxresdefault.jpg" alt="Play Video" class="player-image" onerror="this.src='<%- proxyBase %>/proxy?url=https://i.ytimg.com/vi/<%- encodeURIComponent(v) %>/hqdefault.jpg';">
 
-                <% if (!isMobileType && viewData && (viewData.videoTitle || viewData.channelName || viewData.proxiedAvatarUrl)) { %>
+                <% if (!isMobileType && (videoTitle || channelName || proxiedAvatarUrl)) { %>
                 <div class="top-video-info">
-                    <% if (viewData.proxiedAvatarUrl) { %>
+                    <% if (proxiedAvatarUrl) { %>
                     <span class="top-channel-avatar-link">
-                        <img src="<%- viewData.proxiedAvatarUrl %>" alt="<%= viewData.channelName %>" class="top-channel-avatar">
+                        <img src="<%- proxiedAvatarUrl %>" alt="<%= channelName %>" class="top-channel-avatar">
                     </span>
                     <% } %>
                     <div class="top-video-meta">
-                        <% if (viewData.videoTitle) { %>
-                        <span class="top-video-title"><%= viewData.videoTitle %></span>
+                        <% if (videoTitle) { %>
+                        <span class="top-video-title"><%= videoTitle %></span>
                         <% } %>
-                        <% if (viewData.channelName) { %>
-                        <span class="top-channel-name"><%= viewData.channelName %></span>
+                        <% if (channelName) { %>
+                        <span class="top-channel-name"><%= channelName %></span>
                         <% } %>
                     </div>
                 </div>
                 <% } %>
 
-                <% if (!isMobileType && viewData && viewData.hasEngagement) { %>
+                <% if (!isMobileType && typeof engagement !== 'undefined' && engagement !== null) { %>
                 <div class="engagement-stats">
-                    <% if (viewData.hasViewCount) { %>
+                    <% if (videoViewCount !== null) { %>
                     <span class="stat-item" title="Views">
                         <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg>
-                        <span><%= viewData.viewCountText %></span>
+                        <span><%= formatCount(videoViewCount) %></span>
                     </span>
                     <% } %>
                     <span class="stat-item" title="Likes">
                         <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></svg>
-                        <span><%= viewData.likesText %></span>
+                        <span><%= formatCount(engagement.likes) %></span>
                     </span>
                     <span class="stat-item" title="Dislikes">
-                        <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22L1.14 11.27c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.58-6.59c.37-.36.59-.86.59-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
-                        <span><%= viewData.dislikesText %></span>
+                        <svg class="stat-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22L1.14 11.27c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0-.41.17.79.44 1.06L9.83 23l6.58-6.59c.37-.36.59-.86.59-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+                        <span><%= formatCount(engagement.dislikes) %></span>
                     </span>
                 </div>
                 <% } %>
