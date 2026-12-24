@@ -23,8 +23,9 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
+const express = require("express");
 const { convert: htmlToText } = require("html-to-text");
-const media_proxy = require("../libpoketube-video.js");
+const mediaProxyFetcher = require("../libpoketube-video.js");
 const atmos = require("../../../pokeatmosurls.json");
 const defaultConfig = require("../../../config.json");
 
@@ -32,10 +33,10 @@ const systemStartedAt = Date.now();
 const serverGeneration = systemStartedAt.toString(36);
 let currentEpoch = systemStartedAt;
 
-const WATCH_MAX_REQUEST_AGE_MS = 20000;
-const PROXY_CLOCK_SKEW_MS = 1000;
+const watchMaxRequestAgeMs = 20000;
+const proxyClockSkewMs = 1000;
 
-const WATCH_LIMIT = {
+const watchLimit = {
   maxEntries: 50000,
   burst: { capacity: 30, perSec: 0.75 },
   sustained: { capacity: 200, perSec: 0.35 },
@@ -55,6 +56,620 @@ const WATCH_LIMIT = {
     /(?:curl\/|wget\/|python-requests|python-urllib|aiohttp|httpx|scrapy|go-http-client|axios\/|node-fetch|undici|libwww-perl|okhttp|headlesschrome|puppeteer|playwright|selenium|phantomjs)/i,
   videoId: /^[a-zA-Z0-9_-]{11}$/,
 };
+
+const fallbackAltchaSecret = crypto.randomBytes(32).toString("hex");
+let warnedFallbackAltchaSecret = false;
+let altchaLibPromise = null;
+let cachedAltchaWidgetFile;
+const altchaKeySecretCache = new Map();
+const usedAltchaChallenges = new Map();
+const inFlightAltchaChallenges = new Set();
+const maxUsedAltchaEntries = 50000;
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [sig, expiresAtMs] of usedAltchaChallenges.entries()) {
+    if (now >= expiresAtMs) {
+      usedAltchaChallenges.delete(sig);
+    }
+  }
+}, 5 * 60 * 1000).unref();
+
+function isAltchaEnabled(cfg) {
+  return Boolean(cfg && (cfg.enableAltcha === true || cfg.enableAltcha === "true"));
+}
+
+function clampInt(value, fallback, min, max) {
+  const parsed = Number.parseInt(value, 10);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.max(min, Math.min(max, parsed));
+}
+
+function getAltchaSettings(cfg) {
+  const cost = clampInt(cfg?.altchaCost, 5000, 100, 100000);
+  const minCounter = clampInt(cfg?.altchaMinCounter, 5000, 100, 1000000);
+  const maxCounter = clampInt(cfg?.altchaMaxCounter, 10000, minCounter, 1000000);
+  const expireSeconds = clampInt(cfg?.altchaExpireSeconds, 300, 30, 3600);
+  return { cost, minCounter, maxCounter, expireSeconds };
+}
+
+function getAltchaHmacSecret(cfg) {
+  const rawCandidates = [
+    cfg?.altchaSecret,
+    cfg?.checkKey,
+    cfg?.["check_key"],
+    cfg?.["secret_key"],
+  ];
+
+  let baseSecret = "";
+  for (const candidate of rawCandidates) {
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      baseSecret = candidate.trim();
+      break;
+    }
+  }
+
+  if (!baseSecret) {
+    if (!warnedFallbackAltchaSecret) {
+      warnedFallbackAltchaSecret = true;
+      console.warn(
+        "[ALTCHA] No config.checkKey or config.altchaSecret found. Using a temporary process secret."
+      );
+    }
+    baseSecret = fallbackAltchaSecret;
+  }
+
+  return crypto
+    .createHmac("sha256", baseSecret)
+    .update("pokeEmbedAltchaV2")
+    .digest("hex");
+}
+
+async function loadAltchaLib() {
+  if (!altchaLibPromise) {
+    altchaLibPromise = Promise.all([
+      import("altcha-lib"),
+      import("altcha-lib/algorithms/pbkdf2"),
+    ])
+      .then(([core, pbkdf2]) => ({
+        createChallenge: core.createChallenge,
+        verifySolution: core.verifySolution,
+        deriveHmacKeySecret: core.deriveHmacKeySecret,
+        deriveKey: pbkdf2.deriveKey,
+      }))
+      .catch((err) => {
+        altchaLibPromise = null;
+        throw err;
+      });
+  }
+  return altchaLibPromise;
+}
+
+async function getAltchaKeySignatureSecret(altchaLib, hmacSecret) {
+  if (altchaKeySecretCache.has(hmacSecret)) {
+    return altchaKeySecretCache.get(hmacSecret);
+  }
+  const derived =
+    typeof altchaLib.deriveHmacKeySecret === "function"
+      ? await altchaLib.deriveHmacKeySecret(hmacSecret)
+      : crypto
+          .createHmac("sha256", hmacSecret)
+          .update("pokeEmbedAltchaKeyV2")
+          .digest("hex");
+
+  altchaKeySecretCache.set(hmacSecret, derived);
+  return derived;
+}
+
+function resolveAltchaWidgetFile() {
+  if (cachedAltchaWidgetFile !== undefined) {
+    return cachedAltchaWidgetFile;
+  }
+
+  try {
+    const pkgPath = require.resolve("altcha/package.json");
+    const pkgDir = path.dirname(pkgPath);
+    const candidates = [
+      path.join(pkgDir, "dist", "main", "altcha.min.js"),
+      path.join(pkgDir, "dist", "main", "altcha.js"),
+      path.join(pkgDir, "dist", "altcha.min.js"),
+      path.join(pkgDir, "dist", "altcha.js"),
+    ];
+    for (const filePath of candidates) {
+      if (fs.existsSync(filePath)) {
+        cachedAltchaWidgetFile = filePath;
+        return filePath;
+      }
+    }
+  } catch {
+    cachedAltchaWidgetFile = null;
+    return null;
+  }
+
+  cachedAltchaWidgetFile = null;
+  return null;
+}
+
+function recordUsedAltchaChallenge(signature, expiresAtMs) {
+  if (usedAltchaChallenges.size >= maxUsedAltchaEntries) {
+    const now = Date.now();
+    for (const [key, exp] of usedAltchaChallenges.entries()) {
+      if (now >= exp) {
+        usedAltchaChallenges.delete(key);
+      }
+    }
+    if (usedAltchaChallenges.size >= maxUsedAltchaEntries) {
+      const oldestKey = usedAltchaChallenges.keys().next().value;
+      if (oldestKey !== undefined) {
+        usedAltchaChallenges.delete(oldestKey);
+      }
+    }
+  }
+  usedAltchaChallenges.set(signature, expiresAtMs);
+}
+
+async function createEmbedAltchaChallenge(videoId, cfg) {
+  const altchaLib = await loadAltchaLib();
+  const settings = getAltchaSettings(cfg);
+  const hmacSignatureSecret = getAltchaHmacSecret(cfg);
+  const hmacKeySignatureSecret = await getAltchaKeySignatureSecret(
+    altchaLib,
+    hmacSignatureSecret
+  );
+
+  const counter = crypto.randomInt(settings.minCounter, settings.maxCounter + 1);
+  const expiresAt = new Date(Date.now() + settings.expireSeconds * 1000);
+
+  return altchaLib.createChallenge({
+    algorithm: "PBKDF2/SHA-256",
+    cost: settings.cost,
+    counter,
+    deriveKey: altchaLib.deriveKey,
+    expiresAt,
+    hmacSignatureSecret,
+    hmacKeySignatureSecret,
+    data: {
+      videoId,
+    },
+  });
+}
+
+async function verifyEmbedAltcha(rawPayload, expectedVideoId, cfg) {
+  if (
+    typeof rawPayload !== "string" ||
+    rawPayload.length === 0 ||
+    rawPayload.length > 8192
+  ) {
+    return { verified: false };
+  }
+
+  let decoded;
+  try {
+    const normalized = rawPayload.replace(/-/g, "+").replace(/_/g, "/");
+    const jsonText = Buffer.from(normalized, "base64").toString("utf8");
+    decoded = JSON.parse(jsonText);
+  } catch {
+    return { verified: false };
+  }
+
+  if (!decoded || typeof decoded !== "object") {
+    return { verified: false };
+  }
+
+  const challenge = decoded.challenge;
+  const solution = decoded.solution;
+
+  if (
+    !challenge ||
+    typeof challenge !== "object" ||
+    !solution ||
+    typeof solution !== "object"
+  ) {
+    return { verified: false };
+  }
+
+  const params = challenge.parameters;
+  if (!params || typeof params !== "object") {
+    return { verified: false };
+  }
+
+  if (
+    typeof challenge.signature !== "string" ||
+    challenge.signature.length === 0 ||
+    challenge.signature.length > 256
+  ) {
+    return { verified: false };
+  }
+
+  if (params.algorithm !== "PBKDF2/SHA-256") {
+    return { verified: false };
+  }
+
+  if (
+    typeof params.expiresAt !== "number" ||
+    !Number.isFinite(params.expiresAt) ||
+    params.expiresAt <= 0
+  ) {
+    return { verified: false };
+  }
+
+  if (!params.data || params.data.videoId !== expectedVideoId) {
+    return { verified: false };
+  }
+
+  if (!Number.isInteger(solution.counter) || solution.counter < 0) {
+    return { verified: false };
+  }
+
+  if (
+    typeof solution.derivedKey !== "string" ||
+    !/^[0-9a-f]+$/.test(solution.derivedKey)
+  ) {
+    return { verified: false };
+  }
+
+  const replayKey = challenge.signature;
+  const now = Date.now();
+  const existingExp = usedAltchaChallenges.get(replayKey);
+  if (existingExp !== undefined) {
+    if (now < existingExp) {
+      return { verified: false };
+    }
+    usedAltchaChallenges.delete(replayKey);
+  }
+
+  if (inFlightAltchaChallenges.has(replayKey)) {
+    return { verified: false };
+  }
+
+  inFlightAltchaChallenges.add(replayKey);
+  try {
+    const altchaLib = await loadAltchaLib();
+    const hmacSignatureSecret = getAltchaHmacSecret(cfg);
+    const hmacKeySignatureSecret = await getAltchaKeySignatureSecret(
+      altchaLib,
+      hmacSignatureSecret
+    );
+
+    const result = await altchaLib.verifySolution({
+      challenge,
+      solution,
+      deriveKey: altchaLib.deriveKey,
+      hmacSignatureSecret,
+      hmacKeySignatureSecret,
+    });
+
+    if (
+      !result ||
+      result.verified !== true ||
+      result.expired ||
+      result.invalidSignature ||
+      result.invalidSolution
+    ) {
+      return { verified: false };
+    }
+
+    const expiresAtMs = Math.max(now + 60000, Math.ceil(params.expiresAt * 1000));
+    recordUsedAltchaChallenge(replayKey, expiresAtMs);
+    return { verified: true };
+  } catch {
+    return { verified: false };
+  } finally {
+    inFlightAltchaChallenges.delete(replayKey);
+  }
+}
+
+function formatCompact(num) {
+  if (num === null || num === undefined || Number.isNaN(Number(num))) return "0";
+  const n = Number(num);
+  if (n >= 1e9) {
+    return n >= 1e10
+      ? Math.floor(n / 1e9) + "B"
+      : (Math.floor(n / 1e8) / 10).toString().replace(/\.0$/, "") + "B";
+  }
+  if (n >= 1e6) {
+    return n >= 1e7
+      ? Math.floor(n / 1e6) + "M"
+      : (Math.floor(n / 1e5) / 10).toString().replace(/\.0$/, "") + "M";
+  }
+  if (n >= 1e3) {
+    return n >= 1e4
+      ? Math.floor(n / 1e3) + "K"
+      : (Math.floor(n / 1e2) / 10).toString().replace(/\.0$/, "") + "K";
+  }
+  return String(Math.floor(n));
+}
+
+function formatCount(num) {
+  if (num === null || num === undefined) return "0";
+  return new Intl.NumberFormat("en-US", {
+    notation: "compact",
+    compactDisplay: "short",
+  }).format(num);
+}
+
+function formatLength(s, padMinutes) {
+  if (!s || Number.isNaN(Number(s))) return "";
+  const total = Number(s);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = Math.floor(total % 60);
+  if (h > 0) {
+    return h + ":" + String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+  }
+  return (padMinutes ? String(m).padStart(2, "0") : String(m)) + ":" + String(sec).padStart(2, "0");
+}
+
+function formatRecViews(rec) {
+  if (!rec) return "";
+  if (rec.viewCount !== undefined && rec.viewCount !== null && !Number.isNaN(Number(rec.viewCount))) {
+    return formatCompact(Number(rec.viewCount));
+  }
+  if (rec.viewCountText) {
+    const cleaned = String(rec.viewCountText).replace(/\s*views?$/i, "").trim();
+    if (/^[\d,.\s]+$/.test(cleaned)) {
+      const parsed = Number.parseInt(cleaned.replace(/[^\d]/g, ""), 10);
+      if (!Number.isNaN(parsed)) return formatCompact(parsed);
+    }
+    return cleaned;
+  }
+  return "";
+}
+
+function parseDimensions(sizeStr) {
+  if (!sizeStr || typeof sizeStr !== "string") return { width: 0, height: 0 };
+  const parts = sizeStr.toLowerCase().split("x");
+  if (parts.length !== 2) return { width: 0, height: 0 };
+  return {
+    width: Number.parseInt(parts[0], 10) || 0,
+    height: Number.parseInt(parts[1], 10) || 0,
+  };
+}
+
+function parseQualityNum(label, w, h) {
+  if (label) {
+    const m = String(label).match(/(\d+)p/i);
+    if (m) return Number.parseInt(m[1], 10) || 0;
+  }
+  if (w && h) return Math.min(w, h);
+  return h || 0;
+}
+
+function buildEmbedPayload({
+  v,
+  hostname,
+  type,
+  showHow,
+  forcequality,
+  invvid,
+  engagement,
+  vidurl,
+  mediaProxy,
+  companionCheckToken,
+}) {
+  const isShowHow = showHow === true || showHow === "true";
+  const isAudioType = type === "audio";
+  const isMobileType = type === "mobile";
+  const actualHost = hostname || "poketube.fun";
+  const proxyBase = mediaProxy || "";
+  const hasInvvid = Boolean(invvid);
+
+  const videoTitle = hasInvvid && invvid.title ? invvid.title : "";
+  const channelName = hasInvvid && invvid.author ? invvid.author : "";
+  const channelUrl =
+    hasInvvid && invvid.authorId
+      ? "/channel?id=" + invvid.authorId
+      : hasInvvid && invvid.authorUrl
+        ? invvid.authorUrl
+        : "#";
+  const authorVerified = Boolean(hasInvvid && invvid.authorVerified);
+
+  const videoViewCount =
+    hasInvvid && invvid.viewCount !== undefined && invvid.viewCount !== null
+      ? Number(invvid.viewCount)
+      : engagement && engagement.viewCount !== undefined && engagement.viewCount !== null
+        ? Number(engagement.viewCount)
+        : null;
+
+  const videoLikeCount =
+    hasInvvid && invvid.likeCount !== undefined && invvid.likeCount !== null
+      ? Number(invvid.likeCount)
+      : engagement && engagement.likes !== undefined && engagement.likes !== null
+        ? Number(engagement.likes)
+        : null;
+
+  const videoDislikeCount =
+    engagement && engagement.dislikes !== undefined && engagement.dislikes !== null
+      ? Number(engagement.dislikes)
+      : null;
+
+  const videoLengthSeconds =
+    hasInvvid && invvid.lengthSeconds !== undefined && invvid.lengthSeconds !== null
+      ? Number(invvid.lengthSeconds)
+      : 0;
+  const videoPublished =
+    hasInvvid && invvid.published !== undefined && invvid.published !== null
+      ? Number(invvid.published)
+      : null;
+  const videoPublishedText = hasInvvid && invvid.publishedText ? String(invvid.publishedText) : "";
+  const videoDescriptionHtml =
+    hasInvvid && invvid.descriptionHtml ? String(invvid.descriptionHtml) : "";
+  const videoDescription = hasInvvid && invvid.description ? String(invvid.description) : "";
+
+  let rawAvatarUrl = "";
+  if (hasInvvid && Array.isArray(invvid.authorThumbnails) && invvid.authorThumbnails.length > 0) {
+    const pickedAvatar =
+      invvid.authorThumbnails[invvid.authorThumbnails.length - 1] || invvid.authorThumbnails[0];
+    rawAvatarUrl = pickedAvatar?.url || "";
+  }
+  const proxiedAvatarUrl = rawAvatarUrl
+    ? `${proxyBase}/proxy?url=${encodeURIComponent(rawAvatarUrl)}`
+    : "";
+
+  const recVideos =
+    hasInvvid && Array.isArray(invvid.recommendedVideos) ? invvid.recommendedVideos : [];
+
+  function getRecThumbUrl(rec) {
+    if (!rec) return "";
+    if (rec.videoId) {
+      return `${proxyBase}/proxy?url=https://i.ytimg.com/vi/${rec.videoId}/mqdefault.jpg`;
+    }
+    if (Array.isArray(rec.videoThumbnails) && rec.videoThumbnails.length > 0) {
+      const t =
+        rec.videoThumbnails.find((x) => x.quality === "medium" || x.quality === "high") ||
+        rec.videoThumbnails[0];
+      if (t && t.url) {
+        const fullUrl = t.url.startsWith("http")
+          ? t.url
+          : `https://i.ytimg.com/vi/${rec.videoId}/mqdefault.jpg`;
+        return `${proxyBase}/proxy?url=${encodeURIComponent(fullUrl)}`;
+      }
+    }
+    return "";
+  }
+
+  const firstRecThumb = recVideos.length > 0 ? getRecThumbUrl(recVideos[0]) : "";
+
+  const clientRecs = recVideos.slice(0, 20).map((r) => ({
+    videoId: r.videoId || "",
+    title: r.title || "",
+    author: r.author || "",
+    publishedText: r.publishedText || "",
+    lengthSeconds: Number(r.lengthSeconds) || 0,
+    lengthText: formatLength(r.lengthSeconds, false),
+    lengthTextPadded: formatLength(r.lengthSeconds, true),
+    viewCount: r.viewCount !== undefined && r.viewCount !== null ? Number(r.viewCount) : null,
+    viewCountText: r.viewCountText || "",
+    shortViewCount: formatRecViews(r),
+    thumb: getRecThumbUrl(r),
+  }));
+
+  const clientCaptions =
+    hasInvvid && Array.isArray(invvid.captions)
+      ? invvid.captions.map((x) => ({
+          src: `/api/subtitles?v=${encodeURIComponent(invvid.videoId || v)}&h=${encodeURIComponent(x.label || "")}`,
+          label: (x.label || "").replace("United States", "Simplified - USA"),
+          lang: x.languageCode || x["language_code"] || "",
+        }))
+      : [];
+
+  const rawAdaptive =
+    hasInvvid && Array.isArray(invvid.adaptiveFormats) ? invvid.adaptiveFormats : [];
+  const rawStreams =
+    hasInvvid && Array.isArray(invvid.formatStreams) ? invvid.formatStreams : [];
+  const clientVideoFormats = [];
+
+  for (let i = 0; i < rawAdaptive.length; i++) {
+    const f = rawAdaptive[i];
+    if (!f || !f.itag) continue;
+    const typeStr = String(f.type || "");
+    if (!typeStr.startsWith("video/")) continue;
+    const dims = parseDimensions(f.size);
+    let label = f.qualityLabel || f.resolution || "";
+    const qNum = parseQualityNum(label, dims.width, dims.height);
+    if (!qNum) continue;
+    const fpsNum = Number(f.fps) || 0;
+    if (!label) {
+      label = qNum + "p" + (fpsNum >= 48 ? Math.round(fpsNum) : "");
+    } else if (fpsNum >= 48 && /^\d+p$/i.test(label.trim())) {
+      label = label.trim() + Math.round(fpsNum);
+    }
+    clientVideoFormats.push({
+      itag: Number.parseInt(f.itag, 10) || f.itag,
+      label: label.trim(),
+      qualityNum: qNum,
+      width: dims.width,
+      height: dims.height,
+      fps: fpsNum || 30,
+      type: typeStr,
+      bitrate: Number(f.bitrate) || 0,
+      encoding: String(f.encoding || ""),
+      muxed: false,
+    });
+  }
+
+  const muxed18 = rawStreams.find((f) => f && String(f.itag) === "18");
+  if (muxed18) {
+    const dims18 = parseDimensions(muxed18.size);
+    const label18 = (muxed18.qualityLabel || muxed18.resolution || "360p").trim();
+    clientVideoFormats.push({
+      itag: 18,
+      label: label18,
+      qualityNum: parseQualityNum(label18, dims18.width, dims18.height) || 360,
+      width: dims18.width || 640,
+      height: dims18.height || 360,
+      fps: Number(muxed18.fps) || 30,
+      type: String(muxed18.type || 'video/mp4; codecs="avc1.42001E, mp4a.40.2"'),
+      bitrate: Number(muxed18.bitrate) || 0,
+      encoding: String(muxed18.encoding || "h264"),
+      muxed: true,
+    });
+  }
+
+  let encodedVidUrl = "";
+  if (vidurl) {
+    for (let i = 0; i < vidurl.length; i++) {
+      encodedVidUrl += vidurl.charCodeAt(i).toString(16) + "-";
+    }
+  }
+
+  const pathStr = "/companion/latest_version?id=" + v + "&itag=18&local=true";
+  const pathArr = [];
+  for (let i = 0; i < pathStr.length; i++) {
+    pathArr.push(pathStr.charCodeAt(i) ^ 0x5a);
+  }
+
+  const rToken = crypto.randomBytes(8).toString("hex").slice(0, 13);
+  const checkToken = typeof companionCheckToken === "string" ? companionCheckToken : "";
+
+  const embedConfig = {
+    mode: isShowHow ? "showhow" : isAudioType ? "audio" : isMobileType ? "mobile" : "video",
+    isMobile: isMobileType,
+    v,
+    actualHost,
+    proxyBase,
+    encodedVidUrl,
+    obfPath: pathArr,
+    rToken,
+    checkToken,
+    forcequality: typeof forcequality === "string" ? forcequality : "",
+    invMeta: {
+      title: videoTitle,
+      author: channelName,
+      authorUrl: channelUrl,
+      authorVerified,
+      avatar: proxiedAvatarUrl,
+      viewCount: videoViewCount,
+      likeCount: videoLikeCount,
+      dislikeCount: videoDislikeCount,
+      lengthSeconds: videoLengthSeconds,
+      published: videoPublished,
+      publishedText: videoPublishedText,
+      descriptionHtml: videoDescriptionHtml,
+      description: videoDescription,
+      firstRecThumb,
+      recommendations: clientRecs,
+      captions: clientCaptions,
+      formats: clientVideoFormats,
+    },
+  };
+
+  const viewData = {
+    videoTitle,
+    channelName,
+    proxiedAvatarUrl,
+    hasEngagement: Boolean(engagement !== null && engagement !== undefined),
+    hasViewCount: videoViewCount !== null,
+    viewCountText: videoViewCount !== null ? formatCount(videoViewCount) : "",
+    likesText: engagement ? formatCount(engagement.likes) : "0",
+    dislikesText: engagement ? formatCount(engagement.dislikes) : "0",
+    proxyBase,
+    posterMaxResUrl: `${proxyBase}/proxy?url=https://i.ytimg.com/vi/${encodeURIComponent(v)}/maxresdefault.jpg`,
+    posterFallbackUrl: `${proxyBase}/proxy?url=https://i.ytimg.com/vi/${encodeURIComponent(v)}/hqdefault.jpg`,
+  };
+
+  return { embedConfig, viewData };
+}
 
 function parseProxyStartMs(req) {
   const raw = req.headers["x-request-start"] || req.headers["x-queue-start"];
@@ -102,13 +717,13 @@ function createRequestGuard(req, res, watchLimiter) {
     }
     if (
       guard.proxyStartedAt !== null &&
-      guard.proxyStartedAt < systemStartedAt - PROXY_CLOCK_SKEW_MS
+      guard.proxyStartedAt < systemStartedAt - proxyClockSkewMs
     ) {
       return true;
     }
     if (
       guard.proxyStartedAt !== null &&
-      guard.proxyStartedAt < currentEpoch - PROXY_CLOCK_SKEW_MS
+      guard.proxyStartedAt < currentEpoch - proxyClockSkewMs
     ) {
       return true;
     }
@@ -121,7 +736,7 @@ function createRequestGuard(req, res, watchLimiter) {
     ) {
       return true;
     }
-    if (now - guard.startedAt > WATCH_MAX_REQUEST_AGE_MS) {
+    if (now - guard.startedAt > watchMaxRequestAgeMs) {
       return true;
     }
     if (checkBlocked && watchLimiter && watchLimiter.isBlocked(req, now)) {
@@ -142,7 +757,7 @@ function createRequestGuard(req, res, watchLimiter) {
 }
 
 class WatchRateLimiter {
-  constructor(cfg = WATCH_LIMIT) {
+  constructor(cfg = watchLimit) {
     this.cfg = cfg;
     this.clients = new Map();
     this.middleware = this.handle.bind(this);
@@ -364,7 +979,10 @@ class WatchRateLimiter {
 
     if (tail.length && tail[tail.length - 1].includes(".")) {
       const octets = tail.pop().split(".").map(Number);
-      if (octets.length !== 4 || octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      if (
+        octets.length !== 4 ||
+        octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+      ) {
         return ip;
       }
       tail.push(((octets[0] << 8) | octets[1]).toString(16));
@@ -381,9 +999,51 @@ class WatchRateLimiter {
   }
 }
 
+function createEmbedAltchaLimiter(watchLimiter, windowMs = 60000, maxRequests = 60) {
+  const buckets = new Map();
+
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of buckets.entries()) {
+      if (now >= entry.resetAt) {
+        buckets.delete(key);
+      }
+    }
+  }, windowMs).unref();
+
+  return (req, res, next) => {
+    const key = watchLimiter.getClientKey(req);
+    const now = Date.now();
+    let entry = buckets.get(key);
+
+    if (!entry || now >= entry.resetAt) {
+      if (buckets.size >= 50000) {
+        const oldest = buckets.keys().next().value;
+        if (oldest !== undefined) buckets.delete(oldest);
+      }
+      entry = { count: 1, resetAt: now + windowMs };
+      buckets.set(key, entry);
+    } else {
+      entry.count += 1;
+    }
+
+    if (entry.count > maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retryAfterSec));
+      return res.status(429).json({
+        ok: false,
+        error: "Too many requests",
+        retryAfter: retryAfterSec,
+      });
+    }
+
+    return next();
+  };
+}
+
 function createCheckToken(videoId, cfg = defaultConfig) {
   if (!cfg?.enableCheck || !videoId) return "";
-  const rawSecret = cfg.checkKey || cfg.check_key || cfg.secret_key || "";
+  const rawSecret = cfg.checkKey || cfg["check_key"] || cfg["secret_key"] || "";
   if (!rawSecret) return "";
 
   const key = Buffer.from(String(rawSecret), "utf8");
@@ -395,7 +1055,7 @@ function createCheckToken(videoId, cfg = defaultConfig) {
   const algorithm = algByLen[key.length];
   if (!algorithm) {
     console.error(
-      `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret_key.`
+      `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret key.`
     );
     return "";
   }
@@ -417,11 +1077,9 @@ function createCheckToken(videoId, cfg = defaultConfig) {
 }
 
 function linkify(text) {
-  // regular expression to match URLs
   const urlRegex = /(https?:\/\/[^\s]+)/g;
 
   return text.replace(urlRegex, (url) => {
-    // wrap the URL in an <a> tag with the URL as the href attribute
     return `<a href="/api/redirect?u=${btoa(
       url
         .replace(/twitter\.com/g, "nitter.net")
@@ -433,9 +1091,7 @@ function linkify(text) {
 }
 
 function channelurlfixer(text) {
-  // Create a regular expression to match <a> tags with href containing "/channel/"
   const regex = /<a\s+href="\/channel\/([^"]+)"/g;
-  // Replace matching <a> tags with the modified href attribute
   const updatedDescription = text.replace(regex, '<a href="/channel?id=$1"');
   return updatedDescription;
 }
@@ -498,12 +1154,9 @@ function toObject(arr) {
 }
 
 function lightOrDark(color) {
-  // Variables for red, green, blue values
   let r, g, b, hsp;
 
-  // Check the format of the color, HEX or RGB?
   if (color.match(/^rgb/)) {
-    // If RGB --> store the red, green, blue values in separate variables
     color = color.match(
       /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d+(?:\.\d+)?))?\)$/
     );
@@ -512,7 +1165,6 @@ function lightOrDark(color) {
     g = color[2];
     b = color[3];
   } else {
-    // If hex --> Convert it to RGB: http://gist.github.com/983661
     color = +("0x" + color.slice(1).replace(color.length < 5 && /./g, "$&$&"));
 
     r = color >> 16;
@@ -520,10 +1172,8 @@ function lightOrDark(color) {
     b = color & 255;
   }
 
-  // HSP (Highly Sensitive Poo) equation from http://alienryderflex.com/hsp.html
   hsp = Math.sqrt(0.299 * (r * r) + 0.587 * (g * g) + 0.114 * (b * b));
 
-  // Using the HSP value, determine whether the color is light or dark
   if (hsp > 127.5) {
     return "light";
   } else {
@@ -549,37 +1199,39 @@ function getJson(str) {
 }
 
 /* support button */
-const PATREON_REGEX = /https:\/\/(?:www\.)?patreon\.com\/(?<name>[\w\d_-]+)/;
+const patreonRegex = /https:\/\/(?:www\.)?patreon\.com\/(?<name>[\w\d_-]+)/;
 
 /* connections */
-const TWITTER_REGEX = /https:\/\/(?:www\.)?(?:twitter\.com|x\.com)\/(?<name>[\w\d_-]+)/;
-const CORD_REGEX = /https:\/\/(?:www\.)?discord\.gg\/(?<name>[\w\d_-]+)/;
-const TWITCH_REGEX = /https:\/\/(?:www\.)?twitch\.tv\/(?<name>[\w\d_-]+)/;
-const REDDIT_REGEX = /https:\/\/(?:www\.)?reddit\.com\/r\/(?<name>[\w\d_-]+)/;
-const TIKTOK_REGEX = /https:\/\/(?:www\.)?tiktok\.com\/@(?<name>[\w\d_.-]+)/;
-const BLUESKY_REGEX = /https:\/\/(?:www\.)?bsky\.app\/profile\/(?<name>[\w\d\.-]+)/;
+const twitterRegex = /https:\/\/(?:www\.)?(?:twitter\.com|x\.com)\/(?<name>[\w\d_-]+)/;
+const cordRegex = /https:\/\/(?:www\.)?discord\.gg\/(?<name>[\w\d_-]+)/;
+const twitchRegex = /https:\/\/(?:www\.)?twitch\.tv\/(?<name>[\w\d_-]+)/;
+const redditRegex = /https:\/\/(?:www\.)?reddit\.com\/r\/(?<name>[\w\d_-]+)/;
+const tiktokRegex = /https:\/\/(?:www\.)?tiktok\.com\/@(?<name>[\w\d_.-]+)/;
+const blueskyRegex = /https:\/\/(?:www\.)?bsky\.app\/profile\/(?<name>[\w\d\.-]+)/;
 
 /* developer */
-const GITHUB_REGEX = /https:\/\/(?:www\.)?github\.com\/(?<name>[\w\d_-]+)/;
+const githubRegex = /https:\/\/(?:www\.)?github\.com\/(?<name>[\w\d_-]+)/;
 
 /* games */
-const STEAM_REGEX = /https:\/\/(?:www\.)?steamcommunity\.com\/(?:(?:id)|(?:profiles))\/(?<name>[\w\d_-]+)/;
+const steamRegex = /https:\/\/(?:www\.)?steamcommunity\.com\/(?:(?:id)|(?:profiles))\/(?<name>[\w\d_-]+)/;
 
 /* meta software */
-const INSTAGRAM_REGEX = /https:\/\/(?:www\.)?instagram\.com\/(?<name>[\w\d_.-]+)/;
-const THREADS_BY_INSTAGRAM_REGEX = /https:\/\/(?:www\.)?threads\.net\/@(?<name>[\w\d_.-]+)/;
-const FACEBOOK_REGEX = /https:\/\/(?:www\.)?facebook\.com\/(?<name>[\w\d_-]+)/;
+const instagramRegex = /https:\/\/(?:www\.)?instagram\.com\/(?<name>[\w\d_.-]+)/;
+const threadsByInstagramRegex = /https:\/\/(?:www\.)?threads\.net\/@(?<name>[\w\d_.-]+)/;
+const facebookRegex = /https:\/\/(?:www\.)?facebook\.com\/(?<name>[\w\d_-]+)/;
 
 /* creator / media */
-const FLOATPLANE_REGEX = /https:\/\/(?:www\.)?floatplane\.com\/channel\/(?<name>[\w\d_-]+)/;
+const floatplaneRegex = /https:\/\/(?:www\.)?floatplane\.com\/channel\/(?<name>[\w\d_-]+)/;
 
 /* music */
-const LNKTO_REGEX = /(?:https?:\/\/)?(?:(?<subdomain>[\w-]+)\.)?(?<domain>lnk\.to|ffm\.to)\/(?<path>\S*)/i;
-const SOUNDCLOUD_REGEX = /https:\/\/(?:www\.)?soundcloud\.com\/(?<name>[\w\d_-]+)/;
+const lnktoRegex = /(?:https?:\/\/)?(?:(?<subdomain>[\w-]+)\.)?(?<domain>lnk\.to|ffm\.to)\/(?<path>\S*)/i;
+const soundcloudRegex = /https:\/\/(?:www\.)?soundcloud\.com\/(?<name>[\w\d_-]+)/;
 
 module.exports = function (app, config, renderTemplate) {
   const watchLimiter = new WatchRateLimiter();
   const watchRateLimit = watchLimiter.middleware;
+  const embedAltchaLimiter = createEmbedAltchaLimiter(watchLimiter, 60 * 1000, 60);
+  const embedUnlockJsonParser = express.json({ limit: "16kb" });
 
   if (app && app.locals) {
     app.locals.dropOldWatchRequests = dropAllOldWatchRequests;
@@ -603,7 +1255,7 @@ module.exports = function (app, config, renderTemplate) {
   });
 
   const invvidCache = new Map();
-  const CACHE_TTL = 60 * 60 * 1000;
+  const cacheTtl = 60 * 60 * 1000;
 
   function toBase64(val) {
     return Buffer.from(String(val)).toString("base64");
@@ -628,82 +1280,24 @@ module.exports = function (app, config, renderTemplate) {
     return null;
   }
 
-  app.get("/embed/:v", async function (req, res) {
-    const v = req.params.v;
-    const hostname = req.hostname;
-    const showHow = req.query.showHow;
-    const type = req.query.type;
-
+  async function fetchEmbedUpstreamData(v) {
     let engagement = null;
     let invvid = null;
-    let VideoError = null;
-    const vidurl = config.videourl;
-    const media_proxy = config.media_proxy;
-
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(v)) {
-      VideoError = {
-        status: 400,
-        message: "Invalid video ID",
-      };
-
-      return renderTemplate(res.status(400), req, "embed.ejs", {
-        v,
-        hostname,
-        engagement,
-        invvid,
-        type,
-        showHow,
-        VideoError,
-        media_proxy,
-        vidurl,
-        companionCheckToken: "",
-      });
-    }
-
-    const blockedReason = getBlockedReason(v);
-    if (blockedReason) {
-      VideoError = {
-        status: 403,
-        message: blockedReason,
-      };
-
-      return renderTemplate(res.status(403), req, "embed.ejs", {
-        v,
-        hostname,
-        engagement,
-        invvid,
-        type,
-        showHow,
-        VideoError,
-        media_proxy,
-        vidurl,
-        companionCheckToken: "",
-      });
-    }
 
     try {
       const engagementResponse = await fetch(
-        `https://ryd-proxy.kavin.rocks/votes/${v}`
+        `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(v)}`
       );
 
       if (engagementResponse.status === 404) {
-        VideoError = {
-          status: 404,
-          message: "Video not found",
+        return {
+          engagement: null,
+          invvid: null,
+          videoError: {
+            status: 404,
+            message: "Video not found",
+          },
         };
-
-        return renderTemplate(res.status(404), req, "embed.ejs", {
-          v,
-          hostname,
-          engagement,
-          invvid,
-          showHow,
-          VideoError,
-          media_proxy,
-          type,
-          vidurl,
-          companionCheckToken: "",
-        });
       }
 
       if (engagementResponse.ok) {
@@ -716,12 +1310,12 @@ module.exports = function (app, config, renderTemplate) {
     const now = Date.now();
     const cachedData = invvidCache.get(v);
 
-    if (cachedData && now - cachedData.timestamp < CACHE_TTL) {
+    if (cachedData && now - cachedData.timestamp < cacheTtl) {
       invvid = cachedData.data;
     } else {
       try {
         const urlParams = `h=${toBase64(now)}&g=${serverGeneration}&hl=en-US`;
-        const videoUrl = `${config.invapi}/videos/${v}?${urlParams}`;
+        const videoUrl = `${config.invapi}/videos/${encodeURIComponent(v)}?${urlParams}`;
 
         const invResponse = await fetch(videoUrl, {
           headers: {
@@ -741,19 +1335,276 @@ module.exports = function (app, config, renderTemplate) {
       }
     }
 
-    const companionCheckToken = createCheckToken(invvid?.videoId || v, config);
-
-    renderTemplate(res, req, "embed.ejs", {
-      v,
-      hostname,
+    return {
       engagement,
       invvid,
-      showHow,
-      VideoError,
-      media_proxy,
-      vidurl,
+      videoError: null,
+    };
+  }
+
+  app.get("/api/embed/altcha.js", function (req, res) {
+    if (!isAltchaEnabled(config)) {
+      return res.status(404).send("ALTCHA is disabled");
+    }
+
+    const widgetFile = resolveAltchaWidgetFile();
+    if (!widgetFile) {
+      console.error(
+        "[ALTCHA] Could not find altcha widget bundle. Run: npm install altcha altcha-lib"
+      );
+      return res.status(503).send("ALTCHA widget bundle unavailable");
+    }
+
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.sendFile(widgetFile);
+  });
+
+  app.get("/api/embed/altcha/challenge", embedAltchaLimiter, async function (req, res) {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
+    if (!isAltchaEnabled(config)) {
+      return res.status(404).json({ error: "ALTCHA is disabled" });
+    }
+
+    const v = typeof req.query.v === "string" ? req.query.v.trim() : "";
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(v)) {
+      return res.status(400).json({ error: "Invalid video ID" });
+    }
+
+    const blockedReason = getBlockedReason(v);
+    if (blockedReason) {
+      return res.status(403).json({ error: blockedReason });
+    }
+
+    try {
+      const challenge = await createEmbedAltchaChallenge(v, config);
+      return res.json(challenge);
+    } catch (err) {
+      console.error(
+        "[ALTCHA] Failed to create challenge (did you run npm install altcha altcha-lib?):",
+        err.message
+      );
+      return res.status(503).json({ error: "Verification service unavailable" });
+    }
+  });
+
+  app.post(
+    "/api/embed/unlock",
+    embedAltchaLimiter,
+    embedUnlockJsonParser,
+    async function (req, res) {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
+      if (!isAltchaEnabled(config)) {
+        return res.status(404).json({ ok: false, error: "ALTCHA is disabled" });
+      }
+
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const v = typeof body.v === "string" ? body.v.trim() : "";
+      const type = typeof body.type === "string" ? body.type.trim() : "";
+      const forcequality =
+        typeof body.forcequality === "string" ? body.forcequality.trim() : "";
+      const altchaPayload = typeof body.altcha === "string" ? body.altcha : "";
+
+      if (!/^[a-zA-Z0-9_-]{11}$/.test(v)) {
+        return res.status(400).json({
+          ok: false,
+          videoError: {
+            status: 400,
+            message: "Invalid video ID",
+          },
+        });
+      }
+
+      const blockedReason = getBlockedReason(v);
+      if (blockedReason) {
+        return res.status(403).json({
+          ok: false,
+          videoError: {
+            status: 403,
+            message: blockedReason,
+          },
+        });
+      }
+
+      const verification = await verifyEmbedAltcha(altchaPayload, v, config);
+      if (!verification.verified) {
+        return res.status(403).json({
+          ok: false,
+          error: "Verification failed",
+        });
+      }
+
+      const { engagement, invvid, videoError } = await fetchEmbedUpstreamData(v);
+      if (videoError) {
+        return res.status(videoError.status || 404).json({
+          ok: false,
+          videoError,
+        });
+      }
+
+      const companionCheckToken = createCheckToken(invvid?.videoId || v, config);
+      const { embedConfig, viewData } = buildEmbedPayload({
+        v,
+        hostname: req.hostname,
+        type,
+        showHow: false,
+        forcequality,
+        invvid,
+        engagement,
+        vidurl: config.videourl,
+        mediaProxy: config["media_proxy"],
+        companionCheckToken,
+      });
+
+      return res.json({
+        ok: true,
+        embedConfig,
+        viewData,
+      });
+    }
+  );
+
+  app.get("/embed/:v", async function (req, res) {
+    const v = req.params.v;
+    const hostname = req.hostname;
+    const showHow = req.query.showHow;
+    const type = req.query.type;
+    const forcequality =
+      typeof req.query.forcequality === "string" ? req.query.forcequality : "";
+    const isShowHow = showHow === true || showHow === "true";
+
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(v)) {
+      return renderTemplate(res.status(400), req, "embed.ejs", {
+        v,
+        hostname,
+        type,
+        showHow,
+        forcequality,
+        videoError: {
+          status: 400,
+          message: "Invalid video ID",
+        },
+        altchaRequired: false,
+        altchaScriptUrl: "",
+        altchaChallengeUrl: "",
+        altchaUnlockUrl: "",
+        embedPayload: null,
+      });
+    }
+
+    const blockedReason = getBlockedReason(v);
+    if (blockedReason) {
+      return renderTemplate(res.status(403), req, "embed.ejs", {
+        v,
+        hostname,
+        type,
+        showHow,
+        forcequality,
+        videoError: {
+          status: 403,
+          message: blockedReason,
+        },
+        altchaRequired: false,
+        altchaScriptUrl: "",
+        altchaChallengeUrl: "",
+        altchaUnlockUrl: "",
+        embedPayload: null,
+      });
+    }
+
+    const altchaEnabled = isAltchaEnabled(config);
+
+    if (altchaEnabled && isShowHow) {
+      const embedPayload = buildEmbedPayload({
+        v,
+        hostname,
+        type,
+        showHow: true,
+        forcequality,
+        invvid: null,
+        engagement: null,
+        vidurl: "",
+        mediaProxy: "",
+        companionCheckToken: "",
+      });
+
+      return renderTemplate(res, req, "embed.ejs", {
+        v,
+        hostname,
+        type,
+        showHow,
+        forcequality,
+        videoError: null,
+        altchaRequired: false,
+        altchaScriptUrl: "",
+        altchaChallengeUrl: "",
+        altchaUnlockUrl: "",
+        embedPayload,
+      });
+    }
+
+    if (altchaEnabled) {
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      return renderTemplate(res, req, "embed.ejs", {
+        v,
+        hostname,
+        type,
+        showHow: false,
+        forcequality,
+        videoError: null,
+        altchaRequired: true,
+        altchaScriptUrl: "/api/embed/altcha.js",
+        altchaChallengeUrl: `/api/embed/altcha/challenge?v=${encodeURIComponent(v)}`,
+        altchaUnlockUrl: "/api/embed/unlock",
+        embedPayload: null,
+      });
+    }
+
+    const { engagement, invvid, videoError } = await fetchEmbedUpstreamData(v);
+    if (videoError) {
+      return renderTemplate(res.status(videoError.status || 404), req, "embed.ejs", {
+        v,
+        hostname,
+        type,
+        showHow,
+        forcequality,
+        videoError,
+        altchaRequired: false,
+        altchaScriptUrl: "",
+        altchaChallengeUrl: "",
+        altchaUnlockUrl: "",
+        embedPayload: null,
+      });
+    }
+
+    const companionCheckToken = createCheckToken(invvid?.videoId || v, config);
+    const embedPayload = buildEmbedPayload({
+      v,
+      hostname,
       type,
+      showHow,
+      forcequality,
+      invvid,
+      engagement,
+      vidurl: config.videourl,
+      mediaProxy: config["media_proxy"],
       companionCheckToken,
+    });
+
+    return renderTemplate(res, req, "embed.ejs", {
+      v,
+      hostname,
+      type,
+      showHow,
+      forcequality,
+      videoError: null,
+      altchaRequired: false,
+      altchaScriptUrl: "",
+      altchaChallengeUrl: "",
+      altchaUnlockUrl: "",
+      embedPayload,
     });
   });
 
@@ -792,7 +1643,7 @@ module.exports = function (app, config, renderTemplate) {
 
     const defaultMediaProxy = req.useragent?.source?.includes("Pardus")
       ? "https://nyc1.pokejan.ggtyler.dev/"
-      : config.media_proxy;
+      : config["media_proxy"];
 
     const pageUrl = `${req.protocol}://${req.get("host")}${req.originalUrl}`;
 
@@ -840,7 +1691,7 @@ module.exports = function (app, config, renderTemplate) {
       });
     }
 
-    const u = await media_proxy(v);
+    const u = await mediaProxyFetcher(v);
     if (guard.dropIfStale()) return;
 
     const secure = ["poketube.fun"].includes(req.hostname);
@@ -1106,11 +1957,11 @@ module.exports = function (app, config, renderTemplate) {
             });
           }
 
-          const channel_uploads = data?.channel_uploads;
+          const channelUploads = data?.["channel_uploads"];
           const json = data?.json;
           const engagement = data?.engagement;
-          const inv_comments = data?.comments || "Disabled";
-          const inv_vid = data?.vid;
+          const invComments = data?.comments || "Disabled";
+          const invVid = data?.vid;
           const desc = data?.desc || "";
 
           let d = false;
@@ -1118,7 +1969,7 @@ module.exports = function (app, config, renderTemplate) {
             d = desc.toString().replace(/\n/g, " <br> ");
           }
 
-          const descriptionString = String(inv_vid?.description).replace(/\bx.com\b/, "twitter.com");
+          const descriptionString = String(invVid?.description).replace(/\bx.com\b/, "twitter.com");
 
           function extractInfo(regex) {
             return descriptionString !== "[object Object]"
@@ -1126,34 +1977,34 @@ module.exports = function (app, config, renderTemplate) {
               : undefined;
           }
 
-          const support = extractInfo(PATREON_REGEX);
-          const STUPID_ELON_MUSK_WEBSITE_HE_IS_TRYING_TO_CALL_IT_X_FOR_SOME_REASON_WHICH_IS_A_STUPID_NAME_WE_WILL_FOREVER_CALL_IT_TWITTER_AND_HE_CAN_DO_NOTHING_ABOUT_IT_LOL_FUCK_YOU_ELON_TRANS_RIGHTS_BTW = extractInfo(TWITTER_REGEX);
-          const linkto = extractInfo(LNKTO_REGEX);
-          const discord = extractInfo(CORD_REGEX);
-          const twitch = extractInfo(TWITCH_REGEX);
-          const reddit = extractInfo(REDDIT_REGEX);
-          const tiktok = extractInfo(TIKTOK_REGEX);
-          const github = extractInfo(GITHUB_REGEX);
-          const steam = extractInfo(STEAM_REGEX);
-          const soundcloud = extractInfo(SOUNDCLOUD_REGEX);
-          const floatplane = extractInfo(FLOATPLANE_REGEX);
-          const bluesky = extractInfo(BLUESKY_REGEX);
+          const support = extractInfo(patreonRegex);
+          const twitterInfo = extractInfo(twitterRegex);
+          const linkto = extractInfo(lnktoRegex);
+          const discord = extractInfo(cordRegex);
+          const twitch = extractInfo(twitchRegex);
+          const reddit = extractInfo(redditRegex);
+          const tiktok = extractInfo(tiktokRegex);
+          const github = extractInfo(githubRegex);
+          const steam = extractInfo(steamRegex);
+          const soundcloud = extractInfo(soundcloudRegex);
+          const floatplane = extractInfo(floatplaneRegex);
+          const bluesky = extractInfo(blueskyRegex);
 
           /* meta software */
-          const instagram = extractInfo(INSTAGRAM_REGEX);
-          const threads_by_instagram = extractInfo(THREADS_BY_INSTAGRAM_REGEX);
-          const facebook = extractInfo(FACEBOOK_REGEX);
+          const instagram = extractInfo(instagramRegex);
+          const threadsByInstagram = extractInfo(threadsByInstagramRegex);
+          const facebook = extractInfo(facebookRegex);
 
-          const videoObject = inv_vid?.adaptiveFormats;
+          const videoObject = invVid?.adaptiveFormats;
           function findItag(adaptiveFormats) {
             return;
           }
 
-          const itag_hd = findItag(videoObject);
-          const proxyurl = config.p_url;
+          const itagHd = findItag(videoObject);
+          const proxyurl = config["p_url"];
           let vidurl = config.videourl;
           let isvidious = true;
-          let mediaproxy = config.media_proxy;
+          let mediaproxy = config["media_proxy"];
           let isSchoolProxy;
 
           if (req.useragent.source.includes("Pardus")) {
@@ -1163,33 +2014,32 @@ module.exports = function (app, config, renderTemplate) {
             isSchoolProxy = "";
           }
 
-          // unused
           const badges = "";
           const comments = "";
           const nnn = "";
 
-          const dnt_val = isDntEnabled(req);
+          const dntVal = isDntEnabled(req);
 
           if (
-            inv_vid?.error ===
+            invVid?.error ===
               "The uploader has not made this video available in your country" ||
-            inv_vid?.error === "This video is not available"
+            invVid?.error === "This video is not available"
           ) {
             return res.send(
-              "error: " + inv_vid.error + " please refresh the page please qt"
+              "error: " + invVid.error + " please refresh the page please qt"
             );
           }
 
           const uaos = req.useragent.os;
           const browser = req.useragent.browser;
-          const IsOldWindows =
+          const isOldWindows =
             (uaos === "Windows 7" || uaos === "Windows 8") &&
             browser === "Firefox";
 
           let shortsui;
           if (req.query.from === "short") shortsui = true;
 
-          const companionCheckToken = createCheckToken(inv_vid?.videoId || v, config);
+          const companionCheckToken = createCheckToken(invVid?.videoId || v, config);
 
           if (guard.dropIfStale()) return;
 
@@ -1201,9 +2051,9 @@ module.exports = function (app, config, renderTemplate) {
               linkify,
               engagement,
               linkto,
-              IsOldWindows,
+              IsOldWindows: isOldWindows,
               channelurlfixer,
-              itag_hd,
+              itag_hd: itagHd,
               facebook,
               support,
               dyx,
@@ -1212,10 +2062,10 @@ module.exports = function (app, config, renderTemplate) {
               u: vidurl,
               isvidious,
               video: json,
-              date: inv_vid?.publishedText,
+              date: invVid?.publishedText,
               e,
               a,
-              twitter: STUPID_ELON_MUSK_WEBSITE_HE_IS_TRYING_TO_CALL_IT_X_FOR_SOME_REASON_WHICH_IS_A_STUPID_NAME_WE_WILL_FOREVER_CALL_IT_TWITTER_AND_HE_CAN_DO_NOTHING_ABOUT_IT_LOL_FUCK_YOU_ELON_TRANS_RIGHTS_BTW,
+              twitter: twitterInfo,
               dm,
               proxyurl,
               media_proxy_url: mediaproxy,
@@ -1232,35 +2082,35 @@ module.exports = function (app, config, renderTemplate) {
               bluesky,
               floatplane,
               soundcloud,
-              dnt_val,
+              dnt_val: dntVal,
               reddit,
-              channel_uploads,
+              channel_uploads: channelUploads,
               secure,
               process,
-              VideoData: inv_vid,
+              VideoData: invVid,
               isSchoolProxy,
               sha384,
               lightOrDark,
               isMobile: req.useragent.isMobile,
               tj: data?.channel,
               r,
-              threads: threads_by_instagram,
+              threads: threadsByInstagram,
               hostname: req.hostname,
               qua: q,
-              inv: inv_comments,
+              inv: invComments,
               convert,
               convertLegacy,
               universe,
               wiki: data?.wiki,
               escapeHtml,
               f,
-              t: config.t_url,
+              t: config["t_url"],
               optout: m,
               badges,
               desc,
               comments,
               n: nnn,
-              inv_vid,
+              inv_vid: invVid,
               lyrics: "",
               companionCheckToken,
             });
