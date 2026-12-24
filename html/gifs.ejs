@@ -112,31 +112,40 @@ if (_viewGif) {
 const pageTitleText = _viewGif
     ? `${_viewTitle} - PokeGif`
     : `PokeGif - ${query ? `Results for "${query}"` : 'Trending GIFs'}`;
-const ogTitleText = _viewGif ? `${_viewTitle} - PokeGif` : 'PokeGif!';
-const ogDescText = _viewGif ? _viewAlt : 'Search all the Gifs u want! in a private way!';
-const ogImageUrl = _viewGif ? `${mediaproxy}${_viewFull.url}` : '/static/poke-embed.webp';
+const ogImageUrl = _viewGif ? `${mediaproxy}${_viewActive.url}` : '/static/poke-embed.webp';
 %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="theme-color" content="#000000">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="darkreader-lock">
     <title><%= pageTitleText %></title>
     <link href="/css/yt-ukraine.svg?v=9" rel="icon">
-    
+
+    <% if (_viewGif) { %>
+    <meta property="og:image" content="<%= ogImageUrl %>">
+    <meta property="og:image:type" content="image/gif">
+    <% if (Array.isArray(_viewActive.dims) && _viewActive.dims.length === 2) { %>
+    <meta property="og:image:width" content="<%= _viewActive.dims[0] %>">
+    <meta property="og:image:height" content="<%= _viewActive.dims[1] %>">
+    <% } %>
+    <meta name="twitter:card" content="photo">
+    <meta name="twitter:image" content="<%= ogImageUrl %>">
+    <% } else { %>
+    <meta name="theme-color" content="#000000">
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="<%= ogTitleText %>">
-    <meta property="og:description" content="<%= ogDescText %>">
-    <meta property="og:image" content="<%= ogImageUrl %>">
+    <meta property="og:title" content="PokeGif!">
+    <meta property="og:description" content="Search all the Gifs u want! in a private way!">
+    <meta property="og:image" content="/static/poke-embed.webp">
 
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:title" content="<%= ogTitleText %>">
-    <meta property="twitter:description" content="<%= ogDescText %>">
-    <meta name="twitter:image" content="<%= ogImageUrl %>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="PokeGif!">
+    <meta name="twitter:description" content="Search all the Gifs u want! in a private way!">
+    <meta name="twitter:image" content="/static/poke-embed.webp">
+    <% } %>
     
     <script>document.documentElement.classList.add('js-enabled');</script>
     <style>
@@ -1613,7 +1622,7 @@ input::placeholder {
                         <a class="action-pill" id="modal-direct-link" href="<%= _viewGif ? _viewFull.url : '#' %>" target="_blank" onclick="return copyDirectGifFromModal(event)">
                             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> Link
                         </a>
-                        <a class="action-pill" id="modal-proxy-link" href="<%= _viewGif ? mediaproxy + _viewFull.url : '#' %>" target="_blank" onclick="return copyProxiedGifFromModal(event)">
+                        <a class="action-pill" id="modal-proxy-link" href="<%= _viewGif ? '/gifs/view/' + encodeURIComponent(_viewGif.id) : '#' %>" onclick="return copyProxiedGifFromModal(event)">
                             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg> Proxy Link
                         </a>
                         <a class="action-pill" id="modal-discord-link" href="<%= _viewDiscordUrl %>" target="_blank" onclick="return copyDiscordLinkFromModal(event)">
@@ -2241,7 +2250,7 @@ for the JavaScript code in this page.
             if (directLink) directLink.href = fullObj.url;
 
             const proxyLink = document.getElementById("modal-proxy-link");
-            if (proxyLink) proxyLink.href = MEDIA_PROXY + fullObj.url;
+            if (proxyLink) proxyLink.href = `/gifs/view/${encodeURIComponent(currentModalGif.id)}`;
 
             const discordLink = document.getElementById("modal-discord-link");
             if (discordLink) discordLink.href = getDiscordUrlJS(currentModalGif, currentModalTitle);
@@ -2445,7 +2454,7 @@ for the JavaScript code in this page.
         function copyProxiedGifFromModal(e) {
             if (e && e.preventDefault) e.preventDefault();
             if (!currentModalGif) return false;
-            const url = MEDIA_PROXY + ((currentModalGif.media && currentModalGif.media[0] && currentModalGif.media[0].gif) ? currentModalGif.media[0].gif.url : currentModalGif.url);
+            const url = `${window.location.origin}/gifs/view/${encodeURIComponent(currentModalGif.id)}`;
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(url).then(() => showToast("Copied proxy link!")).catch(() => fallbackCopy(url));
             } else fallbackCopy(url);
