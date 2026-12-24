@@ -19,6 +19,103 @@
 
    PokeGif IS Proudly FREE software! unlike some other gif provider :>
 --->
+<%
+function getTitle(gif) {
+    if (!gif) return "Untitled GIF";
+    if (gif.title && gif.title.trim()) return gif.title.trim();
+    if (gif.h1_title && gif.h1_title.trim()) return gif.h1_title.trim();
+    if (gif.itemurl) {
+        const match = gif.itemurl.match(/\/view\/(.+?)(?:-gif)?-\d+$/i);
+        if (match && match[1]) {
+            return decodeURIComponent(match[1]).replace(/-/g, ' ');
+        }
+    }
+    if (gif.content_description && gif.content_description.trim()) return gif.content_description.trim();
+    return "Untitled GIF";
+}
+
+function formatBytesSSR(bytes) {
+    if (!bytes || isNaN(bytes)) return "Unknown";
+    const kb = bytes / 1024;
+    if (kb < 1024) return `${Math.round(kb)} KB`;
+    return `${(kb / 1024).toFixed(2)} MB`;
+}
+
+function deriveTagsSSR(gif, title) {
+    const set = new Set();
+    if (gif && Array.isArray(gif.tags)) {
+        gif.tags.forEach(t => { if (t) set.add(t.trim().toLowerCase()); });
+    }
+    if (title) {
+        title.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).forEach(w => {
+            if (w.length >= 3 && !["gif", "the", "and", "for", "with", "untitled"].includes(w) && set.size < 8) {
+                set.add(w);
+            }
+        });
+    }
+    if (set.size === 0) set.add("trending");
+    return Array.from(set).slice(0, 8);
+}
+
+function getDiscordUrlSSR(gif, title) {
+    if (!gif) return "#";
+    if (gif.itemurl && gif.itemurl.includes("tenor.com/view/")) return gif.itemurl;
+    if (gif.url && gif.url.includes("tenor.com/view/")) return gif.url;
+    const slug = (title || "gif").toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || "gif";
+    return `https://tenor.com/view/${slug}-gif-${gif.id}`;
+}
+
+function safeJson(val) {
+    return JSON.stringify(val)
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
+const _viewGif = (typeof viewGif !== 'undefined' && viewGif && viewGif.media && viewGif.media[0]) ? viewGif : null;
+const _viewQuality = (typeof viewQuality !== 'undefined' && ['sd', 'md', 'hd'].includes(viewQuality)) ? viewQuality : 'hd';
+
+let _viewTitle = "";
+let _viewAlt = "";
+let _viewFull = null;
+let _viewMed = null;
+let _viewTiny = null;
+let _viewActive = null;
+let _viewTags = [];
+let _viewDiscordUrl = "#";
+let _viewDownloadUrl = "#";
+let _viewDimsText = "--";
+let _viewSizeText = "--";
+let _viewAspectStyle = "";
+
+if (_viewGif) {
+    _viewTitle = getTitle(_viewGif);
+    _viewAlt = (_viewGif.content_description && _viewGif.content_description.trim()) ? _viewGif.content_description.trim() : _viewTitle;
+    _viewFull = _viewGif.media[0].gif || _viewGif.media[0].tinygif;
+    _viewMed = _viewGif.media[0].mediumgif || _viewFull;
+    _viewTiny = _viewGif.media[0].tinygif || _viewMed;
+    _viewActive = _viewQuality === 'sd' ? _viewTiny : _viewQuality === 'md' ? _viewMed : _viewFull;
+    _viewTags = deriveTagsSSR(_viewGif, _viewTitle);
+    _viewDiscordUrl = getDiscordUrlSSR(_viewGif, _viewTitle);
+    _viewDownloadUrl = `/gifs/download?url=${encodeURIComponent(_viewActive.url)}&name=${encodeURIComponent(_viewTitle + '-' + _viewQuality)}`;
+    if (Array.isArray(_viewActive.dims) && _viewActive.dims.length === 2) {
+        _viewDimsText = `${_viewActive.dims[0]} × ${_viewActive.dims[1]}`;
+        _viewAspectStyle = `aspect-ratio: ${_viewActive.dims[0]} / ${_viewActive.dims[1]};`;
+    } else {
+        _viewDimsText = "Auto";
+    }
+    _viewSizeText = formatBytesSSR(_viewActive.size);
+}
+
+const pageTitleText = _viewGif
+    ? `${_viewTitle} - PokeGif`
+    : `PokeGif - ${query ? `Results for "${query}"` : 'Trending GIFs'}`;
+const ogTitleText = _viewGif ? `${_viewTitle} - PokeGif` : 'PokeGif!';
+const ogDescText = _viewGif ? _viewAlt : 'Search all the Gifs u want! in a private way!';
+const ogImageUrl = _viewGif ? `${mediaproxy}${_viewFull.url}` : '/static/poke-embed.webp';
+%>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -26,20 +123,20 @@
     <meta name="theme-color" content="#000000">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="darkreader-lock">
-    <title>PokeGif - <%= query ? `Results for "${query}"` : 'Trending GIFs' %></title>
+    <title><%= pageTitleText %></title>
     <link href="/css/yt-ukraine.svg?v=9" rel="icon">
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="PokeGif!">
-    <meta property="og:description" content="Search all the Gifs u want! in a private way!">
-    <meta property="og:image" content="/static/poke-embed.webp">
+    <meta property="og:title" content="<%= ogTitleText %>">
+    <meta property="og:description" content="<%= ogDescText %>">
+    <meta property="og:image" content="<%= ogImageUrl %>">
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:title" content="PokeGif!">
-    <meta property="twitter:description" content="Search all the Gifs u want! in a private way!">
-    <meta name="twitter:image" content="/static/poke-embed.webp">
+    <meta property="twitter:title" content="<%= ogTitleText %>">
+    <meta property="twitter:description" content="<%= ogDescText %>">
+    <meta name="twitter:image" content="<%= ogImageUrl %>">
     
     <script>document.documentElement.classList.add('js-enabled');</script>
     <style>
@@ -47,8 +144,8 @@
   font-family: "PokeTube Flex";
   src: url("/static/robotoflex.ttf");
   font-weight: 100 1000;
-  font-stretch: 25% 151%;
-  font-style: oblique 0deg 10deg;
+  font-style: normal;
+  font-stretch: 1% 800%;
   font-display: swap;
 }
 
@@ -346,7 +443,7 @@ a:focus-visible {
 }
 
 .hero-section {
-  padding: 112px 24px 32px;
+  padding: 108px 24px 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -355,13 +452,11 @@ a:focus-visible {
   margin: 0 auto;
 }
 .hero-title {
-  font-family: var(--md-sys-typescale-font);
-  font-size: clamp(2rem, 4.4vw, 3.15rem);
-  font-weight: 900;
-  font-variation-settings: "wght" 900, "opsz" 96;
-  margin-bottom: 24px;
-  letter-spacing: -0.035em;
-  line-height: 0.96;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 700;
+  font-stretch: 200%;
+  margin-bottom: 20px;
+  letter-spacing: -0.5px;
   color: var(--md-sys-color-on-surface);
 }
 #hero-search-container {
@@ -481,6 +576,7 @@ input::placeholder {
   overflow-x: auto;
   scrollbar-width: none;
   flex-grow: 1;
+  min-width: 0;
   padding: 4px 16px 4px 2px;
 }
 #dynamic-categories::-webkit-scrollbar {
@@ -502,7 +598,10 @@ input::placeholder {
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 8px;
+  flex: 0 0 auto;
   outline: none;
   user-select: none;
   text-decoration: none;
@@ -548,6 +647,7 @@ input::placeholder {
 .dropdown {
   position: relative;
   display: inline-flex;
+  flex: 0 0 auto;
 }
 .dropdown-content {
   display: none;
@@ -732,10 +832,6 @@ input::placeholder {
   z-index: 2;
 }
 
-html:not(.js-enabled) .js-main-link {
-  pointer-events: none;
-}
-
 .nojs-res-badges {
   position: absolute;
   top: 10px;
@@ -882,7 +978,7 @@ html:not(.js-enabled) .js-main-link {
     display: none;
   }
   .hero-section {
-    padding-top: 92px;
+    padding-top: 88px;
   }
   .card-fav-btn {
     opacity: 1;
@@ -989,6 +1085,9 @@ html:not(.js-enabled) .js-main-link {
 }
 .q-btn {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface);
   border: 0;
@@ -1002,6 +1101,7 @@ html:not(.js-enabled) .js-main-link {
   overflow: hidden;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  text-decoration: none;
   transition:
     border-radius 260ms var(--md-sys-motion-spring),
     background-color 200ms var(--md-sys-motion-emphasized),
@@ -1069,6 +1169,7 @@ html:not(.js-enabled) .js-main-link {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  text-decoration: none;
   transition:
     border-radius 240ms var(--md-sys-motion-spring),
     background-color 200ms var(--md-sys-motion-emphasized),
@@ -1112,6 +1213,7 @@ html:not(.js-enabled) .js-main-link {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   min-height: 42px;
   background: var(--md-sys-color-secondary-container);
@@ -1125,6 +1227,7 @@ html:not(.js-enabled) .js-main-link {
   overflow: hidden;
   user-select: none;
   font-family: inherit;
+  text-decoration: none;
   transition:
     border-radius 240ms var(--md-sys-motion-spring),
     background-color 200ms var(--md-sys-motion-emphasized),
@@ -1152,6 +1255,10 @@ html:not(.js-enabled) .js-main-link {
 .action-pill:active {
   border-radius: var(--md-sys-shape-corner-medium);
   transform: scale(0.985);
+}
+.action-pill.is-primary {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
 }
 .action-pill.is-fav {
   background: var(--md-sys-color-primary);
@@ -1183,8 +1290,10 @@ html:not(.js-enabled) .js-main-link {
   font-family: inherit;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   cursor: pointer;
+  text-decoration: none;
   transition:
     border-radius 240ms var(--md-sys-motion-spring),
     background-color 180ms var(--md-sys-motion-emphasized),
@@ -1350,7 +1459,7 @@ html:not(.js-enabled) .js-main-link {
 <body>
     <nav class="navbar" id="main-navbar">
         <a href="/gifs" class="navbar-brand" title="Home">
-            <img src="/css/poke-logo-pride.svg?v=5" alt="pokegif">
+            <img src="/static/logo-poke.svg?v=2026pokelogo" alt="pokegif">
         </a>
         <form id="navbar-search" action="/gifs" method="GET">
             <svg class="svg-icon search-icon" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
@@ -1396,7 +1505,7 @@ html:not(.js-enabled) .js-main-link {
                         <a href="/gifs?q=Asexual">Asexual</a>
                         <a href="/gifs?q=Non-binary">Non-binary</a>
                         <a href="/gifs?q=Queer">Queer</a>
-                        <a href="/gifs?q=LGBTQ%2B">LGBTQ+ Magic</a>
+                        <a href="/gifs?q=LGBTQ%2B">LGBTQ+</a>
                     </div>
                 </div>
                 <a href="/gifs?q=Aww" class="chip <%= (query || '').toLowerCase() === 'aww' ? 'active' : '' %>">Aww</a>
@@ -1415,21 +1524,6 @@ html:not(.js-enabled) .js-main-link {
         <h2 id="page-title"><%= query ? `Results for "${query}"` : 'Trending GIFs' %></h2>
     </div>
 
-    <% 
-    function getTitle(gif) {
-        if (gif.title && gif.title.trim()) return gif.title.trim();
-        if (gif.h1_title && gif.h1_title.trim()) return gif.h1_title.trim();
-        if (gif.itemurl) {
-            const match = gif.itemurl.match(/\/view\/(.+?)(?:-gif)?-\d+$/i);
-            if (match && match[1]) {
-                return decodeURIComponent(match[1]).replace(/-/g, ' ');
-            }
-        }
-        if (gif.content_description && gif.content_description.trim()) return gif.content_description.trim();
-        return "Untitled GIF";
-    }
-    %>
-
     <div id="gif_container">
         <% if (results && results.length > 0) { %>
             <% results.forEach(function(gif) { 
@@ -1446,13 +1540,13 @@ html:not(.js-enabled) .js-main-link {
                 const h = dims[1] || 165;
             %>
                 <div class="gif-card" data-aspect="<%= h / w %>">
-                    <a href="<%= fullObj.url %>" target="_blank" class="gif-link js-main-link" style="aspect-ratio: <%= w %> / <%= h %>;" data-gif="<%= encodeURIComponent(JSON.stringify(gif)) %>" data-title="<%= encodeURIComponent(title) %>" onclick="return handleModalOpenEncoded(event, this.dataset.gif, this.dataset.title)">
+                    <a href="/gifs/view/<%= encodeURIComponent(gif.id) %>" class="gif-link js-main-link" style="aspect-ratio: <%= w %> / <%= h %>;" data-gif="<%= encodeURIComponent(JSON.stringify(gif)) %>" data-title="<%= encodeURIComponent(title) %>" onclick="return handleModalOpenEncoded(event, this.dataset.gif, this.dataset.title)">
                         <img src="<%= mediaproxy %><%= tinyObj.url %>" data-med="<%= mediaproxy %><%= mediumObj.url %>" alt="<%= altText %>" width="<%= w %>" height="<%= h %>" loading="lazy" decoding="async" class="lazy-gif" onload="this.closest('.gif-card').classList.add('is-loaded');if(window.upgradeImage)window.upgradeImage(this);" onerror="this.closest('.gif-card').classList.add('is-loaded')">
                         <div class="gif-overlay"><%= title %></div>
                     </a>
                     <div class="nojs-res-badges">
-                        <a href="<%= tinyObj.url %>" target="_blank" class="nojs-badge">SD</a>
-                        <a href="<%= fullObj.url %>" target="_blank" class="nojs-badge">HD</a>
+                        <a href="/gifs/download?url=<%= encodeURIComponent(tinyObj.url) %>&name=<%= encodeURIComponent(title + '-sd') %>" class="nojs-badge">SD</a>
+                        <a href="/gifs/download?url=<%= encodeURIComponent(fullObj.url) %>&name=<%= encodeURIComponent(title + '-hd') %>" class="nojs-badge">HD</a>
                     </div>
                     <button class="card-fav-btn js-only" data-gif-id="<%= gif.id %>" data-gif="<%= encodeURIComponent(JSON.stringify(gif)) %>" onclick="toggleFavoriteEncoded(this.dataset.gif, event)">
                         <svg class="svg-icon" viewBox="0 0 24 24"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>
@@ -1484,48 +1578,48 @@ html:not(.js-enabled) .js-main-link {
         <span id="toast-text">Copied to clipboard!</span>
     </div>
 
-    <div id="gif-modal" onclick="handleModalClick(event)">
+    <div id="gif-modal" class="<%= _viewGif ? 'show' : '' %>" onclick="handleModalClick(event)">
         <div class="modal-content">
             <div class="modal-image-container">
                 <div id="modal-loading" class="modal-loading-overlay hidden">
                     <div class="spinner"></div>
                     <span>Loading gif...</span>
                 </div>
-                <img id="modal-img" src="" alt="Full GIF" decoding="async">
+                <img id="modal-img" src="<%= _viewGif ? mediaproxy + _viewActive.url : '' %>" alt="<%= _viewGif ? _viewAlt : 'Full GIF' %>" style="<%= _viewAspectStyle %>" decoding="async">
                 <div class="quality-selector">
-                    <button class="q-btn" id="q-btn-sd" onclick="setModalQuality('sd')">SD</button>
-                    <button class="q-btn" id="q-btn-md" onclick="setModalQuality('md')">Med</button>
-                    <button class="q-btn active" id="q-btn-hd" onclick="setModalQuality('hd')">HD</button>
+                    <a class="q-btn <%= _viewQuality === 'sd' ? 'active' : '' %>" id="q-btn-sd" href="<%= _viewGif ? '/gifs/view/' + encodeURIComponent(_viewGif.id) + '?quality=sd' : '#' %>" onclick="return setModalQuality('sd', event)">SD</a>
+                    <a class="q-btn <%= _viewQuality === 'md' ? 'active' : '' %>" id="q-btn-md" href="<%= _viewGif ? '/gifs/view/' + encodeURIComponent(_viewGif.id) + '?quality=md' : '#' %>" onclick="return setModalQuality('md', event)">Med</a>
+                    <a class="q-btn <%= _viewQuality === 'hd' ? 'active' : '' %>" id="q-btn-hd" href="<%= _viewGif ? '/gifs/view/' + encodeURIComponent(_viewGif.id) + '?quality=hd' : '#' %>" onclick="return setModalQuality('hd', event)">HD</a>
                 </div>
             </div>
             <div class="modal-details-pane">
                 <div>
                     <div class="modal-top-bar">
-                        <h3 id="modal-title">Loading...</h3>
-                        <button class="icon-btn" onclick="closeModal()" title="Close">
+                        <h3 id="modal-title"><%= _viewGif ? _viewTitle : 'Loading...' %></h3>
+                        <a class="icon-btn" id="modal-close-btn" href="/gifs" onclick="return closeModal(event)" title="Close">
                             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-                        </button>
+                        </a>
                     </div>
                     
                     <div class="modal-meta-row">
-                        <span class="meta-item"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 13H4c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg><span id="meta-size">--</span></span>
-                        <span class="meta-item"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-7-9h5V8h-5v2zm-5 5h5v-2H7v2z"/></svg><span id="meta-dims">--</span></span>
+                        <span class="meta-item"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M20 13H4c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2v-4c0-1.1-.9-2-2-2zM7 19c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zM20 3H4c-1.1 0-2 .9-2 2v4c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM7 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg><span id="meta-size"><%= _viewSizeText %></span></span>
+                        <span class="meta-item"><svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-7-9h5V8h-5v2zm-5 5h5v-2H7v2z"/></svg><span id="meta-dims"><%= _viewDimsText %></span></span>
                     </div>
                     
                     <div class="modal-action-bar">
-                        <button class="action-pill" onclick="downloadCurrentQuality()">
-                            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg> Open Proxied
-                        </button>
-                        <button class="action-pill" onclick="copyDirectGifFromModal()">
+                        <a class="action-pill is-primary" id="modal-download-btn" href="<%= _viewDownloadUrl %>" onclick="return downloadCurrentQuality(event)">
+                            <svg class="svg-icon" viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg> Download
+                        </a>
+                        <a class="action-pill" id="modal-direct-link" href="<%= _viewGif ? _viewFull.url : '#' %>" target="_blank" onclick="return copyDirectGifFromModal(event)">
                             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg> Link
-                        </button>
-                        <button class="action-pill" onclick="copyProxiedGifFromModal()">
+                        </a>
+                        <a class="action-pill" id="modal-proxy-link" href="<%= _viewGif ? mediaproxy + _viewFull.url : '#' %>" target="_blank" onclick="return copyProxiedGifFromModal(event)">
                             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg> Proxy Link
-                        </button>
-                        <button class="action-pill" onclick="copyDiscordLinkFromModal()">
+                        </a>
+                        <a class="action-pill" id="modal-discord-link" href="<%= _viewDiscordUrl %>" target="_blank" onclick="return copyDiscordLinkFromModal(event)">
                             <svg class="svg-icon" viewBox="0 0 24 24"><path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg> Discord
-                        </button>
-                        <button class="action-pill" id="modal-fav-btn" onclick="toggleFavFromModal()">
+                        </a>
+                        <button class="action-pill js-only" id="modal-fav-btn" onclick="toggleFavFromModal()">
                             <svg class="svg-icon" id="modal-fav-icon" viewBox="0 0 24 24"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></svg>
                             <span id="modal-fav-label">Favorite</span>
                         </button>
@@ -1533,7 +1627,13 @@ html:not(.js-enabled) .js-main-link {
                 </div>
                 <div>
                     <div class="metadata-section-label">Tags</div>
-                    <div class="modal-tags-list" id="modal-tags"></div>
+                    <div class="modal-tags-list" id="modal-tags">
+                        <% if (_viewGif) { %>
+                            <% _viewTags.forEach(function(tag) { %>
+                                <a class="tag-chip" href="/gifs?q=<%= encodeURIComponent(tag) %>">#<%= tag %></a>
+                            <% }); %>
+                        <% } %>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1565,18 +1665,23 @@ for the JavaScript code in this page.
 */
 </script>
     <script>
-        const MEDIA_PROXY = "<%= mediaproxy %>";
+        const MEDIA_PROXY = <%- safeJson(mediaproxy || "") %>;
+        const INITIAL_VIEW_GIF = <%- safeJson(_viewGif) %>;
+        const INITIAL_VIEW_QUALITY = <%- safeJson(_viewQuality) %>;
         const FAVS_STORAGE_KEY = "gifs_favs";
         
-        let currentSearchTerm = "<%= query %>".replace(/&#34;/g, '"').replace(/&#39;/g, "'");
+        let currentSearchTerm = <%- safeJson(query || "") %>;
         let currentSearchMode = currentSearchTerm ? "search" : "trending";
-        let nextPosition = "<%= next %>";
+        let nextPosition = <%- safeJson(next || "") %>;
         let isFetching = false;
         let favoriteGifs = [];
         let currentModalGif = null;
         let currentModalTitle = "";
         let currentModalMedia = {};
         let currentActiveQuality = 'hd';
+        let lastBrowseUrl = window.location.pathname.startsWith('/gifs/view/')
+            ? '/gifs'
+            : (window.location.pathname + window.location.search);
 
         let masonryColumns = [];
         let masonryHeights = [];
@@ -1630,6 +1735,9 @@ for the JavaScript code in this page.
         }
 
         function handleModalOpenEncoded(e, gifEncoded, titleEncoded) {
+            if (e && (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0)) {
+                return true;
+            }
             if (e) e.preventDefault();
             let gif, title;
             try {
@@ -1638,7 +1746,7 @@ for the JavaScript code in this page.
             } catch (err) {
                 return false;
             }
-            return handleModalOpen(e, gif, title);
+            return handleModalOpen(e, gif, title, true);
         }
         
         function toggleFavoriteEncoded(gifEncoded, event) {
@@ -1729,6 +1837,10 @@ for the JavaScript code in this page.
             setupMasonry(true);
             loadFavoritesFromStorage();
             updateFavButtonsInDOM();
+
+            if (INITIAL_VIEW_GIF && INITIAL_VIEW_GIF.media && INITIAL_VIEW_GIF.media[0]) {
+                hydrateInitialModal(INITIAL_VIEW_GIF, INITIAL_VIEW_QUALITY);
+            }
             
             const sentinel = document.getElementById('scroll-sentinel');
             if (sentinel) observer.observe(sentinel);
@@ -1787,8 +1899,10 @@ for the JavaScript code in this page.
             nextPosition = "";
             closePrideDropdown();
 
+            const url = query ? `/gifs?q=${encodeURIComponent(query)}` : '/gifs';
+            lastBrowseUrl = url;
+
             if (updateUrl) {
-                const url = query ? `/gifs?q=${encodeURIComponent(query)}` : '/gifs';
                 history.pushState({ query }, '', url);
             }
 
@@ -1839,10 +1953,38 @@ for the JavaScript code in this page.
             });
         });
 
-        window.addEventListener('popstate', function() {
+        window.addEventListener('popstate', function(e) {
             const urlObj = new URL(window.location.href);
+            const viewMatch = urlObj.pathname.match(/^\/gifs\/view\/([^/]+)$/);
+
+            if (viewMatch) {
+                const rawParam = decodeURIComponent(viewMatch[1]);
+                const idMatch = rawParam.match(/(?:^|-)(\d+)$/);
+                const gifId = idMatch ? idMatch[1] : "";
+                if (e.state && e.state.gif) {
+                    handleModalOpen(null, e.state.gif, e.state.title || "", false);
+                } else if (gifId) {
+                    fetch(`/api/tenor?endpoint=gifs&ids=${encodeURIComponent(gifId)}`)
+                        .then(r => r.json())
+                        .then(data => {
+                            const gif = data.results && data.results[0];
+                            if (gif && gif.media && gif.media[0]) {
+                                handleModalOpen(null, gif, getTitleJS(gif), false);
+                            }
+                        })
+                        .catch(() => {});
+                }
+                return;
+            }
+
+            if (document.getElementById('gif-modal').classList.contains('show')) {
+                closeModal(null, false);
+            }
+
             const q = urlObj.searchParams.get('q') || "";
-            performSearch(q, false);
+            if (q !== currentSearchTerm || currentSearchMode === "favs") {
+                performSearch(q, false);
+            }
         });
 
         function getHeartSVG(isFav) {
@@ -1938,6 +2080,19 @@ for the JavaScript code in this page.
             return "Untitled GIF";
         }
 
+        function getDiscordUrlJS(gif, title) {
+            if (!gif) return "#";
+            if (gif.itemurl && gif.itemurl.includes("tenor.com/view/")) return gif.itemurl;
+            if (gif.url && gif.url.includes("tenor.com/view/")) return gif.url;
+            const slug = (title || "gif").toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || "gif";
+            return `https://tenor.com/view/${slug}-gif-${gif.id}`;
+        }
+
+        function buildDownloadUrl(mediaUrl, title, qual) {
+            const filename = `${title || 'pokegif'}-${qual || 'hd'}`;
+            return `/gifs/download?url=${encodeURIComponent(mediaUrl)}&name=${encodeURIComponent(filename)}`;
+        }
+
         function fetchMoreGifs() {
             if (isFetching) return;
             isFetching = true;
@@ -1945,7 +2100,7 @@ for the JavaScript code in this page.
             
             let searchUrl = `/api/tenor?endpoint=${currentSearchMode === "trending" ? "trending" : "search"}&limit=30`;
             if (currentSearchMode === "search") searchUrl += `&q=${encodeURIComponent(currentSearchTerm)}`;
-            if (nextPosition) searchUrl += `&pos=${nextPosition}`;
+            if (nextPosition) searchUrl += `&pos=${encodeURIComponent(nextPosition)}`;
 
             fetch(searchUrl)
                 .then(res => res.json())
@@ -1998,8 +2153,7 @@ for the JavaScript code in this page.
             div.setAttribute("data-aspect", h / w);
             
             const a = document.createElement("a");
-            a.href = fullObj.url;
-            a.target = "_blank";
+            a.href = `/gifs/view/${encodeURIComponent(gif.id)}`;
             a.className = "gif-link js-main-link";
             a.style.aspectRatio = `${w} / ${h}`;
             
@@ -2034,13 +2188,11 @@ for the JavaScript code in this page.
             badgesWrap.className = "nojs-res-badges";
             const sdb = document.createElement("a");
             sdb.className = "nojs-badge";
-            sdb.href = tinyObj.url;
-            sdb.target = "_blank";
+            sdb.href = buildDownloadUrl(tinyObj.url, title, 'sd');
             sdb.innerText = "SD";
             const hdb = document.createElement("a");
             hdb.className = "nojs-badge";
-            hdb.href = fullObj.url;
-            hdb.target = "_blank";
+            hdb.href = buildDownloadUrl(fullObj.url, title, 'hd');
             hdb.innerText = "HD";
             badgesWrap.appendChild(sdb);
             badgesWrap.appendChild(hdb);
@@ -2077,7 +2229,71 @@ for the JavaScript code in this page.
             return Array.from(set).slice(0, 8);
         }
 
-        function setModalQuality(qual) {
+        function syncModalLinks(qual) {
+            const mediaObj = currentModalMedia[qual] || currentModalMedia.hd;
+            const fullObj = currentModalMedia.hd || mediaObj;
+            if (!mediaObj || !currentModalGif) return;
+
+            const dlBtn = document.getElementById("modal-download-btn");
+            if (dlBtn) dlBtn.href = buildDownloadUrl(mediaObj.url, currentModalTitle, qual);
+
+            const directLink = document.getElementById("modal-direct-link");
+            if (directLink) directLink.href = fullObj.url;
+
+            const proxyLink = document.getElementById("modal-proxy-link");
+            if (proxyLink) proxyLink.href = MEDIA_PROXY + fullObj.url;
+
+            const discordLink = document.getElementById("modal-discord-link");
+            if (discordLink) discordLink.href = getDiscordUrlJS(currentModalGif, currentModalTitle);
+
+            ['sd', 'md', 'hd'].forEach(q => {
+                const qBtn = document.getElementById('q-btn-' + q);
+                if (qBtn) qBtn.href = `/gifs/view/${encodeURIComponent(currentModalGif.id)}?quality=${q}`;
+            });
+        }
+
+        function hydrateInitialModal(gif, qual) {
+            const cleanTitle = getTitleJS(gif);
+            currentModalGif = gif;
+            currentModalTitle = cleanTitle;
+
+            const fullObj = gif.media[0].gif || gif.media[0].tinygif;
+            const mediumObj = gif.media[0].mediumgif || fullObj;
+            const tinyObj = gif.media[0].tinygif || mediumObj;
+
+            currentModalMedia = {
+                sd: tinyObj,
+                md: mediumObj,
+                hd: fullObj
+            };
+            currentActiveQuality = ['sd', 'md', 'hd'].includes(qual) ? qual : 'hd';
+
+            syncModalLinks(currentActiveQuality);
+            updateModalFavButtonState(isGifFavorited(gif.id));
+            document.body.style.overflow = "hidden";
+
+            document.querySelectorAll('#modal-tags .tag-chip').forEach(tagEl => {
+                tagEl.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const href = this.getAttribute('href');
+                    if (href) {
+                        const urlObj = new URL(href, window.location.origin);
+                        const q = urlObj.searchParams.get('q') || "";
+                        closeModal(null, false);
+                        performSearch(q);
+                    }
+                });
+            });
+
+            history.replaceState(
+                { modalGifId: String(gif.id), gif, title: cleanTitle, browseUrl: '/gifs' },
+                '',
+                window.location.pathname + window.location.search
+            );
+        }
+
+        function setModalQuality(qual, e) {
+            if (e && e.preventDefault) e.preventDefault();
             currentActiveQuality = qual;
             const reqQual = qual;
             
@@ -2086,7 +2302,9 @@ for the JavaScript code in this page.
             if (activeBtn) activeBtn.classList.add('active');
 
             const mediaObj = currentModalMedia[qual];
-            if (!mediaObj) return;
+            if (!mediaObj) return false;
+
+            syncModalLinks(qual);
 
             const modalImg = document.getElementById("modal-img");
             const loadingOverlay = document.getElementById("modal-loading");
@@ -2115,9 +2333,10 @@ for the JavaScript code in this page.
                 loadingOverlay.classList.add("hidden");
             };
             temp.src = MEDIA_PROXY + mediaObj.url;
+            return false;
         }
 
-        function handleModalOpen(e, gif, title) {
+        function handleModalOpen(e, gif, title, pushUrl = true) {
             if (e) e.preventDefault();
             const cleanTitle = getTitleJS(gif) || title;
             currentModalGif = gif;
@@ -2141,20 +2360,35 @@ for the JavaScript code in this page.
             const tagsCont = document.getElementById("modal-tags");
             tagsCont.innerHTML = "";
             deriveTags(gif, cleanTitle).forEach(tag => {
-                const b = document.createElement("button");
-                b.className = "tag-chip";
-                b.innerHTML = `#${tag}`;
-                b.onclick = () => {
-                    closeModal();
+                const tagLink = document.createElement("a");
+                tagLink.className = "tag-chip";
+                tagLink.href = `/gifs?q=${encodeURIComponent(tag)}`;
+                tagLink.textContent = `#${tag}`;
+                tagLink.onclick = (ev) => {
+                    ev.preventDefault();
+                    closeModal(null, false);
                     performSearch(tag);
                 };
-                tagsCont.appendChild(b);
+                tagsCont.appendChild(tagLink);
             });
             
             document.getElementById("gif-modal").classList.add("show");
             document.body.style.overflow = "hidden";
 
             setModalQuality('hd');
+
+            if (pushUrl) {
+                if (!window.location.pathname.startsWith('/gifs/view/')) {
+                    lastBrowseUrl = window.location.pathname + window.location.search;
+                }
+                const viewUrl = `/gifs/view/${encodeURIComponent(gif.id)}`;
+                history.pushState(
+                    { modalGifId: String(gif.id), gif, title: cleanTitle, browseUrl: lastBrowseUrl },
+                    '',
+                    viewUrl
+                );
+            }
+            document.title = `${cleanTitle} - PokeGif`;
 
             return false;
         }
@@ -2170,49 +2404,62 @@ for the JavaScript code in this page.
             if (currentModalGif) toggleFavorite(currentModalGif, { preventDefault: () => {}, stopPropagation: () => {} });
         }
 
-        function closeModal() {
+        function closeModal(e, updateUrl = true) {
+            if (e && e.preventDefault) e.preventDefault();
             document.getElementById("gif-modal").classList.remove("show");
             document.body.style.overflow = "";
+
+            if (updateUrl && window.location.pathname.startsWith('/gifs/view/')) {
+                const targetUrl = lastBrowseUrl || (currentSearchTerm ? `/gifs?q=${encodeURIComponent(currentSearchTerm)}` : '/gifs');
+                history.pushState({ query: currentSearchTerm }, '', targetUrl);
+            }
+
+            const pageTitleEl = document.getElementById('page-title');
+            if (pageTitleEl) {
+                document.title = `PokeGif - ${pageTitleEl.innerText}`;
+            }
+
             setTimeout(() => {
-                document.getElementById("modal-img").src = "";
-                document.getElementById("modal-loading").classList.add("hidden");
+                if (!document.getElementById("gif-modal").classList.contains("show")) {
+                    document.getElementById("modal-img").src = "";
+                    document.getElementById("modal-loading").classList.add("hidden");
+                }
             }, 250);
+            return false;
         }
 
         function handleModalClick(e) {
             if (e.target.id === 'gif-modal') closeModal();
         }
 
-        function copyDirectGifFromModal() {
-            if (!currentModalGif) return;
+        function copyDirectGifFromModal(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (!currentModalGif) return false;
             const url = (currentModalGif.media && currentModalGif.media[0] && currentModalGif.media[0].gif) ? currentModalGif.media[0].gif.url : currentModalGif.url;
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(url).then(() => showToast("Copied original link!")).catch(() => fallbackCopy(url));
             } else fallbackCopy(url);
+            return false;
         }
 
-        function copyProxiedGifFromModal() {
-            if (!currentModalGif) return;
+        function copyProxiedGifFromModal(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (!currentModalGif) return false;
             const url = MEDIA_PROXY + ((currentModalGif.media && currentModalGif.media[0] && currentModalGif.media[0].gif) ? currentModalGif.media[0].gif.url : currentModalGif.url);
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(url).then(() => showToast("Copied proxy link!")).catch(() => fallbackCopy(url));
             } else fallbackCopy(url);
+            return false;
         }
 
-        function copyDiscordLinkFromModal() {
-            if (!currentModalGif) return;
-            let url = "";
-            if (currentModalGif.itemurl && currentModalGif.itemurl.includes("tenor.com/view/")) {
-                url = currentModalGif.itemurl;
-            } else if (currentModalGif.url && currentModalGif.url.includes("tenor.com/view/")) {
-                url = currentModalGif.url;
-            } else {
-                const slug = (currentModalTitle || "gif").toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || "gif";
-                url = `https://tenor.com/view/${slug}-gif-${currentModalGif.id}`;
-            }
+        function copyDiscordLinkFromModal(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (!currentModalGif) return false;
+            const url = getDiscordUrlJS(currentModalGif, currentModalTitle);
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(url).then(() => showToast("Copied Discord link!")).catch(() => fallbackCopy(url));
             } else fallbackCopy(url);
+            return false;
         }
 
         function fallbackCopy(text) {
@@ -2224,10 +2471,22 @@ for the JavaScript code in this page.
             document.body.removeChild(temp);
         }
 
-        function downloadCurrentQuality() {
-            if (!currentModalMedia || !currentModalMedia[currentActiveQuality]) return;
-            const url = MEDIA_PROXY + currentModalMedia[currentActiveQuality].url;
-            window.open(url, "_blank");
+        function downloadCurrentQuality(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            if (!currentModalMedia || !currentModalMedia[currentActiveQuality]) return false;
+            const downloadUrl = buildDownloadUrl(
+                currentModalMedia[currentActiveQuality].url,
+                currentModalTitle,
+                currentActiveQuality
+            );
+            const a = document.createElement("a");
+            a.href = downloadUrl;
+            a.style.display = "none";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast("Downloading GIF...");
+            return false;
         }
 
         let toastTimeout;
@@ -2239,7 +2498,11 @@ for the JavaScript code in this page.
             toastTimeout = setTimeout(() => toast.classList.remove("show"), 2800);
         }
 
-        document.addEventListener('keydown', (e) => { if (e.key === "Escape") closeModal(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === "Escape" && document.getElementById("gif-modal").classList.contains("show")) {
+                closeModal();
+            }
+        });
     </script>
 </body> 
 </html>
