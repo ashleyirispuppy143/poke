@@ -6,7 +6,7 @@
     <img src="https://static.fsf.org/dbd/label/DRM-free%20label%20120.en.png" 
     alt="DRM Free" width="65" height="65" border="0" align="middle" />
   </a>
-  <p>THE PRIVACY APP OF YOUR DREAMS! :3</p>
+  <p>LIBERATE THE WEB! :3</p>
 </h1>
 
 <div align="center">
@@ -49,7 +49,7 @@
 
 ## Welcome!
 
-Welcome to Poke (formerly PokeTube), the privacy-friendly YouTube front-end built with the invidious API!  
+Welcome to Poke (formerly PokeTube), the privacy app of your dreams where you can liberate the web!
 ## Features
 
 | <img width="100%" style="border-radius: 24px" src="./css/README_RYD.png"> | <div style="text-align: left"><h3>🔙 Built-In Return YouTube Dislikes</h3>See the dislikes from *returnyoutubedislike* - because sometimes you need to know how bad that video really is :3</div> |
@@ -73,12 +73,10 @@ Poke uses Free Software codecs! No non-free components included :3
      
  
 2. **Clone Repo**
-- Codeberg: `$ git clone https://codeberg.org/ashleyirispuppy/poke.git`
+ - Codeberg: `$ git clone https://codeberg.org/ashleyirispuppy/poke.git`
   - GitHub: `$ git clone https://github.com/ashley0143/poke.git`
     
    reccomended unoffical mirrors:
-- git.lgbt: `$ git clone https://git.lgbt/mirror/poke.git` [sync every 10mins]
-- Mopgit :`$ git clone https://git.mopigames.dev/mopi/poke` [sync every ?]
 - mschae23  `$ git clone https://code.mschae23.de/mirror/poke` [sync every ?]
 - g: `$ git clone http://g.ggt.bz/m/p` [sync every 15mins]
 
@@ -114,7 +112,7 @@ see https://poketube.fun/license
 
 see the each sections LICENSE tho!! 
 
-Copyleft 2021-202x Poke Project of poke initative, mostly ashley0143 
+Copyleft 2021-202x Poke Project of poke initative 
 Trans rights!
 
 https://initiative.poketube.fun/
@@ -125,6 +123,7 @@ poke proudly does not support the ["source first"](https://sourcefirst.com/) or 
 
 please dont use the term "open source", see gnu.org/not-open-source for more information on why its a wrong term to use!
 
+poke has sponsorblock support. it does not host a sponsorblock database. sponsorblock data is under CC BY-NC-SA 4.0. see https://sponsor.ajay.app/database for more info. poke does not condone the use of non-commerical licenses since those are non-free licenses. you can close sponsorblock under player settings. or just dont enable it at all. we will never support non-commerical stuff :> 
 
 [Code Of conduct](https://codeberg.org/ashleyirispuppy/poke/src/branch/main/CODE_OF_CONDUCT.md)
 
