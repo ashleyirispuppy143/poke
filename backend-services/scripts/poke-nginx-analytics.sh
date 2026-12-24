@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# poke-nginx-analytics — IPv4/IPv6 traffic analyzer for Nginx access logs.
-# Author: Ashley Iris — https://ashleyirispup.cat
+# poke-nginx-analytics  IPv4/IPv6 traffic analyzer for Nginx access logs.
+# Author: jane Iris https://puppygirlpaws.com/
 # Copyright (C) 2025 Poke Initiative
 #
 # This is free software: you can redistribute it and/or modify it
@@ -46,7 +46,7 @@ SHOW_LOADING_DEFAULT="1"                 # show “Loading …” spinner for lo
 print_license() {
   cat <<'LIC'
 poke-nginx-analytics — IPv4/IPv6 traffic analyzer for Nginx access logs.
-Author: Ashley Iris — https://ashleyirispup.cat
+Author: Ashley Iris — https://puppygirlpaws.com/
 Copyright (C) 2025 Poke Initiative
 
 This program is free software: you can redistribute it and/or modify it under
@@ -73,7 +73,7 @@ PV
 usage() {
   cat <<USAGE
 $SCRIPT_NAME v$VERSION — IPv4/IPv6 traffic analyzer for Nginx access logs
-Author: https://ashleyirispup.cat
+Author: https://puppygirlpaws.com/
 
 Usage:
   $SCRIPT_NAME <subcommand> [options]
