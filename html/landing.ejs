@@ -281,6 +281,40 @@
     }
 
     .m3-hero-title {
+      --m3-trans-sheen: linear-gradient(
+        112.62deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0) 18%,
+        rgba(255, 255, 255, 0.28) 25%,
+        rgba(255, 255, 255, 0) 32%,
+        rgba(255, 255, 255, 0) 50%,
+        rgba(255, 255, 255, 0) 68%,
+        rgba(255, 255, 255, 0.28) 75%,
+        rgba(255, 255, 255, 0) 82%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      --m3-trans-flag: linear-gradient(
+        112.62deg,
+        #5bcefa 0%,
+        #7cdbff 7%,
+        #ffa6c4 14.5%,
+        #ffc6da 18.5%,
+        #ffffff 23.5%,
+        #ffffff 26.5%,
+        #ffc6da 31.5%,
+        #ffa6c4 35.5%,
+        #7cdbff 43%,
+        #5bcefa 50%,
+        #7cdbff 57%,
+        #ffa6c4 64.5%,
+        #ffc6da 68.5%,
+        #ffffff 73.5%,
+        #ffffff 76.5%,
+        #ffc6da 81.5%,
+        #ffa6c4 85.5%,
+        #7cdbff 93%,
+        #5bcefa 100%
+      );
       margin: 0 0 28px 0;
       padding: 0;
       display: flex;
@@ -298,12 +332,93 @@
       color: var(--md-sys-color-on-surface);
     }
 
-    .m3-hero-title span {
-      display: block;
+    @supports (background-image: linear-gradient(112.62deg in oklab, #fff, #000)) {
+      .m3-hero-title {
+        --m3-trans-flag: linear-gradient(
+          112.62deg in oklab,
+          #5bcefa 0%,
+          #7cdbff 7%,
+          #ffa6c4 14.5%,
+          #ffc6da 18.5%,
+          #ffffff 23.5%,
+          #ffffff 26.5%,
+          #ffc6da 31.5%,
+          #ffa6c4 35.5%,
+          #7cdbff 43%,
+          #5bcefa 50%,
+          #7cdbff 57%,
+          #ffa6c4 64.5%,
+          #ffc6da 68.5%,
+          #ffffff 73.5%,
+          #ffffff 76.5%,
+          #ffc6da 81.5%,
+          #ffa6c4 85.5%,
+          #7cdbff 93%,
+          #5bcefa 100%
+        );
+      }
     }
 
-    .m3-hero-title span:last-child {
-      color: var(--md-sys-color-primary);
+    .m3-hero-title span {
+      display: inline-block;
+      padding: 0.08em 0.18em 0.08em 0.04em;
+      margin: -0.08em -0.18em -0.08em -0.04em;
+    }
+
+    .m3-hero-title span:nth-child(1) {
+      color: #5bcefa;
+    }
+
+    .m3-hero-title span:nth-child(2) {
+      color: #ffa6c4;
+    }
+
+    .m3-hero-title span:nth-child(3) {
+      color: #ffffff;
+    }
+
+    @supports (-webkit-background-clip: text) or (background-clip: text) {
+      .m3-hero-title span:nth-child(n) {
+        background-image: var(--m3-trans-sheen), var(--m3-trans-flag);
+        background-size: 7.8em 18.72em, 7.8em 18.72em;
+        background-repeat: repeat, repeat;
+        background-position: 0 0, 0 0;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        -webkit-text-fill-color: transparent;
+        animation: m3TransFlow 8s linear infinite;
+      }
+
+      .m3-hero-title span:nth-child(1) {
+        animation-delay: 0s;
+      }
+
+      .m3-hero-title span:nth-child(2) {
+        animation-delay: -6s;
+      }
+
+      .m3-hero-title span:nth-child(3) {
+        animation-delay: -4s;
+      }
+    }
+
+    .m3-hero-title span:nth-child(1)::selection {
+      background: rgba(91, 206, 250, 0.35);
+      color: #ffffff;
+      -webkit-text-fill-color: #ffffff;
+    }
+
+    .m3-hero-title span:nth-child(2)::selection {
+      background: rgba(255, 166, 196, 0.38);
+      color: #ffffff;
+      -webkit-text-fill-color: #ffffff;
+    }
+
+    .m3-hero-title span:nth-child(3)::selection {
+      background: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      -webkit-text-fill-color: #ffffff;
     }
 
     .m3-hero-lead {
@@ -1190,6 +1305,15 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
+    @keyframes m3TransFlow {
+      from {
+        background-position: 0 0, 0 0;
+      }
+      to {
+        background-position: 15.6em 0, 7.8em 0;
+      }
+    }
+
     @media (max-width: 980px) {
       .m3-hero-grid {
         grid-template-columns: 1fr;
@@ -1278,6 +1402,22 @@
     @media (prefers-reduced-motion: reduce) {
       .pk-marquee__track {
         animation: none;
+      }
+      @supports (-webkit-background-clip: text) or (background-clip: text) {
+        .m3-hero-title span:nth-child(n) {
+          animation: none;
+          background-image: var(--m3-trans-flag);
+          background-size: 7.8em 18.72em;
+        }
+        .m3-hero-title span:nth-child(1) {
+          background-position: 0 0;
+        }
+        .m3-hero-title span:nth-child(2) {
+          background-position: 5.85em 0;
+        }
+        .m3-hero-title span:nth-child(3) {
+          background-position: 3.9em 0;
+        }
       }
       .m3-btn,
       .m3-segment-btn,
