@@ -23,6 +23,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
+const express = require("express");
 const { convert: htmlToText } = require("html-to-text");
 const media_proxy = require("../libpoketube-video.js");
 const atmos = require("../../../pokeatmosurls.json");
@@ -34,6 +35,765 @@ let currentEpoch = systemStartedAt;
 
 const WATCH_MAX_REQUEST_AGE_MS = 20000;
 const PROXY_CLOCK_SKEW_MS = 1000;
+
+const ALTCHA_COOKIE_NAME = "poke_altcha_pass";
+const ALTCHA_DEFAULT_PASS_TTL_SECONDS = 365 * 24 * 60 * 60;
+const ALTCHA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const ALTCHA_USED_MAX_ENTRIES = 50000;
+
+let cachedAltchaLib = null;
+let cachedAltchaWidgetPayload = null;
+let cachedAltchaMasterSecret = "";
+let cachedAltchaKeys = null;
+const usedAltchaChallenges = new Map();
+
+function sweepUsedChallenges(now = Date.now()) {
+  for (const [signature, expiresAtMs] of usedAltchaChallenges) {
+    if (expiresAtMs <= now) {
+      usedAltchaChallenges.delete(signature);
+    }
+  }
+}
+
+setInterval(() => sweepUsedChallenges(), 60 * 1000).unref();
+
+function markChallengeUsed(signature, expiresAtMs) {
+  if (usedAltchaChallenges.size >= ALTCHA_USED_MAX_ENTRIES) {
+    sweepUsedChallenges(Date.now());
+  }
+  while (usedAltchaChallenges.size >= ALTCHA_USED_MAX_ENTRIES) {
+    const oldestKey = usedAltchaChallenges.keys().next().value;
+    if (oldestKey === undefined) break;
+    usedAltchaChallenges.delete(oldestKey);
+  }
+  usedAltchaChallenges.set(signature, expiresAtMs);
+}
+
+function isAltchaEnabled(config) {
+  if (typeof config?.enableAltcha === "boolean") {
+    return config.enableAltcha;
+  }
+  return Boolean(defaultConfig?.enableAltcha);
+}
+
+function getAltchaPassTtlSeconds(config) {
+  const configured = Number(
+    config?.altchaPassTtlSeconds ?? defaultConfig?.altchaPassTtlSeconds
+  );
+  if (Number.isInteger(configured) && configured > 0) {
+    return configured;
+  }
+  return ALTCHA_DEFAULT_PASS_TTL_SECONDS;
+}
+
+function getAltchaMasterSecret(config) {
+  const configured =
+    config?.altchaSecret ||
+    defaultConfig?.altchaSecret ||
+    process.env.ALTCHA_HMAC_SECRET ||
+    "";
+  if (typeof configured === "string" && configured.trim()) {
+    return configured.trim();
+  }
+  if (cachedAltchaMasterSecret) {
+    return cachedAltchaMasterSecret;
+  }
+
+  const secretPath = path.join(process.cwd(), ".altcha-secret");
+  try {
+    if (fs.existsSync(secretPath)) {
+      const existing = fs.readFileSync(secretPath, "utf8").trim();
+      if (existing.length >= 32) {
+        cachedAltchaMasterSecret = existing;
+        return cachedAltchaMasterSecret;
+      }
+    }
+  } catch {}
+
+  const generated = crypto.randomBytes(32).toString("hex");
+  try {
+    fs.writeFileSync(secretPath, `${generated}\n`, {
+      encoding: "utf8",
+      mode: 0o600,
+      flag: "wx",
+    });
+    cachedAltchaMasterSecret = generated;
+  } catch (err) {
+    if (err && err.code === "EEXIST") {
+      try {
+        const existing = fs.readFileSync(secretPath, "utf8").trim();
+        if (existing.length >= 32) {
+          cachedAltchaMasterSecret = existing;
+          return cachedAltchaMasterSecret;
+        }
+      } catch {}
+    }
+    cachedAltchaMasterSecret = generated;
+  }
+  return cachedAltchaMasterSecret;
+}
+
+function getAltchaKeys(config) {
+  const master = getAltchaMasterSecret(config);
+  if (cachedAltchaKeys && cachedAltchaKeys.master === master) {
+    return cachedAltchaKeys;
+  }
+  cachedAltchaKeys = {
+    master,
+    signatureSecret: crypto
+      .createHmac("sha256", master)
+      .update("altcha:challenge-signature")
+      .digest("hex"),
+    keySignatureSecret: crypto
+      .createHmac("sha256", master)
+      .update("altcha:key-signature")
+      .digest("hex"),
+    cookieSecret: crypto
+      .createHmac("sha256", master)
+      .update("altcha:clearance-cookie")
+      .digest(),
+  };
+  return cachedAltchaKeys;
+}
+
+function getAltchaLib() {
+  if (!cachedAltchaLib) {
+    cachedAltchaLib = require("altcha/lib");
+  }
+  return cachedAltchaLib;
+}
+
+function getAltchaWidgetPayload() {
+  if (cachedAltchaWidgetPayload) {
+    return cachedAltchaWidgetPayload;
+  }
+  const mainEntry = require.resolve("altcha");
+  const mainDir = path.dirname(mainEntry);
+  const minFile = path.join(mainDir, "altcha.min.js");
+  const esmFile = path.join(mainDir, "altcha.js");
+
+  let filePath = mainEntry;
+  let isModule = false;
+  if (fs.existsSync(minFile)) {
+    filePath = minFile;
+    isModule = true;
+  } else if (fs.existsSync(esmFile)) {
+    filePath = esmFile;
+    isModule = true;
+  }
+
+  const buffer = fs.readFileSync(filePath);
+  const etag = `"${crypto
+    .createHash("sha256")
+    .update(buffer)
+    .digest("hex")
+    .slice(0, 16)}"`;
+
+  cachedAltchaWidgetPayload = {
+    buffer,
+    etag,
+    isModule,
+  };
+  return cachedAltchaWidgetPayload;
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie;
+  const cookies = Object.create(null);
+  if (typeof header !== "string" || !header) {
+    return cookies;
+  }
+  const parts = header.split(";");
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i].trim();
+    if (!part) continue;
+    const eqIndex = part.indexOf("=");
+    if (eqIndex <= 0) continue;
+    const rawName = part.slice(0, eqIndex).trim();
+    const rawVal = part.slice(eqIndex + 1).trim();
+    try {
+      const name = decodeURIComponent(rawName);
+      cookies[name] = decodeURIComponent(rawVal);
+    } catch {
+      cookies[rawName] = rawVal;
+    }
+  }
+  return cookies;
+}
+
+function isSecureRequest(req) {
+  if (req.secure) return true;
+  const proto = String(req.headers["x-forwarded-proto"] || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  return proto === "https";
+}
+
+function signAltchaPass(keys, ttlSeconds) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const payload = {
+    v: 1,
+    iat: nowSec,
+    exp: nowSec + ttlSeconds,
+    n: crypto.randomBytes(8).toString("hex"),
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString(
+    "base64url"
+  );
+  const sigB64 = crypto
+    .createHmac("sha256", keys.cookieSecret)
+    .update(payloadB64)
+    .digest("base64url");
+  return `${payloadB64}.${sigB64}`;
+}
+
+function verifyAltchaPass(req, keys) {
+  const cookies = parseCookies(req);
+  const token = cookies[ALTCHA_COOKIE_NAME];
+  if (typeof token !== "string" || !token || token.length > 512) {
+    return false;
+  }
+  const dotIndex = token.indexOf(".");
+  if (dotIndex <= 0 || dotIndex === token.length - 1) {
+    return false;
+  }
+  const payloadB64 = token.slice(0, dotIndex);
+  const sigB64 = token.slice(dotIndex + 1);
+  if (sigB64.includes(".")) {
+    return false;
+  }
+
+  let actualSig;
+  try {
+    actualSig = Buffer.from(sigB64, "base64url");
+  } catch {
+    return false;
+  }
+
+  const expectedSig = crypto
+    .createHmac("sha256", keys.cookieSecret)
+    .update(payloadB64)
+    .digest();
+
+  if (
+    actualSig.length !== expectedSig.length ||
+    !crypto.timingSafeEqual(actualSig, expectedSig)
+  ) {
+    return false;
+  }
+
+  try {
+    const parsed = JSON.parse(
+      Buffer.from(payloadB64, "base64url").toString("utf8")
+    );
+    const nowSec = Math.floor(Date.now() / 1000);
+    return (
+      Boolean(parsed) &&
+      parsed.v === 1 &&
+      Number.isFinite(parsed.exp) &&
+      parsed.exp > nowSec
+    );
+  } catch {
+    return false;
+  }
+}
+
+function setAltchaPassCookie(req, res, keys, ttlSeconds) {
+  const token = signAltchaPass(keys, ttlSeconds);
+  const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toUTCString();
+  const parts = [
+    `${ALTCHA_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "Path=/",
+    `Max-Age=${ttlSeconds}`,
+    `Expires=${expiresAt}`,
+    "HttpOnly",
+    "SameSite=Lax",
+  ];
+  if (isSecureRequest(req)) {
+    parts.push("Secure");
+  }
+  res.append("Set-Cookie", parts.join("; "));
+}
+
+function sanitizeReturnTo(value) {
+  if (typeof value !== "string") return "/";
+  const trimmed = value.trim();
+  if (
+    !trimmed.startsWith("/watch") ||
+    trimmed.startsWith("//") ||
+    trimmed.includes("\\") ||
+    /[\r\n]/.test(trimmed)
+  ) {
+    return "/";
+  }
+  return trimmed;
+}
+
+function escapeAttr(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function createEndpointRateCheck(maxHits, windowMs, getKey) {
+  const hits = new Map();
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of hits) {
+      if (entry.resetAt <= now) {
+        hits.delete(key);
+      }
+    }
+  }, windowMs).unref();
+
+  return function endpointRateCheck(req, res, next) {
+    const now = Date.now();
+    const key = getKey(req);
+    let entry = hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      if (!entry && hits.size >= 20000) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey !== undefined) hits.delete(oldestKey);
+      }
+      entry = { count: 1, resetAt: now + windowMs };
+      hits.set(key, entry);
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > maxHits) {
+      const retrySec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retrySec));
+      return res.status(429).send("Too Many Requests");
+    }
+    return next();
+  };
+}
+
+const altchaJsonParser = express.json({ limit: "32kb" });
+const altchaFormParser = express.urlencoded({ extended: false, limit: "32kb" });
+
+function parseAltchaBody(req, res, next) {
+  if (req.body && typeof req.body === "object") {
+    return next();
+  }
+  const contentType = String(req.headers["content-type"] || "").toLowerCase();
+  const parser = contentType.includes("application/x-www-form-urlencoded")
+    ? altchaFormParser
+    : altchaJsonParser;
+  return parser(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ ok: false, error: "Invalid request body" });
+    }
+    return next();
+  });
+}
+
+function renderAltchaGatePage(returnTo, widgetIsModule) {
+  const safeReturnTo = escapeAttr(returnTo);
+  const scriptTag = widgetIsModule
+    ? '<script async defer src="/altcha/widget.js" type="module"></script>'
+    : '<script async defer src="/altcha/widget.js"></script>';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>sup? - poke</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/css/yt-ukraine.svg?v=3" />
+    <style>
+        @font-face {
+            font-family: "PokeTube Flex";
+            src: url("/static/robotoflex.ttf");
+            font-style: normal;
+            font-stretch: 1% 800%;
+            font-display: swap;
+        }
+
+        :root {
+            color-scheme: dark;
+            --bg-color: #0f0f0f;
+            --text-primary: #f1f1f1;
+            --text-secondary: #aaaaaa;
+            --border-color: #303030;
+            --accent-color: #ffabcc;
+            --font-family: "PokeTube Flex", "Roboto", Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: var(--font-family);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        a {
+            text-decoration: none;
+            color: var(--accent-color);
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .error-container {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            justify-content: space-between;
+            max-width: 900px;
+            width: 100%;
+            gap: 60px;
+        }
+
+        .error-content {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            flex: 1;
+        }
+
+        .brand-logo {
+            height: 48px;
+            margin-bottom: 24px;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        .error-title {
+            font-size: clamp(44px, 6vw, 72px);
+            font-weight: 1000;
+            line-height: 0.95;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            font-stretch: 300%;
+            font-variation-settings: "wdth" 300;
+        }
+
+        .error-message {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 24px;
+            line-height: 1.5;
+        }
+
+        .altcha-form {
+            width: 100%;
+            max-width: 360px;
+            margin-bottom: 20px;
+        }
+
+        altcha-widget {
+            display: block;
+            width: 100%;
+            margin-bottom: 12px;
+            --altcha-color-base: #181818;
+            --altcha-color-base-content: #f1f1f1;
+            --altcha-border-color: var(--border-color);
+            --altcha-border-width: 1px;
+            --altcha-border-radius: 10px;
+            --altcha-color-success: var(--accent-color);
+            --altcha-input-border-color: var(--border-color);
+            --altcha-input-placeholder-color: var(--text-secondary);
+        }
+
+        .error-status {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            min-height: 18px;
+        }
+
+        .error-status.is-error {
+            color: var(--accent-color);
+        }
+
+        .continue-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--accent-color);
+            color: #0f0f0f;
+            border: none;
+            border-radius: 999px;
+            padding: 10px 20px;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        .continue-btn[hidden] {
+            display: none;
+        }
+
+        .continue-btn:hover {
+            opacity: 0.9;
+        }
+
+        .back-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .error-mascot {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        .error-mascot img {
+            max-width: 320px;
+            height: auto;
+            object-fit: contain;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        @media (max-width: 768px) {
+            .error-container {
+                flex-direction: column-reverse;
+                text-align: center;
+                gap: 40px;
+            }
+
+            .error-content {
+                align-items: center;
+            }
+
+            .error-title {
+                font-size: 48px;
+            }
+
+            .back-links {
+                justify-content: center;
+            }
+
+            .error-mascot {
+                justify-content: center;
+            }
+
+            .error-mascot img {
+                max-width: 240px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="error-container">
+        <div class="error-content">
+            <img src="/css/poke-logo-pride.svg?v=5" alt="poke logo" class="brand-logo" title="poke">
+
+            <h1 class="error-title">sup?</h1>
+
+            <p class="error-message">
+                we wanna see if ya are a actual being or not, try this captcha pleaase!
+            </p>
+
+            <form id="altcha-form" class="altcha-form" method="POST" action="/altcha/verify">
+                <input type="hidden" name="returnTo" value="${safeReturnTo}" />
+                <altcha-widget
+                    id="altcha-widget"
+                    challenge="/altcha/challenge"
+                    auto="onload"
+                    name="altcha"
+                    display="standard"
+                    type="checkbox"
+                ></altcha-widget>
+                <noscript>
+                    <p class="error-status is-error">please turn on javascript to solve this captcha.</p>
+                </noscript>
+                <p id="altcha-status" class="error-status" aria-live="polite">checking if you're real...</p>
+                <button id="altcha-continue" class="continue-btn" type="submit" hidden>continue to video</button>
+            </form>
+
+            <div class="back-links">
+                <a href="" onclick="window.location.reload(); return false;">try again</a>
+                <span>or <a href="/">go home</a>!</span>
+            </div>
+        </div>
+
+        <div class="error-mascot">
+            <img src="/static/poke-mascot-new.webp?v=2" alt="Poke Mascot">
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var widget = document.getElementById("altcha-widget");
+            var form = document.getElementById("altcha-form");
+            var statusEl = document.getElementById("altcha-status");
+            var continueBtn = document.getElementById("altcha-continue");
+            var submitting = false;
+            var attemptKey = "pokeAltchaLastAttempt";
+
+            function setStatus(text, isError) {
+                if (!statusEl) return;
+                statusEl.textContent = text;
+                statusEl.className = isError ? "error-status is-error" : "error-status";
+            }
+
+            function isRecentLoop() {
+                try {
+                    var raw = sessionStorage.getItem(attemptKey);
+                    if (!raw) return false;
+                    var parsed = JSON.parse(raw);
+                    return (
+                        parsed &&
+                        parsed.url === window.location.href &&
+                        Date.now() - parsed.at < 4000
+                    );
+                } catch {
+                    return false;
+                }
+            }
+
+            function markAttempt() {
+                try {
+                    sessionStorage.setItem(
+                        attemptKey,
+                        JSON.stringify({ url: window.location.href, at: Date.now() })
+                    );
+                } catch {}
+            }
+
+            function clearAttempt() {
+                try {
+                    sessionStorage.removeItem(attemptKey);
+                } catch {}
+            }
+
+            if (!window.isSecureContext) {
+                setStatus("this check needs https or localhost in your browser.", true);
+            }
+
+            var cookieLoopBlocked = isRecentLoop();
+            if (cookieLoopBlocked) {
+                setStatus("cookies look blocked for this site. turn on cookies and click try again.", true);
+                if (widget) {
+                    widget.setAttribute("auto", "off");
+                }
+            }
+
+            function readPayload(detailPayload) {
+                if (typeof detailPayload === "string" && detailPayload.length > 0) {
+                    return detailPayload;
+                }
+                if (form) {
+                    var hidden = form.querySelector('input[name="altcha"]');
+                    if (hidden && typeof hidden.value === "string" && hidden.value.length > 0) {
+                        return hidden.value;
+                    }
+                }
+                return "";
+            }
+
+            async function submitPayload(payload) {
+                if (submitting || !payload) return;
+                submitting = true;
+                setStatus("verified! loading video...", false);
+                try {
+                    var resp = await fetch("/altcha/verify", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-Altcha-Fetch": "1"
+                        },
+                        body: JSON.stringify({ payload: payload })
+                    });
+                    var data = null;
+                    try {
+                        data = await resp.json();
+                    } catch {}
+                    if (resp.ok && data && data.ok) {
+                        markAttempt();
+                        window.location.replace(window.location.href);
+                        return;
+                    }
+                    throw new Error((data && data.error) || "verification failed");
+                } catch {
+                    submitting = false;
+                    setStatus("verification did not go through, please try again!", true);
+                    if (continueBtn) {
+                        continueBtn.hidden = false;
+                    }
+                    if (widget && typeof widget.reset === "function") {
+                        widget.reset();
+                    }
+                }
+            }
+
+            if (widget) {
+                widget.addEventListener("statechange", function (ev) {
+                    var state = ev && ev.detail ? ev.detail.state : "";
+                    if (state === "verifying") {
+                        setStatus("checking if you're real...", false);
+                    } else if (state === "error") {
+                        setStatus("check hit a snag, click the widget to retry!", true);
+                    } else if (state === "expired") {
+                        clearAttempt();
+                        setStatus("check expired, click the widget to try again!", true);
+                    } else if (state === "verified") {
+                        var payload = readPayload(ev && ev.detail ? ev.detail.payload : "");
+                        if (cookieLoopBlocked) {
+                            if (continueBtn) continueBtn.hidden = false;
+                            return;
+                        }
+                        submitPayload(payload);
+                    }
+                });
+
+                widget.addEventListener("verified", function (ev) {
+                    if (cookieLoopBlocked) {
+                        if (continueBtn) continueBtn.hidden = false;
+                        return;
+                    }
+                    var payload = readPayload(ev && ev.detail ? ev.detail.payload : "");
+                    submitPayload(payload);
+                });
+            }
+
+            if (form) {
+                form.addEventListener("submit", function (ev) {
+                    var payload = readPayload("");
+                    if (!payload) {
+                        ev.preventDefault();
+                        if (widget && typeof widget.verify === "function") {
+                            widget.verify();
+                        }
+                        return;
+                    }
+                    clearAttempt();
+                });
+            }
+        })();
+    </script>
+    ${scriptTag}
+</body>
+</html>`;
+}
 
 const WATCH_LIMIT = {
   maxEntries: 50000,
@@ -580,6 +1340,16 @@ const SOUNDCLOUD_REGEX = /https:\/\/(?:www\.)?soundcloud\.com\/(?<name>[\w\d_-]+
 module.exports = function (app, config, renderTemplate) {
   const watchLimiter = new WatchRateLimiter();
   const watchRateLimit = watchLimiter.middleware;
+  const altchaChallengeRateLimit = createEndpointRateCheck(
+    60,
+    60000,
+    (req) => watchLimiter.getClientKey(req)
+  );
+  const altchaVerifyRateLimit = createEndpointRateCheck(
+    30,
+    60000,
+    (req) => watchLimiter.getClientKey(req)
+  );
 
   if (app && app.locals) {
     app.locals.dropOldWatchRequests = dropAllOldWatchRequests;
@@ -593,6 +1363,187 @@ module.exports = function (app, config, renderTemplate) {
     }
     return next();
   }
+
+  function altchaWatchGate(req, res, next) {
+    if (!isAltchaEnabled(config) || !req.query.v) {
+      return next();
+    }
+    const keys = getAltchaKeys(config);
+    if (verifyAltchaPass(req, keys)) {
+      return next();
+    }
+    if (req.requestGuard && req.requestGuard.dropIfStale()) {
+      return;
+    }
+    const returnTo = sanitizeReturnTo(req.originalUrl);
+    const widget = getAltchaWidgetPayload();
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    return res
+      .status(200)
+      .type("html")
+      .send(renderAltchaGatePage(returnTo, widget.isModule));
+  }
+
+  app.get("/altcha/widget.js", function (req, res) {
+    try {
+      const widget = getAltchaWidgetPayload();
+      res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      res.setHeader("ETag", widget.etag);
+      if (req.headers["if-none-match"] === widget.etag) {
+        return res.status(304).end();
+      }
+      return res.status(200).send(widget.buffer);
+    } catch (err) {
+      console.error("Failed to load ALTCHA widget:", err);
+      return res.status(500).send("ALTCHA widget unavailable");
+    }
+  });
+
+  app.get("/altcha/challenge", altchaChallengeRateLimit, async function (req, res) {
+    if (!isAltchaEnabled(config)) {
+      return res.status(404).send("Not found");
+    }
+    try {
+      const { createChallenge, pbkdf2 } = getAltchaLib();
+      const keys = getAltchaKeys(config);
+      const configuredCost = Number(
+        config?.altchaCost ?? defaultConfig?.altchaCost
+      );
+      const cost =
+        Number.isInteger(configuredCost) &&
+        configuredCost >= 100 &&
+        configuredCost <= 50000
+          ? configuredCost
+          : 1500;
+
+      const challenge = await createChallenge({
+        algorithm: "PBKDF2/SHA-256",
+        cost,
+        counter: crypto.randomInt(1500, 3500),
+        deriveKey: pbkdf2.deriveKey,
+        expiresAt: new Date(Date.now() + ALTCHA_CHALLENGE_TTL_MS),
+        hmacSignatureSecret: keys.signatureSecret,
+        hmacKeySignatureSecret: keys.keySignatureSecret,
+      });
+
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      return res.status(200).json(challenge);
+    } catch (err) {
+      console.error("ALTCHA challenge error:", err);
+      return res.status(500).json({ error: "Failed to create challenge" });
+    }
+  });
+
+  app.post(
+    "/altcha/verify",
+    altchaVerifyRateLimit,
+    parseAltchaBody,
+    async function (req, res) {
+      if (!isAltchaEnabled(config)) {
+        return res.status(404).send("Not found");
+      }
+
+      const isFetchRequest =
+        req.headers["x-altcha-fetch"] === "1" ||
+        String(req.headers["content-type"] || "")
+          .toLowerCase()
+          .includes("application/json");
+      const returnTo = sanitizeReturnTo(req.body?.returnTo || req.query?.returnTo);
+
+      function failVerify(statusCode, errorMsg) {
+        if (isFetchRequest) {
+          return res.status(statusCode).json({ ok: false, error: errorMsg });
+        }
+        return res.redirect(303, returnTo);
+      }
+
+      const rawToken =
+        typeof req.body?.payload === "string"
+          ? req.body.payload.trim()
+          : typeof req.body?.altcha === "string"
+            ? req.body.altcha.trim()
+            : "";
+
+      if (!rawToken || rawToken.length > 16384) {
+        return failVerify(400, "Missing or invalid ALTCHA payload");
+      }
+
+      let parsed = null;
+      try {
+        const decoded = Buffer.from(rawToken, "base64").toString("utf8");
+        parsed = JSON.parse(decoded);
+      } catch {
+        return failVerify(400, "Malformed ALTCHA payload");
+      }
+
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        !parsed.challenge ||
+        typeof parsed.challenge !== "object" ||
+        typeof parsed.challenge.signature !== "string" ||
+        !parsed.challenge.signature ||
+        !parsed.challenge.parameters ||
+        typeof parsed.challenge.parameters !== "object" ||
+        parsed.challenge.parameters.algorithm !== "PBKDF2/SHA-256" ||
+        !parsed.solution ||
+        typeof parsed.solution !== "object" ||
+        !Number.isInteger(parsed.solution.counter) ||
+        typeof parsed.solution.derivedKey !== "string"
+      ) {
+        return failVerify(400, "Invalid ALTCHA payload structure");
+      }
+
+      const challengeSig = parsed.challenge.signature;
+      if (usedAltchaChallenges.has(challengeSig)) {
+        return failVerify(400, "Challenge already used");
+      }
+
+      try {
+        const { verifySolution, pbkdf2 } = getAltchaLib();
+        const keys = getAltchaKeys(config);
+        const result = await verifySolution({
+          challenge: parsed.challenge,
+          solution: parsed.solution,
+          deriveKey: pbkdf2.deriveKey,
+          hmacSignatureSecret: keys.signatureSecret,
+          hmacKeySignatureSecret: keys.keySignatureSecret,
+        });
+
+        if (!result || result.verified !== true) {
+          return failVerify(403, "Verification failed");
+        }
+
+        if (usedAltchaChallenges.has(challengeSig)) {
+          return failVerify(400, "Challenge already used");
+        }
+
+        const expiresAtSec = Number(parsed.challenge.parameters.expiresAt);
+        const expiresAtMs =
+          Number.isFinite(expiresAtSec) && expiresAtSec > 0
+            ? expiresAtSec * 1000
+            : Date.now() + ALTCHA_CHALLENGE_TTL_MS;
+        markChallengeUsed(challengeSig, expiresAtMs);
+
+        const ttlSeconds = getAltchaPassTtlSeconds(config);
+        setAltchaPassCookie(req, res, keys, ttlSeconds);
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
+        if (isFetchRequest) {
+          return res.status(200).json({ ok: true });
+        }
+        return res.redirect(303, returnTo);
+      } catch (err) {
+        console.error("ALTCHA verification error:", err);
+        return failVerify(500, "Verification error");
+      }
+    }
+  );
 
   app.get("/old", function (req, res) {
     const v = req.query.v;
@@ -781,75 +1732,80 @@ module.exports = function (app, config, renderTemplate) {
     }
   }
 
-  app.get("/watch", rejectOldRequests, watchRateLimit, async (req, res) => {
-    const guard = req.requestGuard;
+  app.get(
+    "/watch",
+    rejectOldRequests,
+    watchRateLimit,
+    altchaWatchGate,
+    async (req, res) => {
+      const guard = req.requestGuard;
 
-    const { dm, region, hl, v, e, r, f, m, quality: q, a, universe, dyx } = req.query;
+      const { dm, region, hl, v, e, r, f, m, quality: q, a, universe, dyx } = req.query;
 
-    if (!v) {
-      return res.redirect("/");
-    }
+      if (!v) {
+        return res.redirect("/");
+      }
 
-    const defaultMediaProxy = req.useragent?.source?.includes("Pardus")
-      ? "https://nyc1.pokejan.ggtyler.dev/"
-      : config.media_proxy;
+      const defaultMediaProxy = req.useragent?.source?.includes("Pardus")
+        ? "https://nyc1.pokejan.ggtyler.dev/"
+        : config.media_proxy;
 
-    const pageUrl = `${req.protocol}://${req.get("host")}${req.originalUrl}`;
+      const pageUrl = `${req.protocol}://${req.get("host")}${req.originalUrl}`;
 
-    const isMatch = /^([a-zA-Z0-9_-]{11})/.test(v);
+      const isMatch = /^([a-zA-Z0-9_-]{11})/.test(v);
 
-    if (!isMatch) {
-      res.status(500);
-      res.header("X-Robots-Tag", "noindex, nofollow");
-      return renderTemplate(res, req, "invalid-video.ejs", {
-        v,
-        err_reason: "not found",
-        oembed: null,
-        engagement: null,
-        hostname: req.hostname,
-        url: pageUrl,
-        convertLegacy,
-        mediaproxy: defaultMediaProxy,
-      });
-    }
+      if (!isMatch) {
+        res.status(500);
+        res.header("X-Robots-Tag", "noindex, nofollow");
+        return renderTemplate(res, req, "invalid-video.ejs", {
+          v,
+          err_reason: "not found",
+          oembed: null,
+          engagement: null,
+          hostname: req.hostname,
+          url: pageUrl,
+          convertLegacy,
+          mediaproxy: defaultMediaProxy,
+        });
+      }
 
-    const contentlang = hl || "en-US";
-    const contentregion = region || "US";
+      const contentlang = hl || "en-US";
+      const contentregion = region || "US";
 
-    const isVideoValid = await INNERTUBE.isvalidvideo(v);
-    if (guard.dropIfStale()) return;
-
-    if (!isVideoValid) {
-      const [oembed, engagement] = await Promise.all([
-        fetchOEmbed(v),
-        fetchEngagement(v),
-      ]);
+      const isVideoValid = await INNERTUBE.isvalidvideo(v);
       if (guard.dropIfStale()) return;
 
-      res.status(500);
-      res.header("X-Robots-Tag", "noindex, nofollow");
-      return renderTemplate(res, req, "invalid-video.ejs", {
-        v,
-        err_reason: "not found",
-        oembed,
-        engagement,
-        hostname: req.hostname,
-        url: pageUrl,
-        convertLegacy,
-        mediaproxy: defaultMediaProxy,
-      });
-    }
+      if (!isVideoValid) {
+        const [oembed, engagement] = await Promise.all([
+          fetchOEmbed(v),
+          fetchEngagement(v),
+        ]);
+        if (guard.dropIfStale()) return;
 
-    const u = await media_proxy(v);
-    if (guard.dropIfStale()) return;
+        res.status(500);
+        res.header("X-Robots-Tag", "noindex, nofollow");
+        return renderTemplate(res, req, "invalid-video.ejs", {
+          v,
+          err_reason: "not found",
+          oembed,
+          engagement,
+          hostname: req.hostname,
+          url: pageUrl,
+          convertLegacy,
+          mediaproxy: defaultMediaProxy,
+        });
+      }
 
-    const secure = ["poketube.fun"].includes(req.hostname);
-    const verify = req.hostname === "poketube.sudovanilla.com";
+      const u = await media_proxy(v);
+      if (guard.dropIfStale()) return;
 
-    const officialHost = "poketube.fun";
+      const secure = ["poketube.fun"].includes(req.hostname);
+      const verify = req.hostname === "poketube.sudovanilla.com";
 
-    if (req.hostname !== officialHost && config.invapi.includes("invid-api.poketube.fun")) {
-      const message = `
+      const officialHost = "poketube.fun";
+
+      if (req.hostname !== officialHost && config.invapi.includes("invid-api.poketube.fun")) {
+        const message = `
       <!DOCTYPE html>
       <html lang="en">
       <head>
@@ -1060,232 +2016,233 @@ module.exports = function (app, config, renderTemplate) {
       </html>
     `;
 
-      return res.status(500).send(message);
-    }
+        return res.status(500).send(message);
+      }
 
-    INNERTUBE.getYouTubePlayerInfo(f, v, contentlang, contentregion).then(
-      async (data) => {
-        if (guard.dropIfStale()) return;
+      INNERTUBE.getYouTubePlayerInfo(f, v, contentlang, contentregion).then(
+        async (data) => {
+          if (guard.dropIfStale()) return;
 
-        if (data?.reason === "REQUEST_DROPPED") {
-          if (!res.headersSent && !res.writableEnded && !res.destroyed) {
-            return res.status(499).send("Request dropped by server.");
-          }
-          return;
-        }
-
-        try {
-          const knownErrors = {
-            COPYRIGHT_BLOCKED: "This video contains content from a copyright holder who has blocked it.",
-            UPLOADER_REMOVED: "This video has been removed by the uploader.",
-            VIDEO_UNAVAILABLE: "Video unavailable.",
-            INAPPROPRIATE: "This video may be inappropriate for some users.",
-          };
-
-          if (data?.error) {
-            const [oembed, engagement] = await Promise.all([
-              fetchOEmbed(v),
-              data?.engagement ? Promise.resolve(data.engagement) : fetchEngagement(v),
-            ]);
-            if (guard.dropIfStale()) return;
-
-            res.status(500);
-            res.header("X-Robots-Tag", "noindex, nofollow");
-            return renderTemplate(res, req, "invalid-video.ejs", {
-              v,
-              error: true,
-              error_message: data.message || "An error occurred",
-              knownErrors,
-              err_reason: data.reason || data.message,
-              oembed,
-              engagement,
-              hostname: req.hostname,
-              url: pageUrl,
-              convertLegacy,
-              mediaproxy: defaultMediaProxy,
-            });
-          }
-
-          const channel_uploads = data?.channel_uploads;
-          const json = data?.json;
-          const engagement = data?.engagement;
-          const inv_comments = data?.comments || "Disabled";
-          const inv_vid = data?.vid;
-          const desc = data?.desc || "";
-
-          let d = false;
-          if (desc !== "[object Object]") {
-            d = desc.toString().replace(/\n/g, " <br> ");
-          }
-
-          const descriptionString = String(inv_vid?.description).replace(/\bx.com\b/, "twitter.com");
-
-          function extractInfo(regex) {
-            return descriptionString !== "[object Object]"
-              ? (regex.exec(descriptionString) ?? {}).groups
-              : undefined;
-          }
-
-          const support = extractInfo(PATREON_REGEX);
-          const STUPID_ELON_MUSK_WEBSITE_HE_IS_TRYING_TO_CALL_IT_X_FOR_SOME_REASON_WHICH_IS_A_STUPID_NAME_WE_WILL_FOREVER_CALL_IT_TWITTER_AND_HE_CAN_DO_NOTHING_ABOUT_IT_LOL_FUCK_YOU_ELON_TRANS_RIGHTS_BTW = extractInfo(TWITTER_REGEX);
-          const linkto = extractInfo(LNKTO_REGEX);
-          const discord = extractInfo(CORD_REGEX);
-          const twitch = extractInfo(TWITCH_REGEX);
-          const reddit = extractInfo(REDDIT_REGEX);
-          const tiktok = extractInfo(TIKTOK_REGEX);
-          const github = extractInfo(GITHUB_REGEX);
-          const steam = extractInfo(STEAM_REGEX);
-          const soundcloud = extractInfo(SOUNDCLOUD_REGEX);
-          const floatplane = extractInfo(FLOATPLANE_REGEX);
-          const bluesky = extractInfo(BLUESKY_REGEX);
-
-          /* meta software */
-          const instagram = extractInfo(INSTAGRAM_REGEX);
-          const threads_by_instagram = extractInfo(THREADS_BY_INSTAGRAM_REGEX);
-          const facebook = extractInfo(FACEBOOK_REGEX);
-
-          const videoObject = inv_vid?.adaptiveFormats;
-          function findItag(adaptiveFormats) {
+          if (data?.reason === "REQUEST_DROPPED") {
+            if (!res.headersSent && !res.writableEnded && !res.destroyed) {
+              return res.status(499).send("Request dropped by server.");
+            }
             return;
           }
 
-          const itag_hd = findItag(videoObject);
-          const proxyurl = config.p_url;
-          let vidurl = config.videourl;
-          let isvidious = true;
-          let mediaproxy = config.media_proxy;
-          let isSchoolProxy;
-
-          if (req.useragent.source.includes("Pardus")) {
-            vidurl = "https://iv.ggtyler.dev";
-            mediaproxy = "https://nyc1.pokejan.ggtyler.dev/";
-            isvidious = true;
-            isSchoolProxy = "";
-          }
-
-          // unused
-          const badges = "";
-          const comments = "";
-          const nnn = "";
-
-          const dnt_val = isDntEnabled(req);
-
-          if (
-            inv_vid?.error ===
-              "The uploader has not made this video available in your country" ||
-            inv_vid?.error === "This video is not available"
-          ) {
-            return res.send(
-              "error: " + inv_vid.error + " please refresh the page please qt"
-            );
-          }
-
-          const uaos = req.useragent.os;
-          const browser = req.useragent.browser;
-          const IsOldWindows =
-            (uaos === "Windows 7" || uaos === "Windows 8") &&
-            browser === "Firefox";
-
-          let shortsui;
-          if (req.query.from === "short") shortsui = true;
-
-          const companionCheckToken = createCheckToken(inv_vid?.videoId || v, config);
-
-          if (guard.dropIfStale()) return;
-
           try {
-            res.header("X-Robots-Tag", "noindex, nofollow");
-            renderTemplate(res, req, "watch.ejs", {
-              color: data?.color,
-              color2: data?.color2,
-              linkify,
-              engagement,
-              linkto,
-              IsOldWindows,
-              channelurlfixer,
-              itag_hd,
-              facebook,
-              support,
-              dyx,
-              shortsui,
-              queryid: v,
-              u: vidurl,
-              isvidious,
-              video: json,
-              date: inv_vid?.publishedText,
-              e,
-              a,
-              twitter: STUPID_ELON_MUSK_WEBSITE_HE_IS_TRYING_TO_CALL_IT_X_FOR_SOME_REASON_WHICH_IS_A_STUPID_NAME_WE_WILL_FOREVER_CALL_IT_TWITTER_AND_HE_CAN_DO_NOTHING_ABOUT_IT_LOL_FUCK_YOU_ELON_TRANS_RIGHTS_BTW,
-              dm,
-              proxyurl,
-              media_proxy_url: mediaproxy,
-              instagram,
-              useragent: req.useragent,
-              config,
-              verify,
-              discord,
-              turntomins,
-              twitch,
-              github,
-              steam,
-              tiktok,
-              bluesky,
-              floatplane,
-              soundcloud,
-              dnt_val,
-              reddit,
-              channel_uploads,
-              secure,
-              process,
-              VideoData: inv_vid,
-              isSchoolProxy,
-              sha384,
-              lightOrDark,
-              isMobile: req.useragent.isMobile,
-              tj: data?.channel,
-              r,
-              threads: threads_by_instagram,
-              hostname: req.hostname,
-              qua: q,
-              inv: inv_comments,
-              convert,
-              convertLegacy,
-              universe,
-              wiki: data?.wiki,
-              escapeHtml,
-              f,
-              t: config.t_url,
-              optout: m,
-              badges,
-              desc,
-              comments,
-              n: nnn,
-              inv_vid,
-              lyrics: "",
-              companionCheckToken,
-            });
-          } catch (err) {
+            const knownErrors = {
+              COPYRIGHT_BLOCKED: "This video contains content from a copyright holder who has blocked it.",
+              UPLOADER_REMOVED: "This video has been removed by the uploader.",
+              VIDEO_UNAVAILABLE: "Video unavailable.",
+              INAPPROPRIATE: "This video may be inappropriate for some users.",
+            };
+
+            if (data?.error) {
+              const [oembed, engagement] = await Promise.all([
+                fetchOEmbed(v),
+                data?.engagement ? Promise.resolve(data.engagement) : fetchEngagement(v),
+              ]);
+              if (guard.dropIfStale()) return;
+
+              res.status(500);
+              res.header("X-Robots-Tag", "noindex, nofollow");
+              return renderTemplate(res, req, "invalid-video.ejs", {
+                v,
+                error: true,
+                error_message: data.message || "An error occurred",
+                knownErrors,
+                err_reason: data.reason || data.message,
+                oembed,
+                engagement,
+                hostname: req.hostname,
+                url: pageUrl,
+                convertLegacy,
+                mediaproxy: defaultMediaProxy,
+              });
+            }
+
+            const channel_uploads = data?.channel_uploads;
+            const json = data?.json;
+            const engagement = data?.engagement;
+            const inv_comments = data?.comments || "Disabled";
+            const inv_vid = data?.vid;
+            const desc = data?.desc || "";
+
+            let d = false;
+            if (desc !== "[object Object]") {
+              d = desc.toString().replace(/\n/g, " <br> ");
+            }
+
+            const descriptionString = String(inv_vid?.description).replace(/\bx.com\b/, "twitter.com");
+
+            function extractInfo(regex) {
+              return descriptionString !== "[object Object]"
+                ? (regex.exec(descriptionString) ?? {}).groups
+                : undefined;
+            }
+
+            const support = extractInfo(PATREON_REGEX);
+            const STUPID_ELON_MUSK_WEBSITE_HE_IS_TRYING_TO_CALL_IT_X_FOR_SOME_REASON_WHICH_IS_A_STUPID_NAME_WE_WILL_FOREVER_CALL_IT_TWITTER_AND_HE_CAN_DO_NOTHING_ABOUT_IT_LOL_FUCK_YOU_ELON_TRANS_RIGHTS_BTW = extractInfo(TWITTER_REGEX);
+            const linkto = extractInfo(LNKTO_REGEX);
+            const discord = extractInfo(CORD_REGEX);
+            const twitch = extractInfo(TWITCH_REGEX);
+            const reddit = extractInfo(REDDIT_REGEX);
+            const tiktok = extractInfo(TIKTOK_REGEX);
+            const github = extractInfo(GITHUB_REGEX);
+            const steam = extractInfo(STEAM_REGEX);
+            const soundcloud = extractInfo(SOUNDCLOUD_REGEX);
+            const floatplane = extractInfo(FLOATPLANE_REGEX);
+            const bluesky = extractInfo(BLUESKY_REGEX);
+
+            /* meta software */
+            const instagram = extractInfo(INSTAGRAM_REGEX);
+            const threads_by_instagram = extractInfo(THREADS_BY_INSTAGRAM_REGEX);
+            const facebook = extractInfo(FACEBOOK_REGEX);
+
+            const videoObject = inv_vid?.adaptiveFormats;
+            function findItag(adaptiveFormats) {
+              return;
+            }
+
+            const itag_hd = findItag(videoObject);
+            const proxyurl = config.p_url;
+            let vidurl = config.videourl;
+            let isvidious = true;
+            let mediaproxy = config.media_proxy;
+            let isSchoolProxy;
+
+            if (req.useragent.source.includes("Pardus")) {
+              vidurl = "https://iv.ggtyler.dev";
+              mediaproxy = "https://nyc1.pokejan.ggtyler.dev/";
+              isvidious = true;
+              isSchoolProxy = "";
+            }
+
+            // unused
+            const badges = "";
+            const comments = "";
+            const nnn = "";
+
+            const dnt_val = isDntEnabled(req);
+
+            if (
+              inv_vid?.error ===
+                "The uploader has not made this video available in your country" ||
+              inv_vid?.error === "This video is not available"
+            ) {
+              return res.send(
+                "error: " + inv_vid.error + " please refresh the page please qt"
+              );
+            }
+
+            const uaos = req.useragent.os;
+            const browser = req.useragent.browser;
+            const IsOldWindows =
+              (uaos === "Windows 7" || uaos === "Windows 8") &&
+              browser === "Firefox";
+
+            let shortsui;
+            if (req.query.from === "short") shortsui = true;
+
+            const companionCheckToken = createCheckToken(inv_vid?.videoId || v, config);
+
             if (guard.dropIfStale()) return;
-            res.status(500);
-            res.header("X-Robots-Tag", "noindex, nofollow");
-            renderTemplate(res, req, "video-error.ejs", {
-              v,
-              err_reason: err,
-            });
-            console.log(err);
+
+            try {
+              res.header("X-Robots-Tag", "noindex, nofollow");
+              renderTemplate(res, req, "watch.ejs", {
+                color: data?.color,
+                color2: data?.color2,
+                linkify,
+                engagement,
+                linkto,
+                IsOldWindows,
+                channelurlfixer,
+                itag_hd,
+                facebook,
+                support,
+                dyx,
+                shortsui,
+                queryid: v,
+                u: vidurl,
+                isvidious,
+                video: json,
+                date: inv_vid?.publishedText,
+                e,
+                a,
+                twitter: STUPID_ELON_MUSK_WEBSITE_HE_IS_TRYING_TO_CALL_IT_X_FOR_SOME_REASON_WHICH_IS_A_STUPID_NAME_WE_WILL_FOREVER_CALL_IT_TWITTER_AND_HE_CAN_DO_NOTHING_ABOUT_IT_LOL_FUCK_YOU_ELON_TRANS_RIGHTS_BTW,
+                dm,
+                proxyurl,
+                media_proxy_url: mediaproxy,
+                instagram,
+                useragent: req.useragent,
+                config,
+                verify,
+                discord,
+                turntomins,
+                twitch,
+                github,
+                steam,
+                tiktok,
+                bluesky,
+                floatplane,
+                soundcloud,
+                dnt_val,
+                reddit,
+                channel_uploads,
+                secure,
+                process,
+                VideoData: inv_vid,
+                isSchoolProxy,
+                sha384,
+                lightOrDark,
+                isMobile: req.useragent.isMobile,
+                tj: data?.channel,
+                r,
+                threads: threads_by_instagram,
+                hostname: req.hostname,
+                qua: q,
+                inv: inv_comments,
+                convert,
+                convertLegacy,
+                universe,
+                wiki: data?.wiki,
+                escapeHtml,
+                f,
+                t: config.t_url,
+                optout: m,
+                badges,
+                desc,
+                comments,
+                n: nnn,
+                inv_vid,
+                lyrics: "",
+                companionCheckToken,
+              });
+            } catch (err) {
+              if (guard.dropIfStale()) return;
+              res.status(500);
+              res.header("X-Robots-Tag", "noindex, nofollow");
+              renderTemplate(res, req, "video-error.ejs", {
+                v,
+                err_reason: err,
+              });
+              console.log(err);
+            }
+          } catch (error) {
+            if (guard.dropIfStale()) return;
+            console.error(error);
+            return res.redirect(`/watch?v=${req.query.v}&fx=1&err=${error}`);
           }
-        } catch (error) {
-          if (guard.dropIfStale()) return;
-          console.error(error);
-          return res.redirect(`/watch?v=${req.query.v}&fx=1&err=${error}`);
         }
-      }
-    ).catch((error) => {
-      if (guard.dropIfStale()) return;
-      console.error(error);
-      return res.redirect(`/watch?v=${req.query.v}&fx=1&err=${error}`);
-    });
-  });
+      ).catch((error) => {
+        if (guard.dropIfStale()) return;
+        console.error(error);
+        return res.redirect(`/watch?v=${req.query.v}&fx=1&err=${error}`);
+      });
+    }
+  );
 
   app.get("/lite", async (req, res) => {
     const { v } = req.query;
