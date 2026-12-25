@@ -37,15 +37,29 @@ const WATCH_MAX_REQUEST_AGE_MS = 20000;
 const PROXY_CLOCK_SKEW_MS = 1000;
 
 const ALTCHA_COOKIE_NAME = "poke_altcha_pass";
-const ALTCHA_DEFAULT_PASS_TTL_SECONDS = 365 * 24 * 60 * 60;
+const ALTCHA_DEFAULT_PASS_TTL_SECONDS = 3 * 24 * 60 * 60;
+const ALTCHA_FALLBACK_TTL_SECONDS = 60 * 60;
 const ALTCHA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const ALTCHA_USED_MAX_ENTRIES = 50000;
+const YT_PREVIEW_CACHE_TTL_MS = 15 * 60 * 1000;
+const YT_PREVIEW_NEG_TTL_MS = 5 * 60 * 1000;
+const YT_PREVIEW_MAX_ENTRIES = 5000;
 
 let cachedAltchaLib = null;
 let cachedAltchaWidgetAssets = null;
 let cachedAltchaMasterSecret = "";
 let cachedAltchaKeys = null;
+let cachedYoutubeJsClient = null;
+let youtubeJsClientPromise = null;
 const usedAltchaChallenges = new Map();
+const ytPreviewCache = new Map();
+const ytPreviewInFlight = new Map();
+const ytUpstreamBudget = {
+  tokens: 40,
+  capacity: 40,
+  perSec: 0.5,
+  refilledAt: Date.now(),
+};
 
 function sweepUsedChallenges(now = Date.now()) {
   for (const [signature, expiresAtMs] of usedAltchaChallenges) {
@@ -56,6 +70,16 @@ function sweepUsedChallenges(now = Date.now()) {
 }
 
 setInterval(() => sweepUsedChallenges(), 60 * 1000).unref();
+
+function sweepYtPreviewCache(now = Date.now()) {
+  for (const [videoId, entry] of ytPreviewCache) {
+    if (entry.expiresAt <= now) {
+      ytPreviewCache.delete(videoId);
+    }
+  }
+}
+
+setInterval(() => sweepYtPreviewCache(), 5 * 60 * 1000).unref();
 
 function markChallengeUsed(signature, expiresAtMs) {
   if (usedAltchaChallenges.size >= ALTCHA_USED_MAX_ENTRIES) {
@@ -238,24 +262,44 @@ function parseCookies(req) {
   return cookies;
 }
 
+function isLocalHostname(hostHeader) {
+  const host = String(hostHeader || "")
+    .split(":")[0]
+    .trim()
+    .toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
 function isSecureRequest(req) {
   if (req.secure) return true;
   const proto = String(req.headers["x-forwarded-proto"] || "")
     .split(",")[0]
     .trim()
     .toLowerCase();
-  return proto === "https";
+  if (proto === "https") return true;
+  if (String(req.headers["x-forwarded-ssl"] || "").toLowerCase() === "on") {
+    return true;
+  }
+  const cfVisitor = String(req.headers["cf-visitor"] || "").toLowerCase();
+  if (cfVisitor.includes('"scheme":"https"') || cfVisitor.includes("https")) {
+    return true;
+  }
+  const forwarded = String(req.headers.forwarded || "").toLowerCase();
+  if (/proto=https\b/.test(forwarded)) {
+    return true;
+  }
+  if (!isLocalHostname(req.headers.host)) {
+    const origin = String(req.headers.origin || "").toLowerCase();
+    const referer = String(req.headers.referer || "").toLowerCase();
+    if (origin.startsWith("https://") || referer.startsWith("https://")) {
+      return true;
+    }
+  }
+  return false;
 }
 
-function signAltchaPass(keys, ttlSeconds) {
-  const nowSec = Math.floor(Date.now() / 1000);
-  const payload = {
-    v: 1,
-    iat: nowSec,
-    exp: nowSec + ttlSeconds,
-    n: crypto.randomBytes(8).toString("hex"),
-  };
-  const payloadB64 = Buffer.from(JSON.stringify(payload), "utf8").toString(
+function signSignedToken(keys, payloadObj) {
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj), "utf8").toString(
     "base64url"
   );
   const sigB64 = crypto
@@ -265,27 +309,25 @@ function signAltchaPass(keys, ttlSeconds) {
   return `${payloadB64}.${sigB64}`;
 }
 
-function verifyAltchaPass(req, keys) {
-  const cookies = parseCookies(req);
-  const token = cookies[ALTCHA_COOKIE_NAME];
+function verifySignedToken(token, keys) {
   if (typeof token !== "string" || !token || token.length > 512) {
-    return false;
+    return null;
   }
   const dotIndex = token.indexOf(".");
   if (dotIndex <= 0 || dotIndex === token.length - 1) {
-    return false;
+    return null;
   }
   const payloadB64 = token.slice(0, dotIndex);
   const sigB64 = token.slice(dotIndex + 1);
   if (sigB64.includes(".")) {
-    return false;
+    return null;
   }
 
   let actualSig;
   try {
     actualSig = Buffer.from(sigB64, "base64url");
   } catch {
-    return false;
+    return null;
   }
 
   const expectedSig = crypto
@@ -297,7 +339,7 @@ function verifyAltchaPass(req, keys) {
     actualSig.length !== expectedSig.length ||
     !crypto.timingSafeEqual(actualSig, expectedSig)
   ) {
-    return false;
+    return null;
   }
 
   try {
@@ -305,15 +347,52 @@ function verifyAltchaPass(req, keys) {
       Buffer.from(payloadB64, "base64url").toString("utf8")
     );
     const nowSec = Math.floor(Date.now() / 1000);
-    return (
-      Boolean(parsed) &&
-      parsed.v === 1 &&
-      Number.isFinite(parsed.exp) &&
-      parsed.exp > nowSec
-    );
+    if (
+      !parsed ||
+      parsed.v !== 1 ||
+      !Number.isFinite(parsed.exp) ||
+      parsed.exp <= nowSec
+    ) {
+      return null;
+    }
+    return parsed;
   } catch {
-    return false;
+    return null;
   }
+}
+
+function signAltchaPass(keys, ttlSeconds) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  return signSignedToken(keys, {
+    v: 1,
+    iat: nowSec,
+    exp: nowSec + ttlSeconds,
+    n: crypto.randomBytes(8).toString("hex"),
+  });
+}
+
+function verifyAltchaPass(req, keys) {
+  const cookies = parseCookies(req);
+  const parsed = verifySignedToken(cookies[ALTCHA_COOKIE_NAME], keys);
+  return Boolean(parsed && !parsed.p);
+}
+
+function signAltchaFallbackToken(keys, targetPath) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  return signSignedToken(keys, {
+    v: 1,
+    iat: nowSec,
+    exp: nowSec + ALTCHA_FALLBACK_TTL_SECONDS,
+    p: targetPath,
+    n: crypto.randomBytes(8).toString("hex"),
+  });
+}
+
+function verifyAltchaFallbackToken(req, keys) {
+  const raw = typeof req.query?._altcha === "string" ? req.query._altcha : "";
+  if (!raw) return false;
+  const parsed = verifySignedToken(raw, keys);
+  return Boolean(parsed && typeof parsed.p === "string" && parsed.p === req.path);
 }
 
 function setAltchaPassCookie(req, res, keys, ttlSeconds) {
@@ -351,12 +430,363 @@ function sanitizeReturnTo(value) {
 }
 
 function escapeAttr(value) {
-  return String(value)
+  return String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error("Timed out"));
+    }, ms);
+    if (typeof timer.unref === "function") timer.unref();
+    Promise.resolve(promise).then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function getYoutubeJsClient() {
+  if (cachedYoutubeJsClient) {
+    return cachedYoutubeJsClient;
+  }
+  if (!youtubeJsClientPromise) {
+    youtubeJsClientPromise = (async () => {
+      const { Innertube } = await import("youtubei.js");
+      const client = await Innertube.create({
+        retrieve_player: false,
+        generate_session_locally: true,
+      });
+      cachedYoutubeJsClient = client;
+      return client;
+    })().catch((err) => {
+      youtubeJsClientPromise = null;
+      throw err;
+    });
+  }
+  return youtubeJsClientPromise;
+}
+
+function consumeYtUpstreamBudget() {
+  const now = Date.now();
+  const elapsedSec = Math.max(0, now - ytUpstreamBudget.refilledAt) / 1000;
+  ytUpstreamBudget.tokens = Math.min(
+    ytUpstreamBudget.capacity,
+    ytUpstreamBudget.tokens + elapsedSec * ytUpstreamBudget.perSec
+  );
+  ytUpstreamBudget.refilledAt = now;
+  if (ytUpstreamBudget.tokens < 1) {
+    return false;
+  }
+  ytUpstreamBudget.tokens -= 1;
+  return true;
+}
+
+function setYtPreviewCache(videoId, data, ttlMs) {
+  if (ytPreviewCache.size >= YT_PREVIEW_MAX_ENTRIES) {
+    sweepYtPreviewCache(Date.now());
+  }
+  while (ytPreviewCache.size >= YT_PREVIEW_MAX_ENTRIES) {
+    const oldestKey = ytPreviewCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    ytPreviewCache.delete(oldestKey);
+  }
+  ytPreviewCache.set(videoId, {
+    data,
+    expiresAt: Date.now() + ttlMs,
+  });
+}
+
+async function fetchRydVotesFast(videoId) {
+  try {
+    const response = await fetch(
+      `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(videoId)}`,
+      { signal: AbortSignal.timeout(1200) }
+    );
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function getYoutubePreviewData(videoId) {
+  if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) {
+    return null;
+  }
+
+  const now = Date.now();
+  const cached = ytPreviewCache.get(videoId);
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+
+  if (ytPreviewInFlight.has(videoId)) {
+    return ytPreviewInFlight.get(videoId);
+  }
+
+  if (!consumeYtUpstreamBudget()) {
+    return null;
+  }
+
+  const task = (async () => {
+    try {
+      const [ytResult, rydResult] = await Promise.allSettled([
+        (async () => {
+          const yt = await getYoutubeJsClient();
+          return withTimeout(yt.getBasicInfo(videoId), 2500);
+        })(),
+        fetchRydVotesFast(videoId),
+      ]);
+
+      const info = ytResult.status === "fulfilled" ? ytResult.value : null;
+      const ryd = rydResult.status === "fulfilled" ? rydResult.value : null;
+      const basic = info?.basic_info;
+
+      if (!basic || !basic.title || info?.playability_status?.status === "ERROR") {
+        setYtPreviewCache(videoId, null, YT_PREVIEW_NEG_TTL_MS);
+        return null;
+      }
+
+      const resolvedId = basic.id || videoId;
+      const authorName = basic.author || basic.channel?.name || "Unknown";
+      const authorId = basic.channel_id || basic.channel?.id || "";
+      const lengthSeconds = basic.is_live ? 0 : Number(basic.duration) || 0;
+      const rawDate =
+        typeof basic.publish_date === "string" && basic.publish_date
+          ? basic.publish_date
+          : basic.start_timestamp instanceof Date
+            ? basic.start_timestamp.toISOString().slice(0, 10)
+            : "";
+
+      const preview = {
+        VideoData: {
+          videoId: resolvedId,
+          title: basic.title,
+          genre: basic.category || "",
+          lengthSeconds,
+          author: authorName,
+          authorId,
+        },
+        video: {
+          Channel: {
+            id: authorId,
+          },
+        },
+        date: rawDate,
+        engagement: {
+          likes: basic.like_count ?? ryd?.likes ?? 0,
+          dislikes: ryd?.dislikes ?? 0,
+          viewCount: basic.view_count ?? ryd?.viewCount ?? 0,
+        },
+        inv: {
+          commentCount: 0,
+        },
+        color: "#ffabcc",
+      };
+
+      setYtPreviewCache(videoId, preview, YT_PREVIEW_CACHE_TTL_MS);
+      return preview;
+    } catch {
+      setYtPreviewCache(videoId, null, YT_PREVIEW_NEG_TTL_MS);
+      return null;
+    } finally {
+      ytPreviewInFlight.delete(videoId);
+    }
+  })();
+
+  ytPreviewInFlight.set(videoId, task);
+  return task;
+}
+
+function parseAccentColor(c) {
+  if (typeof c === "number" && Number.isInteger(c) && c >= 0 && c <= 0xffffff) {
+    return c;
+  }
+  if (typeof c === "string") {
+    const hex = c.trim().replace(/^#/, "");
+    if (/^[0-9a-fA-F]{6}$/.test(hex)) {
+      return parseInt(hex, 16);
+    }
+  }
+  return undefined;
+}
+
+function escapeMdLabel(str) {
+  return String(str || "").replace(/[\\[\]]/g, "\\$&");
+}
+
+function renderWatchEmbedHead(preview, req) {
+  const { VideoData, video, date, engagement, inv, color } = preview;
+  const hostname = req.hostname || "poketube.fun";
+  const duration = turntomins(VideoData?.lengthSeconds) || "LIVE";
+  const cleanAuthor = (VideoData?.author || "Unknown").replace("- Topic", "").trim();
+  const cleanDate = (date || "").replace("Premiered", "").trim();
+  const likes = convertLegacy(engagement?.likes);
+  const dislikes = convertLegacy(engagement?.dislikes);
+  const views = convertLegacy(engagement?.viewCount);
+  const comments = !isNaN(inv?.commentCount)
+    ? Number(inv.commentCount).toLocaleString()
+    : "0";
+  const channelId = video?.Channel?.id || VideoData?.authorId;
+
+  const desc = `Watch this ${duration} long video from ${cleanAuthor} On Poke! \n👍 ${likes} | 👎 ${dislikes} | 📈 ${views} Views 🗓️ ${cleanDate} 💬 ${comments}`;
+
+  const image = `https://i.ytimg.com/vi/${VideoData.videoId}/maxresdefault.jpg`;
+  const url = `https://${hostname}/watch?v=${VideoData?.videoId}`;
+  const youtubeUrl = `https://www.youtube.com/watch?v=${VideoData?.videoId}`;
+  const embedUrl = `https://${hostname}/embed/${VideoData?.videoId}`;
+  const channelUrl = channelId ? `https://${hostname}/channel?id=${channelId}` : null;
+  const title = `${VideoData?.title} | Poke`;
+
+  const twitterTags = [
+    { name: "twitter:author", content: VideoData?.author },
+    { name: "twitter:url", content: url },
+    { name: "twitter:title", content: title },
+    { name: "twitter:description", content: desc },
+    { name: "twitter:card", content: "summary_large_image" },
+  ];
+
+  const facebookTags = [
+    { property: "facebook:title", content: title },
+    { property: "facebook:description", content: desc },
+    { property: "facebook:image", content: image },
+  ];
+
+  const ogTags = [
+    { property: "og:title", content: title },
+    { property: "og:url", content: url },
+    { property: "og:description", content: desc },
+    { property: "og:image", content: image },
+    { property: "og:video:url", content: embedUrl },
+    { property: "og:video:secure_url", content: embedUrl },
+    { property: "og:video:type", content: "text/html" },
+    { property: "og:video:width", content: "560" },
+    { property: "og:video:height", content: "315" },
+  ];
+
+  const safeTitle = (VideoData?.title || "Untitled Video").slice(0, 180);
+  const accentColor = parseAccentColor(color);
+
+  const headerTextBlocks = [
+    { type: 10, content: `### [${escapeMdLabel(safeTitle)}](${url})` },
+    { type: 10, content: `By **${escapeMdLabel(cleanAuthor)}**` },
+  ];
+
+  const containerComponents = [];
+
+  if (channelUrl) {
+    containerComponents.push({
+      type: 9,
+      components: headerTextBlocks,
+      accessory: {
+        type: 2,
+        style: 5,
+        label: "Channel",
+        url: channelUrl,
+      },
+    });
+  } else {
+    containerComponents.push(...headerTextBlocks);
+  }
+
+  containerComponents.push({
+    type: 12,
+    items: [
+      {
+        media: { url: image },
+        description: safeTitle,
+      },
+    ],
+  });
+
+  containerComponents.push({
+    type: 14,
+    divider: true,
+    spacing: 1,
+  });
+
+  const statsLines = [
+    `📈 **${views}** views  •  👍 **${likes}**  •  👎 **${dislikes}**  •  💬 **${comments}**`,
+    cleanDate ? `-# 🗓️ ${cleanDate}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  containerComponents.push({
+    type: 10,
+    content: statsLines,
+  });
+
+  containerComponents.push({
+    type: 1,
+    components: [
+      { type: 2, style: 5, label: "Watch on Poke", url },
+      { type: 2, style: 5, label: "Watch on YouTube", url: youtubeUrl },
+    ],
+  });
+
+  const discordPayload = {
+    component: {
+      type: 17,
+      ...(accentColor !== undefined ? { accent_color: accentColor } : {}),
+      components: containerComponents,
+    },
+  };
+
+  const discordEmbedJson = JSON.stringify(discordPayload).replace(/</g, "\\u003c");
+  const isDiscordEmbedValid = Buffer.byteLength(discordEmbedJson, "utf8") <= 3000;
+  const pageTitle = `${escapeAttr(VideoData?.title)} | ${
+    /^[A-Z]/.test(String(VideoData?.title || "")) ? "Watch" : "watch"
+  }`;
+
+  const lines = [
+    `<meta content="${escapeAttr(VideoData?.title)}" name="title">`,
+    `<meta content="${escapeAttr(color)}" name="theme-color">`,
+    `<meta content="${escapeAttr(VideoData?.genre)}" name="video-genre">`,
+    `<meta content="{canplayhd: true, redesign_feburary_2023:true, poke-rebrand:true, universe:2, ImmersiveAmbientMode:true, november2023_poke_rebrand:true, rebrand_2024:true, faster_load:true, AudioSyncV2:false, AudioSyncV3:true }" name="flags">`,
+    ...twitterTags.map(
+      (tag) => `<meta name="${escapeAttr(tag.name)}" content="${escapeAttr(tag.content)}">`
+    ),
+    ...facebookTags.map(
+      (tag) => `<meta property="${escapeAttr(tag.property)}" content="${escapeAttr(tag.content)}">`
+    ),
+    ...ogTags.map(
+      (tag) => `<meta property="${escapeAttr(tag.property)}" content="${escapeAttr(tag.content)}">`
+    ),
+  ];
+
+  if (isDiscordEmbedValid) {
+    lines.push(
+      `<script id="discord:component-embed" type="application/vnd.discord.component-embed+json">${discordEmbedJson}</script>`
+    );
+  }
+
+  lines.push(
+    `<link href="${escapeAttr(url)}" itemprop="url">`,
+    `<meta name="darkreader-lock">`,
+    `<link href="/css/poke-icon-logo.svg?v=46" rel="icon">`,
+    `<link rel="manifest" href="/manifest.json">`,
+    `<title>${pageTitle}</title>`
+  );
+
+  if (channelId) {
+    lines.push(
+      `<link rel="alternate" type="application/rss+xml" href="/feeds/videos.xml?channel_id=${escapeAttr(channelId)}">`
+    );
+  }
+
+  return lines.join("\n    ");
 }
 
 function createEndpointRateCheck(maxHits, windowMs, getKey) {
@@ -431,19 +861,21 @@ function renderAltchaJsLicensePage() {
 </html>`;
 }
 
-function renderAltchaGatePage(returnTo, widgetIsModule) {
+function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
   const safeReturnTo = escapeAttr(returnTo);
   const scriptTag = widgetIsModule
     ? '<script async defer src="/altcha/widget.js" type="module"></script>'
     : '<script async defer src="/altcha/widget.js"></script>';
+  const headMetaBlock = watchPreviewHead
+    ? watchPreviewHead
+    : `<title>sup? - poke</title>\n    <link rel="icon" href="/css/yt-ukraine.svg?v=3" />`;
 
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>sup? - poke</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" href="/css/yt-ukraine.svg?v=3" />
+    ${headMetaBlock}
     <link rel="jslicense" href="/altcha/jslicense" />
     <style>
         @font-face {
@@ -693,7 +1125,8 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
             var statusEl = document.getElementById("altcha-status");
             var continueBtn = document.getElementById("altcha-continue");
             var submitting = false;
-            var attemptKey = "pokeAltchaLastAttempt";
+            var storageKey = "pokeAltchaPending";
+            var namePrefix = "__pokeAltchaPending:";
 
             function setStatus(text, isError) {
                 if (!statusEl) return;
@@ -701,46 +1134,90 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                 statusEl.className = isError ? "error-status is-error" : "error-status";
             }
 
-            function isRecentLoop() {
+            function readNameStore() {
                 try {
-                    var raw = sessionStorage.getItem(attemptKey);
-                    if (!raw) return false;
-                    var parsed = JSON.parse(raw);
-                    return (
-                        parsed &&
-                        parsed.url === window.location.href &&
-                        Date.now() - parsed.at < 4000
-                    );
-                } catch {
-                    return false;
-                }
+                    if (typeof window.name === "string" && window.name.indexOf(namePrefix) === 0) {
+                        return JSON.parse(window.name.slice(namePrefix.length));
+                    }
+                } catch {}
+                return null;
             }
 
-            function markAttempt() {
+            function writeNameStore(obj) {
                 try {
-                    sessionStorage.setItem(
-                        attemptKey,
-                        JSON.stringify({ url: window.location.href, at: Date.now() })
-                    );
+                    if (typeof window.name === "string" && (!window.name || window.name.indexOf(namePrefix) === 0)) {
+                        window.name = namePrefix + JSON.stringify(obj);
+                    }
                 } catch {}
             }
 
-            function clearAttempt() {
+            function clearNameStore() {
                 try {
-                    sessionStorage.removeItem(attemptKey);
+                    if (typeof window.name === "string" && window.name.indexOf(namePrefix) === 0) {
+                        window.name = "";
+                    }
                 } catch {}
             }
 
-            if (!window.isSecureContext) {
-                setStatus("this check needs https or localhost in your browser.", true);
+            function readPending() {
+                try {
+                    var raw = sessionStorage.getItem(storageKey);
+                    if (raw) {
+                        return JSON.parse(raw);
+                    }
+                } catch {}
+                return readNameStore();
             }
 
-            var cookieLoopBlocked = isRecentLoop();
-            if (cookieLoopBlocked) {
-                setStatus("cookies look blocked for this site. turn on cookies and reload the page.", true);
+            function writePending(obj) {
+                try {
+                    sessionStorage.setItem(storageKey, JSON.stringify(obj));
+                } catch {}
+                writeNameStore(obj);
+            }
+
+            function clearPending() {
+                try {
+                    sessionStorage.removeItem(storageKey);
+                } catch {}
+                clearNameStore();
+            }
+
+            var currentUrlObj = null;
+            try {
+                currentUrlObj = new URL(window.location.href);
+            } catch {}
+
+            var hasQueryToken = Boolean(currentUrlObj && currentUrlObj.searchParams.has("_altcha"));
+            if (hasQueryToken && currentUrlObj) {
+                currentUrlObj.searchParams.delete("_altcha");
+                try {
+                    window.history.replaceState(null, "", currentUrlObj.toString());
+                } catch {}
+            }
+
+            var pending = readPending();
+            if (
+                !hasQueryToken &&
+                pending &&
+                pending.url === window.location.href &&
+                pending.token &&
+                Date.now() - pending.at < 15000 &&
+                currentUrlObj
+            ) {
+                clearPending();
                 if (widget) {
                     widget.setAttribute("auto", "off");
                 }
+                setStatus("verified! loading video...", false);
+                currentUrlObj.searchParams.set("_altcha", pending.token);
+                window.location.replace(currentUrlObj.toString());
+                return;
+            }
+            clearPending();
+
+            if (!window.isSecureContext) {
+                setStatus("this check needs https or localhost in your browser.", true);
             }
 
             function readPayload(detailPayload) {
@@ -761,6 +1238,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                 submitting = true;
                 setStatus("verified! loading video...", false);
                 try {
+                    var targetReturnTo = window.location.pathname + window.location.search;
                     var resp = await fetch("/altcha/verify", {
                         method: "POST",
                         credentials: "same-origin",
@@ -768,14 +1246,21 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                             "Content-Type": "application/json",
                             "X-Altcha-Fetch": "1"
                         },
-                        body: JSON.stringify({ payload: payload })
+                        body: JSON.stringify({
+                            payload: payload,
+                            returnTo: targetReturnTo
+                        })
                     });
                     var data = null;
                     try {
                         data = await resp.json();
                     } catch {}
                     if (resp.ok && data && data.ok) {
-                        markAttempt();
+                        writePending({
+                            url: window.location.href,
+                            at: Date.now(),
+                            token: data.token || ""
+                        });
                         window.location.replace(window.location.href);
                         return;
                     }
@@ -800,23 +1285,15 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                     } else if (state === "error") {
                         setStatus("check hit a snag, click the widget to retry!", true);
                     } else if (state === "expired") {
-                        clearAttempt();
+                        clearPending();
                         setStatus("check expired, click the widget to try again!", true);
                     } else if (state === "verified") {
                         var payload = readPayload(ev && ev.detail ? ev.detail.payload : "");
-                        if (cookieLoopBlocked) {
-                            if (continueBtn) continueBtn.hidden = false;
-                            return;
-                        }
                         submitPayload(payload);
                     }
                 });
 
                 widget.addEventListener("verified", function (ev) {
-                    if (cookieLoopBlocked) {
-                        if (continueBtn) continueBtn.hidden = false;
-                        return;
-                    }
                     var payload = readPayload(ev && ev.detail ? ev.detail.payload : "");
                     submitPayload(payload);
                 });
@@ -832,7 +1309,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                         }
                         return;
                     }
-                    clearAttempt();
+                    clearPending();
                 });
             }
         })();
@@ -1412,20 +1889,42 @@ module.exports = function (app, config, renderTemplate) {
     return next();
   }
 
-  function altchaGate(req, res, next) {
+  async function altchaGate(req, res, next) {
     if (!isAltchaEnabled(config)) {
       return next();
     }
-    if ((req.path === "/watch" || req.path === "/watch/") && !req.query.v) {
+    const isWatchRoute = req.path === "/watch" || req.path === "/watch/";
+    if (isWatchRoute && !req.query.v) {
       return next();
     }
     const keys = getAltchaKeys(config);
     if (verifyAltchaPass(req, keys)) {
       return next();
     }
+    if (verifyAltchaFallbackToken(req, keys)) {
+      setAltchaPassCookie(req, res, keys, getAltchaPassTtlSeconds(config));
+      return next();
+    }
     if (req.requestGuard && req.requestGuard.dropIfStale()) {
       return;
     }
+
+    let watchPreviewHead = "";
+    const videoId = typeof req.query.v === "string" ? req.query.v.trim() : "";
+    if (
+      isWatchRoute &&
+      !req.query.e &&
+      /^[a-zA-Z0-9_-]{11}$/.test(videoId)
+    ) {
+      const preview = await getYoutubePreviewData(videoId);
+      if (req.requestGuard && req.requestGuard.dropIfStale()) {
+        return;
+      }
+      if (preview) {
+        watchPreviewHead = renderWatchEmbedHead(preview, req);
+      }
+    }
+
     const returnTo = sanitizeReturnTo(req.originalUrl);
     const assets = getAltchaWidgetAssets();
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
@@ -1434,7 +1933,7 @@ module.exports = function (app, config, renderTemplate) {
     return res
       .status(200)
       .type("html")
-      .send(renderAltchaGatePage(returnTo, assets.isModule));
+      .send(renderAltchaGatePage(returnTo, assets.isModule, watchPreviewHead));
   }
 
   app.get("/altcha/jslicense", function (req, res) {
@@ -1526,6 +2025,7 @@ module.exports = function (app, config, renderTemplate) {
           .toLowerCase()
           .includes("application/json");
       const returnTo = sanitizeReturnTo(req.body?.returnTo || req.query?.returnTo);
+      const targetPath = returnTo.split("?")[0];
 
       function failVerify(statusCode, errorMsg) {
         if (isFetchRequest) {
@@ -1606,8 +2106,13 @@ module.exports = function (app, config, renderTemplate) {
         setAltchaPassCookie(req, res, keys, ttlSeconds);
         res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
 
+        const fallbackToken =
+          targetPath.startsWith("/watch") || targetPath.startsWith("/embed/")
+            ? signAltchaFallbackToken(keys, targetPath)
+            : "";
+
         if (isFetchRequest) {
-          return res.status(200).json({ ok: true });
+          return res.status(200).json({ ok: true, token: fallbackToken });
         }
         return res.redirect(303, returnTo);
       } catch (err) {
