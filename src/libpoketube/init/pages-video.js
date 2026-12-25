@@ -608,17 +608,10 @@ function parseViewCount(val) {
   return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 0;
 }
 
-function parseDurationSeconds(matched) {
-  if (matched?.is_live) return 0;
-  const direct = Number(matched?.duration?.seconds);
-  if (Number.isFinite(direct) && direct > 0) {
-    return Math.floor(direct);
-  }
-  const text = readTextValue(
-    matched?.duration?.text || matched?.length_text
-  ).trim();
-  if (!text || /\blive\b/i.test(text)) return 0;
-  const parts = text.split(":").map((p) => Number(p.trim()));
+function parseDurationTextToSeconds(text) {
+  const clean = String(text || "").trim();
+  if (!clean || /\blive\b/i.test(clean)) return 0;
+  const parts = clean.split(":").map((p) => Number(p.trim()));
   if (parts.length >= 2 && parts.every((n) => Number.isInteger(n) && n >= 0)) {
     let total = 0;
     for (const part of parts) {
@@ -627,6 +620,229 @@ function parseDurationSeconds(matched) {
     return total;
   }
   return 0;
+}
+
+function extractLockupMetadataParts(matched) {
+  const out = [];
+  const rows = matched?.metadata?.metadata?.metadata_rows;
+  if (!Array.isArray(rows)) return out;
+  for (const row of rows) {
+    if (Array.isArray(row?.metadata_parts)) {
+      for (const part of row.metadata_parts) {
+        const text = readTextValue(part?.text ?? part).trim();
+        if (text) out.push(text);
+      }
+    } else {
+      const text = readTextValue(row?.text ?? row).trim();
+      if (text) out.push(text);
+    }
+  }
+  return out;
+}
+
+function extractSearchVideoTitle(matched) {
+  const candidates = [matched?.title, matched?.metadata?.title];
+  for (const cand of candidates) {
+    const text = readTextValue(cand).trim();
+    if (text) return text;
+  }
+  return "";
+}
+
+function extractSearchVideoAuthor(matched) {
+  const direct = readTextValue(matched?.author?.name ?? matched?.author).trim();
+  if (direct) return direct;
+
+  const byline = readTextValue(
+    matched?.short_byline || matched?.long_byline
+  ).trim();
+  if (byline) return byline;
+
+  const parts = extractLockupMetadataParts(matched);
+  for (const part of parts) {
+    if (
+      !/\b(?:views?|watching)\b/i.test(part) &&
+      !/\bago\b/i.test(part) &&
+      !/^(?:Premiered|Streamed|Scheduled)\b/i.test(part)
+    ) {
+      return part;
+    }
+  }
+  return "Unknown";
+}
+
+function extractSearchVideoAuthorId(matched) {
+  const direct =
+    matched?.author?.id ||
+    matched?.channel_id ||
+    matched?.author?.channel_id ||
+    matched?.metadata?.image?.avatar?.endpoint?.payload?.browseId ||
+    matched?.metadata?.image?.renderer_context?.command_context?.on_tap?.payload?.browseId;
+  if (typeof direct === "string" && direct) {
+    return direct;
+  }
+
+  const urls = [
+    matched?.author?.url,
+    matched?.metadata?.image?.avatar?.endpoint?.metadata?.url,
+    matched?.metadata?.image?.renderer_context?.command_context?.on_tap?.metadata?.url,
+  ];
+  for (const u of urls) {
+    if (typeof u !== "string") continue;
+    const match = /\/channel\/(UC[a-zA-Z0-9_-]{22})/.exec(u);
+    if (match) return match[1];
+  }
+  return "";
+}
+
+function extractSearchVideoViews(matched) {
+  const candidates = [matched?.view_count, matched?.short_view_count];
+  for (const cand of candidates) {
+    const text = readTextValue(cand).trim();
+    if (text) return parseViewCount(text);
+  }
+  if (Array.isArray(matched?.additional_metadatas)) {
+    for (const meta of matched.additional_metadatas) {
+      const text = readTextValue(meta).trim();
+      if (/\b(?:views?|watching)\b/i.test(text)) {
+        return parseViewCount(text);
+      }
+    }
+  }
+  const parts = extractLockupMetadataParts(matched);
+  for (const part of parts) {
+    if (/\b(?:views?|watching)\b/i.test(part)) {
+      return parseViewCount(part);
+    }
+  }
+  return 0;
+}
+
+function extractSearchVideoDuration(matched) {
+  if (matched?.is_live) return 0;
+  const direct = Number(matched?.duration?.seconds);
+  if (Number.isFinite(direct) && direct > 0) {
+    return Math.floor(direct);
+  }
+  const directText = readTextValue(
+    matched?.duration?.text || matched?.length_text
+  ).trim();
+  const parsedDirect = parseDurationTextToSeconds(directText);
+  if (parsedDirect > 0) return parsedDirect;
+
+  const overlays = matched?.content_image?.overlays;
+  if (Array.isArray(overlays)) {
+    for (const overlay of overlays) {
+      if (!Array.isArray(overlay?.badges)) continue;
+      for (const badge of overlay.badges) {
+        const badgeText = readTextValue(badge?.text ?? badge).trim();
+        const parsedBadge = parseDurationTextToSeconds(badgeText);
+        if (parsedBadge > 0) return parsedBadge;
+      }
+    }
+  }
+  return 0;
+}
+
+function isPublishedDateCandidate(text) {
+  const clean = String(text || "")
+    .replace(/\u00a0/g, " ")
+    .trim();
+  if (!clean || clean.length > 64) return false;
+  if (
+    /^(?:(?:Streamed|Premiered|Updated)\s+)?(?:\d+|a|an)\s+(?:second|minute|hour|day|week|month|year)s?\s+ago$/i.test(
+      clean
+    )
+  ) {
+    return true;
+  }
+  if (/^(?:Premiered|Scheduled)\b/i.test(clean)) {
+    return true;
+  }
+  return /\bago$/i.test(clean);
+}
+
+function scanRelativeDateInNode(root) {
+  const skipKeys = new Set([
+    "title",
+    "description_snippet",
+    "snippets",
+    "author",
+    "rich_thumbnail",
+    "thumbnails",
+    "menu",
+    "endpoint",
+  ]);
+  const visited = new Set();
+  const queue = [{ value: root, depth: 0 }];
+
+  while (queue.length > 0) {
+    const { value, depth } = queue.shift();
+    if (!value || depth > 5) continue;
+
+    if (typeof value === "string") {
+      if (isPublishedDateCandidate(value)) return value.trim();
+      continue;
+    }
+
+    if (typeof value !== "object" || visited.has(value)) continue;
+    visited.add(value);
+
+    if (typeof value.text === "string" || Array.isArray(value.runs)) {
+      const textVal = readTextValue(value).trim();
+      if (isPublishedDateCandidate(textVal)) return textVal;
+    }
+
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        queue.push({ value: item, depth: depth + 1 });
+      }
+    } else {
+      for (const [key, child] of Object.entries(value)) {
+        if (skipKeys.has(key) || child == null) continue;
+        queue.push({ value: child, depth: depth + 1 });
+      }
+    }
+  }
+  return "";
+}
+
+function extractSearchVideoPublished(matched) {
+  const directCandidates = [
+    matched?.published,
+    matched?.published_time,
+    matched?.published_time_text,
+    matched?.publishedTimeText,
+  ];
+  for (const cand of directCandidates) {
+    const text = readTextValue(cand).trim();
+    if (text) return text;
+  }
+
+  if (Array.isArray(matched?.additional_metadatas)) {
+    for (const meta of matched.additional_metadatas) {
+      const text = readTextValue(meta).trim();
+      if (isPublishedDateCandidate(text)) return text;
+    }
+  }
+
+  const lockupParts = extractLockupMetadataParts(matched);
+  for (const part of lockupParts) {
+    if (isPublishedDateCandidate(part)) return part;
+  }
+
+  const metaTexts = [matched?.metadata_text, matched?.byline_text];
+  for (const cand of metaTexts) {
+    const text = readTextValue(cand).trim();
+    if (!text) continue;
+    const segments = text.split(/[•·|]/);
+    for (const seg of segments) {
+      const trimmed = seg.trim();
+      if (isPublishedDateCandidate(trimmed)) return trimmed;
+    }
+  }
+
+  return scanRelativeDateInNode(matched);
 }
 
 function findVideoInSearchResult(searchResult, videoId) {
@@ -644,8 +860,8 @@ function findVideoInSearchResult(searchResult, videoId) {
     for (const item of list) {
       if (!item || typeof item !== "object" || seen.has(item)) continue;
       seen.add(item);
-      const itemId = item.video_id || item.id;
-      if (itemId === videoId && item.title) {
+      const itemId = item.video_id || item.id || item.content_id;
+      if (itemId === videoId && extractSearchVideoTitle(item)) {
         return item;
       }
       if (Array.isArray(item.contents)) pools.push(item.contents);
@@ -748,27 +964,22 @@ async function getYoutubePreviewData(videoId) {
       const commentsData =
         ytCommentsResult.status === "fulfilled" ? ytCommentsResult.value : null;
       const ryd = rydResult.status === "fulfilled" ? rydResult.value : null;
-      const title = readTextValue(matched?.title).trim();
+      const title = extractSearchVideoTitle(matched);
 
       if (!matched || !title) {
         setYtPreviewCache(videoId, null, YT_PREVIEW_NEG_TTL_MS);
         return null;
       }
 
-      const resolvedId = matched.video_id || matched.id || videoId;
-      const authorName =
-        readTextValue(matched.author?.name || matched.author).trim() ||
-        "Unknown";
-      const authorId = matched.author?.id || matched.channel_id || "";
-      const lengthSeconds = parseDurationSeconds(matched);
-      const rawDate = readTextValue(
-        matched.published || matched.published_time
-      ).trim();
+      const resolvedId =
+        matched.video_id || matched.id || matched.content_id || videoId;
+      const authorName = extractSearchVideoAuthor(matched);
+      const authorId = extractSearchVideoAuthorId(matched);
+      const lengthSeconds = extractSearchVideoDuration(matched);
+      const rawDate = extractSearchVideoPublished(matched);
       const commentCount = extractCommentCount(commentsData);
       const likes = ryd?.likes ?? 0;
-      const parsedSearchViews = parseViewCount(
-        matched.view_count || matched.short_view_count
-      );
+      const parsedSearchViews = extractSearchVideoViews(matched);
       const viewCount =
         typeof ryd?.viewCount === "number" && ryd.viewCount > 0
           ? ryd.viewCount
