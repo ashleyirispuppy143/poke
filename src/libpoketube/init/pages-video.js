@@ -42,7 +42,7 @@ const ALTCHA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const ALTCHA_USED_MAX_ENTRIES = 50000;
 
 let cachedAltchaLib = null;
-let cachedAltchaWidgetPayload = null;
+let cachedAltchaWidgetAssets = null;
 let cachedAltchaMasterSecret = "";
 let cachedAltchaKeys = null;
 const usedAltchaChallenges = new Map();
@@ -163,38 +163,55 @@ function getAltchaLib() {
   return cachedAltchaLib;
 }
 
-function getAltchaWidgetPayload() {
-  if (cachedAltchaWidgetPayload) {
-    return cachedAltchaWidgetPayload;
+function wrapExpatLibreJs(rawBuffer) {
+  const text = rawBuffer
+    .toString("utf8")
+    .replace(/\r?\n?\/\/[#@]\s*sourceMappingURL=[^\r\n]*\s*$/, "");
+  const wrapped =
+    "// @license magnet:?xt=urn:btih:d3d9a9a6595521f9666a5e94cc830dab83b65699&dn=expat.txt Expat\n" +
+    text +
+    "\n// @license-end\n";
+  const buffer = Buffer.from(wrapped, "utf8");
+  const etag = `"${crypto
+    .createHash("sha256")
+    .update(buffer)
+    .digest("hex")
+    .slice(0, 16)}"`;
+  return { buffer, etag };
+}
+
+function getAltchaWidgetAssets() {
+  if (cachedAltchaWidgetAssets) {
+    return cachedAltchaWidgetAssets;
   }
   const mainEntry = require.resolve("altcha");
   const mainDir = path.dirname(mainEntry);
   const minFile = path.join(mainDir, "altcha.min.js");
   const esmFile = path.join(mainDir, "altcha.js");
 
-  let filePath = mainEntry;
+  let widgetPath = mainEntry;
   let isModule = false;
   if (fs.existsSync(minFile)) {
-    filePath = minFile;
+    widgetPath = minFile;
     isModule = true;
   } else if (fs.existsSync(esmFile)) {
-    filePath = esmFile;
+    widgetPath = esmFile;
     isModule = true;
   }
 
-  const buffer = fs.readFileSync(filePath);
-  const etag = `"${crypto
-    .createHash("sha256")
-    .update(buffer)
-    .digest("hex")
-    .slice(0, 16)}"`;
+  const sourcePath = fs.existsSync(esmFile) ? esmFile : widgetPath;
+  const widget = wrapExpatLibreJs(fs.readFileSync(widgetPath));
+  const source =
+    sourcePath === widgetPath
+      ? widget
+      : wrapExpatLibreJs(fs.readFileSync(sourcePath));
 
-  cachedAltchaWidgetPayload = {
-    buffer,
-    etag,
+  cachedAltchaWidgetAssets = {
+    widget,
+    source,
     isModule,
   };
-  return cachedAltchaWidgetPayload;
+  return cachedAltchaWidgetAssets;
 }
 
 function parseCookies(req) {
@@ -308,10 +325,11 @@ function setAltchaPassCookie(req, res, keys, ttlSeconds) {
     `Max-Age=${ttlSeconds}`,
     `Expires=${expiresAt}`,
     "HttpOnly",
-    "SameSite=Lax",
   ];
   if (isSecureRequest(req)) {
-    parts.push("Secure");
+    parts.push("SameSite=None", "Secure", "Partitioned");
+  } else {
+    parts.push("SameSite=Lax");
   }
   res.append("Set-Cookie", parts.join("; "));
 }
@@ -319,8 +337,10 @@ function setAltchaPassCookie(req, res, keys, ttlSeconds) {
 function sanitizeReturnTo(value) {
   if (typeof value !== "string") return "/";
   const trimmed = value.trim();
+  const allowedPrefix =
+    trimmed.startsWith("/watch") || trimmed.startsWith("/embed/");
   if (
-    !trimmed.startsWith("/watch") ||
+    !allowedPrefix ||
     trimmed.startsWith("//") ||
     trimmed.includes("\\") ||
     /[\r\n]/.test(trimmed)
@@ -392,6 +412,25 @@ function parseAltchaBody(req, res, next) {
   });
 }
 
+function renderAltchaJsLicensePage() {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>JavaScript License Information - poke</title>
+</head>
+<body>
+    <table id="jslicense-labels1">
+        <tr>
+            <td><a href="/altcha/widget.js">/altcha/widget.js</a></td>
+            <td><a href="http://www.jclark.com/xml/copying.txt">Expat</a></td>
+            <td><a href="/altcha/widget.src.js">/altcha/widget.src.js</a></td>
+        </tr>
+    </table>
+</body>
+</html>`;
+}
+
 function renderAltchaGatePage(returnTo, widgetIsModule) {
   const safeReturnTo = escapeAttr(returnTo);
   const scriptTag = widgetIsModule
@@ -405,6 +444,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
     <title>sup? - poke</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="/css/yt-ukraine.svg?v=3" />
+    <link rel="jslicense" href="/altcha/jslicense" />
     <style>
         @font-face {
             font-family: "PokeTube Flex";
@@ -495,7 +535,6 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
         .altcha-form {
             width: 100%;
             max-width: 360px;
-            margin-bottom: 20px;
         }
 
         altcha-widget {
@@ -547,15 +586,6 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
             opacity: 0.9;
         }
 
-        .back-links {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            font-size: 14px;
-            font-weight: 500;
-            color: var(--text-secondary);
-        }
-
         .error-mascot {
             flex: 1;
             display: flex;
@@ -586,16 +616,37 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                 font-size: 48px;
             }
 
-            .back-links {
-                justify-content: center;
-            }
-
             .error-mascot {
                 justify-content: center;
             }
 
             .error-mascot img {
                 max-width: 240px;
+            }
+        }
+
+        @media (max-height: 480px) {
+            body {
+                padding: 14px;
+            }
+
+            .error-mascot {
+                display: none;
+            }
+
+            .brand-logo {
+                height: 32px;
+                margin-bottom: 10px;
+            }
+
+            .error-title {
+                font-size: 36px;
+                margin-bottom: 10px;
+            }
+
+            .error-message {
+                font-size: 14px;
+                margin-bottom: 14px;
             }
         }
     </style>
@@ -627,11 +678,6 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                 <p id="altcha-status" class="error-status" aria-live="polite">checking if you're real...</p>
                 <button id="altcha-continue" class="continue-btn" type="submit" hidden>continue to video</button>
             </form>
-
-            <div class="back-links">
-                <a href="" onclick="window.location.reload(); return false;">try again</a>
-                <span>or <a href="/">go home</a>!</span>
-            </div>
         </div>
 
         <div class="error-mascot">
@@ -640,6 +686,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
     </div>
 
     <script>
+        // @license magnet:?xt=urn:btih:1f739d935676111cfff4b4693e3816e664797050&dn=gpl-3.0.txt GPL-3.0-or-later
         (function () {
             var widget = document.getElementById("altcha-widget");
             var form = document.getElementById("altcha-form");
@@ -690,7 +737,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
 
             var cookieLoopBlocked = isRecentLoop();
             if (cookieLoopBlocked) {
-                setStatus("cookies look blocked for this site. turn on cookies and click try again.", true);
+                setStatus("cookies look blocked for this site. turn on cookies and reload the page.", true);
                 if (widget) {
                     widget.setAttribute("auto", "off");
                 }
@@ -789,6 +836,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule) {
                 });
             }
         })();
+        // @license-end
     </script>
     ${scriptTag}
 </body>
@@ -1364,8 +1412,11 @@ module.exports = function (app, config, renderTemplate) {
     return next();
   }
 
-  function altchaWatchGate(req, res, next) {
-    if (!isAltchaEnabled(config) || !req.query.v) {
+  function altchaGate(req, res, next) {
+    if (!isAltchaEnabled(config)) {
+      return next();
+    }
+    if ((req.path === "/watch" || req.path === "/watch/") && !req.query.v) {
       return next();
     }
     const keys = getAltchaKeys(config);
@@ -1376,29 +1427,50 @@ module.exports = function (app, config, renderTemplate) {
       return;
     }
     const returnTo = sanitizeReturnTo(req.originalUrl);
-    const widget = getAltchaWidgetPayload();
+    const assets = getAltchaWidgetAssets();
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
     res.setHeader("Pragma", "no-cache");
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
     return res
       .status(200)
       .type("html")
-      .send(renderAltchaGatePage(returnTo, widget.isModule));
+      .send(renderAltchaGatePage(returnTo, assets.isModule));
   }
+
+  app.get("/altcha/jslicense", function (req, res) {
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.status(200).type("html").send(renderAltchaJsLicensePage());
+  });
 
   app.get("/altcha/widget.js", function (req, res) {
     try {
-      const widget = getAltchaWidgetPayload();
+      const assets = getAltchaWidgetAssets();
       res.setHeader("Content-Type", "application/javascript; charset=utf-8");
       res.setHeader("Cache-Control", "public, max-age=86400");
-      res.setHeader("ETag", widget.etag);
-      if (req.headers["if-none-match"] === widget.etag) {
+      res.setHeader("ETag", assets.widget.etag);
+      if (req.headers["if-none-match"] === assets.widget.etag) {
         return res.status(304).end();
       }
-      return res.status(200).send(widget.buffer);
+      return res.status(200).send(assets.widget.buffer);
     } catch (err) {
       console.error("Failed to load ALTCHA widget:", err);
       return res.status(500).send("ALTCHA widget unavailable");
+    }
+  });
+
+  app.get("/altcha/widget.src.js", function (req, res) {
+    try {
+      const assets = getAltchaWidgetAssets();
+      res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=86400");
+      res.setHeader("ETag", assets.source.etag);
+      if (req.headers["if-none-match"] === assets.source.etag) {
+        return res.status(304).end();
+      }
+      return res.status(200).send(assets.source.buffer);
+    } catch (err) {
+      console.error("Failed to load ALTCHA widget source:", err);
+      return res.status(500).send("ALTCHA widget source unavailable");
     }
   });
 
@@ -1579,7 +1651,7 @@ module.exports = function (app, config, renderTemplate) {
     return null;
   }
 
-  app.get("/embed/:v", async function (req, res) {
+  app.get("/embed/:v", altchaGate, async function (req, res) {
     const v = req.params.v;
     const hostname = req.hostname;
     const showHow = req.query.showHow;
@@ -1736,7 +1808,7 @@ module.exports = function (app, config, renderTemplate) {
     "/watch",
     rejectOldRequests,
     watchRateLimit,
-    altchaWatchGate,
+    altchaGate,
     async (req, res) => {
       const guard = req.requestGuard;
 
