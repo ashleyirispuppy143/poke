@@ -37,7 +37,7 @@ const WATCH_MAX_REQUEST_AGE_MS = 20000;
 const PROXY_CLOCK_SKEW_MS = 1000;
 
 const ALTCHA_COOKIE_NAME = "poke_altcha_pass";
-const ALTCHA_DEFAULT_PASS_TTL_SECONDS = 3 * 24 * 60 * 60;
+const ALTCHA_PASS_TTL_SECONDS = 3 * 24 * 60 * 60;
 const ALTCHA_FALLBACK_TTL_SECONDS = 60 * 60;
 const ALTCHA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const ALTCHA_USED_MAX_ENTRIES = 50000;
@@ -49,41 +49,101 @@ let cachedAltchaLib = null;
 let cachedAltchaWidgetAssets = null;
 let cachedAltchaMasterSecret = "";
 let cachedAltchaKeys = null;
-let cachedYoutubeJsClient = null;
-let youtubeJsClientPromise = null;
+
 const usedAltchaChallenges = new Map();
-const ytPreviewCache = new Map();
-const ytPreviewInFlight = new Map();
-const ytUpstreamBudget = {
-  tokens: 40,
-  capacity: 40,
-  perSec: 0.5,
-  refilledAt: Date.now(),
-};
 
-function sweepUsedChallenges(now = Date.now()) {
-  for (const [signature, expiresAtMs] of usedAltchaChallenges) {
-    if (expiresAtMs <= now) {
-      usedAltchaChallenges.delete(signature);
+function sweepExpiredMap(map, field = "expiresAt", now = Date.now()) {
+  for (const [key, entry] of map) {
+    const expiry = typeof entry === "number" ? entry : entry?.[field];
+    if (expiry <= now) {
+      map.delete(key);
     }
   }
 }
 
-setInterval(() => sweepUsedChallenges(), 60 * 1000).unref();
+setInterval(() => sweepExpiredMap(usedAltchaChallenges), 60 * 1000).unref();
 
-function sweepYtPreviewCache(now = Date.now()) {
-  for (const [videoId, entry] of ytPreviewCache) {
-    if (entry.expiresAt <= now) {
-      ytPreviewCache.delete(videoId);
-    }
-  }
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timed out")), ms);
+    if (typeof timer.unref === "function") timer.unref();
+    Promise.resolve(promise).then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
 }
 
-setInterval(() => sweepYtPreviewCache(), 5 * 60 * 1000).unref();
+function escapeAttr(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function parseCookies(req) {
+  const header = req.headers.cookie;
+  const cookies = Object.create(null);
+  if (typeof header !== "string" || !header) return cookies;
+
+  for (const segment of header.split(";")) {
+    const part = segment.trim();
+    if (!part) continue;
+    const eqIndex = part.indexOf("=");
+    if (eqIndex <= 0) continue;
+    const rawName = part.slice(0, eqIndex).trim();
+    const rawVal = part.slice(eqIndex + 1).trim();
+    try {
+      cookies[decodeURIComponent(rawName)] = decodeURIComponent(rawVal);
+    } catch {
+      cookies[rawName] = rawVal;
+    }
+  }
+  return cookies;
+}
+
+function isLocalHostname(hostHeader) {
+  const host = String(hostHeader || "")
+    .split(":")[0]
+    .trim()
+    .toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
+function isSecureRequest(req) {
+  if (req.secure) return true;
+  const proto = String(req.headers["x-forwarded-proto"] || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  if (proto === "https") return true;
+  if (String(req.headers["x-forwarded-ssl"] || "").toLowerCase() === "on") return true;
+
+  const cfVisitor = String(req.headers["cf-visitor"] || "").toLowerCase();
+  if (cfVisitor.includes('"scheme":"https"') || cfVisitor.includes("https")) return true;
+
+  const forwarded = String(req.headers.forwarded || "").toLowerCase();
+  if (/proto=https\b/.test(forwarded)) return true;
+
+  if (!isLocalHostname(req.headers.host)) {
+    const origin = String(req.headers.origin || "").toLowerCase();
+    const referer = String(req.headers.referer || "").toLowerCase();
+    if (origin.startsWith("https://") || referer.startsWith("https://")) return true;
+  }
+  return false;
+}
 
 function markChallengeUsed(signature, expiresAtMs) {
   if (usedAltchaChallenges.size >= ALTCHA_USED_MAX_ENTRIES) {
-    sweepUsedChallenges(Date.now());
+    sweepExpiredMap(usedAltchaChallenges);
   }
   while (usedAltchaChallenges.size >= ALTCHA_USED_MAX_ENTRIES) {
     const oldestKey = usedAltchaChallenges.keys().next().value;
@@ -104,10 +164,9 @@ function getAltchaPassTtlSeconds(config) {
   const configured = Number(
     config?.altchaPassTtlSeconds ?? defaultConfig?.altchaPassTtlSeconds
   );
-  if (Number.isInteger(configured) && configured > 0) {
-    return configured;
-  }
-  return ALTCHA_DEFAULT_PASS_TTL_SECONDS;
+  return Number.isInteger(configured) && configured > 0
+    ? configured
+    : ALTCHA_PASS_TTL_SECONDS;
 }
 
 function getAltchaMasterSecret(config) {
@@ -119,9 +178,7 @@ function getAltchaMasterSecret(config) {
   if (typeof configured === "string" && configured.trim()) {
     return configured.trim();
   }
-  if (cachedAltchaMasterSecret) {
-    return cachedAltchaMasterSecret;
-  }
+  if (cachedAltchaMasterSecret) return cachedAltchaMasterSecret;
 
   const secretPath = path.join(process.cwd(), ".altcha-secret");
   try {
@@ -205,9 +262,8 @@ function wrapExpatLibreJs(rawBuffer) {
 }
 
 function getAltchaWidgetAssets() {
-  if (cachedAltchaWidgetAssets) {
-    return cachedAltchaWidgetAssets;
-  }
+  if (cachedAltchaWidgetAssets) return cachedAltchaWidgetAssets;
+
   const mainEntry = require.resolve("altcha");
   const mainDir = path.dirname(mainEntry);
   const minFile = path.join(mainDir, "altcha.min.js");
@@ -230,72 +286,8 @@ function getAltchaWidgetAssets() {
       ? widget
       : wrapExpatLibreJs(fs.readFileSync(sourcePath));
 
-  cachedAltchaWidgetAssets = {
-    widget,
-    source,
-    isModule,
-  };
+  cachedAltchaWidgetAssets = { widget, source, isModule };
   return cachedAltchaWidgetAssets;
-}
-
-function parseCookies(req) {
-  const header = req.headers.cookie;
-  const cookies = Object.create(null);
-  if (typeof header !== "string" || !header) {
-    return cookies;
-  }
-  const parts = header.split(";");
-  for (let i = 0; i < parts.length; i += 1) {
-    const part = parts[i].trim();
-    if (!part) continue;
-    const eqIndex = part.indexOf("=");
-    if (eqIndex <= 0) continue;
-    const rawName = part.slice(0, eqIndex).trim();
-    const rawVal = part.slice(eqIndex + 1).trim();
-    try {
-      const name = decodeURIComponent(rawName);
-      cookies[name] = decodeURIComponent(rawVal);
-    } catch {
-      cookies[rawName] = rawVal;
-    }
-  }
-  return cookies;
-}
-
-function isLocalHostname(hostHeader) {
-  const host = String(hostHeader || "")
-    .split(":")[0]
-    .trim()
-    .toLowerCase();
-  return host === "localhost" || host === "127.0.0.1" || host === "::1";
-}
-
-function isSecureRequest(req) {
-  if (req.secure) return true;
-  const proto = String(req.headers["x-forwarded-proto"] || "")
-    .split(",")[0]
-    .trim()
-    .toLowerCase();
-  if (proto === "https") return true;
-  if (String(req.headers["x-forwarded-ssl"] || "").toLowerCase() === "on") {
-    return true;
-  }
-  const cfVisitor = String(req.headers["cf-visitor"] || "").toLowerCase();
-  if (cfVisitor.includes('"scheme":"https"') || cfVisitor.includes("https")) {
-    return true;
-  }
-  const forwarded = String(req.headers.forwarded || "").toLowerCase();
-  if (/proto=https\b/.test(forwarded)) {
-    return true;
-  }
-  if (!isLocalHostname(req.headers.host)) {
-    const origin = String(req.headers.origin || "").toLowerCase();
-    const referer = String(req.headers.referer || "").toLowerCase();
-    if (origin.startsWith("https://") || referer.startsWith("https://")) {
-      return true;
-    }
-  }
-  return false;
 }
 
 function signSignedToken(keys, payloadObj) {
@@ -310,18 +302,13 @@ function signSignedToken(keys, payloadObj) {
 }
 
 function verifySignedToken(token, keys) {
-  if (typeof token !== "string" || !token || token.length > 512) {
-    return null;
-  }
+  if (typeof token !== "string" || !token || token.length > 512) return null;
   const dotIndex = token.indexOf(".");
-  if (dotIndex <= 0 || dotIndex === token.length - 1) {
-    return null;
-  }
+  if (dotIndex <= 0 || dotIndex === token.length - 1) return null;
+
   const payloadB64 = token.slice(0, dotIndex);
   const sigB64 = token.slice(dotIndex + 1);
-  if (sigB64.includes(".")) {
-    return null;
-  }
+  if (sigB64.includes(".")) return null;
 
   let actualSig;
   try {
@@ -361,16 +348,6 @@ function verifySignedToken(token, keys) {
   }
 }
 
-function signAltchaPass(keys, ttlSeconds) {
-  const nowSec = Math.floor(Date.now() / 1000);
-  return signSignedToken(keys, {
-    v: 1,
-    iat: nowSec,
-    exp: nowSec + ttlSeconds,
-    n: crypto.randomBytes(8).toString("hex"),
-  });
-}
-
 function verifyAltchaPass(req, keys) {
   const cookies = parseCookies(req);
   const parsed = verifySignedToken(cookies[ALTCHA_COOKIE_NAME], keys);
@@ -396,7 +373,13 @@ function verifyAltchaFallbackToken(req, keys) {
 }
 
 function setAltchaPassCookie(req, res, keys, ttlSeconds) {
-  const token = signAltchaPass(keys, ttlSeconds);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const token = signSignedToken(keys, {
+    v: 1,
+    iat: nowSec,
+    exp: nowSec + ttlSeconds,
+    n: crypto.randomBytes(8).toString("hex"),
+  });
   const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toUTCString();
   const parts = [
     `${ALTCHA_COOKIE_NAME}=${encodeURIComponent(token)}`,
@@ -429,100 +412,70 @@ function sanitizeReturnTo(value) {
   return trimmed;
 }
 
-function escapeAttr(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
+function createEndpointRateCheck(maxHits, windowMs, getKey) {
+  const hits = new Map();
+  setInterval(() => sweepExpiredMap(hits, "resetAt"), windowMs).unref();
 
-function withTimeout(promise, ms) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error("Timed out"));
-    }, ms);
-    if (typeof timer.unref === "function") timer.unref();
-    Promise.resolve(promise).then(
-      (val) => {
-        clearTimeout(timer);
-        resolve(val);
-      },
-      (err) => {
-        clearTimeout(timer);
-        reject(err);
+  return function endpointRateCheck(req, res, next) {
+    const now = Date.now();
+    const key = getKey(req);
+    let entry = hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      if (!entry && hits.size >= 20000) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey !== undefined) hits.delete(oldestKey);
       }
-    );
+      entry = { count: 1, resetAt: now + windowMs };
+      hits.set(key, entry);
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > maxHits) {
+      const retrySec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retrySec));
+      return res.status(429).send("Too Many Requests");
+    }
+    return next();
+  };
+}
+
+const altchaJsonParser = express.json({ limit: "32kb" });
+const altchaFormParser = express.urlencoded({ extended: false, limit: "32kb" });
+
+function parseAltchaBody(req, res, next) {
+  if (req.body && typeof req.body === "object") return next();
+  const contentType = String(req.headers["content-type"] || "").toLowerCase();
+  const parser = contentType.includes("application/x-www-form-urlencoded")
+    ? altchaFormParser
+    : altchaJsonParser;
+  return parser(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ ok: false, error: "Invalid request body" });
+    }
+    return next();
   });
 }
 
-async function getYoutubeJsClient() {
-  if (cachedYoutubeJsClient) {
-    return cachedYoutubeJsClient;
+function sendCachedJsAsset(req, res, asset, fallbackLabel) {
+  try {
+    res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    res.setHeader("ETag", asset.etag);
+    if (req.headers["if-none-match"] === asset.etag) {
+      return res.status(304).end();
+    }
+    return res.status(200).send(asset.buffer);
+  } catch (err) {
+    console.error(`Failed to load ${fallbackLabel}:`, err);
+    return res.status(500).send(`${fallbackLabel} unavailable`);
   }
-  if (!youtubeJsClientPromise) {
-    youtubeJsClientPromise = (async () => {
-      const { Innertube } = await import("youtubei.js");
-      const client = await Innertube.create({
-        lang: "en",
-        location: "US",
-        retrieve_player: false,
-        generate_session_locally: true,
-      });
-      cachedYoutubeJsClient = client;
-      return client;
-    })().catch((err) => {
-      youtubeJsClientPromise = null;
-      throw err;
-    });
-  }
-  return youtubeJsClientPromise;
-}
-
-function consumeYtUpstreamBudget() {
-  const now = Date.now();
-  const elapsedSec = Math.max(0, now - ytUpstreamBudget.refilledAt) / 1000;
-  ytUpstreamBudget.tokens = Math.min(
-    ytUpstreamBudget.capacity,
-    ytUpstreamBudget.tokens + elapsedSec * ytUpstreamBudget.perSec
-  );
-  ytUpstreamBudget.refilledAt = now;
-  if (ytUpstreamBudget.tokens < 1) {
-    return false;
-  }
-  ytUpstreamBudget.tokens -= 1;
-  return true;
-}
-
-function setYtPreviewCache(videoId, data, ttlMs) {
-  if (ytPreviewCache.size >= YT_PREVIEW_MAX_ENTRIES) {
-    sweepYtPreviewCache(Date.now());
-  }
-  while (ytPreviewCache.size >= YT_PREVIEW_MAX_ENTRIES) {
-    const oldestKey = ytPreviewCache.keys().next().value;
-    if (oldestKey === undefined) break;
-    ytPreviewCache.delete(oldestKey);
-  }
-  ytPreviewCache.set(videoId, {
-    data,
-    expiresAt: Date.now() + ttlMs,
-  });
 }
 
 function readTextValue(val) {
-  if (typeof val === "number" && Number.isFinite(val)) {
-    return String(val);
-  }
-  if (typeof val === "string") {
-    return val;
-  }
-  if (val && typeof val.text === "string") {
-    return val.text;
-  }
-  if (Array.isArray(val?.runs)) {
-    return val.runs.map((r) => r?.text || "").join("");
-  }
+  if (typeof val === "number" && Number.isFinite(val)) return String(val);
+  if (typeof val === "string") return val;
+  if (val && typeof val.text === "string") return val.text;
+  if (Array.isArray(val?.runs)) return val.runs.map((r) => r?.text || "").join("");
   if (
     val &&
     typeof val.toString === "function" &&
@@ -533,12 +486,13 @@ function readTextValue(val) {
   return "";
 }
 
-function parseCommentCount(val) {
+function parseCompactCount(val, stripRegex) {
   const raw = readTextValue(val)
     .replace(/\u00a0/g, " ")
-    .replace(/\bcomments?\b/i, "")
+    .replace(stripRegex, "")
     .trim();
   if (!raw) return null;
+
   const compact = /^([\d.,]+)\s*([kmb])$/i.exec(raw);
   if (compact) {
     const num = Number(compact[1].replace(/,/g, ""));
@@ -547,6 +501,7 @@ function parseCommentCount(val) {
       return { value: Math.max(0, Math.round(num * mult)), isExact: false };
     }
   }
+
   const digits = raw.replace(/[^\d]/g, "");
   if (!digits) return null;
   const parsed = Number(digits);
@@ -580,7 +535,7 @@ function extractCommentCount(commentsResult) {
 
   let fallbackValue = null;
   for (const candidate of candidates) {
-    const parsed = parseCommentCount(candidate);
+    const parsed = parseCompactCount(candidate, /\bcomments?\b/i);
     if (!parsed) continue;
     if (parsed.isExact) return parsed.value;
     if (fallbackValue === null) fallbackValue = parsed.value;
@@ -588,36 +543,12 @@ function extractCommentCount(commentsResult) {
   return fallbackValue ?? 0;
 }
 
-function parseViewCount(val) {
-  const raw = readTextValue(val)
-    .replace(/\u00a0/g, " ")
-    .replace(/\b(?:views?|watching)\b/gi, "")
-    .trim();
-  if (!raw) return 0;
-  const compact = /^([\d.,]+)\s*([kmb])$/i.exec(raw);
-  if (compact) {
-    const num = Number(compact[1].replace(/,/g, ""));
-    const mult = { k: 1e3, m: 1e6, b: 1e9 }[compact[2].toLowerCase()];
-    if (Number.isFinite(num) && mult) {
-      return Math.max(0, Math.round(num * mult));
-    }
-  }
-  const digits = raw.replace(/[^\d]/g, "");
-  if (!digits) return 0;
-  const parsed = Number(digits);
-  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 0;
-}
-
 function parseDurationTextToSeconds(text) {
   const clean = String(text || "").trim();
   if (!clean || /\blive\b/i.test(clean)) return 0;
   const parts = clean.split(":").map((p) => Number(p.trim()));
   if (parts.length >= 2 && parts.every((n) => Number.isInteger(n) && n >= 0)) {
-    let total = 0;
-    for (const part of parts) {
-      total = total * 60 + part;
-    }
-    return total;
+    return parts.reduce((total, part) => total * 60 + part, 0);
   }
   return 0;
 }
@@ -641,113 +572,15 @@ function extractLockupMetadataParts(matched) {
 }
 
 function extractSearchVideoTitle(matched) {
-  const candidates = [matched?.title, matched?.metadata?.title];
-  for (const cand of candidates) {
+  for (const cand of [matched?.title, matched?.metadata?.title]) {
     const text = readTextValue(cand).trim();
     if (text) return text;
   }
   return "";
 }
 
-function extractSearchVideoAuthor(matched) {
-  const direct = readTextValue(matched?.author?.name ?? matched?.author).trim();
-  if (direct) return direct;
-
-  const byline = readTextValue(
-    matched?.short_byline || matched?.long_byline
-  ).trim();
-  if (byline) return byline;
-
-  const parts = extractLockupMetadataParts(matched);
-  for (const part of parts) {
-    if (
-      !/\b(?:views?|watching)\b/i.test(part) &&
-      !/\bago\b/i.test(part) &&
-      !/^(?:Premiered|Streamed|Scheduled)\b/i.test(part)
-    ) {
-      return part;
-    }
-  }
-  return "Unknown";
-}
-
-function extractSearchVideoAuthorId(matched) {
-  const direct =
-    matched?.author?.id ||
-    matched?.channel_id ||
-    matched?.author?.channel_id ||
-    matched?.metadata?.image?.avatar?.endpoint?.payload?.browseId ||
-    matched?.metadata?.image?.renderer_context?.command_context?.on_tap?.payload?.browseId;
-  if (typeof direct === "string" && direct) {
-    return direct;
-  }
-
-  const urls = [
-    matched?.author?.url,
-    matched?.metadata?.image?.avatar?.endpoint?.metadata?.url,
-    matched?.metadata?.image?.renderer_context?.command_context?.on_tap?.metadata?.url,
-  ];
-  for (const u of urls) {
-    if (typeof u !== "string") continue;
-    const match = /\/channel\/(UC[a-zA-Z0-9_-]{22})/.exec(u);
-    if (match) return match[1];
-  }
-  return "";
-}
-
-function extractSearchVideoViews(matched) {
-  const candidates = [matched?.view_count, matched?.short_view_count];
-  for (const cand of candidates) {
-    const text = readTextValue(cand).trim();
-    if (text) return parseViewCount(text);
-  }
-  if (Array.isArray(matched?.additional_metadatas)) {
-    for (const meta of matched.additional_metadatas) {
-      const text = readTextValue(meta).trim();
-      if (/\b(?:views?|watching)\b/i.test(text)) {
-        return parseViewCount(text);
-      }
-    }
-  }
-  const parts = extractLockupMetadataParts(matched);
-  for (const part of parts) {
-    if (/\b(?:views?|watching)\b/i.test(part)) {
-      return parseViewCount(part);
-    }
-  }
-  return 0;
-}
-
-function extractSearchVideoDuration(matched) {
-  if (matched?.is_live) return 0;
-  const direct = Number(matched?.duration?.seconds);
-  if (Number.isFinite(direct) && direct > 0) {
-    return Math.floor(direct);
-  }
-  const directText = readTextValue(
-    matched?.duration?.text || matched?.length_text
-  ).trim();
-  const parsedDirect = parseDurationTextToSeconds(directText);
-  if (parsedDirect > 0) return parsedDirect;
-
-  const overlays = matched?.content_image?.overlays;
-  if (Array.isArray(overlays)) {
-    for (const overlay of overlays) {
-      if (!Array.isArray(overlay?.badges)) continue;
-      for (const badge of overlay.badges) {
-        const badgeText = readTextValue(badge?.text ?? badge).trim();
-        const parsedBadge = parseDurationTextToSeconds(badgeText);
-        if (parsedBadge > 0) return parsedBadge;
-      }
-    }
-  }
-  return 0;
-}
-
 function isPublishedDateCandidate(text) {
-  const clean = String(text || "")
-    .replace(/\u00a0/g, " ")
-    .trim();
+  const clean = String(text || "").replace(/\u00a0/g, " ").trim();
   if (!clean || clean.length > 64) return false;
   if (
     /^(?:(?:Streamed|Premiered|Updated)\s+)?(?:\d+|a|an)\s+(?:second|minute|hour|day|week|month|year)s?\s+ago$/i.test(
@@ -756,10 +589,7 @@ function isPublishedDateCandidate(text) {
   ) {
     return true;
   }
-  if (/^(?:Premiered|Scheduled)\b/i.test(clean)) {
-    return true;
-  }
-  return /\bago$/i.test(clean);
+  return /^(?:Premiered|Scheduled)\b/i.test(clean) || /\bago$/i.test(clean);
 }
 
 function scanRelativeDateInNode(root) {
@@ -779,12 +609,10 @@ function scanRelativeDateInNode(root) {
   while (queue.length > 0) {
     const { value, depth } = queue.shift();
     if (!value || depth > 5) continue;
-
     if (typeof value === "string") {
       if (isPublishedDateCandidate(value)) return value.trim();
       continue;
     }
-
     if (typeof value !== "object" || visited.has(value)) continue;
     visited.add(value);
 
@@ -792,15 +620,13 @@ function scanRelativeDateInNode(root) {
       const textVal = readTextValue(value).trim();
       if (isPublishedDateCandidate(textVal)) return textVal;
     }
-
     if (Array.isArray(value)) {
-      for (const item of value) {
-        queue.push({ value: item, depth: depth + 1 });
-      }
+      for (const item of value) queue.push({ value: item, depth: depth + 1 });
     } else {
       for (const [key, child] of Object.entries(value)) {
-        if (skipKeys.has(key) || child == null) continue;
-        queue.push({ value: child, depth: depth + 1 });
+        if (!skipKeys.has(key) && child != null) {
+          queue.push({ value: child, depth: depth + 1 });
+        }
       }
     }
   }
@@ -808,52 +634,128 @@ function scanRelativeDateInNode(root) {
 }
 
 function extractSearchVideoPublished(matched) {
-  const directCandidates = [
+  for (const cand of [
     matched?.published,
     matched?.published_time,
     matched?.published_time_text,
     matched?.publishedTimeText,
-  ];
-  for (const cand of directCandidates) {
+  ]) {
     const text = readTextValue(cand).trim();
     if (text) return text;
   }
 
-  if (Array.isArray(matched?.additional_metadatas)) {
-    for (const meta of matched.additional_metadatas) {
-      const text = readTextValue(meta).trim();
-      if (isPublishedDateCandidate(text)) return text;
-    }
+  const extraMetas = [
+    ...(Array.isArray(matched?.additional_metadatas)
+      ? matched.additional_metadatas.map((m) => readTextValue(m).trim())
+      : []),
+    ...extractLockupMetadataParts(matched),
+  ];
+  for (const text of extraMetas) {
+    if (isPublishedDateCandidate(text)) return text;
   }
 
-  const lockupParts = extractLockupMetadataParts(matched);
-  for (const part of lockupParts) {
-    if (isPublishedDateCandidate(part)) return part;
-  }
-
-  const metaTexts = [matched?.metadata_text, matched?.byline_text];
-  for (const cand of metaTexts) {
+  for (const cand of [matched?.metadata_text, matched?.byline_text]) {
     const text = readTextValue(cand).trim();
     if (!text) continue;
-    const segments = text.split(/[•·|]/);
-    for (const seg of segments) {
+    for (const seg of text.split(/[•·|]/)) {
       const trimmed = seg.trim();
       if (isPublishedDateCandidate(trimmed)) return trimmed;
     }
   }
-
   return scanRelativeDateInNode(matched);
+}
+
+function extractSearchVideoAuthor(matched, lockupParts) {
+  const direct = readTextValue(matched?.author?.name ?? matched?.author).trim();
+  if (direct) return direct;
+
+  const byline = readTextValue(matched?.short_byline || matched?.long_byline).trim();
+  if (byline) return byline;
+
+  for (const part of lockupParts) {
+    if (!/\b(?:views?|watching)\b/i.test(part) && !isPublishedDateCandidate(part)) {
+      return part;
+    }
+  }
+  return "Unknown";
+}
+
+function extractSearchVideoAuthorId(matched) {
+  const direct =
+    matched?.author?.id ||
+    matched?.channel_id ||
+    matched?.author?.channel_id ||
+    matched?.metadata?.image?.avatar?.endpoint?.payload?.browseId ||
+    matched?.metadata?.image?.renderer_context?.command_context?.on_tap?.payload?.browseId;
+  if (typeof direct === "string" && direct) return direct;
+
+  const urls = [
+    matched?.author?.url,
+    matched?.metadata?.image?.avatar?.endpoint?.metadata?.url,
+    matched?.metadata?.image?.renderer_context?.command_context?.on_tap?.metadata?.url,
+  ];
+  for (const u of urls) {
+    if (typeof u !== "string") continue;
+    const match = /\/channel\/(UC[a-zA-Z0-9_-]{22})/.exec(u);
+    if (match) return match[1];
+  }
+  return "";
+}
+
+function extractSearchVideoViews(matched, lockupParts) {
+  const viewCandidates = [
+    readTextValue(matched?.view_count).trim(),
+    readTextValue(matched?.short_view_count).trim(),
+    ...(Array.isArray(matched?.additional_metadatas)
+      ? matched.additional_metadatas.map((m) => readTextValue(m).trim())
+      : []),
+    ...lockupParts,
+  ];
+  for (const text of viewCandidates) {
+    if (!text) continue;
+    if (
+      text === viewCandidates[0] ||
+      text === viewCandidates[1] ||
+      /\b(?:views?|watching)\b/i.test(text)
+    ) {
+      const parsed = parseCompactCount(text, /\b(?:views?|watching)\b/gi);
+      if (parsed) return parsed.value;
+    }
+  }
+  return 0;
+}
+
+function extractSearchVideoDuration(matched) {
+  if (matched?.is_live) return 0;
+  const direct = Number(matched?.duration?.seconds);
+  if (Number.isFinite(direct) && direct > 0) return Math.floor(direct);
+
+  const parsedDirect = parseDurationTextToSeconds(
+    readTextValue(matched?.duration?.text || matched?.length_text)
+  );
+  if (parsedDirect > 0) return parsedDirect;
+
+  const overlays = matched?.content_image?.overlays;
+  if (Array.isArray(overlays)) {
+    for (const overlay of overlays) {
+      if (!Array.isArray(overlay?.badges)) continue;
+      for (const badge of overlay.badges) {
+        const parsedBadge = parseDurationTextToSeconds(
+          readTextValue(badge?.text ?? badge)
+        );
+        if (parsedBadge > 0) return parsedBadge;
+      }
+    }
+  }
+  return 0;
 }
 
 function findVideoInSearchResult(searchResult, videoId) {
   if (!searchResult) return null;
   const pools = [];
-  if (Array.isArray(searchResult.videos)) {
-    pools.push(searchResult.videos);
-  }
-  if (Array.isArray(searchResult.results)) {
-    pools.push(searchResult.results);
-  }
+  if (Array.isArray(searchResult.videos)) pools.push(searchResult.videos);
+  if (Array.isArray(searchResult.results)) pools.push(searchResult.results);
+
   const seen = new Set();
   while (pools.length > 0) {
     const list = pools.shift();
@@ -861,9 +763,7 @@ function findVideoInSearchResult(searchResult, videoId) {
       if (!item || typeof item !== "object" || seen.has(item)) continue;
       seen.add(item);
       const itemId = item.video_id || item.id || item.content_id;
-      if (itemId === videoId && extractSearchVideoTitle(item)) {
-        return item;
-      }
+      if (itemId === videoId && extractSearchVideoTitle(item)) return item;
       if (Array.isArray(item.contents)) pools.push(item.contents);
       if (Array.isArray(item.items)) pools.push(item.items);
     }
@@ -871,33 +771,17 @@ function findVideoInSearchResult(searchResult, videoId) {
   return null;
 }
 
-async function searchVideoMetadata(yt, videoId) {
-  const query = videoId.startsWith("-") ? `"${videoId}"` : videoId;
-  const searchResult = await withTimeout(
-    yt.search(query, { type: "video" }),
-    3000
-  );
-  return findVideoInSearchResult(searchResult, videoId);
-}
-
 function formatRelativePublishedDate(rawDate) {
   if (typeof rawDate !== "string") return "";
   const cleaned = rawDate.replace(/^Premiered\s+/i, "").trim();
   if (!cleaned) return "";
-
-  if (/\bago\b/i.test(cleaned)) {
-    return cleaned;
-  }
+  if (/\bago\b/i.test(cleaned)) return cleaned;
 
   const parsedMs = Date.parse(cleaned);
-  if (!Number.isFinite(parsedMs)) {
-    return cleaned;
-  }
+  if (!Number.isFinite(parsedMs)) return cleaned;
 
   const diffSec = Math.floor((Date.now() - parsedMs) / 1000);
-  if (diffSec < 60) {
-    return "just now";
-  }
+  if (diffSec < 60) return "just now";
 
   const units = [
     ["year", 365 * 24 * 60 * 60],
@@ -907,123 +791,405 @@ function formatRelativePublishedDate(rawDate) {
     ["hour", 60 * 60],
     ["minute", 60],
   ];
-
   for (const [unit, unitSec] of units) {
     const count = Math.floor(diffSec / unitSec);
     if (count >= 1) {
       return `${count} ${count === 1 ? unit : `${unit}s`} ago`;
     }
   }
-
   return "just now";
 }
 
-async function fetchRydVotesFast(videoId) {
-  try {
-    const response = await fetch(
-      `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(videoId)}`,
-      { signal: AbortSignal.timeout(1200) }
+class innerTubeClientPoke {
+  constructor() {
+    this.client = null;
+    this.clientPromise = null;
+    this.previewCache = new Map();
+    this.inFlight = new Map();
+    this.budget = {
+      tokens: 40,
+      capacity: 40,
+      perSec: 0.5,
+      refilledAt: Date.now(),
+    };
+    setInterval(() => sweepExpiredMap(this.previewCache), 5 * 60 * 1000).unref();
+  }
+
+  async getClient() {
+    if (this.client) return this.client;
+    if (!this.clientPromise) {
+      this.clientPromise = (async () => {
+        const { Innertube } = await import("youtubei.js");
+        const instance = await Innertube.create({
+          lang: "en",
+          location: "US",
+          retrieve_player: false,
+          generate_session_locally: true,
+        });
+        this.client = instance;
+        return instance;
+      })().catch((err) => {
+        this.clientPromise = null;
+        throw err;
+      });
+    }
+    return this.clientPromise;
+  }
+
+  consumeBudget() {
+    const now = Date.now();
+    const elapsedSec = Math.max(0, now - this.budget.refilledAt) / 1000;
+    this.budget.tokens = Math.min(
+      this.budget.capacity,
+      this.budget.tokens + elapsedSec * this.budget.perSec
     );
-    return response.ok ? await response.json() : null;
-  } catch {
-    return null;
-  }
-}
-
-async function getYoutubePreviewData(videoId) {
-  if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) {
-    return null;
+    this.budget.refilledAt = now;
+    if (this.budget.tokens < 1) return false;
+    this.budget.tokens -= 1;
+    return true;
   }
 
-  const now = Date.now();
-  const cached = ytPreviewCache.get(videoId);
-  if (cached && cached.expiresAt > now) {
-    return cached.data;
+  setCache(videoId, data, ttlMs) {
+    if (this.previewCache.size >= YT_PREVIEW_MAX_ENTRIES) {
+      sweepExpiredMap(this.previewCache);
+    }
+    while (this.previewCache.size >= YT_PREVIEW_MAX_ENTRIES) {
+      const oldestKey = this.previewCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.previewCache.delete(oldestKey);
+    }
+    this.previewCache.set(videoId, { data, expiresAt: Date.now() + ttlMs });
   }
 
-  if (ytPreviewInFlight.has(videoId)) {
-    return ytPreviewInFlight.get(videoId);
-  }
-
-  if (!consumeYtUpstreamBudget()) {
-    return null;
-  }
-
-  const task = (async () => {
+  async fetchOEmbed(videoId, timeoutMs = 1500) {
     try {
-      const yt = await withTimeout(getYoutubeJsClient(), 2500);
-      const [ytSearchResult, ytCommentsResult, rydResult] =
-        await Promise.allSettled([
-          searchVideoMetadata(yt, videoId),
-          withTimeout(yt.getComments(videoId), 4000),
-          fetchRydVotesFast(videoId),
+      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(
+        `https://www.youtube.com/watch?v=${videoId}`
+      )}&format=json`;
+      const response = await fetch(oembedUrl, {
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async fetchEngagement(videoId, timeoutMs = 1500) {
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) return null;
+    try {
+      const response = await fetch(
+        `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(videoId)}`,
+        { signal: AbortSignal.timeout(timeoutMs) }
+      );
+      return response.ok ? await response.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  isUsableVideoInfo(info) {
+    const basic = info?.basic_info;
+    const status = info?.playability_status?.status;
+    return Boolean(
+      basic &&
+        basic.title &&
+        status !== "ERROR" &&
+        status !== "LOGIN_REQUIRED"
+    );
+  }
+
+  extractDateFromVideoInfo(info) {
+    if (!info) return "";
+    const publishedText = readTextValue(info.primary_info?.published).trim();
+    if (publishedText) return publishedText;
+
+    const basic = info.basic_info;
+    if (typeof basic?.publish_date === "string" && basic.publish_date.trim()) {
+      return basic.publish_date.trim();
+    }
+    if (typeof basic?.upload_date === "string" && basic.upload_date.trim()) {
+      return basic.upload_date.trim();
+    }
+    if (basic?.start_timestamp instanceof Date) {
+      return basic.start_timestamp.toISOString();
+    }
+    return "";
+  }
+
+  extractEntryPointComments(info) {
+    const raw = info?.comments_entry_point_header?.comment_count;
+    const parsed = parseCompactCount(raw, /\bcomments?\b/i);
+    return parsed ? parsed.value : 0;
+  }
+
+  async getPlayerInfoWithClient(yt, videoId, client) {
+    try {
+      return await withTimeout(yt.getBasicInfo(videoId, { client }), 2800);
+    } catch {
+      return null;
+    }
+  }
+
+  async getVrPlayerInfo(yt, videoId) {
+    for (const client of ["ANDROID_VR", "VISIONOS"]) {
+      const info = await this.getPlayerInfoWithClient(yt, videoId, client);
+      if (this.isUsableVideoInfo(info)) return info;
+    }
+    return null;
+  }
+
+  async getFullVideoInfo(yt, videoId) {
+    try {
+      return await withTimeout(yt.getInfo(videoId), 3500);
+    } catch {
+      return null;
+    }
+  }
+
+  async getCommentsCount(yt, videoId) {
+    try {
+      const commentsResult = await withTimeout(yt.getComments(videoId), 4000);
+      return extractCommentCount(commentsResult);
+    } catch {
+      return 0;
+    }
+  }
+
+  async searchByQuery(yt, query, videoId) {
+    const searchResult = await withTimeout(
+      yt.search(query, { type: "video" }),
+      2800
+    );
+    return findVideoInSearchResult(searchResult, videoId);
+  }
+
+  async searchVideo(yt, videoId, oembed) {
+    const oembedTitle =
+      typeof oembed?.title === "string" ? oembed.title.trim() : "";
+    const oembedAuthor =
+      typeof oembed?.author_name === "string" ? oembed.author_name.trim() : "";
+
+    if (oembedTitle) {
+      try {
+        const verbatimMatch = await this.searchByQuery(yt, oembedTitle, videoId);
+        if (verbatimMatch) return verbatimMatch;
+      } catch {}
+
+      if (oembedAuthor) {
+        try {
+          const titleAuthorMatch = await this.searchByQuery(
+            yt,
+            `${oembedTitle} ${oembedAuthor}`,
+            videoId
+          );
+          if (titleAuthorMatch) return titleAuthorMatch;
+        } catch {}
+      }
+    }
+
+    try {
+      const idQuery = videoId.startsWith("-") ? `"${videoId}"` : videoId;
+      return await this.searchByQuery(yt, idQuery, videoId);
+    } catch {
+      return null;
+    }
+  }
+
+  buildFromVideoInfo(info, fullInfo, searchMatch, videoId, ryd, commentCount) {
+    const primaryBasic = info?.basic_info;
+    const backupBasic = fullInfo?.basic_info;
+    const title = primaryBasic?.title || backupBasic?.title || "";
+    if (!title) return null;
+
+    const resolvedId = primaryBasic?.id || backupBasic?.id || videoId;
+    const authorName =
+      primaryBasic?.author ||
+      primaryBasic?.channel?.name ||
+      backupBasic?.author ||
+      backupBasic?.channel?.name ||
+      "Unknown";
+    const authorId =
+      primaryBasic?.channel_id ||
+      primaryBasic?.channel?.id ||
+      backupBasic?.channel_id ||
+      backupBasic?.channel?.id ||
+      "";
+    const isLive = Boolean(primaryBasic?.is_live || backupBasic?.is_live);
+    const lengthSeconds = isLive
+      ? 0
+      : Number(primaryBasic?.duration || backupBasic?.duration) || 0;
+    const rawDate =
+      this.extractDateFromVideoInfo(info) ||
+      this.extractDateFromVideoInfo(fullInfo) ||
+      (searchMatch ? extractSearchVideoPublished(searchMatch) : "");
+    const likes =
+      typeof primaryBasic?.like_count === "number" && primaryBasic.like_count > 0
+        ? primaryBasic.like_count
+        : typeof backupBasic?.like_count === "number" &&
+            backupBasic.like_count > 0
+          ? backupBasic.like_count
+          : (ryd?.likes ?? 0);
+    const viewCount =
+      typeof primaryBasic?.view_count === "number" && primaryBasic.view_count > 0
+        ? primaryBasic.view_count
+        : typeof backupBasic?.view_count === "number" &&
+            backupBasic.view_count > 0
+          ? backupBasic.view_count
+          : (ryd?.viewCount ?? 0);
+
+    return {
+      VideoData: {
+        videoId: resolvedId,
+        title,
+        genre: primaryBasic?.category || backupBasic?.category || "",
+        lengthSeconds,
+        author: authorName,
+        authorId,
+      },
+      video: { Channel: { id: authorId } },
+      date: formatRelativePublishedDate(rawDate),
+      engagement: {
+        likes,
+        dislikes: ryd?.dislikes ?? 0,
+        viewCount,
+      },
+      inv: { commentCount },
+      color: "#ffabcc",
+    };
+  }
+
+  buildFromSearchMatch(matched, videoId, ryd, commentCount) {
+    const title = extractSearchVideoTitle(matched);
+    if (!title) return null;
+
+    const lockupParts = extractLockupMetadataParts(matched);
+    const resolvedId =
+      matched.video_id || matched.id || matched.content_id || videoId;
+    const authorName = extractSearchVideoAuthor(matched, lockupParts);
+    const authorId = extractSearchVideoAuthorId(matched);
+    const lengthSeconds = extractSearchVideoDuration(matched);
+    const rawDate = extractSearchVideoPublished(matched);
+    const searchViews = extractSearchVideoViews(matched, lockupParts);
+    const viewCount =
+      typeof ryd?.viewCount === "number" && ryd.viewCount > 0
+        ? ryd.viewCount
+        : searchViews;
+
+    return {
+      VideoData: {
+        videoId: resolvedId,
+        title,
+        genre: "",
+        lengthSeconds,
+        author: authorName,
+        authorId,
+      },
+      video: { Channel: { id: authorId } },
+      date: formatRelativePublishedDate(rawDate),
+      engagement: {
+        likes: ryd?.likes ?? 0,
+        dislikes: ryd?.dislikes ?? 0,
+        viewCount,
+      },
+      inv: { commentCount },
+      color: "#ffabcc",
+    };
+  }
+
+  async getPreviewData(videoId) {
+    if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) return null;
+
+    const now = Date.now();
+    const cached = this.previewCache.get(videoId);
+    if (cached && cached.expiresAt > now) return cached.data;
+    if (this.inFlight.has(videoId)) return this.inFlight.get(videoId);
+    if (!this.consumeBudget()) return null;
+
+    const task = (async () => {
+      try {
+        const yt = await withTimeout(this.getClient(), 2500);
+        const [vrInfo, commentCount, ryd] = await Promise.all([
+          this.getVrPlayerInfo(yt, videoId),
+          this.getCommentsCount(yt, videoId),
+          this.fetchEngagement(videoId, 1200),
         ]);
 
-      const matched =
-        ytSearchResult.status === "fulfilled" ? ytSearchResult.value : null;
-      const commentsData =
-        ytCommentsResult.status === "fulfilled" ? ytCommentsResult.value : null;
-      const ryd = rydResult.status === "fulfilled" ? rydResult.value : null;
-      const title = extractSearchVideoTitle(matched);
+        let preview = null;
+        if (vrInfo) {
+          let fullInfo = null;
+          let searchDateFallback = null;
 
-      if (!matched || !title) {
-        setYtPreviewCache(videoId, null, YT_PREVIEW_NEG_TTL_MS);
+          if (!this.extractDateFromVideoInfo(vrInfo)) {
+            fullInfo = await this.getFullVideoInfo(yt, videoId);
+            if (!this.extractDateFromVideoInfo(fullInfo)) {
+              const oembed = await this.fetchOEmbed(videoId, 1500);
+              searchDateFallback = await this.searchVideo(yt, videoId, oembed);
+            }
+          }
+
+          const finalComments =
+            commentCount > 0
+              ? commentCount
+              : this.extractEntryPointComments(fullInfo);
+          preview = this.buildFromVideoInfo(
+            vrInfo,
+            fullInfo,
+            searchDateFallback,
+            videoId,
+            ryd,
+            finalComments
+          );
+        } else {
+          const oembed = await this.fetchOEmbed(videoId, 1500);
+          const matched = await this.searchVideo(yt, videoId, oembed);
+          if (matched) {
+            preview = this.buildFromSearchMatch(
+              matched,
+              videoId,
+              ryd,
+              commentCount
+            );
+          } else {
+            const fullInfo = await this.getFullVideoInfo(yt, videoId);
+            if (this.isUsableVideoInfo(fullInfo)) {
+              const finalComments =
+                commentCount > 0
+                  ? commentCount
+                  : this.extractEntryPointComments(fullInfo);
+              preview = this.buildFromVideoInfo(
+                fullInfo,
+                fullInfo,
+                null,
+                videoId,
+                ryd,
+                finalComments
+              );
+            }
+          }
+        }
+
+        if (!preview) {
+          this.setCache(videoId, null, YT_PREVIEW_NEG_TTL_MS);
+          return null;
+        }
+
+        this.setCache(videoId, preview, YT_PREVIEW_CACHE_TTL_MS);
+        return preview;
+      } catch {
+        this.setCache(videoId, null, YT_PREVIEW_NEG_TTL_MS);
         return null;
+      } finally {
+        this.inFlight.delete(videoId);
       }
+    })();
 
-      const resolvedId =
-        matched.video_id || matched.id || matched.content_id || videoId;
-      const authorName = extractSearchVideoAuthor(matched);
-      const authorId = extractSearchVideoAuthorId(matched);
-      const lengthSeconds = extractSearchVideoDuration(matched);
-      const rawDate = extractSearchVideoPublished(matched);
-      const commentCount = extractCommentCount(commentsData);
-      const likes = ryd?.likes ?? 0;
-      const parsedSearchViews = extractSearchVideoViews(matched);
-      const viewCount =
-        typeof ryd?.viewCount === "number" && ryd.viewCount > 0
-          ? ryd.viewCount
-          : parsedSearchViews;
-
-      const preview = {
-        VideoData: {
-          videoId: resolvedId,
-          title,
-          genre: "",
-          lengthSeconds,
-          author: authorName,
-          authorId,
-        },
-        video: {
-          Channel: {
-            id: authorId,
-          },
-        },
-        date: formatRelativePublishedDate(rawDate),
-        engagement: {
-          likes,
-          dislikes: ryd?.dislikes ?? 0,
-          viewCount,
-        },
-        inv: {
-          commentCount,
-        },
-        color: "#ffabcc",
-      };
-
-      setYtPreviewCache(videoId, preview, YT_PREVIEW_CACHE_TTL_MS);
-      return preview;
-    } catch {
-      setYtPreviewCache(videoId, null, YT_PREVIEW_NEG_TTL_MS);
-      return null;
-    } finally {
-      ytPreviewInFlight.delete(videoId);
-    }
-  })();
-
-  ytPreviewInFlight.set(videoId, task);
-  return task;
+    this.inFlight.set(videoId, task);
+    return task;
+  }
 }
+
+const innerTubePoke = new innerTubeClientPoke();
 
 function parseAccentColor(c) {
   if (typeof c === "number" && Number.isInteger(c) && c >= 0 && c <= 0xffffff) {
@@ -1031,9 +1197,7 @@ function parseAccentColor(c) {
   }
   if (typeof c === "string") {
     const hex = c.trim().replace(/^#/, "");
-    if (/^[0-9a-fA-F]{6}$/.test(hex)) {
-      return parseInt(hex, 16);
-    }
+    if (/^[0-9a-fA-F]{6}$/.test(hex)) return parseInt(hex, 16);
   }
   return undefined;
 }
@@ -1093,64 +1257,42 @@ function renderWatchEmbedHead(preview, req) {
 
   const safeTitle = (VideoData?.title || "Untitled Video").slice(0, 180);
   const accentColor = parseAccentColor(color);
-
   const headerTextBlocks = [
     { type: 10, content: `### [${escapeMdLabel(safeTitle)}](${url})` },
     { type: 10, content: `By **${escapeMdLabel(cleanAuthor)}**` },
   ];
 
   const containerComponents = [];
-
   if (channelUrl) {
     containerComponents.push({
       type: 9,
       components: headerTextBlocks,
-      accessory: {
-        type: 2,
-        style: 5,
-        label: "Channel",
-        url: channelUrl,
-      },
+      accessory: { type: 2, style: 5, label: "Channel", url: channelUrl },
     });
   } else {
     containerComponents.push(...headerTextBlocks);
   }
 
-  containerComponents.push({
-    type: 12,
-    items: [
-      {
-        media: { url: image },
-        description: safeTitle,
-      },
-    ],
-  });
-
-  containerComponents.push({
-    type: 14,
-    divider: true,
-    spacing: 1,
-  });
-
-  const statsLines = [
-    `📈 **${views}** views  •  👍 **${likes}**  •  👎 **${dislikes}**  •  💬 **${comments}**`,
-    cleanDate ? `-# 🗓️ ${cleanDate}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  containerComponents.push({
-    type: 10,
-    content: statsLines,
-  });
-
-  containerComponents.push({
-    type: 1,
-    components: [
-      { type: 2, style: 5, label: "Watch on Poke", url },
-      { type: 2, style: 5, label: "Watch on YouTube", url: youtubeUrl },
-    ],
-  });
+  containerComponents.push(
+    { type: 12, items: [{ media: { url: image }, description: safeTitle }] },
+    { type: 14, divider: true, spacing: 1 },
+    {
+      type: 10,
+      content: [
+        `📈 **${views}** views  •  👍 **${likes}**  •  👎 **${dislikes}**  •  💬 **${comments}**`,
+        cleanDate ? `-# 🗓️ ${cleanDate}` : null,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+    {
+      type: 1,
+      components: [
+        { type: 2, style: 5, label: "Watch on Poke", url },
+        { type: 2, style: 5, label: "Watch on YouTube", url: youtubeUrl },
+      ],
+    }
+  );
 
   const discordPayload = {
     component: {
@@ -1159,7 +1301,6 @@ function renderWatchEmbedHead(preview, req) {
       components: containerComponents,
     },
   };
-
   const discordEmbedJson = JSON.stringify(discordPayload).replace(/</g, "\\u003c");
   const isDiscordEmbedValid = Buffer.byteLength(discordEmbedJson, "utf8") <= 3000;
   const pageTitle = `${escapeAttr(VideoData?.title)} | ${
@@ -1205,59 +1346,6 @@ function renderWatchEmbedHead(preview, req) {
   return lines.join("\n    ");
 }
 
-function createEndpointRateCheck(maxHits, windowMs, getKey) {
-  const hits = new Map();
-  setInterval(() => {
-    const now = Date.now();
-    for (const [key, entry] of hits) {
-      if (entry.resetAt <= now) {
-        hits.delete(key);
-      }
-    }
-  }, windowMs).unref();
-
-  return function endpointRateCheck(req, res, next) {
-    const now = Date.now();
-    const key = getKey(req);
-    let entry = hits.get(key);
-    if (!entry || entry.resetAt <= now) {
-      if (!entry && hits.size >= 20000) {
-        const oldestKey = hits.keys().next().value;
-        if (oldestKey !== undefined) hits.delete(oldestKey);
-      }
-      entry = { count: 1, resetAt: now + windowMs };
-      hits.set(key, entry);
-      return next();
-    }
-    entry.count += 1;
-    if (entry.count > maxHits) {
-      const retrySec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
-      res.setHeader("Retry-After", String(retrySec));
-      return res.status(429).send("Too Many Requests");
-    }
-    return next();
-  };
-}
-
-const altchaJsonParser = express.json({ limit: "32kb" });
-const altchaFormParser = express.urlencoded({ extended: false, limit: "32kb" });
-
-function parseAltchaBody(req, res, next) {
-  if (req.body && typeof req.body === "object") {
-    return next();
-  }
-  const contentType = String(req.headers["content-type"] || "").toLowerCase();
-  const parser = contentType.includes("application/x-www-form-urlencoded")
-    ? altchaFormParser
-    : altchaJsonParser;
-  return parser(req, res, (err) => {
-    if (err) {
-      return res.status(400).json({ ok: false, error: "Invalid request body" });
-    }
-    return next();
-  });
-}
-
 function renderAltchaJsLicensePage() {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -1301,7 +1389,6 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             font-stretch: 1% 800%;
             font-display: swap;
         }
-
         :root {
             color-scheme: dark;
             --bg-color: #0f0f0f;
@@ -1311,13 +1398,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             --accent-color: #ffabcc;
             --font-family: "PokeTube Flex", "Roboto", Arial, sans-serif;
         }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
             background-color: var(--bg-color);
             color: var(--text-primary);
@@ -1329,16 +1410,8 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             padding: 20px;
             overflow-x: hidden;
         }
-
-        a {
-            text-decoration: none;
-            color: var(--accent-color);
-        }
-
-        a:hover {
-            text-decoration: underline;
-        }
-
+        a { text-decoration: none; color: var(--accent-color); }
+        a:hover { text-decoration: underline; }
         .error-container {
             display: flex;
             flex-direction: row;
@@ -1348,21 +1421,18 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             width: 100%;
             gap: 60px;
         }
-
         .error-content {
             display: flex;
             flex-direction: column;
             align-items: flex-start;
             flex: 1;
         }
-
         .brand-logo {
             height: 48px;
             margin-bottom: 24px;
             user-select: none;
             -webkit-user-drag: none;
         }
-
         .error-title {
             font-size: clamp(44px, 6vw, 72px);
             font-weight: 1000;
@@ -1372,19 +1442,13 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             font-stretch: 300%;
             font-variation-settings: "wdth" 300;
         }
-
         .error-message {
             font-size: 16px;
             color: var(--text-secondary);
             margin-bottom: 24px;
             line-height: 1.5;
         }
-
-        .altcha-form {
-            width: 100%;
-            max-width: 360px;
-        }
-
+        .altcha-form { width: 100%; max-width: 360px; }
         altcha-widget {
             display: block;
             width: 100%;
@@ -1398,18 +1462,13 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             --altcha-input-border-color: var(--border-color);
             --altcha-input-placeholder-color: var(--text-secondary);
         }
-
         .error-status {
             font-size: 13px;
             color: var(--text-secondary);
             margin-bottom: 12px;
             min-height: 18px;
         }
-
-        .error-status.is-error {
-            color: var(--accent-color);
-        }
-
+        .error-status.is-error { color: var(--accent-color); }
         .continue-btn {
             display: inline-flex;
             align-items: center;
@@ -1425,22 +1484,14 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             cursor: pointer;
             margin-bottom: 10px;
         }
-
-        .continue-btn[hidden] {
-            display: none;
-        }
-
-        .continue-btn:hover {
-            opacity: 0.9;
-        }
-
+        .continue-btn[hidden] { display: none; }
+        .continue-btn:hover { opacity: 0.9; }
         .error-mascot {
             flex: 1;
             display: flex;
             justify-content: flex-end;
             align-items: center;
         }
-
         .error-mascot img {
             max-width: 320px;
             height: auto;
@@ -1448,68 +1499,29 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             user-select: none;
             -webkit-user-drag: none;
         }
-
         @media (max-width: 768px) {
-            .error-container {
-                flex-direction: column-reverse;
-                text-align: center;
-                gap: 40px;
-            }
-
-            .error-content {
-                align-items: center;
-            }
-
-            .error-title {
-                font-size: 48px;
-            }
-
-            .error-mascot {
-                justify-content: center;
-            }
-
-            .error-mascot img {
-                max-width: 240px;
-            }
+            .error-container { flex-direction: column-reverse; text-align: center; gap: 40px; }
+            .error-content { align-items: center; }
+            .error-title { font-size: 48px; }
+            .error-mascot { justify-content: center; }
+            .error-mascot img { max-width: 240px; }
         }
-
         @media (max-height: 480px) {
-            body {
-                padding: 14px;
-            }
-
-            .error-mascot {
-                display: none;
-            }
-
-            .brand-logo {
-                height: 32px;
-                margin-bottom: 10px;
-            }
-
-            .error-title {
-                font-size: 36px;
-                margin-bottom: 10px;
-            }
-
-            .error-message {
-                font-size: 14px;
-                margin-bottom: 14px;
-            }
+            body { padding: 14px; }
+            .error-mascot { display: none; }
+            .brand-logo { height: 32px; margin-bottom: 10px; }
+            .error-title { font-size: 36px; margin-bottom: 10px; }
+            .error-message { font-size: 14px; margin-bottom: 14px; }
         }
     </style>
 </head>
 <body>
     <div class="error-container">
         <div class="error-content">
-            <img src="/css/poke-logo-pride.svg?v=5" alt="poke logo" class="brand-logo" title="poke">
-
             <h1 class="error-title">sup?</h1>
-
             <p class="error-message">
-                we wanna see if ya are a actual being or not, try this captcha pleaase!
+                poke gets...abused alot...sooooooo..we wanna see if ya are a actual being or not.. please wait!
             </p>
-
             <form id="altcha-form" class="altcha-form" method="POST" action="/altcha/verify">
                 <input type="hidden" name="returnTo" value="${safeReturnTo}" />
                 <altcha-widget
@@ -1527,7 +1539,6 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                 <button id="altcha-continue" class="continue-btn" type="submit" hidden>continue to video</button>
             </form>
         </div>
-
         <div class="error-mascot">
             <img src="/static/poke-mascot-new.webp?v=2" alt="Poke Mascot">
         </div>
@@ -1578,9 +1589,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
             function readPending() {
                 try {
                     var raw = sessionStorage.getItem(storageKey);
-                    if (raw) {
-                        return JSON.parse(raw);
-                    }
+                    if (raw) return JSON.parse(raw);
                 } catch {}
                 return readNameStore();
             }
@@ -1622,9 +1631,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                 currentUrlObj
             ) {
                 clearPending();
-                if (widget) {
-                    widget.setAttribute("auto", "off");
-                }
+                if (widget) widget.setAttribute("auto", "off");
                 setStatus("verified! loading video...", false);
                 currentUrlObj.searchParams.set("_altcha", pending.token);
                 window.location.replace(currentUrlObj.toString());
@@ -1654,7 +1661,6 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                 submitting = true;
                 setStatus("verified! loading video...", false);
                 try {
-                    var targetReturnTo = window.location.pathname + window.location.search;
                     var resp = await fetch("/altcha/verify", {
                         method: "POST",
                         credentials: "same-origin",
@@ -1664,7 +1670,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                         },
                         body: JSON.stringify({
                             payload: payload,
-                            returnTo: targetReturnTo
+                            returnTo: window.location.pathname + window.location.search
                         })
                     });
                     var data = null;
@@ -1684,12 +1690,8 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                 } catch {
                     submitting = false;
                     setStatus("verification did not go through, please try again!", true);
-                    if (continueBtn) {
-                        continueBtn.hidden = false;
-                    }
-                    if (widget && typeof widget.reset === "function") {
-                        widget.reset();
-                    }
+                    if (continueBtn) continueBtn.hidden = false;
+                    if (widget && typeof widget.reset === "function") widget.reset();
                 }
             }
 
@@ -1704,14 +1706,12 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                         clearPending();
                         setStatus("check expired, click the widget to try again!", true);
                     } else if (state === "verified") {
-                        var payload = readPayload(ev && ev.detail ? ev.detail.payload : "");
-                        submitPayload(payload);
+                        submitPayload(readPayload(ev && ev.detail ? ev.detail.payload : ""));
                     }
                 });
 
                 widget.addEventListener("verified", function (ev) {
-                    var payload = readPayload(ev && ev.detail ? ev.detail.payload : "");
-                    submitPayload(payload);
+                    submitPayload(readPayload(ev && ev.detail ? ev.detail.payload : ""));
                 });
             }
 
@@ -1720,9 +1720,7 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                     var payload = readPayload("");
                     if (!payload) {
                         ev.preventDefault();
-                        if (widget && typeof widget.verify === "function") {
-                            widget.verify();
-                        }
+                        if (widget && typeof widget.verify === "function") widget.verify();
                         return;
                     }
                     clearPending();
@@ -1734,6 +1732,216 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
     ${scriptTag}
 </body>
 </html>`;
+}
+
+function registerAltchaRoutes(app, config, watchLimiter) {
+  const challengeRateLimit = createEndpointRateCheck(
+    60,
+    60000,
+    (req) => watchLimiter.getClientKey(req)
+  );
+  const verifyRateLimit = createEndpointRateCheck(
+    30,
+    60000,
+    (req) => watchLimiter.getClientKey(req)
+  );
+
+  app.get("/altcha/jslicense", function (req, res) {
+    res.setHeader("Cache-Control", "public, max-age=86400");
+    return res.status(200).type("html").send(renderAltchaJsLicensePage());
+  });
+
+  app.get("/altcha/widget.js", function (req, res) {
+    const assets = getAltchaWidgetAssets();
+    return sendCachedJsAsset(req, res, assets.widget, "ALTCHA widget");
+  });
+
+  app.get("/altcha/widget.src.js", function (req, res) {
+    const assets = getAltchaWidgetAssets();
+    return sendCachedJsAsset(req, res, assets.source, "ALTCHA widget source");
+  });
+
+  app.get("/altcha/challenge", challengeRateLimit, async function (req, res) {
+    if (!isAltchaEnabled(config)) {
+      return res.status(404).send("Not found");
+    }
+    try {
+      const { createChallenge, pbkdf2 } = getAltchaLib();
+      const keys = getAltchaKeys(config);
+      const configuredCost = Number(
+        config?.altchaCost ?? defaultConfig?.altchaCost
+      );
+      const cost =
+        Number.isInteger(configuredCost) &&
+        configuredCost >= 100 &&
+        configuredCost <= 50000
+          ? configuredCost
+          : 1500;
+
+      const challenge = await createChallenge({
+        algorithm: "PBKDF2/SHA-256",
+        cost,
+        counter: crypto.randomInt(1500, 3500),
+        deriveKey: pbkdf2.deriveKey,
+        expiresAt: new Date(Date.now() + ALTCHA_CHALLENGE_TTL_MS),
+        hmacSignatureSecret: keys.signatureSecret,
+        hmacKeySignatureSecret: keys.keySignatureSecret,
+      });
+
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      return res.status(200).json(challenge);
+    } catch (err) {
+      console.error("ALTCHA challenge error:", err);
+      return res.status(500).json({ error: "Failed to create challenge" });
+    }
+  });
+
+  app.post(
+    "/altcha/verify",
+    verifyRateLimit,
+    parseAltchaBody,
+    async function (req, res) {
+      if (!isAltchaEnabled(config)) {
+        return res.status(404).send("Not found");
+      }
+
+      const isFetchRequest =
+        req.headers["x-altcha-fetch"] === "1" ||
+        String(req.headers["content-type"] || "")
+          .toLowerCase()
+          .includes("application/json");
+      const returnTo = sanitizeReturnTo(req.body?.returnTo || req.query?.returnTo);
+      const targetPath = returnTo.split("?")[0];
+
+      function failVerify(statusCode, errorMsg) {
+        if (isFetchRequest) {
+          return res.status(statusCode).json({ ok: false, error: errorMsg });
+        }
+        return res.redirect(303, returnTo);
+      }
+
+      const rawToken =
+        typeof req.body?.payload === "string"
+          ? req.body.payload.trim()
+          : typeof req.body?.altcha === "string"
+            ? req.body.altcha.trim()
+            : "";
+
+      if (!rawToken || rawToken.length > 16384) {
+        return failVerify(400, "Missing or invalid ALTCHA payload");
+      }
+
+      let parsed = null;
+      try {
+        parsed = JSON.parse(Buffer.from(rawToken, "base64").toString("utf8"));
+      } catch {
+        return failVerify(400, "Malformed ALTCHA payload");
+      }
+
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        !parsed.challenge ||
+        typeof parsed.challenge !== "object" ||
+        typeof parsed.challenge.signature !== "string" ||
+        !parsed.challenge.signature ||
+        !parsed.challenge.parameters ||
+        typeof parsed.challenge.parameters !== "object" ||
+        parsed.challenge.parameters.algorithm !== "PBKDF2/SHA-256" ||
+        !parsed.solution ||
+        typeof parsed.solution !== "object" ||
+        !Number.isInteger(parsed.solution.counter) ||
+        typeof parsed.solution.derivedKey !== "string"
+      ) {
+        return failVerify(400, "Invalid ALTCHA payload structure");
+      }
+
+      const challengeSig = parsed.challenge.signature;
+      if (usedAltchaChallenges.has(challengeSig)) {
+        return failVerify(400, "Challenge already used");
+      }
+
+      try {
+        const { verifySolution, pbkdf2 } = getAltchaLib();
+        const keys = getAltchaKeys(config);
+        const result = await verifySolution({
+          challenge: parsed.challenge,
+          solution: parsed.solution,
+          deriveKey: pbkdf2.deriveKey,
+          hmacSignatureSecret: keys.signatureSecret,
+          hmacKeySignatureSecret: keys.keySignatureSecret,
+        });
+
+        if (!result || result.verified !== true) {
+          return failVerify(403, "Verification failed");
+        }
+        if (usedAltchaChallenges.has(challengeSig)) {
+          return failVerify(400, "Challenge already used");
+        }
+
+        const expiresAtSec = Number(parsed.challenge.parameters.expiresAt);
+        const expiresAtMs =
+          Number.isFinite(expiresAtSec) && expiresAtSec > 0
+            ? expiresAtSec * 1000
+            : Date.now() + ALTCHA_CHALLENGE_TTL_MS;
+        markChallengeUsed(challengeSig, expiresAtMs);
+
+        setAltchaPassCookie(req, res, keys, getAltchaPassTtlSeconds(config));
+        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+
+        const fallbackToken =
+          targetPath.startsWith("/watch") || targetPath.startsWith("/embed/")
+            ? signAltchaFallbackToken(keys, targetPath)
+            : "";
+
+        if (isFetchRequest) {
+          return res.status(200).json({ ok: true, token: fallbackToken });
+        }
+        return res.redirect(303, returnTo);
+      } catch (err) {
+        console.error("ALTCHA verification error:", err);
+        return failVerify(500, "Verification error");
+      }
+    }
+  );
+
+  return async function altchaGate(req, res, next) {
+    if (!isAltchaEnabled(config)) return next();
+
+    const isWatchRoute = req.path === "/watch" || req.path === "/watch/";
+    if (isWatchRoute && !req.query.v) return next();
+
+    const keys = getAltchaKeys(config);
+    if (verifyAltchaPass(req, keys)) return next();
+
+    if (verifyAltchaFallbackToken(req, keys)) {
+      setAltchaPassCookie(req, res, keys, getAltchaPassTtlSeconds(config));
+      return next();
+    }
+    if (req.requestGuard && req.requestGuard.dropIfStale()) return;
+
+    let watchPreviewHead = "";
+    const videoId = typeof req.query.v === "string" ? req.query.v.trim() : "";
+    if (isWatchRoute && !req.query.e && /^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+      const preview = await innerTubePoke.getPreviewData(videoId);
+      if (req.requestGuard && req.requestGuard.dropIfStale()) return;
+      if (preview) {
+        watchPreviewHead = renderWatchEmbedHead(preview, req);
+      }
+    }
+
+    const returnTo = sanitizeReturnTo(req.originalUrl);
+    const assets = getAltchaWidgetAssets();
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    return res
+      .status(200)
+      .type("html")
+      .send(renderAltchaGatePage(returnTo, assets.isModule, watchPreviewHead));
+  };
 }
 
 const WATCH_LIMIT = {
@@ -2281,16 +2489,6 @@ const SOUNDCLOUD_REGEX = /https:\/\/(?:www\.)?soundcloud\.com\/(?<name>[\w\d_-]+
 module.exports = function (app, config, renderTemplate) {
   const watchLimiter = new WatchRateLimiter();
   const watchRateLimit = watchLimiter.middleware;
-  const altchaChallengeRateLimit = createEndpointRateCheck(
-    60,
-    60000,
-    (req) => watchLimiter.getClientKey(req)
-  );
-  const altchaVerifyRateLimit = createEndpointRateCheck(
-    30,
-    60000,
-    (req) => watchLimiter.getClientKey(req)
-  );
 
   if (app && app.locals) {
     app.locals.dropOldWatchRequests = dropAllOldWatchRequests;
@@ -2305,238 +2503,7 @@ module.exports = function (app, config, renderTemplate) {
     return next();
   }
 
-  async function altchaGate(req, res, next) {
-    if (!isAltchaEnabled(config)) {
-      return next();
-    }
-    const isWatchRoute = req.path === "/watch" || req.path === "/watch/";
-    if (isWatchRoute && !req.query.v) {
-      return next();
-    }
-    const keys = getAltchaKeys(config);
-    if (verifyAltchaPass(req, keys)) {
-      return next();
-    }
-    if (verifyAltchaFallbackToken(req, keys)) {
-      setAltchaPassCookie(req, res, keys, getAltchaPassTtlSeconds(config));
-      return next();
-    }
-    if (req.requestGuard && req.requestGuard.dropIfStale()) {
-      return;
-    }
-
-    let watchPreviewHead = "";
-    const videoId = typeof req.query.v === "string" ? req.query.v.trim() : "";
-    if (
-      isWatchRoute &&
-      !req.query.e &&
-      /^[a-zA-Z0-9_-]{11}$/.test(videoId)
-    ) {
-      const preview = await getYoutubePreviewData(videoId);
-      if (req.requestGuard && req.requestGuard.dropIfStale()) {
-        return;
-      }
-      if (preview) {
-        watchPreviewHead = renderWatchEmbedHead(preview, req);
-      }
-    }
-
-    const returnTo = sanitizeReturnTo(req.originalUrl);
-    const assets = getAltchaWidgetAssets();
-    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-    res.setHeader("Pragma", "no-cache");
-    res.setHeader("X-Robots-Tag", "noindex, nofollow");
-    return res
-      .status(200)
-      .type("html")
-      .send(renderAltchaGatePage(returnTo, assets.isModule, watchPreviewHead));
-  }
-
-  app.get("/altcha/jslicense", function (req, res) {
-    res.setHeader("Cache-Control", "public, max-age=86400");
-    return res.status(200).type("html").send(renderAltchaJsLicensePage());
-  });
-
-  app.get("/altcha/widget.js", function (req, res) {
-    try {
-      const assets = getAltchaWidgetAssets();
-      res.setHeader("Content-Type", "application/javascript; charset=utf-8");
-      res.setHeader("Cache-Control", "public, max-age=86400");
-      res.setHeader("ETag", assets.widget.etag);
-      if (req.headers["if-none-match"] === assets.widget.etag) {
-        return res.status(304).end();
-      }
-      return res.status(200).send(assets.widget.buffer);
-    } catch (err) {
-      console.error("Failed to load ALTCHA widget:", err);
-      return res.status(500).send("ALTCHA widget unavailable");
-    }
-  });
-
-  app.get("/altcha/widget.src.js", function (req, res) {
-    try {
-      const assets = getAltchaWidgetAssets();
-      res.setHeader("Content-Type", "application/javascript; charset=utf-8");
-      res.setHeader("Cache-Control", "public, max-age=86400");
-      res.setHeader("ETag", assets.source.etag);
-      if (req.headers["if-none-match"] === assets.source.etag) {
-        return res.status(304).end();
-      }
-      return res.status(200).send(assets.source.buffer);
-    } catch (err) {
-      console.error("Failed to load ALTCHA widget source:", err);
-      return res.status(500).send("ALTCHA widget source unavailable");
-    }
-  });
-
-  app.get("/altcha/challenge", altchaChallengeRateLimit, async function (req, res) {
-    if (!isAltchaEnabled(config)) {
-      return res.status(404).send("Not found");
-    }
-    try {
-      const { createChallenge, pbkdf2 } = getAltchaLib();
-      const keys = getAltchaKeys(config);
-      const configuredCost = Number(
-        config?.altchaCost ?? defaultConfig?.altchaCost
-      );
-      const cost =
-        Number.isInteger(configuredCost) &&
-        configuredCost >= 100 &&
-        configuredCost <= 50000
-          ? configuredCost
-          : 1500;
-
-      const challenge = await createChallenge({
-        algorithm: "PBKDF2/SHA-256",
-        cost,
-        counter: crypto.randomInt(1500, 3500),
-        deriveKey: pbkdf2.deriveKey,
-        expiresAt: new Date(Date.now() + ALTCHA_CHALLENGE_TTL_MS),
-        hmacSignatureSecret: keys.signatureSecret,
-        hmacKeySignatureSecret: keys.keySignatureSecret,
-      });
-
-      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-      res.setHeader("Pragma", "no-cache");
-      res.setHeader("X-Robots-Tag", "noindex, nofollow");
-      return res.status(200).json(challenge);
-    } catch (err) {
-      console.error("ALTCHA challenge error:", err);
-      return res.status(500).json({ error: "Failed to create challenge" });
-    }
-  });
-
-  app.post(
-    "/altcha/verify",
-    altchaVerifyRateLimit,
-    parseAltchaBody,
-    async function (req, res) {
-      if (!isAltchaEnabled(config)) {
-        return res.status(404).send("Not found");
-      }
-
-      const isFetchRequest =
-        req.headers["x-altcha-fetch"] === "1" ||
-        String(req.headers["content-type"] || "")
-          .toLowerCase()
-          .includes("application/json");
-      const returnTo = sanitizeReturnTo(req.body?.returnTo || req.query?.returnTo);
-      const targetPath = returnTo.split("?")[0];
-
-      function failVerify(statusCode, errorMsg) {
-        if (isFetchRequest) {
-          return res.status(statusCode).json({ ok: false, error: errorMsg });
-        }
-        return res.redirect(303, returnTo);
-      }
-
-      const rawToken =
-        typeof req.body?.payload === "string"
-          ? req.body.payload.trim()
-          : typeof req.body?.altcha === "string"
-            ? req.body.altcha.trim()
-            : "";
-
-      if (!rawToken || rawToken.length > 16384) {
-        return failVerify(400, "Missing or invalid ALTCHA payload");
-      }
-
-      let parsed = null;
-      try {
-        const decoded = Buffer.from(rawToken, "base64").toString("utf8");
-        parsed = JSON.parse(decoded);
-      } catch {
-        return failVerify(400, "Malformed ALTCHA payload");
-      }
-
-      if (
-        !parsed ||
-        typeof parsed !== "object" ||
-        !parsed.challenge ||
-        typeof parsed.challenge !== "object" ||
-        typeof parsed.challenge.signature !== "string" ||
-        !parsed.challenge.signature ||
-        !parsed.challenge.parameters ||
-        typeof parsed.challenge.parameters !== "object" ||
-        parsed.challenge.parameters.algorithm !== "PBKDF2/SHA-256" ||
-        !parsed.solution ||
-        typeof parsed.solution !== "object" ||
-        !Number.isInteger(parsed.solution.counter) ||
-        typeof parsed.solution.derivedKey !== "string"
-      ) {
-        return failVerify(400, "Invalid ALTCHA payload structure");
-      }
-
-      const challengeSig = parsed.challenge.signature;
-      if (usedAltchaChallenges.has(challengeSig)) {
-        return failVerify(400, "Challenge already used");
-      }
-
-      try {
-        const { verifySolution, pbkdf2 } = getAltchaLib();
-        const keys = getAltchaKeys(config);
-        const result = await verifySolution({
-          challenge: parsed.challenge,
-          solution: parsed.solution,
-          deriveKey: pbkdf2.deriveKey,
-          hmacSignatureSecret: keys.signatureSecret,
-          hmacKeySignatureSecret: keys.keySignatureSecret,
-        });
-
-        if (!result || result.verified !== true) {
-          return failVerify(403, "Verification failed");
-        }
-
-        if (usedAltchaChallenges.has(challengeSig)) {
-          return failVerify(400, "Challenge already used");
-        }
-
-        const expiresAtSec = Number(parsed.challenge.parameters.expiresAt);
-        const expiresAtMs =
-          Number.isFinite(expiresAtSec) && expiresAtSec > 0
-            ? expiresAtSec * 1000
-            : Date.now() + ALTCHA_CHALLENGE_TTL_MS;
-        markChallengeUsed(challengeSig, expiresAtMs);
-
-        const ttlSeconds = getAltchaPassTtlSeconds(config);
-        setAltchaPassCookie(req, res, keys, ttlSeconds);
-        res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
-
-        const fallbackToken =
-          targetPath.startsWith("/watch") || targetPath.startsWith("/embed/")
-            ? signAltchaFallbackToken(keys, targetPath)
-            : "";
-
-        if (isFetchRequest) {
-          return res.status(200).json({ ok: true, token: fallbackToken });
-        }
-        return res.redirect(303, returnTo);
-      } catch (err) {
-        console.error("ALTCHA verification error:", err);
-        return failVerify(500, "Verification error");
-      }
-    }
-  );
+  const altchaGate = registerAltchaRoutes(app, config, watchLimiter);
 
   app.get("/old", function (req, res) {
     const v = req.query.v;
@@ -2701,30 +2668,6 @@ module.exports = function (app, config, renderTemplate) {
     });
   });
 
-  async function fetchOEmbed(videoId) {
-    try {
-      const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}&format=json`;
-      const response = await fetch(oembedUrl);
-      return response.ok ? await response.json() : null;
-    } catch {
-      return null;
-    }
-  }
-
-  async function fetchEngagement(videoId) {
-    if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) {
-      return null;
-    }
-    try {
-      const response = await fetch(
-        `https://ryd-proxy.kavin.rocks/votes/${encodeURIComponent(videoId)}`
-      );
-      return response.ok ? await response.json() : null;
-    } catch {
-      return null;
-    }
-  }
-
   app.get(
     "/watch",
     rejectOldRequests,
@@ -2770,8 +2713,8 @@ module.exports = function (app, config, renderTemplate) {
 
       if (!isVideoValid) {
         const [oembed, engagement] = await Promise.all([
-          fetchOEmbed(v),
-          fetchEngagement(v),
+          innerTubePoke.fetchOEmbed(v, 5000),
+          innerTubePoke.fetchEngagement(v, 5000),
         ]);
         if (guard.dropIfStale()) return;
 
@@ -3033,8 +2976,10 @@ module.exports = function (app, config, renderTemplate) {
 
             if (data?.error) {
               const [oembed, engagement] = await Promise.all([
-                fetchOEmbed(v),
-                data?.engagement ? Promise.resolve(data.engagement) : fetchEngagement(v),
+                innerTubePoke.fetchOEmbed(v, 5000),
+                data?.engagement
+                  ? Promise.resolve(data.engagement)
+                  : innerTubePoke.fetchEngagement(v, 5000),
               ]);
               if (guard.dropIfStale()) return;
 
