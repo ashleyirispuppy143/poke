@@ -465,6 +465,8 @@ async function getYoutubeJsClient() {
     youtubeJsClientPromise = (async () => {
       const { Innertube } = await import("youtubei.js");
       const client = await Innertube.create({
+        lang: "en",
+        location: "US",
         retrieve_player: false,
         generate_session_locally: true,
       });
@@ -508,6 +510,119 @@ function setYtPreviewCache(videoId, data, ttlMs) {
   });
 }
 
+function readTextValue(val) {
+  if (typeof val === "number" && Number.isFinite(val)) {
+    return String(val);
+  }
+  if (typeof val === "string") {
+    return val;
+  }
+  if (val && typeof val.text === "string") {
+    return val.text;
+  }
+  if (Array.isArray(val?.runs)) {
+    return val.runs.map((r) => r?.text || "").join("");
+  }
+  if (
+    val &&
+    typeof val.toString === "function" &&
+    val.toString !== Object.prototype.toString
+  ) {
+    return String(val.toString());
+  }
+  return "";
+}
+
+function parseCommentCount(val) {
+  const raw = readTextValue(val)
+    .replace(/\u00a0/g, " ")
+    .replace(/\bcomments?\b/i, "")
+    .trim();
+  if (!raw) return null;
+  const compact = /^([\d.,]+)\s*([kmb])$/i.exec(raw);
+  if (compact) {
+    const num = Number(compact[1].replace(/,/g, ""));
+    const mult = { k: 1e3, m: 1e6, b: 1e9 }[compact[2].toLowerCase()];
+    if (Number.isFinite(num) && mult) {
+      return Math.max(0, Math.round(num * mult));
+    }
+  }
+  const digits = raw.replace(/[^\d]/g, "");
+  if (!digits) return null;
+  const parsed = Number(digits);
+  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : null;
+}
+
+function extractCommentCount(commentsResult) {
+  if (!commentsResult) return 0;
+  const header = commentsResult.header;
+  const candidates = [
+    header?.comments_count,
+    header?.count,
+    header?.comment_count,
+    commentsResult?.comments_count,
+    commentsResult?.count,
+  ];
+  for (const candidate of candidates) {
+    const parsed = parseCommentCount(candidate);
+    if (parsed !== null) return parsed;
+  }
+  const endpoints = commentsResult?.page?.on_response_received_endpoints;
+  if (Array.isArray(endpoints)) {
+    for (const ep of endpoints) {
+      const items =
+        ep?.contents ||
+        ep?.reload_continuation_items_command?.continuation_items;
+      if (!Array.isArray(items)) continue;
+      for (const item of items) {
+        const parsed =
+          parseCommentCount(item?.comments_count) ??
+          parseCommentCount(item?.count);
+        if (parsed !== null) return parsed;
+      }
+    }
+  }
+  return 0;
+}
+
+function formatRelativePublishedDate(rawDate) {
+  if (typeof rawDate !== "string") return "";
+  const cleaned = rawDate.replace(/^Premiered\s+/i, "").trim();
+  if (!cleaned) return "";
+
+  if (/\bago\b/i.test(cleaned)) {
+    return cleaned;
+  }
+
+  const parsedMs = Date.parse(cleaned);
+  if (!Number.isFinite(parsedMs)) {
+    return cleaned;
+  }
+
+  const diffSec = Math.floor((Date.now() - parsedMs) / 1000);
+  if (diffSec < 60) {
+    return "just now";
+  }
+
+  const units = [
+    ["year", 365 * 24 * 60 * 60],
+    ["month", 30 * 24 * 60 * 60],
+    ["week", 7 * 24 * 60 * 60],
+    ["day", 24 * 60 * 60],
+    ["hour", 60 * 60],
+    ["minute", 60],
+  ];
+
+  for (const [unit, unitSec] of units) {
+    const count = Math.floor(diffSec / unitSec);
+    if (count >= 1) {
+      return `${count} ${count === 1 ? unit : `${unit}s`} ago`;
+    }
+  }
+
+  return "just now";
+}
+
 async function fetchRydVotesFast(videoId) {
   try {
     const response = await fetch(
@@ -541,15 +656,18 @@ async function getYoutubePreviewData(videoId) {
 
   const task = (async () => {
     try {
-      const [ytResult, rydResult] = await Promise.allSettled([
-        (async () => {
-          const yt = await getYoutubeJsClient();
-          return withTimeout(yt.getBasicInfo(videoId), 2500);
-        })(),
-        fetchRydVotesFast(videoId),
-      ]);
+      const yt = await withTimeout(getYoutubeJsClient(), 2500);
+      const [ytBasicResult, ytCommentsResult, rydResult] =
+        await Promise.allSettled([
+          withTimeout(yt.getBasicInfo(videoId), 3000),
+          withTimeout(yt.getComments(videoId), 3000),
+          fetchRydVotesFast(videoId),
+        ]);
 
-      const info = ytResult.status === "fulfilled" ? ytResult.value : null;
+      const info =
+        ytBasicResult.status === "fulfilled" ? ytBasicResult.value : null;
+      const commentsData =
+        ytCommentsResult.status === "fulfilled" ? ytCommentsResult.value : null;
       const ryd = rydResult.status === "fulfilled" ? rydResult.value : null;
       const basic = info?.basic_info;
 
@@ -566,8 +684,17 @@ async function getYoutubePreviewData(videoId) {
         typeof basic.publish_date === "string" && basic.publish_date
           ? basic.publish_date
           : basic.start_timestamp instanceof Date
-            ? basic.start_timestamp.toISOString().slice(0, 10)
+            ? basic.start_timestamp.toISOString()
             : "";
+      const commentCount = extractCommentCount(commentsData);
+      const likes =
+        typeof basic.like_count === "number" && basic.like_count > 0
+          ? basic.like_count
+          : (ryd?.likes ?? basic.like_count ?? 0);
+      const viewCount =
+        typeof basic.view_count === "number" && basic.view_count > 0
+          ? basic.view_count
+          : (ryd?.viewCount ?? basic.view_count ?? 0);
 
       const preview = {
         VideoData: {
@@ -583,14 +710,14 @@ async function getYoutubePreviewData(videoId) {
             id: authorId,
           },
         },
-        date: rawDate,
+        date: formatRelativePublishedDate(rawDate),
         engagement: {
-          likes: basic.like_count ?? ryd?.likes ?? 0,
+          likes,
           dislikes: ryd?.dislikes ?? 0,
-          viewCount: basic.view_count ?? ryd?.viewCount ?? 0,
+          viewCount,
         },
         inv: {
-          commentCount: 0,
+          commentCount,
         },
         color: "#ffabcc",
       };
