@@ -544,29 +544,27 @@ function parseCommentCount(val) {
     const num = Number(compact[1].replace(/,/g, ""));
     const mult = { k: 1e3, m: 1e6, b: 1e9 }[compact[2].toLowerCase()];
     if (Number.isFinite(num) && mult) {
-      return Math.max(0, Math.round(num * mult));
+      return { value: Math.max(0, Math.round(num * mult)), isExact: false };
     }
   }
   const digits = raw.replace(/[^\d]/g, "");
   if (!digits) return null;
   const parsed = Number(digits);
-  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : null;
+  return Number.isFinite(parsed)
+    ? { value: Math.max(0, Math.round(parsed)), isExact: true }
+    : null;
 }
 
 function extractCommentCount(commentsResult) {
   if (!commentsResult) return 0;
   const header = commentsResult.header;
   const candidates = [
-    header?.comments_count,
     header?.count,
+    commentsResult?.count,
+    header?.comments_count,
     header?.comment_count,
     commentsResult?.comments_count,
-    commentsResult?.count,
   ];
-  for (const candidate of candidates) {
-    const parsed = parseCommentCount(candidate);
-    if (parsed !== null) return parsed;
-  }
   const endpoints = commentsResult?.page?.on_response_received_endpoints;
   if (Array.isArray(endpoints)) {
     for (const ep of endpoints) {
@@ -575,14 +573,19 @@ function extractCommentCount(commentsResult) {
         ep?.reload_continuation_items_command?.continuation_items;
       if (!Array.isArray(items)) continue;
       for (const item of items) {
-        const parsed =
-          parseCommentCount(item?.comments_count) ??
-          parseCommentCount(item?.count);
-        if (parsed !== null) return parsed;
+        candidates.push(item?.count, item?.comments_count);
       }
     }
   }
-  return 0;
+
+  let fallbackValue = null;
+  for (const candidate of candidates) {
+    const parsed = parseCommentCount(candidate);
+    if (!parsed) continue;
+    if (parsed.isExact) return parsed.value;
+    if (fallbackValue === null) fallbackValue = parsed.value;
+  }
+  return fallbackValue ?? 0;
 }
 
 function formatRelativePublishedDate(rawDate) {
@@ -660,7 +663,7 @@ async function getYoutubePreviewData(videoId) {
       const [ytBasicResult, ytCommentsResult, rydResult] =
         await Promise.allSettled([
           withTimeout(yt.getBasicInfo(videoId), 3000),
-          withTimeout(yt.getComments(videoId), 3000),
+          withTimeout(yt.getComments(videoId), 4000),
           fetchRydVotesFast(videoId),
         ]);
 
