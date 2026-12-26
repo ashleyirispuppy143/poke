@@ -38,7 +38,8 @@ const WATCH_MAX_REQUEST_AGE_MS = 20000;
 const PROXY_CLOCK_SKEW_MS = 1000;
 
 const ALTCHA_COOKIE_NAME = "poke_altcha_pass";
-const ALTCHA_PASS_TTL_SECONDS = 3 * 24 * 60 * 60;
+const ALTCHA_TOKEN_VERSION = 2;
+const ALTCHA_PASS_TTL_SECONDS = 3 * 60 * 60;
 const ALTCHA_FALLBACK_TTL_SECONDS = 60 * 60;
 const ALTCHA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const ALTCHA_USED_MAX_ENTRIES = 50000;
@@ -124,10 +125,10 @@ function decodeHtmlEntities(str) {
     .replace(/&amp;/g, "&");
 }
 
-function parseCookies(req) {
+function getCookieValues(req, targetName) {
   const header = req.headers.cookie;
-  const cookies = Object.create(null);
-  if (typeof header !== "string" || !header) return cookies;
+  const values = [];
+  if (typeof header !== "string" || !header) return values;
 
   for (const segment of header.split(";")) {
     const part = segment.trim();
@@ -136,13 +137,17 @@ function parseCookies(req) {
     if (eqIndex <= 0) continue;
     const rawName = part.slice(0, eqIndex).trim();
     const rawVal = part.slice(eqIndex + 1).trim();
+    let name = rawName;
+    let val = rawVal;
     try {
-      cookies[decodeURIComponent(rawName)] = decodeURIComponent(rawVal);
-    } catch {
-      cookies[rawName] = rawVal;
+      name = decodeURIComponent(rawName);
+      val = decodeURIComponent(rawVal);
+    } catch {}
+    if (name === targetName) {
+      values.push(val);
     }
   }
-  return cookies;
+  return values;
 }
 
 function isLocalHostname(hostHeader) {
@@ -199,7 +204,9 @@ function getAltchaPassTtlSeconds(config) {
   const configured = Number(
     config?.altchaPassTtlSeconds ?? defaultConfig?.altchaPassTtlSeconds
   );
-  return Number.isInteger(configured) && configured > 0
+  return Number.isInteger(configured) &&
+    configured > 0 &&
+    configured <= ALTCHA_PASS_TTL_SECONDS
     ? configured
     : ALTCHA_PASS_TTL_SECONDS;
 }
@@ -266,7 +273,7 @@ function getAltchaKeys(config) {
       .digest("hex"),
     cookieSecret: crypto
       .createHmac("sha256", master)
-      .update("altcha:clearance-cookie")
+      .update("altcha:clearance-cookie:v2")
       .digest(),
   };
   return cachedAltchaKeys;
@@ -336,7 +343,7 @@ function signSignedToken(keys, payloadObj) {
   return `${payloadB64}.${sigB64}`;
 }
 
-function verifySignedToken(token, keys) {
+function verifySignedToken(token, keys, maxTtlSeconds = ALTCHA_PASS_TTL_SECONDS) {
   if (typeof token !== "string" || !token || token.length > 512) return null;
   const dotIndex = token.indexOf(".");
   if (dotIndex <= 0 || dotIndex === token.length - 1) return null;
@@ -371,9 +378,13 @@ function verifySignedToken(token, keys) {
     const nowSec = Math.floor(Date.now() / 1000);
     if (
       !parsed ||
-      parsed.v !== 1 ||
+      parsed.v !== ALTCHA_TOKEN_VERSION ||
+      !Number.isFinite(parsed.iat) ||
+      !Number.isFinite(parsed.iatMs) ||
       !Number.isFinite(parsed.exp) ||
-      parsed.exp <= nowSec
+      parsed.exp <= nowSec ||
+      parsed.exp <= parsed.iat ||
+      parsed.exp - parsed.iat > maxTtlSeconds
     ) {
       return null;
     }
@@ -383,44 +394,87 @@ function verifySignedToken(token, keys) {
   }
 }
 
-function verifyAltchaPass(req, keys) {
-  const cookies = parseCookies(req);
-  const parsed = verifySignedToken(cookies[ALTCHA_COOKIE_NAME], keys);
-  return Boolean(parsed && !parsed.p);
+function hasAltchaPassCookie(req) {
+  return getCookieValues(req, ALTCHA_COOKIE_NAME).some((val) => val.length > 0);
 }
 
-function signAltchaFallbackToken(keys, targetPath) {
-  const nowSec = Math.floor(Date.now() / 1000);
+function verifyAltchaPass(
+  req,
+  keys,
+  maxTtlSeconds = ALTCHA_PASS_TTL_SECONDS,
+  invalidBeforeMs = 0
+) {
+  const values = getCookieValues(req, ALTCHA_COOKIE_NAME);
+  for (const value of values) {
+    const parsed = verifySignedToken(value, keys, maxTtlSeconds);
+    if (parsed && !parsed.p && parsed.iatMs >= invalidBeforeMs) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function signAltchaFallbackToken(keys, targetPath, issuedAtMs = Date.now()) {
+  const nowSec = Math.floor(issuedAtMs / 1000);
   return signSignedToken(keys, {
-    v: 1,
+    v: ALTCHA_TOKEN_VERSION,
     iat: nowSec,
+    iatMs: issuedAtMs,
     exp: nowSec + ALTCHA_FALLBACK_TTL_SECONDS,
     p: targetPath,
     n: crypto.randomBytes(8).toString("hex"),
   });
 }
 
-function verifyAltchaFallbackToken(req, keys) {
+function verifyAltchaFallbackToken(req, keys, invalidBeforeMs = 0) {
   const raw = typeof req.query?._altcha === "string" ? req.query._altcha : "";
   if (!raw) return false;
-  const parsed = verifySignedToken(raw, keys);
-  return Boolean(parsed && typeof parsed.p === "string" && parsed.p === req.path);
+  const parsed = verifySignedToken(raw, keys, ALTCHA_FALLBACK_TTL_SECONDS);
+  return Boolean(
+    parsed &&
+      typeof parsed.p === "string" &&
+      parsed.p === req.path &&
+      parsed.iatMs >= invalidBeforeMs
+  );
 }
 
-function setAltchaPassCookie(req, res, keys, ttlSeconds) {
-  const nowSec = Math.floor(Date.now() / 1000);
+function setAltchaPassCookie(
+  req,
+  res,
+  keys,
+  ttlSeconds,
+  issuedAtMs = Date.now()
+) {
+  const nowSec = Math.floor(issuedAtMs / 1000);
   const token = signSignedToken(keys, {
-    v: 1,
+    v: ALTCHA_TOKEN_VERSION,
     iat: nowSec,
+    iatMs: issuedAtMs,
     exp: nowSec + ttlSeconds,
     n: crypto.randomBytes(8).toString("hex"),
   });
-  const expiresAt = new Date(Date.now() + ttlSeconds * 1000).toUTCString();
+  const expiresAt = new Date(issuedAtMs + ttlSeconds * 1000).toUTCString();
   const parts = [
     `${ALTCHA_COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     `Max-Age=${ttlSeconds}`,
     `Expires=${expiresAt}`,
+    "HttpOnly",
+  ];
+  if (isSecureRequest(req)) {
+    parts.push("SameSite=None", "Secure", "Partitioned");
+  } else {
+    parts.push("SameSite=Lax");
+  }
+  res.append("Set-Cookie", parts.join("; "));
+}
+
+function clearAltchaPassCookie(req, res) {
+  const parts = [
+    `${ALTCHA_COOKIE_NAME}=`,
+    "Path=/",
+    "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
     "HttpOnly",
   ];
   if (isSecureRequest(req)) {
@@ -2009,7 +2063,7 @@ function registerAltchaRoutes(app, config, watchLimiter) {
   });
 
   app.get("/altcha/challenge", challengeRateLimit, async function (req, res) {
-    if (!isAltchaEnabled(config)) {
+    if (!isAltchaEnabled(config) && !watchLimiter.canUseAltcha(req)) {
       return res.status(404).send("Not found");
     }
     try {
@@ -2050,7 +2104,7 @@ function registerAltchaRoutes(app, config, watchLimiter) {
     verifyRateLimit,
     parseAltchaBody,
     async function (req, res) {
-      if (!isAltchaEnabled(config)) {
+      if (!isAltchaEnabled(config) && !watchLimiter.canUseAltcha(req)) {
         return res.status(404).send("Not found");
       }
 
@@ -2135,12 +2189,19 @@ function registerAltchaRoutes(app, config, watchLimiter) {
             : Date.now() + ALTCHA_CHALLENGE_TTL_MS;
         markChallengeUsed(challengeSig, expiresAtMs);
 
-        setAltchaPassCookie(req, res, keys, getAltchaPassTtlSeconds(config));
+        const issuedAtMs = watchLimiter.markCaptchaSolved(req);
+        setAltchaPassCookie(
+          req,
+          res,
+          keys,
+          getAltchaPassTtlSeconds(config),
+          issuedAtMs
+        );
         res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
 
         const fallbackToken =
           targetPath.startsWith("/watch") || targetPath.startsWith("/embed/")
-            ? signAltchaFallbackToken(keys, targetPath)
+            ? signAltchaFallbackToken(keys, targetPath, issuedAtMs)
             : "";
 
         if (isFetchRequest) {
@@ -2155,18 +2216,44 @@ function registerAltchaRoutes(app, config, watchLimiter) {
   );
 
   return async function altchaGate(req, res, next) {
-    if (!isAltchaEnabled(config)) return next();
-
     const isWatchRoute = req.path === "/watch" || req.path === "/watch/";
     if (isWatchRoute && !req.query.v) return next();
 
     const keys = getAltchaKeys(config);
-    if (verifyAltchaPass(req, keys)) return next();
+    const passTtlSeconds = getAltchaPassTtlSeconds(config);
+    const invalidBeforeMs = watchLimiter.getCaptchaInvalidBefore(req);
+    const altchaEnabled = isAltchaEnabled(config);
+    const captchaRequired = watchLimiter.isCaptchaRequired(req);
 
-    if (verifyAltchaFallbackToken(req, keys)) {
-      setAltchaPassCookie(req, res, keys, getAltchaPassTtlSeconds(config));
+    if (
+      !captchaRequired &&
+      verifyAltchaPass(req, keys, passTtlSeconds, invalidBeforeMs)
+    ) {
       return next();
     }
+
+    if (
+      !captchaRequired &&
+      verifyAltchaFallbackToken(req, keys, invalidBeforeMs)
+    ) {
+      setAltchaPassCookie(
+        req,
+        res,
+        keys,
+        passTtlSeconds,
+        Math.max(Date.now(), invalidBeforeMs)
+      );
+      return next();
+    }
+
+    if (hasAltchaPassCookie(req)) {
+      clearAltchaPassCookie(req, res);
+    }
+
+    if (!altchaEnabled && !captchaRequired) {
+      return next();
+    }
+
     if (req.requestGuard && req.requestGuard.dropIfStale()) return;
 
     const rawMode =
@@ -2208,6 +2295,11 @@ const WATCH_LIMIT = {
   burst: { capacity: 30, perSec: 0.75 },
   sustained: { capacity: 200, perSec: 0.35 },
   maxInFlight: 18,
+  captchaInFlight: 6,
+  captchaBurstLimit: 10,
+  captchaBurstWindowMs: 15000,
+  captchaTotalLimit: 50,
+  captchaTotalWindowMs: ALTCHA_PASS_TTL_SECONDS * 1000,
   sameVideoMs: 15000,
   sameVideoCost: 0.2,
   invalidIdCost: 2.5,
@@ -2323,6 +2415,83 @@ class WatchRateLimiter {
     return Boolean(state && state.blockedUntil > now);
   }
 
+  isCaptchaRequired(req) {
+    const state = this.clients.get(this.getClientKey(req));
+    return Boolean(state && state.captchaRequired);
+  }
+
+  getCaptchaInvalidBefore(req) {
+    const state = this.clients.get(this.getClientKey(req));
+    return state ? state.captchaInvalidBeforeMs : 0;
+  }
+
+  canUseAltcha(req, now = Date.now()) {
+    const state = this.clients.get(this.getClientKey(req));
+    if (!state) return false;
+    if (state.captchaRequired) return true;
+    return (
+      state.lastCaptchaSolvedAt > 0 &&
+      now - state.lastCaptchaSolvedAt < ALTCHA_CHALLENGE_TTL_MS
+    );
+  }
+
+  markCaptchaSolved(req, now = Date.now()) {
+    const state = this.getState(this.getClientKey(req), now);
+    const wasRequired = state.captchaRequired;
+    state.captchaRequired = false;
+    state.totalRequests = 0;
+    state.totalWindowStart = now;
+    state.recentRequests.length = 0;
+    state.lastCaptchaSolvedAt = now;
+    if (wasRequired && state.blockedUntil <= now) {
+      state.burst = Math.min(this.cfg.burst.capacity, Math.max(state.burst, 5));
+      state.sustained = Math.min(
+        this.cfg.sustained.capacity,
+        Math.max(state.sustained, 5)
+      );
+    }
+    return Math.max(now, state.captchaInvalidBeforeMs);
+  }
+
+  triggerCaptcha(state, now) {
+    if (!state.captchaRequired) {
+      state.captchaRequired = true;
+      state.captchaInvalidBeforeMs = Math.max(
+        state.captchaInvalidBeforeMs,
+        now + 1
+      );
+    }
+  }
+
+  recordRequestVolume(state, now) {
+    const burstCutoff = now - this.cfg.captchaBurstWindowMs;
+    let keepFrom = 0;
+    while (
+      keepFrom < state.recentRequests.length &&
+      state.recentRequests[keepFrom] <= burstCutoff
+    ) {
+      keepFrom += 1;
+    }
+    if (keepFrom > 0) {
+      state.recentRequests.splice(0, keepFrom);
+    }
+    state.recentRequests.push(now);
+
+    if (now - state.totalWindowStart >= this.cfg.captchaTotalWindowMs) {
+      state.totalWindowStart = now;
+      state.totalRequests = 0;
+    }
+    state.totalRequests += 1;
+
+    if (
+      state.inFlight + 1 >= this.cfg.captchaInFlight ||
+      state.recentRequests.length >= this.cfg.captchaBurstLimit ||
+      state.totalRequests >= this.cfg.captchaTotalLimit
+    ) {
+      this.triggerCaptcha(state, now);
+    }
+  }
+
   handle(req, res, next) {
     const now = Date.now();
     const state = this.getState(this.getClientKey(req), now);
@@ -2333,19 +2502,24 @@ class WatchRateLimiter {
     }
 
     if (state.inFlight >= this.cfg.maxInFlight) {
+      this.triggerCaptcha(state, now);
       return this.deny(res, 2000);
     }
 
-    const videoId = typeof req.query.v === "string" ? req.query.v.trim() : "";
+    const rawVideoId =
+      typeof req.query.v === "string" ? req.query.v : req.params?.v;
+    const videoId = typeof rawVideoId === "string" ? rawVideoId.trim() : "";
     const cost = this.getCost(req, state, videoId, now);
 
     if (state.burst < cost || state.sustained < cost) {
       state.blockedHits = 1;
+      this.triggerCaptcha(state, now);
       return this.deny(res, this.applyCooldown(state, now));
     }
 
     state.burst -= cost;
     state.sustained -= cost;
+    this.recordRequestVolume(state, now);
     this.trackVideo(state, videoId, now);
     this.trackInFlight(state, res);
 
@@ -2367,6 +2541,12 @@ class WatchRateLimiter {
         lastStrikeAt: 0,
         blockedUntil: 0,
         blockedHits: 0,
+        recentRequests: [],
+        totalRequests: 0,
+        totalWindowStart: now,
+        captchaRequired: false,
+        captchaInvalidBeforeMs: 0,
+        lastCaptchaSolvedAt: 0,
       };
       this.evictIfFull();
     } else {
@@ -2476,11 +2656,17 @@ class WatchRateLimiter {
   sweep() {
     const now = Date.now();
     for (const [key, state] of this.clients) {
-      if (
-        state.inFlight === 0 &&
-        state.blockedUntil <= now &&
-        now - state.lastSeen > this.cfg.idleTtlMs
-      ) {
+      if (state.inFlight !== 0 || state.blockedUntil > now) continue;
+      const keepForCaptcha =
+        state.captchaRequired ||
+        (state.captchaInvalidBeforeMs > 0 &&
+          now - state.captchaInvalidBeforeMs < this.cfg.captchaTotalWindowMs) ||
+        (state.totalRequests > 0 &&
+          now - state.totalWindowStart < this.cfg.captchaTotalWindowMs);
+      const ttl = keepForCaptcha
+        ? this.cfg.captchaTotalWindowMs
+        : this.cfg.idleTtlMs;
+      if (now - state.lastSeen > ttl) {
         this.clients.delete(key);
       }
     }
@@ -2799,7 +2985,7 @@ module.exports = function (app, config, renderTemplate) {
     return null;
   }
 
-  app.get("/embed/:v", altchaGate, async function (req, res) {
+  app.get("/embed/:v", watchRateLimit, altchaGate, async function (req, res) {
     const v = req.params.v;
     const hostname = req.hostname;
     const showHow = req.query.showHow;
