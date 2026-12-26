@@ -43,7 +43,7 @@ const ALTCHA_FALLBACK_TTL_SECONDS = 60 * 60;
 const ALTCHA_CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const ALTCHA_USED_MAX_ENTRIES = 50000;
 const YT_PREVIEW_CACHE_TTL_MS = 15 * 60 * 1000;
-const YT_PREVIEW_NEG_TTL_MS = 5 * 60 * 1000;
+const YT_PREVIEW_NEG_TTL_MS = 15 * 1000;
 const YT_PREVIEW_MAX_ENTRIES = 5000;
 const DEFAULT_COLORS = { color: "#ffabcc", color2: "#0f0f0f" };
 const COLORS_TIMEOUT_MS = 1800;
@@ -102,6 +102,19 @@ function escapeAttr(value) {
     .replace(/'/g, "&#39;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+function decodeHtmlEntities(str) {
+  return String(str ?? "")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) =>
+      String.fromCodePoint(parseInt(hex, 16))
+    )
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&amp;/g, "&");
 }
 
 function parseCookies(req) {
@@ -568,6 +581,70 @@ function parseDurationTextToSeconds(text) {
   return 0;
 }
 
+function parseIsoDuration(raw) {
+  const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(
+    String(raw || "").trim()
+  );
+  if (!match) return 0;
+  const hours = Number(match[1] || 0);
+  const minutes = Number(match[2] || 0);
+  const seconds = Number(match[3] || 0);
+  return hours * 3600 + minutes * 60 + seconds;
+}
+
+function extractMetaAttr(html, key) {
+  const regex = new RegExp(
+    `<(?:meta|link)[^>]+(?:itemprop|property|name)=["']${key}["'][^>]+(?:content|href)=["']([^"']*)["'][^>]*>`,
+    "i"
+  );
+  const reverseRegex = new RegExp(
+    `<(?:meta|link)[^>]+(?:content|href)=["']([^"']*)["'][^>]+(?:itemprop|property|name)=["']${key}["'][^>]*>`,
+    "i"
+  );
+  const match = regex.exec(html) || reverseRegex.exec(html);
+  return match ? decodeHtmlEntities(match[1]).trim() : "";
+}
+
+function extractJsonObjectAfter(text, marker) {
+  const idx = text.indexOf(marker);
+  if (idx === -1) return null;
+  const start = text.indexOf("{", idx + marker.length - 1);
+  if (start === -1) return null;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === "\\") {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === "{") {
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          return JSON.parse(text.slice(start, i + 1));
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 function extractLockupMetadataParts(matched) {
   const out = [];
   const rows = matched?.metadata?.metadata?.metadata_rows;
@@ -592,6 +669,18 @@ function extractSearchVideoTitle(matched) {
     if (text) return text;
   }
   return "";
+}
+
+function extractItemVideoId(item) {
+  return (
+    item?.video_id ||
+    item?.id ||
+    item?.content_id ||
+    item?.endpoint?.payload?.videoId ||
+    item?.on_tap_endpoint?.payload?.videoId ||
+    item?.renderer_context?.command_context?.on_tap?.payload?.videoId ||
+    ""
+  );
 }
 
 function isValidDateString(str) {
@@ -789,10 +878,13 @@ function findVideoInSearchResult(searchResult, videoId) {
     for (const item of list) {
       if (!item || typeof item !== "object" || seen.has(item)) continue;
       seen.add(item);
-      const itemId = item.video_id || item.id || item.content_id;
-      if (itemId === videoId && extractSearchVideoTitle(item)) return item;
+      if (extractItemVideoId(item) === videoId && extractSearchVideoTitle(item)) {
+        return item;
+      }
       if (Array.isArray(item.contents)) pools.push(item.contents);
       if (Array.isArray(item.items)) pools.push(item.items);
+      if (Array.isArray(item.shelf?.items)) pools.push(item.shelf.items);
+      if (Array.isArray(item.card?.contents)) pools.push(item.card.contents);
     }
   }
   return null;
@@ -833,13 +925,14 @@ class innerTubeClientPoke {
   constructor() {
     this.currentEpoch = currentEpoch;
     this.client = null;
+    this.clientType = null;
     this.clientPromise = null;
     this.previewCache = new Map();
     this.inFlight = new Map();
     this.budget = {
-      tokens: 40,
-      capacity: 40,
-      perSec: 0.5,
+      tokens: 60,
+      capacity: 60,
+      perSec: 1,
       refilledAt: Date.now(),
     };
     setInterval(() => sweepExpiredMap(this.previewCache), 5 * 60 * 1000).unref();
@@ -849,13 +942,14 @@ class innerTubeClientPoke {
     if (this.client) return this.client;
     if (!this.clientPromise) {
       this.clientPromise = (async () => {
-        const { Innertube } = await import("youtubei.js");
+        const { Innertube, ClientType } = await import("youtubei.js");
         const instance = await Innertube.create({
           lang: "en",
           location: "US",
           retrieve_player: false,
           generate_session_locally: true,
         });
+        this.clientType = ClientType || null;
         this.client = instance;
         return instance;
       })().catch((err) => {
@@ -904,7 +998,7 @@ class innerTubeClientPoke {
     );
   }
 
-  async fetchOEmbed(videoId, timeoutMs = 1500) {
+  async fetchOEmbed(videoId, timeoutMs = 1800) {
     try {
       const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(
         `https://www.youtube.com/watch?v=${videoId}`
@@ -931,6 +1025,80 @@ class innerTubeClientPoke {
     }
   }
 
+  async fetchWatchPageMetadata(videoId) {
+    try {
+      const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(
+        videoId
+      )}&hl=en&bpctr=9999999999&has_verified=1`;
+      const response = await fetch(watchUrl, {
+        headers: {
+          "Accept-Language": "en-US,en;q=0.9",
+          "User-Agent": defaultConfig?.useragent || "Mozilla/5.0",
+        },
+        signal: AbortSignal.timeout(2800),
+      });
+      if (!response.ok) return null;
+      const html = await response.text();
+      if (!html) return null;
+
+      const playerResp = extractJsonObjectAfter(
+        html,
+        "ytInitialPlayerResponse ="
+      );
+      const details = playerResp?.videoDetails;
+      const micro = playerResp?.microformat?.playerMicroformatRenderer;
+
+      const title =
+        String(details?.title || "").trim() ||
+        extractMetaAttr(html, "name") ||
+        extractMetaAttr(html, "og:title");
+      if (!title) return null;
+
+      const author =
+        String(details?.author || micro?.ownerChannelName || "").trim() ||
+        "Unknown";
+      const authorId =
+        String(details?.channelId || micro?.externalChannelId || "").trim() ||
+        extractMetaAttr(html, "channelId");
+      const isLive = Boolean(
+        details?.isLiveContent ||
+          details?.isLive ||
+          /^true$/i.test(extractMetaAttr(html, "isLiveBroadcast"))
+      );
+      const lengthSeconds = isLive
+        ? 0
+        : Number(details?.lengthSeconds) ||
+          parseIsoDuration(extractMetaAttr(html, "duration")) ||
+          0;
+      const rawDate =
+        micro?.publishDate ||
+        micro?.uploadDate ||
+        extractMetaAttr(html, "datePublished") ||
+        extractMetaAttr(html, "uploadDate") ||
+        "";
+      const viewCount =
+        Number(details?.viewCount) ||
+        Number(extractMetaAttr(html, "interactionCount")) ||
+        0;
+      const genre =
+        String(micro?.category || "").trim() ||
+        extractMetaAttr(html, "genre");
+
+      return {
+        videoId: String(details?.videoId || videoId),
+        title,
+        author,
+        authorId,
+        lengthSeconds,
+        rawDate: isValidDateString(rawDate) ? rawDate : "",
+        viewCount: Number.isFinite(viewCount) ? viewCount : 0,
+        genre,
+      };
+    } catch {
+      return null;
+    }
+  }
+
   isUsableVideoInfo(info) {
     const basic = info?.basic_info;
     const status = info?.playability_status?.status;
@@ -940,6 +1108,27 @@ class innerTubeClientPoke {
         status !== "ERROR" &&
         status !== "LOGIN_REQUIRED"
     );
+  }
+
+  extractNextData(info) {
+    if (!info) return null;
+    const title = readTextValue(info.primary_info?.title).trim();
+    if (!title) return null;
+
+    const ownerAuthor = info.secondary_info?.owner?.author;
+    const author = readTextValue(ownerAuthor?.name ?? ownerAuthor).trim() || "Unknown";
+    const authorId = typeof ownerAuthor?.id === "string" ? ownerAuthor.id : "";
+    const viewNode = info.primary_info?.view_count;
+    let viewCount = Number(viewNode?.original_view_count);
+    if (!Number.isFinite(viewCount) || viewCount <= 0) {
+      const parsed = parseCompactCount(
+        viewNode?.view_count || viewNode?.short_view_count || viewNode,
+        /\b(?:views?|watching)\b/gi
+      );
+      viewCount = parsed ? parsed.value : 0;
+    }
+    const rawDate = this.extractDateFromVideoInfo(info);
+    return { title, author, authorId, viewCount, rawDate };
   }
 
   extractDateFromVideoInfo(info) {
@@ -968,26 +1157,47 @@ class innerTubeClientPoke {
     return parsed ? parsed.value : 0;
   }
 
-  async getPlayerInfoWithClient(yt, videoId, client) {
+  async getPlayerInfoWithClient(yt, videoId, client, timeoutMs = 2400) {
     try {
       const options = client ? { client } : undefined;
-      return await withTimeout(yt.getBasicInfo(videoId, options), 2800);
+      return await withTimeout(yt.getBasicInfo(videoId, options), timeoutMs);
     } catch {
       return null;
     }
   }
 
-  async getVrPlayerInfo(yt, videoId) {
-    for (const client of ["ANDROID_VR", "VISIONOS"]) {
-      const info = await this.getPlayerInfoWithClient(yt, videoId, client);
+  async getAlternativePlayerInfo(yt, videoId) {
+    const ct = this.clientType;
+    const vrClients = [
+      ct?.ANDROID_VR || "ANDROID_VR",
+      ct?.VISIONOS || "VISIONOS",
+    ];
+    for (const client of vrClients) {
+      const info = await this.getPlayerInfoWithClient(yt, videoId, client, 2400);
       if (this.isUsableVideoInfo(info)) return info;
     }
-    return null;
+
+    const fallbackClients = [
+      ct?.TV || "TVHTML5",
+      ct?.WEB_EMBEDDED || "WEB_EMBEDDED_PLAYER",
+      ct?.TV_EMBEDDED || "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+    ];
+    try {
+      return await Promise.any(
+        fallbackClients.map(async (client) => {
+          const info = await this.getPlayerInfoWithClient(yt, videoId, client, 2600);
+          if (this.isUsableVideoInfo(info)) return info;
+          throw new Error("Unusable client response");
+        })
+      );
+    } catch {
+      return null;
+    }
   }
 
   async getFullVideoInfo(yt, videoId) {
     try {
-      return await withTimeout(yt.getInfo(videoId), 3500);
+      return await withTimeout(yt.getInfo(videoId), 3600);
     } catch {
       return null;
     }
@@ -995,48 +1205,54 @@ class innerTubeClientPoke {
 
   async getCommentsCount(yt, videoId) {
     try {
-      const commentsResult = await withTimeout(yt.getComments(videoId), 4000);
+      const commentsResult = await withTimeout(yt.getComments(videoId), 3800);
       return extractCommentCount(commentsResult);
     } catch {
       return 0;
     }
   }
 
-  async searchByQuery(yt, query, videoId) {
-    const searchResult = await withTimeout(
-      yt.search(query, { type: "video" }),
-      2800
-    );
+  async searchByQuery(yt, query, videoId, useVideoFilter = true) {
+    const options = useVideoFilter ? { type: "video" } : undefined;
+    const searchResult = await withTimeout(yt.search(query, options), 2800);
     return findVideoInSearchResult(searchResult, videoId);
   }
 
-  async searchVideo(yt, videoId, oembed) {
-    const oembedTitle =
-      typeof oembed?.title === "string" ? oembed.title.trim() : "";
-    const oembedAuthor =
-      typeof oembed?.author_name === "string" ? oembed.author_name.trim() : "";
+  async searchVideo(yt, videoId, oembed, hintTitle = "", hintAuthor = "") {
+    const title =
+      (typeof oembed?.title === "string" ? oembed.title.trim() : "") ||
+      String(hintTitle || "").trim();
+    const author =
+      (typeof oembed?.author_name === "string" ? oembed.author_name.trim() : "") ||
+      String(hintAuthor || "").trim();
 
-    if (oembedTitle) {
+    if (title) {
       try {
-        const verbatimMatch = await this.searchByQuery(yt, oembedTitle, videoId);
+        const verbatimMatch = await this.searchByQuery(yt, title, videoId, true);
         if (verbatimMatch) return verbatimMatch;
       } catch {}
 
-      if (oembedAuthor) {
+      if (author) {
         try {
           const titleAuthorMatch = await this.searchByQuery(
             yt,
-            `${oembedTitle} ${oembedAuthor}`,
-            videoId
+            `${title} ${author}`,
+            videoId,
+            true
           );
           if (titleAuthorMatch) return titleAuthorMatch;
         } catch {}
       }
     }
 
+    const idQuery = videoId.startsWith("-") ? `"${videoId}"` : videoId;
     try {
-      const idQuery = videoId.startsWith("-") ? `"${videoId}"` : videoId;
-      return await this.searchByQuery(yt, idQuery, videoId);
+      const filteredIdMatch = await this.searchByQuery(yt, idQuery, videoId, true);
+      if (filteredIdMatch) return filteredIdMatch;
+    } catch {}
+
+    try {
+      return await this.searchByQuery(yt, idQuery, videoId, false);
     } catch {
       return null;
     }
@@ -1053,7 +1269,10 @@ class innerTubeClientPoke {
   ) {
     const primaryBasic = primaryInfo?.basic_info;
     const backupBasic = secondaryInfo?.basic_info;
-    const title = primaryBasic?.title || backupBasic?.title || "";
+    const nextMeta =
+      this.extractNextData(primaryInfo) || this.extractNextData(secondaryInfo);
+    const title =
+      primaryBasic?.title || backupBasic?.title || nextMeta?.title || "";
     if (!title) return null;
 
     const resolvedId = primaryBasic?.id || backupBasic?.id || videoId;
@@ -1062,12 +1281,14 @@ class innerTubeClientPoke {
       primaryBasic?.channel?.name ||
       backupBasic?.author ||
       backupBasic?.channel?.name ||
+      nextMeta?.author ||
       "Unknown";
     const authorId =
       primaryBasic?.channel_id ||
       primaryBasic?.channel?.id ||
       backupBasic?.channel_id ||
       backupBasic?.channel?.id ||
+      nextMeta?.authorId ||
       "";
     const isLive = Boolean(primaryBasic?.is_live || backupBasic?.is_live);
     const lengthSeconds = isLive
@@ -1090,7 +1311,9 @@ class innerTubeClientPoke {
         : typeof backupBasic?.view_count === "number" &&
             backupBasic.view_count > 0
           ? backupBasic.view_count
-          : (ryd?.viewCount ?? 0);
+          : nextMeta?.viewCount > 0
+            ? nextMeta.viewCount
+            : (ryd?.viewCount ?? 0);
 
     return {
       VideoData: {
@@ -1119,10 +1342,12 @@ class innerTubeClientPoke {
     if (!title) return null;
 
     const lockupParts = extractLockupMetadataParts(matched);
-    const resolvedId =
-      matched.video_id || matched.id || matched.content_id || videoId;
-    const authorName = extractSearchVideoAuthor(matched, lockupParts);
-    const authorId = extractSearchVideoAuthorId(matched);
+    const nextMeta = this.extractNextData(dateInfo);
+    const resolvedId = extractItemVideoId(matched) || videoId;
+    const authorName =
+      extractSearchVideoAuthor(matched, lockupParts) || nextMeta?.author || "Unknown";
+    const authorId =
+      extractSearchVideoAuthorId(matched) || nextMeta?.authorId || "";
     const lengthSeconds = extractSearchVideoDuration(matched);
     const rawDate =
       this.extractDateFromVideoInfo(dateInfo) ||
@@ -1131,7 +1356,9 @@ class innerTubeClientPoke {
     const viewCount =
       typeof ryd?.viewCount === "number" && ryd.viewCount > 0
         ? ryd.viewCount
-        : searchViews;
+        : searchViews > 0
+          ? searchViews
+          : (nextMeta?.viewCount ?? 0);
 
     return {
       VideoData: {
@@ -1155,6 +1382,33 @@ class innerTubeClientPoke {
     };
   }
 
+  buildFromWatchMetadata(watchMeta, ryd, commentCount, colors) {
+    if (!watchMeta || !watchMeta.title) return null;
+    const viewCount =
+      watchMeta.viewCount > 0 ? watchMeta.viewCount : (ryd?.viewCount ?? 0);
+
+    return {
+      VideoData: {
+        videoId: watchMeta.videoId,
+        title: watchMeta.title,
+        genre: watchMeta.genre || "",
+        lengthSeconds: watchMeta.lengthSeconds || 0,
+        author: watchMeta.author || "Unknown",
+        authorId: watchMeta.authorId || "",
+      },
+      video: { Channel: { id: watchMeta.authorId || "" } },
+      date: formatRelativePublishedDate(watchMeta.rawDate),
+      engagement: {
+        likes: ryd?.likes ?? 0,
+        dislikes: ryd?.dislikes ?? 0,
+        viewCount,
+      },
+      inv: { commentCount },
+      color: colors?.color || DEFAULT_COLORS.color,
+      color2: colors?.color2 || DEFAULT_COLORS.color2,
+    };
+  }
+
   async getPreviewData(videoId) {
     if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) return null;
 
@@ -1167,28 +1421,35 @@ class innerTubeClientPoke {
     const requestEpoch = this.currentEpoch;
     const task = (async () => {
       try {
-        const yt = await withTimeout(this.getClient(), 2500);
-        const [fullInfo, commentCount, ryd, colors] = await Promise.all([
-          this.getFullVideoInfo(yt, videoId),
-          this.getCommentsCount(yt, videoId),
-          this.fetchEngagement(videoId, 1200),
+        const yt = await withTimeout(this.getClient(), 2500).catch(() => null);
+        const [fullInfo, commentCount, ryd, colors, oembed] = await Promise.all([
+          yt ? this.getFullVideoInfo(yt, videoId) : Promise.resolve(null),
+          yt ? this.getCommentsCount(yt, videoId) : Promise.resolve(0),
+          this.fetchEngagement(videoId, 1500),
           this.fetchColorsSafe(videoId, requestEpoch),
+          this.fetchOEmbed(videoId, 1800),
         ]);
 
         const finalComments =
           commentCount > 0
             ? commentCount
             : this.extractEntryPointComments(fullInfo);
+        const nextMeta = this.extractNextData(fullInfo);
 
         let preview = null;
-        if (this.isUsableVideoInfo(fullInfo)) {
+        if (yt && this.isUsableVideoInfo(fullInfo)) {
           let backupInfo = null;
           let searchDateFallback = null;
           if (!this.extractDateFromVideoInfo(fullInfo)) {
-            backupInfo = await this.getVrPlayerInfo(yt, videoId);
+            backupInfo = await this.getAlternativePlayerInfo(yt, videoId);
             if (!this.extractDateFromVideoInfo(backupInfo)) {
-              const oembed = await this.fetchOEmbed(videoId, 1500);
-              searchDateFallback = await this.searchVideo(yt, videoId, oembed);
+              searchDateFallback = await this.searchVideo(
+                yt,
+                videoId,
+                oembed,
+                fullInfo.basic_info?.title,
+                fullInfo.basic_info?.author
+              );
             }
           }
           preview = this.buildFromVideoInfo(
@@ -1200,23 +1461,33 @@ class innerTubeClientPoke {
             finalComments,
             colors
           );
-        } else {
-          const vrInfo = await this.getVrPlayerInfo(yt, videoId);
-          if (vrInfo) {
+        } else if (yt) {
+          const altInfo = await this.getAlternativePlayerInfo(yt, videoId);
+          if (altInfo) {
             let webDateInfo = fullInfo;
             let searchDateFallback = null;
             if (
-              !this.extractDateFromVideoInfo(vrInfo) &&
+              !this.extractDateFromVideoInfo(altInfo) &&
               !this.extractDateFromVideoInfo(webDateInfo)
             ) {
-              webDateInfo = await this.getPlayerInfoWithClient(yt, videoId, null);
+              webDateInfo = await this.getPlayerInfoWithClient(
+                yt,
+                videoId,
+                this.clientType?.WEB || "WEB",
+                2400
+              );
               if (!this.extractDateFromVideoInfo(webDateInfo)) {
-                const oembed = await this.fetchOEmbed(videoId, 1500);
-                searchDateFallback = await this.searchVideo(yt, videoId, oembed);
+                searchDateFallback = await this.searchVideo(
+                  yt,
+                  videoId,
+                  oembed,
+                  altInfo.basic_info?.title || nextMeta?.title,
+                  altInfo.basic_info?.author || nextMeta?.author
+                );
               }
             }
             preview = this.buildFromVideoInfo(
-              vrInfo,
+              altInfo,
               webDateInfo,
               searchDateFallback,
               videoId,
@@ -1225,8 +1496,13 @@ class innerTubeClientPoke {
               colors
             );
           } else {
-            const oembed = await this.fetchOEmbed(videoId, 1500);
-            const matched = await this.searchVideo(yt, videoId, oembed);
+            const matched = await this.searchVideo(
+              yt,
+              videoId,
+              oembed,
+              nextMeta?.title,
+              nextMeta?.author
+            );
             if (matched) {
               preview = this.buildFromSearchMatch(
                 matched,
@@ -1238,6 +1514,28 @@ class innerTubeClientPoke {
               );
             }
           }
+        }
+
+        if (!preview && nextMeta) {
+          preview = this.buildFromVideoInfo(
+            fullInfo,
+            null,
+            null,
+            videoId,
+            ryd,
+            finalComments,
+            colors
+          );
+        }
+
+        if (!preview) {
+          const watchMeta = await this.fetchWatchPageMetadata(videoId);
+          preview = this.buildFromWatchMetadata(
+            watchMeta,
+            ryd,
+            finalComments,
+            colors
+          );
         }
 
         if (!preview) {
@@ -1589,9 +1887,10 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
 <body>
     <div class="error-container">
         <div class="error-content">
+            <img src="/css/poke-logo-pride.svg?v=5" alt="poke logo" class="brand-logo" title="poke">
             <h1 class="error-title">sup?</h1>
             <p class="error-message">
-              poke gets...abused alot...sooooooo..we wanna see if ya are a actual being or not.. please wait!
+                we wanna see if ya are a actual being or not, try this captcha pleaase!
             </p>
             <form id="altcha-form" class="altcha-form" method="POST" action="/altcha/verify">
                 <input type="hidden" name="returnTo" value="${safeReturnTo}" />
