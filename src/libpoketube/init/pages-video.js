@@ -578,30 +578,6 @@ function extractCommentCount(commentsResult) {
   return fallbackValue ?? 0;
 }
 
-function parseDurationTextToSeconds(text) {
-  const clean = String(text || "").trim();
-  if (!clean || /\blive\b/i.test(clean)) return 0;
-  const match = /\b(\d{1,3}(?::[0-5]\d){1,2})\b/.exec(clean);
-  if (!match) return 0;
-  const parts = match[1].split(":").map(Number);
-  if (parts.length >= 2 && parts.every((n) => Number.isInteger(n) && n >= 0)) {
-    return parts.reduce((total, part) => total * 60 + part, 0);
-  }
-  return 0;
-}
-
-function parseIsoDuration(raw) {
-  const match = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i.exec(
-    String(raw || "").trim()
-  );
-  if (!match) return 0;
-  return (
-    Number(match[1] || 0) * 3600 +
-    Number(match[2] || 0) * 60 +
-    Number(match[3] || 0)
-  );
-}
-
 function extractMetaAttr(html, key) {
   const regex = new RegExp(
     `<(?:meta|link)[^>]+(?:itemprop|property|name)=["']${key}["'][^>]+(?:content|href)=["']([^"']*)["'][^>]*>`,
@@ -706,6 +682,47 @@ function extractSearchVideoTitle(matched) {
   return "";
 }
 
+function scanRelativeDateInNode(root) {
+  const skipKeys = new Set([
+    "title",
+    "description_snippet",
+    "snippets",
+    "author",
+    "rich_thumbnail",
+    "thumbnails",
+    "menu",
+    "endpoint",
+  ]);
+  const visited = new Set();
+  const queue = [{ value: root, depth: 0 }];
+
+  while (queue.length > 0) {
+    const { value, depth } = queue.shift();
+    if (!value || depth > 5) continue;
+    if (typeof value === "string") {
+      if (isPublishedDateCandidate(value)) return value.trim();
+      continue;
+    }
+    if (typeof value !== "object" || visited.has(value)) continue;
+    visited.add(value);
+
+    if (typeof value.text === "string" || Array.isArray(value.runs)) {
+      const textVal = readTextValue(value).trim();
+      if (isPublishedDateCandidate(textVal)) return textVal;
+    }
+    if (Array.isArray(value)) {
+      for (const item of value) queue.push({ value: item, depth: depth + 1 });
+    } else {
+      for (const [key, child] of Object.entries(value)) {
+        if (!skipKeys.has(key) && child != null) {
+          queue.push({ value: child, depth: depth + 1 });
+        }
+      }
+    }
+  }
+  return "";
+}
+
 function extractSearchVideoPublished(matched) {
   for (const cand of [
     matched?.published,
@@ -740,7 +757,7 @@ function extractSearchVideoPublished(matched) {
       if (isPublishedDateCandidate(trimmed)) return trimmed;
     }
   }
-  return "";
+  return scanRelativeDateInNode(matched);
 }
 
 function extractSearchVideoAuthor(matched, lockupParts) {
@@ -801,99 +818,6 @@ function extractSearchVideoViews(matched, lockupParts) {
     }
   }
   return 0;
-}
-
-function scanDurationInNode(root) {
-  const skipKeys = new Set([
-    "title",
-    "description_snippet",
-    "snippets",
-    "author",
-    "rich_thumbnail",
-    "thumbnails",
-    "menu",
-    "endpoint",
-    "published",
-    "view_count",
-    "short_view_count",
-  ]);
-  const visited = new Set();
-  const queue = [{ value: root, depth: 0 }];
-
-  while (queue.length > 0) {
-    const { value, depth } = queue.shift();
-    if (!value || depth > 5) continue;
-    if (typeof value === "string") {
-      if (/^\d{1,3}(?::[0-5]\d){1,2}$/.test(value.trim())) {
-        const secs = parseDurationTextToSeconds(value);
-        if (secs > 0) return secs;
-      }
-      continue;
-    }
-    if (typeof value !== "object" || visited.has(value)) continue;
-    visited.add(value);
-
-    if (
-      typeof value.seconds === "number" &&
-      value.seconds > 0 &&
-      value.seconds < 604800
-    ) {
-      return Math.floor(value.seconds);
-    }
-    if (typeof value.text === "string" || Array.isArray(value.runs)) {
-      const textVal = readTextValue(value).trim();
-      if (/^\d{1,3}(?::[0-5]\d){1,2}$/.test(textVal)) {
-        const secs = parseDurationTextToSeconds(textVal);
-        if (secs > 0) return secs;
-      }
-    }
-    if (Array.isArray(value)) {
-      for (const item of value) queue.push({ value: item, depth: depth + 1 });
-    } else {
-      for (const [key, child] of Object.entries(value)) {
-        if (!skipKeys.has(key) && child != null) {
-          queue.push({ value: child, depth: depth + 1 });
-        }
-      }
-    }
-  }
-  return 0;
-}
-
-function extractSearchVideoDuration(matched) {
-  if (!matched || matched.is_live) return 0;
-  const direct = Number(matched.duration?.seconds);
-  if (Number.isFinite(direct) && direct > 0) return Math.floor(direct);
-
-  const parsedDirect = parseDurationTextToSeconds(
-    readTextValue(matched.duration?.text || matched.length_text)
-  );
-  if (parsedDirect > 0) return parsedDirect;
-
-  const overlays = matched.content_image?.overlays;
-  if (Array.isArray(overlays)) {
-    for (const overlay of overlays) {
-      if (!Array.isArray(overlay?.badges)) continue;
-      for (const badge of overlay.badges) {
-        const parsedBadge = parseDurationTextToSeconds(
-          readTextValue(badge?.text ?? badge)
-        );
-        if (parsedBadge > 0) return parsedBadge;
-      }
-    }
-  }
-
-  const thumbnailOverlays = matched.thumbnail_overlays;
-  if (Array.isArray(thumbnailOverlays)) {
-    for (const overlay of thumbnailOverlays) {
-      const parsed = parseDurationTextToSeconds(
-        readTextValue(overlay?.text ?? overlay)
-      );
-      if (parsed > 0) return parsed;
-    }
-  }
-
-  return scanDurationInNode(matched);
 }
 
 function findVideoInSearchResult(searchResult, videoId) {
@@ -1079,14 +1003,6 @@ class innerTubeClientPoke {
       );
       const details = playerResp?.videoDetails;
       const micro = playerResp?.microformat?.playerMicroformatRenderer;
-      const streamingFormats = [
-        ...(Array.isArray(playerResp?.streamingData?.formats)
-          ? playerResp.streamingData.formats
-          : []),
-        ...(Array.isArray(playerResp?.streamingData?.adaptiveFormats)
-          ? playerResp.streamingData.adaptiveFormats
-          : []),
-      ];
 
       const title =
         String(details?.title || "").trim() ||
@@ -1099,26 +1015,6 @@ class innerTubeClientPoke {
       const authorId =
         String(details?.channelId || micro?.externalChannelId || "").trim() ||
         extractMetaAttr(html, "channelId");
-
-      let lengthSeconds =
-        Number(details?.lengthSeconds) ||
-        Number(micro?.lengthSeconds) ||
-        parseIsoDuration(extractMetaAttr(html, "duration")) ||
-        0;
-      if (lengthSeconds === 0) {
-        for (const fmt of streamingFormats) {
-          const ms = Number(fmt?.approxDurationMs);
-          if (Number.isFinite(ms) && ms > 0) {
-            lengthSeconds = Math.floor(ms / 1000);
-            break;
-          }
-        }
-      }
-
-      const isLive = Boolean(
-        lengthSeconds === 0 &&
-          (details?.isLive || micro?.liveBroadcastDetails?.isLiveNow)
-      );
       const rawDate =
         micro?.publishDate ||
         micro?.uploadDate ||
@@ -1135,8 +1031,6 @@ class innerTubeClientPoke {
         title,
         author,
         authorId,
-        lengthSeconds: isLive ? 0 : lengthSeconds,
-        isLive,
         rawDate: isValidDateString(rawDate) ? rawDate : "",
         viewCount: Number.isFinite(viewCount) ? viewCount : 0,
       };
@@ -1154,30 +1048,6 @@ class innerTubeClientPoke {
         status !== "ERROR" &&
         status !== "LOGIN_REQUIRED"
     );
-  }
-
-  extractDurationFromVideoInfo(info) {
-    if (!info) return 0;
-    const direct = Number(
-      info.basic_info?.duration ||
-        info.basic_info?.length_seconds ||
-        info.microformat?.length_seconds
-    );
-    if (Number.isFinite(direct) && direct > 0) return Math.floor(direct);
-
-    const allFormats = [
-      ...(Array.isArray(info.streaming_data?.formats)
-        ? info.streaming_data.formats
-        : []),
-      ...(Array.isArray(info.streaming_data?.adaptive_formats)
-        ? info.streaming_data.adaptive_formats
-        : []),
-    ];
-    for (const fmt of allFormats) {
-      const ms = Number(fmt?.approx_duration_ms);
-      if (Number.isFinite(ms) && ms > 0) return Math.floor(ms / 1000);
-    }
-    return 0;
   }
 
   extractNextData(info) {
@@ -1273,14 +1143,8 @@ class innerTubeClientPoke {
     const firstWinner = await Promise.any(
       promises.map((p) =>
         p.then((info) => {
-          if (
-            this.isUsableVideoInfo(info) &&
-            (this.extractDurationFromVideoInfo(info) > 0 ||
-              info.basic_info?.is_live === true)
-          ) {
-            return info;
-          }
-          throw new Error("Missing duration or unusable");
+          if (this.isUsableVideoInfo(info)) return info;
+          throw new Error("Unusable");
         })
       )
     ).catch(() => null);
@@ -1361,28 +1225,6 @@ class innerTubeClientPoke {
         "";
     }
     if (!title) return null;
-
-    let lengthSeconds = 0;
-    for (const s of allInfos) {
-      const dur = this.extractDurationFromVideoInfo(s);
-      if (dur > 0) {
-        lengthSeconds = dur;
-        break;
-      }
-    }
-    if (lengthSeconds === 0 && watchMeta?.lengthSeconds > 0) {
-      lengthSeconds = Math.floor(watchMeta.lengthSeconds);
-    }
-    if (lengthSeconds === 0 && searchMatch) {
-      lengthSeconds = extractSearchVideoDuration(searchMatch);
-    }
-
-    const isLive = Boolean(
-      lengthSeconds === 0 &&
-        (usableInfos.some((s) => s.basic_info?.is_live === true) ||
-          watchMeta?.isLive ||
-          searchMatch?.is_live === true)
-    );
 
     let author = "";
     for (const s of usableInfos) {
@@ -1480,13 +1322,11 @@ class innerTubeClientPoke {
       VideoData: {
         videoId: resolvedId,
         title,
-        lengthSeconds: isLive ? 0 : lengthSeconds,
         author,
         authorId,
       },
       video: { Channel: { id: authorId } },
       date: formatRelativePublishedDate(rawDate),
-      isLive,
       engagement: {
         likes,
         dislikes: ryd?.dislikes ?? 0,
@@ -1535,12 +1375,7 @@ class innerTubeClientPoke {
           colors,
         });
 
-        const missingDuration = Boolean(
-          preview && !preview.isLive && !(preview.VideoData.lengthSeconds > 0)
-        );
-        const missingDate = Boolean(preview && !preview.date);
-
-        if (!preview || missingDuration || missingDate) {
+        if (!preview || !preview.date) {
           const [fetchedWebInfo, fetchedWatchMeta, fetchedSearchMatch] =
             await Promise.all([
               yt ? this.getFullVideoInfo(yt, videoId) : Promise.resolve(null),
@@ -1614,12 +1449,9 @@ function escapeMdLabel(str) {
   return String(str || "").replace(/[\\[\]]/g, "\\$&");
 }
 
-function renderWatchEmbedHead(preview, req) {
-  const { VideoData, video, date, engagement, inv, color, isLive } = preview;
+function renderWatchEmbedHead(preview, req, previewMode = "") {
+  const { VideoData, video, date, engagement, inv, color } = preview;
   const hostname = req.hostname || "poketube.fun";
-  const parsedDuration =
-    VideoData?.lengthSeconds > 0 ? turntomins(VideoData.lengthSeconds) : "";
-  const durationLabel = parsedDuration || (isLive ? "LIVE" : "");
   const cleanAuthor = (VideoData?.author || "Unknown").replace("- Topic", "").trim();
   const cleanDate = (date || "").replace("Premiered", "").trim();
   const likes = convertLegacy(engagement?.likes);
@@ -1630,10 +1462,7 @@ function renderWatchEmbedHead(preview, req) {
     : "0";
   const channelId = video?.Channel?.id || VideoData?.authorId;
 
-  const introLine = durationLabel
-    ? `Watch this ${durationLabel} long video from ${cleanAuthor} On Poke!`
-    : `Watch this video from ${cleanAuthor} On Poke!`;
-  const desc = `${introLine} \n👍 ${likes} | 👎 ${dislikes} | 📈 ${views} Views 🗓️ ${cleanDate} 💬 ${comments}`;
+  const desc = `Watch this video from ${cleanAuthor} On Poke! \n👍 ${likes} | 👎 ${dislikes} | 📈 ${views} Views 🗓️ ${cleanDate} 💬 ${comments}`;
 
   const image = `https://i.ytimg.com/vi/${VideoData.videoId}/maxresdefault.jpg`;
   const url = `https://${hostname}/watch?v=${VideoData?.videoId}`;
@@ -1661,12 +1490,17 @@ function renderWatchEmbedHead(preview, req) {
     { property: "og:url", content: url },
     { property: "og:description", content: desc },
     { property: "og:image", content: image },
-    { property: "og:video:url", content: embedUrl },
-    { property: "og:video:secure_url", content: embedUrl },
-    { property: "og:video:type", content: "text/html" },
-    { property: "og:video:width", content: "560" },
-    { property: "og:video:height", content: "315" },
   ];
+
+  if (previewMode !== "novideo") {
+    ogTags.push(
+      { property: "og:video:url", content: embedUrl },
+      { property: "og:video:secure_url", content: embedUrl },
+      { property: "og:video:type", content: "text/html" },
+      { property: "og:video:width", content: "560" },
+      { property: "og:video:height", content: "315" }
+    );
+  }
 
   const safeTitle = (VideoData?.title || "Untitled Video").slice(0, 180);
   const accentColor = parseAccentColor(color);
@@ -1735,7 +1569,7 @@ function renderWatchEmbedHead(preview, req) {
     ),
   ];
 
-  if (isDiscordEmbedValid) {
+  if (previewMode !== "legacy" && isDiscordEmbedValid) {
     lines.push(
       `<script id="discord:component-embed" type="application/vnd.discord.component-embed+json">${discordEmbedJson}</script>`
     );
@@ -2335,13 +2169,25 @@ function registerAltchaRoutes(app, config, watchLimiter) {
     }
     if (req.requestGuard && req.requestGuard.dropIfStale()) return;
 
+    const rawMode =
+      typeof req.query.p === "string" ? req.query.p.trim().toLowerCase() : "";
+    const previewMode =
+      rawMode === "legacy" || rawMode === "novideo" || rawMode === "n"
+        ? rawMode
+        : "";
+
     let watchPreviewHead = "";
     const videoId = typeof req.query.v === "string" ? req.query.v.trim() : "";
-    if (isWatchRoute && !req.query.e && /^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
+    if (
+      isWatchRoute &&
+      previewMode !== "n" &&
+      !req.query.e &&
+      /^[a-zA-Z0-9_-]{11}$/.test(videoId)
+    ) {
       const preview = await innerTubePoke.getPreviewData(videoId);
       if (req.requestGuard && req.requestGuard.dropIfStale()) return;
       if (preview) {
-        watchPreviewHead = renderWatchEmbedHead(preview, req);
+        watchPreviewHead = renderWatchEmbedHead(preview, req, previewMode);
       }
     }
 
