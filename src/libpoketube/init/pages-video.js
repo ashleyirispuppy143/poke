@@ -95,6 +95,13 @@ function withTimeout(promise, ms, fallback = TIMED_OUT_SENTINEL) {
   });
 }
 
+function sleepUnref(ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    if (typeof timer.unref === "function") timer.unref();
+  });
+}
+
 function escapeAttr(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -820,8 +827,9 @@ function extractSearchVideoDuration(matched) {
   const thumbnailOverlays = matched.thumbnail_overlays;
   if (Array.isArray(thumbnailOverlays)) {
     for (const overlay of thumbnailOverlays) {
-      const text = readTextValue(overlay?.text ?? overlay);
-      const parsed = parseDurationTextToSeconds(text);
+      const parsed = parseDurationTextToSeconds(
+        readTextValue(overlay?.text ?? overlay)
+      );
       if (parsed > 0) return parsed;
     }
   }
@@ -892,12 +900,13 @@ class innerTubeClientPoke {
     this.previewCache = new Map();
     this.inFlight = new Map();
     this.budget = {
-      tokens: 60,
-      capacity: 60,
-      perSec: 1,
+      tokens: 80,
+      capacity: 80,
+      perSec: 1.5,
       refilledAt: Date.now(),
     };
     setInterval(() => sweepExpiredMap(this.previewCache), 5 * 60 * 1000).unref();
+    this.getClient().catch(() => {});
   }
 
   async getClient() {
@@ -960,7 +969,7 @@ class innerTubeClientPoke {
     );
   }
 
-  async fetchOEmbed(videoId, timeoutMs = 1500) {
+  async fetchOEmbed(videoId, timeoutMs = 1000) {
     try {
       const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(
         `https://www.youtube.com/watch?v=${videoId}`
@@ -974,7 +983,7 @@ class innerTubeClientPoke {
     }
   }
 
-  async fetchEngagement(videoId, timeoutMs = 1200) {
+  async fetchEngagement(videoId, timeoutMs = 900) {
     if (!/^[a-zA-Z0-9_-]{11}$/.test(String(videoId || ""))) return null;
     try {
       const response = await fetch(
@@ -995,9 +1004,10 @@ class innerTubeClientPoke {
       const response = await fetch(watchUrl, {
         headers: {
           "Accept-Language": "en-US,en;q=0.9",
-          "User-Agent": defaultConfig?.useragent || "Mozilla/5.0",
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         },
-        signal: AbortSignal.timeout(2200),
+        signal: AbortSignal.timeout(1800),
       });
       if (!response.ok) return null;
       const html = await response.text();
@@ -1073,15 +1083,24 @@ class innerTubeClientPoke {
 
   extractDurationFromVideoInfo(info) {
     if (!info) return 0;
-    const direct = Number(info.basic_info?.duration);
+    const direct = Number(
+      info.basic_info?.duration ||
+        info.basic_info?.length_seconds ||
+        info.microformat?.length_seconds
+    );
     if (Number.isFinite(direct) && direct > 0) return Math.floor(direct);
 
-    const formats = info.streaming_data?.formats;
-    if (Array.isArray(formats)) {
-      for (const fmt of formats) {
-        const ms = Number(fmt?.approx_duration_ms);
-        if (Number.isFinite(ms) && ms > 0) return Math.floor(ms / 1000);
-      }
+    const allFormats = [
+      ...(Array.isArray(info.streaming_data?.formats)
+        ? info.streaming_data.formats
+        : []),
+      ...(Array.isArray(info.streaming_data?.adaptive_formats)
+        ? info.streaming_data.adaptive_formats
+        : []),
+    ];
+    for (const fmt of allFormats) {
+      const ms = Number(fmt?.approx_duration_ms);
+      if (Number.isFinite(ms) && ms > 0) return Math.floor(ms / 1000);
     }
     return 0;
   }
@@ -1133,7 +1152,7 @@ class innerTubeClientPoke {
     return parsed ? parsed.value : 0;
   }
 
-  async getPlayerInfoWithClient(yt, videoId, client, timeoutMs = 2600) {
+  async getPlayerInfoWithClient(yt, videoId, client, timeoutMs = 1500) {
     try {
       const options = client ? { client } : undefined;
       return await withTimeout(yt.getBasicInfo(videoId, options), timeoutMs);
@@ -1144,7 +1163,7 @@ class innerTubeClientPoke {
 
   async getFullVideoInfo(yt, videoId) {
     try {
-      return await withTimeout(yt.getInfo(videoId), 2600);
+      return await withTimeout(yt.getInfo(videoId), 1800);
     } catch {
       return null;
     }
@@ -1152,14 +1171,52 @@ class innerTubeClientPoke {
 
   async getCommentsCount(yt, videoId) {
     try {
-      const commentsResult = await withTimeout(yt.getComments(videoId), 1800);
+      const commentsResult = await withTimeout(yt.getComments(videoId), 1200);
       return extractCommentCount(commentsResult);
     } catch {
       return 0;
     }
   }
 
-  async searchVideoFast(yt, videoId, oembed, hintTitle = "", hintAuthor = "") {
+  async raceFastPlayerClients(yt, videoId) {
+    const ct = this.clientType;
+    const clients = [
+      ct?.IOS || "IOS",
+      ct?.ANDROID_VR || "ANDROID_VR",
+      ct?.TV || "TVHTML5",
+      ct?.WEB_EMBEDDED || "WEB_EMBEDDED_PLAYER",
+    ];
+    const settledInfos = [];
+    const promises = clients.map((client) =>
+      this.getPlayerInfoWithClient(yt, videoId, client, 1500).then((info) => {
+        if (info) settledInfos.push(info);
+        return info;
+      })
+    );
+
+    const firstWinner = await Promise.any(
+      promises.map((p) =>
+        p.then((info) => {
+          if (this.isUsableVideoInfo(info)) return info;
+          throw new Error("Not usable");
+        })
+      )
+    ).catch(() => null);
+
+    if (firstWinner) {
+      const hasDate = Boolean(this.extractDateFromVideoInfo(firstWinner));
+      const hasDur = this.extractDurationFromVideoInfo(firstWinner) > 0;
+      if (!hasDate || (!hasDur && !firstWinner.basic_info?.is_live)) {
+        await Promise.race([Promise.allSettled(promises), sleepUnref(250)]);
+      }
+    } else {
+      await Promise.allSettled(promises);
+    }
+
+    return settledInfos;
+  }
+
+  async searchVideoBest(yt, videoId, oembed, hintTitle = "", hintAuthor = "") {
     const title =
       (typeof oembed?.title === "string" ? oembed.title.trim() : "") ||
       String(hintTitle || "").trim();
@@ -1167,41 +1224,34 @@ class innerTubeClientPoke {
       (typeof oembed?.author_name === "string" ? oembed.author_name.trim() : "") ||
       String(hintAuthor || "").trim();
 
+    const searchJobs = [];
     if (title) {
-      try {
-        const res = await withTimeout(
-          yt.search(title, { type: "video" }),
-          2000
-        );
-        const found = findVideoInSearchResult(res, videoId);
-        if (found) return found;
-      } catch {}
-
-      if (author) {
-        try {
-          const res = await withTimeout(
-            yt.search(`${title} ${author}`, { type: "video" }),
-            2000
-          );
-          const found = findVideoInSearchResult(res, videoId);
-          if (found) return found;
-        } catch {}
+      searchJobs.push({ query: title, type: "video" });
+      if (author && !title.toLowerCase().includes(author.toLowerCase())) {
+        searchJobs.push({ query: `${title} ${author}`, type: "video" });
       }
     }
-
     const idQuery = videoId.startsWith("-") ? `"${videoId}"` : videoId;
+    searchJobs.push({ query: idQuery, type: undefined });
+
     try {
-      const res = await withTimeout(yt.search(idQuery), 2000);
-      return findVideoInSearchResult(res, videoId);
+      return await Promise.any(
+        searchJobs.map(async (job) => {
+          const options = job.type ? { type: job.type } : undefined;
+          const res = await withTimeout(yt.search(job.query, options), 1800);
+          const found = findVideoInSearchResult(res, videoId);
+          if (found) return found;
+          throw new Error("Not found");
+        })
+      );
     } catch {
       return null;
     }
   }
 
   buildMergedPreview({
+    infoList,
     webInfo,
-    vrInfo,
-    visionInfo,
     watchMeta,
     searchMatch,
     videoId,
@@ -1213,11 +1263,11 @@ class innerTubeClientPoke {
     const lockupParts = searchMatch
       ? extractLockupMetadataParts(searchMatch)
       : [];
-    const infoSources = [vrInfo, webInfo, visionInfo].filter(Boolean);
-    const usableSources = infoSources.filter((s) => this.isUsableVideoInfo(s));
+    const allInfos = [...infoList, webInfo].filter(Boolean);
+    const usableInfos = allInfos.filter((s) => this.isUsableVideoInfo(s));
 
     let title = "";
-    for (const s of usableSources) {
+    for (const s of usableInfos) {
       if (s.basic_info?.title) {
         title = String(s.basic_info.title).trim();
         break;
@@ -1233,7 +1283,7 @@ class innerTubeClientPoke {
     if (!title) return null;
 
     let lengthSeconds = 0;
-    for (const s of infoSources) {
+    for (const s of allInfos) {
       const dur = this.extractDurationFromVideoInfo(s);
       if (dur > 0) {
         lengthSeconds = dur;
@@ -1249,13 +1299,13 @@ class innerTubeClientPoke {
 
     const isLive = Boolean(
       lengthSeconds === 0 &&
-        (usableSources.some((s) => s.basic_info?.is_live === true) ||
+        (usableInfos.some((s) => s.basic_info?.is_live === true) ||
           watchMeta?.isLive ||
           searchMatch?.is_live === true)
     );
 
     let author = "";
-    for (const s of usableSources) {
+    for (const s of usableInfos) {
       const candidate = s.basic_info?.author || s.basic_info?.channel?.name;
       if (candidate) {
         author = String(candidate).trim();
@@ -1271,7 +1321,7 @@ class innerTubeClientPoke {
     }
 
     let authorId = "";
-    for (const s of usableSources) {
+    for (const s of usableInfos) {
       const candidate = s.basic_info?.channel_id || s.basic_info?.channel?.id;
       if (candidate) {
         authorId = String(candidate).trim();
@@ -1287,7 +1337,7 @@ class innerTubeClientPoke {
     }
 
     let rawDate = "";
-    for (const s of [webInfo, vrInfo, visionInfo]) {
+    for (const s of allInfos) {
       const candidate = this.extractDateFromVideoInfo(s);
       if (candidate) {
         rawDate = candidate;
@@ -1302,7 +1352,7 @@ class innerTubeClientPoke {
     }
 
     let genre = "";
-    for (const s of usableSources) {
+    for (const s of usableInfos) {
       if (s.basic_info?.category) {
         genre = String(s.basic_info.category).trim();
         break;
@@ -1313,7 +1363,7 @@ class innerTubeClientPoke {
     }
 
     let likes = 0;
-    for (const s of usableSources) {
+    for (const s of usableInfos) {
       const count = s.basic_info?.like_count;
       if (typeof count === "number" && count > 0) {
         likes = count;
@@ -1325,7 +1375,7 @@ class innerTubeClientPoke {
     }
 
     let viewCount = 0;
-    for (const s of usableSources) {
+    for (const s of usableInfos) {
       const count = s.basic_info?.view_count;
       if (typeof count === "number" && count > 0) {
         viewCount = count;
@@ -1350,7 +1400,7 @@ class innerTubeClientPoke {
     }
 
     let resolvedId = videoId;
-    for (const s of usableSources) {
+    for (const s of usableInfos) {
       if (s.basic_info?.id) {
         resolvedId = String(s.basic_info.id);
         break;
@@ -1392,37 +1442,28 @@ class innerTubeClientPoke {
     const requestEpoch = this.currentEpoch;
     const task = (async () => {
       try {
-        const yt = await withTimeout(this.getClient(), 2500).catch(() => null);
-        const vrClient = this.clientType?.ANDROID_VR || "ANDROID_VR";
+        const yt = await withTimeout(this.getClient(), 1800).catch(() => null);
 
-        const [webInfo, vrInfo, commentCount, ryd, colors] = await Promise.all([
-          yt ? this.getFullVideoInfo(yt, videoId) : Promise.resolve(null),
-          yt
-            ? this.getPlayerInfoWithClient(yt, videoId, vrClient, 2600)
-            : Promise.resolve(null),
+        const [infoList, commentCount, ryd, colors, oembed] = await Promise.all([
+          yt ? this.raceFastPlayerClients(yt, videoId) : Promise.resolve([]),
           yt ? this.getCommentsCount(yt, videoId) : Promise.resolve(0),
-          this.fetchEngagement(videoId, 1200),
+          this.fetchEngagement(videoId, 900),
           this.fetchColorsSafe(videoId, requestEpoch),
+          this.fetchOEmbed(videoId, 1000),
         ]);
 
-        const finalComments =
-          commentCount > 0
-            ? commentCount
-            : this.extractEntryPointComments(webInfo);
-
-        let visionInfo = null;
+        let webInfo = null;
         let watchMeta = null;
         let searchMatch = null;
 
         let preview = this.buildMergedPreview({
+          infoList,
           webInfo,
-          vrInfo,
-          visionInfo,
           watchMeta,
           searchMatch,
           videoId,
           ryd,
-          commentCount: finalComments,
+          commentCount,
           colors,
         });
 
@@ -1432,22 +1473,33 @@ class innerTubeClientPoke {
         const missingDate = Boolean(preview && !preview.date);
 
         if (!preview || missingDuration || missingDate) {
-          const visionClient = this.clientType?.VISIONOS || "VISIONOS";
-          const [fetchedVision, fetchedWatchMeta, oembed] = await Promise.all([
-            yt && (!preview || missingDuration)
-              ? this.getPlayerInfoWithClient(yt, videoId, visionClient, 2200)
-              : Promise.resolve(null),
-            this.fetchWatchPageMetadata(videoId),
-            this.fetchOEmbed(videoId, 1500),
-          ]);
+          const [fetchedWebInfo, fetchedWatchMeta, fetchedSearchMatch] =
+            await Promise.all([
+              yt ? this.getFullVideoInfo(yt, videoId) : Promise.resolve(null),
+              this.fetchWatchPageMetadata(videoId),
+              yt
+                ? this.searchVideoBest(
+                    yt,
+                    videoId,
+                    oembed,
+                    preview?.VideoData?.title,
+                    preview?.VideoData?.author
+                  )
+                : Promise.resolve(null),
+            ]);
 
-          visionInfo = fetchedVision;
+          webInfo = fetchedWebInfo;
           watchMeta = fetchedWatchMeta;
+          searchMatch = fetchedSearchMatch;
+
+          const finalComments =
+            commentCount > 0
+              ? commentCount
+              : this.extractEntryPointComments(webInfo);
 
           preview = this.buildMergedPreview({
+            infoList,
             webInfo,
-            vrInfo,
-            visionInfo,
             watchMeta,
             searchMatch,
             videoId,
@@ -1455,32 +1507,6 @@ class innerTubeClientPoke {
             commentCount: finalComments,
             colors,
           });
-
-          const stillMissingDuration = Boolean(
-            preview && !preview.isLive && !(preview.VideoData.lengthSeconds > 0)
-          );
-          const stillMissingDate = Boolean(preview && !preview.date);
-
-          if (yt && (!preview || stillMissingDuration || stillMissingDate)) {
-            searchMatch = await this.searchVideoFast(
-              yt,
-              videoId,
-              oembed,
-              preview?.VideoData?.title,
-              preview?.VideoData?.author
-            );
-            preview = this.buildMergedPreview({
-              webInfo,
-              vrInfo,
-              visionInfo,
-              watchMeta,
-              searchMatch,
-              videoId,
-              ryd,
-              commentCount: finalComments,
-              colors,
-            });
-          }
         }
 
         if (!preview) {
