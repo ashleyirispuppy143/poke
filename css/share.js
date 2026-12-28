@@ -3,6 +3,13 @@
 
   var DISABLE_KEY = 'disable_alabaster_share';
   var gmsgIdCounter = 0;
+  var watchUrlStartParam = NaN;
+  var watchUrlStartApplied = false;
+  var VALID_EMBED_TYPES = {
+    novideo: true,
+    legacy: true,
+    n: true
+  };
 
   function isShareDisabled() {
     try {
@@ -56,6 +63,16 @@
       if (/[?&]list=/.test(url) && !/[?&]v=/.test(url)) return true;
     }
     return false;
+  }
+
+  function isWatchUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    try {
+      var parsed = new URL(url, window.location.origin);
+      return /^\/watch(?:\/|$)/i.test(parsed.pathname);
+    } catch (_) {
+      return /\/watch(?:[/?#]|$)/i.test(url);
+    }
   }
 
   function extractVideoIdFromString(val) {
@@ -221,6 +238,26 @@
     }
   }
 
+  function removeStartTimeFromUrl() {
+    try {
+      if (!window.history || typeof window.history.replaceState !== 'function') return;
+      var u = new URL(window.location.href);
+      var changed = false;
+      if (u.searchParams.has('t')) {
+        u.searchParams.delete('t');
+        changed = true;
+      }
+      if (u.searchParams.has('start')) {
+        u.searchParams.delete('start');
+        changed = true;
+      }
+      if (changed) {
+        var nextUrl = u.pathname + (u.search ? u.search : '') + (u.hash ? u.hash : '');
+        window.history.replaceState(window.history.state, '', nextUrl);
+      }
+    } catch (_) {}
+  }
+
   function getQualityFromUrl() {
     try {
       var qs = new URLSearchParams(window.location.search);
@@ -288,15 +325,31 @@
     return '';
   }
 
+  function appendQueryParam(baseUrl, key, value) {
+    if (!baseUrl) return baseUrl;
+    var hashIdx = baseUrl.indexOf('#');
+    var beforeHash = hashIdx !== -1 ? baseUrl.slice(0, hashIdx) : baseUrl;
+    var hashPart = hashIdx !== -1 ? baseUrl.slice(hashIdx) : '';
+    var sep = beforeHash.indexOf('?') !== -1 ? '&' : '?';
+    return beforeHash + sep + encodeURIComponent(key) + '=' + encodeURIComponent(value) + hashPart;
+  }
+
   function appendStartTimeParam(baseUrl, startAtSeconds) {
     if (typeof startAtSeconds === 'number' && !isNaN(startAtSeconds) && isFinite(startAtSeconds) && startAtSeconds >= 0) {
-      var sep = baseUrl.indexOf('?') !== -1 ? '&' : '?';
-      return baseUrl + sep + 't=' + Math.floor(startAtSeconds);
+      return appendQueryParam(baseUrl, 't', String(Math.floor(startAtSeconds)));
     }
     return baseUrl;
   }
 
-  function buildShareUrl(startAtSeconds) {
+  function appendEmbedTypeParam(baseUrl, embedType) {
+    if (!baseUrl || !embedType || typeof embedType !== 'string') return baseUrl;
+    var normalized = embedType.trim().toLowerCase();
+    if (!VALID_EMBED_TYPES[normalized]) return baseUrl;
+    if (!isWatchUrl(baseUrl) || isPlaylistUrl(baseUrl)) return baseUrl;
+    return appendQueryParam(baseUrl, 'p', normalized);
+  }
+
+  function buildShareUrl(startAtSeconds, embedType) {
     var vid = extractVideoId();
     var quality = getQualityFromUrl();
     var baseUrl = '';
@@ -310,13 +363,15 @@
         var u = new URL(window.location.href);
         u.searchParams.delete('t');
         u.searchParams.delete('start');
+        u.searchParams.delete('p');
         baseUrl = u.toString();
       } catch (_) {
         baseUrl = window.location.href;
       }
     }
 
-    return appendStartTimeParam(baseUrl, startAtSeconds);
+    baseUrl = appendStartTimeParam(baseUrl, startAtSeconds);
+    return appendEmbedTypeParam(baseUrl, embedType);
   }
 
   function buildPlaylistShareUrl() {
@@ -362,7 +417,7 @@
     return buildPlaylistShareUrl();
   }
 
-  function buildVideoShareUrlById(videoId, relHref, startAtSeconds) {
+  function buildVideoShareUrlById(videoId, relHref, startAtSeconds, embedType) {
     var baseUrl = '';
     if (videoId && window.location && window.location.origin && window.location.origin !== 'null') {
       baseUrl = window.location.origin + '/watch?v=' + encodeURIComponent(videoId);
@@ -371,6 +426,7 @@
         var u = new URL(relHref, window.location.origin);
         u.searchParams.delete('t');
         u.searchParams.delete('start');
+        u.searchParams.delete('p');
         baseUrl = u.toString();
       } catch (_) {
         baseUrl = (window.location.origin || '') + relHref;
@@ -379,7 +435,8 @@
       baseUrl = window.location.href;
     }
 
-    return appendStartTimeParam(baseUrl, startAtSeconds);
+    baseUrl = appendStartTimeParam(baseUrl, startAtSeconds);
+    return appendEmbedTypeParam(baseUrl, embedType);
   }
 
   function copyTextToClipboard(text) {
@@ -429,6 +486,15 @@
     backdropEl.classList.remove('is-fullscreen-host');
     if (backdropEl.parentNode !== document.body) {
       document.body.appendChild(backdropEl);
+    }
+  }
+
+  function focusElementSafe(el) {
+    if (!el || typeof el.focus !== 'function') return;
+    try {
+      el.focus({ preventScroll: true });
+    } catch (_) {
+      try { el.focus(); } catch (_) {}
     }
   }
 
@@ -516,8 +582,10 @@
       '}',
       '.alabaster-share-modal.alabaster-share-modal-playlist .alabaster-share-target-embed,',
       '.alabaster-share-modal.alabaster-share-modal-playlist .alabaster-share-start-row,',
+      '.alabaster-share-modal.alabaster-share-modal-playlist .alabaster-share-embed-group,',
       'body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-target-embed,',
-      'body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-start-row {',
+      'body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-start-row,',
+      'body[data-poke-share-target="playlist"] .alabaster-share-modal .alabaster-share-embed-group {',
       '  display: none !important;',
       '}',
       '.alabaster-share-header {',
@@ -811,12 +879,21 @@
       '}',
       '.alabaster-share-start-row {',
       '  display: flex !important;',
-      '  align-items: center !important;',
-      '  gap: 10px !important;',
+      '  align-items: flex-end !important;',
+      '  justify-content: space-between !important;',
+      '  flex-wrap: wrap !important;',
+      '  gap: 12px 16px !important;',
       '  padding-top: 14px !important;',
       '  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;',
       '  width: 100% !important;',
       '  box-sizing: border-box !important;',
+      '}',
+      '.alabaster-share-start-group {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  gap: 10px !important;',
+      '  min-height: 36px !important;',
+      '  flex-shrink: 0 !important;',
       '}',
       '.alabaster-share-start-label {',
       '  display: inline-flex !important;',
@@ -860,6 +937,183 @@
       '.alabaster-share-start-input.is-enabled:focus {',
       '  border-bottom-color: #ffabcc !important;',
       '}',
+      '.alabaster-share-embed-group {',
+      '  display: flex !important;',
+      '  flex-direction: column !important;',
+      '  align-items: flex-start !important;',
+      '  gap: 5px !important;',
+      '  margin-left: auto !important;',
+      '  min-width: 0 !important;',
+      '  max-width: 100% !important;',
+      '  box-sizing: border-box !important;',
+      '}',
+      '.alabaster-share-embed-label {',
+      '  font-size: 12px !important;',
+      '  font-weight: 500 !important;',
+      '  line-height: 1.2 !important;',
+      '  color: #aaaaaa !important;',
+      '  margin: 0 !important;',
+      '  padding-left: 2px !important;',
+      '  white-space: nowrap !important;',
+      '  cursor: pointer !important;',
+      '}',
+      '.alabaster-share-dropdown {',
+      '  position: relative !important;',
+      '  display: inline-flex !important;',
+      '  width: 196px !important;',
+      '  max-width: 100% !important;',
+      '  box-sizing: border-box !important;',
+      '}',
+      '.alabaster-share-dropdown-btn {',
+      '  width: 100% !important;',
+      '  height: 36px !important;',
+      '  min-height: 36px !important;',
+      '  padding: 0 10px 0 12px !important;',
+      '  margin: 0 !important;',
+      '  border-radius: 12px !important;',
+      '  background: #121212 !important;',
+      '  background-color: #121212 !important;',
+      '  background-image: none !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.16) !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-size: 13px !important;',
+      '  font-weight: 400 !important;',
+      '  line-height: 1.2 !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: space-between !important;',
+      '  gap: 8px !important;',
+      '  cursor: pointer !important;',
+      '  box-sizing: border-box !important;',
+      '  box-shadow: none !important;',
+      '  outline: none !important;',
+      '  transform: none !important;',
+      '  transition: border-color 0.14s ease, background-color 0.14s ease !important;',
+      '}',
+      '.alabaster-share-dropdown-btn:hover {',
+      '  background: #1a1a1a !important;',
+      '  background-color: #1a1a1a !important;',
+      '  border-color: rgba(255, 255, 255, 0.28) !important;',
+      '  transform: none !important;',
+      '}',
+      '.alabaster-share-dropdown-btn.has-selection {',
+      '  border-color: rgba(255, 171, 204, 0.45) !important;',
+      '}',
+      '.alabaster-share-dropdown-btn:focus-visible,',
+      '.alabaster-share-dropdown.is-open .alabaster-share-dropdown-btn {',
+      '  background: #181818 !important;',
+      '  background-color: #181818 !important;',
+      '  border-color: #ffabcc !important;',
+      '  transform: none !important;',
+      '}',
+      '.alabaster-share-dropdown-value {',
+      '  overflow: hidden !important;',
+      '  text-overflow: ellipsis !important;',
+      '  white-space: nowrap !important;',
+      '  min-width: 0 !important;',
+      '  color: #f1f1f1 !important;',
+      '}',
+      '.alabaster-share-dropdown-caret {',
+      '  flex-shrink: 0 !important;',
+      '  color: #aaaaaa !important;',
+      '  stroke: currentColor !important;',
+      '  fill: none !important;',
+      '  transform: rotate(0deg) !important;',
+      '  transition: transform 0.14s ease, color 0.14s ease !important;',
+      '}',
+      '.alabaster-share-dropdown-btn:hover .alabaster-share-dropdown-caret,',
+      '.alabaster-share-dropdown.is-open .alabaster-share-dropdown-caret {',
+      '  color: #f1f1f1 !important;',
+      '}',
+      '.alabaster-share-dropdown.is-open .alabaster-share-dropdown-caret {',
+      '  transform: rotate(180deg) !important;',
+      '}',
+      '.alabaster-share-dropdown-menu {',
+      '  position: absolute !important;',
+      '  bottom: calc(100% + 6px) !important;',
+      '  right: 0 !important;',
+      '  min-width: 100% !important;',
+      '  width: max-content !important;',
+      '  max-width: 240px !important;',
+      '  padding: 6px !important;',
+      '  margin: 0 !important;',
+      '  background: #282828 !important;',
+      '  background-color: #282828 !important;',
+      '  background-image: none !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.14) !important;',
+      '  border-radius: 12px !important;',
+      '  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;',
+      '  box-sizing: border-box !important;',
+      '  display: none !important;',
+      '  flex-direction: column !important;',
+      '  gap: 2px !important;',
+      '  z-index: 20 !important;',
+      '}',
+      '.alabaster-share-dropdown.is-open .alabaster-share-dropdown-menu {',
+      '  display: flex !important;',
+      '}',
+      '.alabaster-share-dropdown-item {',
+      '  width: 100% !important;',
+      '  min-height: 34px !important;',
+      '  padding: 7px 10px !important;',
+      '  margin: 0 !important;',
+      '  border: none !important;',
+      '  border-radius: 8px !important;',
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '  background-image: none !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-size: 13px !important;',
+      '  font-weight: 400 !important;',
+      '  line-height: 1.25 !important;',
+      '  text-align: left !important;',
+      '  display: flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: space-between !important;',
+      '  gap: 12px !important;',
+      '  cursor: pointer !important;',
+      '  white-space: nowrap !important;',
+      '  box-sizing: border-box !important;',
+      '  box-shadow: none !important;',
+      '  outline: none !important;',
+      '  transform: none !important;',
+      '  transition: background-color 0.12s ease !important;',
+      '}',
+      '.alabaster-share-dropdown-item:hover,',
+      '.alabaster-share-dropdown-item:focus-visible {',
+      '  background: #383838 !important;',
+      '  background-color: #383838 !important;',
+      '  transform: none !important;',
+      '}',
+      '.alabaster-share-dropdown-item.is-selected {',
+      '  background: rgba(255, 171, 204, 0.14) !important;',
+      '  background-color: rgba(255, 171, 204, 0.14) !important;',
+      '  color: #ffabcc !important;',
+      '  font-weight: 600 !important;',
+      '}',
+      '.alabaster-share-dropdown-item.is-selected:hover,',
+      '.alabaster-share-dropdown-item.is-selected:focus-visible {',
+      '  background: rgba(255, 171, 204, 0.22) !important;',
+      '  background-color: rgba(255, 171, 204, 0.22) !important;',
+      '}',
+      '.alabaster-share-dropdown-item-text {',
+      '  overflow: hidden !important;',
+      '  text-overflow: ellipsis !important;',
+      '  white-space: nowrap !important;',
+      '}',
+      '.alabaster-share-dropdown-check {',
+      '  flex-shrink: 0 !important;',
+      '  opacity: 0 !important;',
+      '  color: #ffabcc !important;',
+      '  stroke: #ffabcc !important;',
+      '  fill: none !important;',
+      '  pointer-events: none !important;',
+      '}',
+      '.alabaster-share-dropdown-item.is-selected .alabaster-share-dropdown-check {',
+      '  opacity: 1 !important;',
+      '}',
       '@media (max-width: 520px) {',
       '  .alabaster-share-modal {',
       '    padding: 16px 16px 16px 16px !important;',
@@ -892,6 +1146,21 @@
       '    padding: 0 14px !important;',
       '    font-size: 13px !important;',
       '  }',
+      '}',
+      '@media (max-width: 440px) {',
+      '  .alabaster-share-embed-group {',
+      '    margin-left: 0 !important;',
+      '    width: 100% !important;',
+      '  }',
+      '  .alabaster-share-dropdown {',
+      '    width: 100% !important;',
+      '  }',
+      '  .alabaster-share-dropdown-menu {',
+      '    left: 0 !important;',
+      '    right: 0 !important;',
+      '    min-width: 100% !important;',
+      '    max-width: 100% !important;',
+      '  }',
       '}'
     ].join('\n');
     document.head.appendChild(style);
@@ -905,6 +1174,8 @@
     var isShiftDown = false;
     var isTwitterEggActive = false;
     var startAtSeconds = 0;
+    var embedType = '';
+    var isEmbedDropdownOpen = false;
     var isCurrentPlaylistShare = !allowVideoOptions;
 
     var xSvgHtml = '<svg viewBox="0 0 24 24" width="25" height="25" fill="#ffffff" style="display:block;fill:#ffffff!important;stroke:none!important;pointer-events:none;" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" fill="#ffffff" style="fill:#ffffff!important;stroke:none!important;"></path></svg>';
@@ -1230,10 +1501,63 @@
     var startRow = null;
     var startCheckbox = null;
     var startTimeInput = null;
+    var embedGroup = null;
+    var embedLabel = null;
+    var embedDropdown = null;
+    var embedDropdownBtn = null;
+    var embedDropdownValue = null;
+    var embedDropdownMenu = null;
+    var embedOptionButtons = [];
+
+    function openEmbedDropdown(focusSelected) {
+      if (!embedDropdown || !embedDropdownBtn) return;
+      isEmbedDropdownOpen = true;
+      embedDropdown.classList.add('is-open');
+      embedDropdownBtn.setAttribute('aria-expanded', 'true');
+      if (focusSelected && embedOptionButtons.length) {
+        var targetBtn = embedOptionButtons[0];
+        for (var i = 0; i < embedOptionButtons.length; i++) {
+          if (embedOptionButtons[i].getAttribute('data-value') === embedType) {
+            targetBtn = embedOptionButtons[i];
+            break;
+          }
+        }
+        focusElementSafe(targetBtn);
+      }
+    }
+
+    function closeEmbedDropdown(returnFocus) {
+      if (!embedDropdown || !embedDropdownBtn) return;
+      isEmbedDropdownOpen = false;
+      embedDropdown.classList.remove('is-open');
+      embedDropdownBtn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) {
+        focusElementSafe(embedDropdownBtn);
+      }
+    }
+
+    function syncEmbedDropdownUi() {
+      if (!embedDropdownBtn || !embedDropdownValue) return;
+      var activeLabel = 'Default';
+      for (var i = 0; i < embedOptionButtons.length; i++) {
+        var optBtn = embedOptionButtons[i];
+        var isSelected = optBtn.getAttribute('data-value') === embedType;
+        optBtn.classList.toggle('is-selected', isSelected);
+        optBtn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+        if (isSelected) {
+          activeLabel = optBtn.getAttribute('data-label') || 'Default';
+        }
+      }
+      embedDropdownValue.textContent = activeLabel;
+      embedDropdownBtn.classList.toggle('has-selection', Boolean(embedType));
+    }
 
     if (allowVideoOptions) {
       startRow = document.createElement('div');
       startRow.className = 'alabaster-share-start-row';
+
+      var startGroup = document.createElement('div');
+      startGroup.className = 'alabaster-share-start-group';
 
       var startLabel = document.createElement('label');
       startLabel.className = 'alabaster-share-start-label';
@@ -1254,9 +1578,155 @@
       startTimeInput.value = '0:00';
       startTimeInput.setAttribute('aria-label', 'Start at timestamp');
 
-      startRow.appendChild(startLabel);
-      startRow.appendChild(startTimeInput);
+      startGroup.appendChild(startLabel);
+      startGroup.appendChild(startTimeInput);
+
+      var embedLabelId = 'alabaster-share-embed-label-' + (++gmsgIdCounter);
+      embedGroup = document.createElement('div');
+      embedGroup.className = 'alabaster-share-embed-group';
+
+      embedLabel = document.createElement('span');
+      embedLabel.className = 'alabaster-share-embed-label';
+      embedLabel.id = embedLabelId;
+      embedLabel.textContent = 'Social media embed type';
+
+      embedDropdown = document.createElement('div');
+      embedDropdown.className = 'alabaster-share-dropdown';
+
+      embedDropdownBtn = document.createElement('button');
+      embedDropdownBtn.type = 'button';
+      embedDropdownBtn.className = 'alabaster-share-dropdown-btn';
+      embedDropdownBtn.setAttribute('aria-haspopup', 'listbox');
+      embedDropdownBtn.setAttribute('aria-expanded', 'false');
+      embedDropdownBtn.setAttribute('aria-labelledby', embedLabelId);
+
+      embedDropdownValue = document.createElement('span');
+      embedDropdownValue.className = 'alabaster-share-dropdown-value';
+      embedDropdownValue.textContent = 'Default';
+
+      embedDropdownBtn.appendChild(embedDropdownValue);
+      embedDropdownBtn.insertAdjacentHTML(
+        'beforeend',
+        '<svg class="alabaster-share-dropdown-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;fill:none!important;pointer-events:none;" aria-hidden="true"><polyline points="6 9 12 15 18 9" style="fill:none!important;"></polyline></svg>'
+      );
+
+      embedDropdownMenu = document.createElement('div');
+      embedDropdownMenu.className = 'alabaster-share-dropdown-menu';
+      embedDropdownMenu.setAttribute('role', 'listbox');
+      embedDropdownMenu.setAttribute('aria-labelledby', embedLabelId);
+
+      var embedOptions = [
+        { value: '', label: 'Default' },
+        { value: 'novideo', label: 'Stoat embed' },
+        { value: 'legacy', label: 'Legacy Discord embed' },
+        { value: 'n', label: 'No embed' }
+      ];
+
+      embedOptions.forEach(function(opt) {
+        var itemBtn = document.createElement('button');
+        itemBtn.type = 'button';
+        itemBtn.className = 'alabaster-share-dropdown-item';
+        itemBtn.setAttribute('role', 'option');
+        itemBtn.setAttribute('data-value', opt.value);
+        itemBtn.setAttribute('data-label', opt.label);
+        itemBtn.setAttribute('aria-selected', opt.value === '' ? 'true' : 'false');
+
+        var itemText = document.createElement('span');
+        itemText.className = 'alabaster-share-dropdown-item-text';
+        itemText.textContent = opt.label;
+
+        itemBtn.appendChild(itemText);
+        itemBtn.insertAdjacentHTML(
+          'beforeend',
+          '<svg class="alabaster-share-dropdown-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#ffabcc" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="display:block;fill:none!important;stroke:#ffabcc!important;pointer-events:none;" aria-hidden="true"><polyline points="20 6 9 17 4 12" style="fill:none!important;stroke:#ffabcc!important;"></polyline></svg>'
+        );
+
+        itemBtn.addEventListener('click', function(evt) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          embedType = opt.value;
+          syncEmbedDropdownUi();
+          closeEmbedDropdown(true);
+          updateDisplayedShareUrl();
+        });
+
+        embedOptionButtons.push(itemBtn);
+        embedDropdownMenu.appendChild(itemBtn);
+      });
+
+      embedDropdown.appendChild(embedDropdownBtn);
+      embedDropdown.appendChild(embedDropdownMenu);
+      embedGroup.appendChild(embedLabel);
+      embedGroup.appendChild(embedDropdown);
+
+      startRow.appendChild(startGroup);
+      startRow.appendChild(embedGroup);
       modal.appendChild(startRow);
+
+      embedLabel.addEventListener('click', function(evt) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        if (isEmbedDropdownOpen) {
+          closeEmbedDropdown(true);
+        } else {
+          focusElementSafe(embedDropdownBtn);
+          openEmbedDropdown(false);
+        }
+      });
+
+      embedDropdownBtn.addEventListener('click', function(evt) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        if (isEmbedDropdownOpen) {
+          closeEmbedDropdown(false);
+        } else {
+          openEmbedDropdown(false);
+        }
+      });
+
+      embedDropdownBtn.addEventListener('keydown', function(evt) {
+        if (evt.key === 'ArrowDown' || evt.key === 'ArrowUp') {
+          evt.preventDefault();
+          evt.stopPropagation();
+          openEmbedDropdown(true);
+        } else if (evt.key === 'Escape' && isEmbedDropdownOpen) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          closeEmbedDropdown(true);
+        }
+      }, false);
+
+      embedDropdownMenu.addEventListener('keydown', function(evt) {
+        if (!isEmbedDropdownOpen || !embedOptionButtons.length) return;
+        var currentIdx = embedOptionButtons.indexOf(document.activeElement);
+        if (evt.key === 'ArrowDown') {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % embedOptionButtons.length;
+          focusElementSafe(embedOptionButtons[nextIdx]);
+        } else if (evt.key === 'ArrowUp') {
+          evt.preventDefault();
+          evt.stopPropagation();
+          var prevIdx = currentIdx <= 0 ? embedOptionButtons.length - 1 : currentIdx - 1;
+          focusElementSafe(embedOptionButtons[prevIdx]);
+        } else if (evt.key === 'Home') {
+          evt.preventDefault();
+          evt.stopPropagation();
+          focusElementSafe(embedOptionButtons[0]);
+        } else if (evt.key === 'End') {
+          evt.preventDefault();
+          evt.stopPropagation();
+          focusElementSafe(embedOptionButtons[embedOptionButtons.length - 1]);
+        } else if (evt.key === 'Tab') {
+          closeEmbedDropdown(false);
+        } else if (evt.key === 'Escape') {
+          evt.preventDefault();
+          evt.stopPropagation();
+          closeEmbedDropdown(true);
+        }
+      }, false);
+
+      syncEmbedDropdownUi();
     }
 
     backdrop.appendChild(modal);
@@ -1275,6 +1745,9 @@
 
       if (isCurrentPlaylistShare) {
         if (startCheckbox) startCheckbox.checked = false;
+        embedType = '';
+        closeEmbedDropdown(false);
+        syncEmbedDropdownUi();
         if (embedTargetBtn) {
           embedTargetBtn.hidden = true;
           embedTargetBtn.style.setProperty('display', 'none', 'important');
@@ -1309,9 +1782,9 @@
 
     function getActiveShareUrl() {
       if (isCurrentPlaylistShare || !startCheckbox) {
-        return options.getShareUrl(false, NaN);
+        return options.getShareUrl(false, NaN, '');
       }
-      return options.getShareUrl(Boolean(startCheckbox.checked), startAtSeconds);
+      return options.getShareUrl(Boolean(startCheckbox.checked), startAtSeconds, embedType);
     }
 
     function updateDisplayedShareUrl() {
@@ -1320,6 +1793,21 @@
       if (nextHide !== isCurrentPlaylistShare) {
         syncVideoOnlyOptions(nextHide);
         nextUrl = getActiveShareUrl();
+      }
+      if (embedGroup) {
+        var showEmbedSelect = !isCurrentPlaylistShare && isWatchUrl(nextUrl);
+        if (!showEmbedSelect && embedType) {
+          embedType = '';
+          syncEmbedDropdownUi();
+          nextUrl = getActiveShareUrl();
+        }
+        embedGroup.hidden = !showEmbedSelect;
+        if (showEmbedSelect) {
+          embedGroup.style.removeProperty('display');
+        } else {
+          embedGroup.style.setProperty('display', 'none', 'important');
+          closeEmbedDropdown(false);
+        }
       }
       urlInput.value = nextUrl;
       if (typeof options.getUrlInputAriaLabel === 'function') {
@@ -1520,11 +2008,7 @@
     }
 
     function focusShareModal() {
-      try {
-        modal.focus({ preventScroll: true });
-      } catch (_) {
-        try { modal.focus(); } catch (_) {}
-      }
+      focusElementSafe(modal);
     }
 
     function openShareModal() {
@@ -1536,9 +2020,12 @@
       clearSelectedTargets();
       isHoveringX = false;
       isShiftDown = false;
+      embedType = '';
+      closeEmbedDropdown(false);
+      syncEmbedDropdownUi();
       switchtothebirdie();
 
-      var baseUrl = options.getShareUrl(false, NaN);
+      var baseUrl = options.getShareUrl(false, NaN, '');
       syncVideoOnlyOptions(shouldHideVideoOnly(baseUrl));
 
       var initSecs = typeof options.getInitialStartSeconds === 'function'
@@ -1572,6 +2059,7 @@
       isOpen = false;
       isHoveringX = false;
       isShiftDown = false;
+      closeEmbedDropdown(false);
       switchtothebirdie();
       clearSelectedTargets();
       if (typeof options.onOpenStateChange === 'function') {
@@ -1587,6 +2075,12 @@
         }
       }, 190);
     }
+
+    modal.addEventListener('click', function(evt) {
+      if (isEmbedDropdownOpen && embedGroup && !embedGroup.contains(evt.target)) {
+        closeEmbedDropdown(false);
+      }
+    }, true);
 
     ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'wheel'].forEach(function(evName) {
       backdrop.addEventListener(evName, function(evt) {
@@ -1685,6 +2179,10 @@
       if (evt.key === 'Escape') {
         evt.preventDefault();
         evt.stopPropagation();
+        if (isEmbedDropdownOpen) {
+          closeEmbedDropdown(true);
+          return;
+        }
         closeShareModal();
       }
     };
@@ -1742,6 +2240,97 @@
     return null;
   }
 
+  function getVideoDurationForStart(vEl, player) {
+    var p = player || findPlayerForRoot(findClosest(vEl, '.video-js'));
+    var d = NaN;
+    if (p && typeof p.duration === 'function') {
+      d = Number(p.duration());
+    }
+    if (isNaN(d) || d <= 0) {
+      d = vEl ? Number(vEl.duration) : NaN;
+    }
+    return d;
+  }
+
+  function applyWatchUrlStartTime(vEl, player) {
+    if (watchUrlStartApplied || isNaN(watchUrlStartParam) || watchUrlStartParam <= 0) return;
+    if (!vEl) return;
+
+    var readyState = typeof vEl.readyState === 'number' ? vEl.readyState : 0;
+    if (readyState < 1) return;
+
+    var p = player || findPlayerForRoot(findClosest(vEl, '.video-js'));
+    var rawDur = getVideoDurationForStart(vEl, p);
+    if (isNaN(rawDur) || rawDur <= 0) return;
+
+    var target = watchUrlStartParam;
+    var exceeded = isFinite(rawDur) && target >= rawDur;
+
+    watchUrlStartApplied = true;
+
+    if (exceeded) {
+      target = 0;
+      removeStartTimeFromUrl();
+    }
+
+    try {
+      if (p && typeof p.currentTime === 'function') {
+        p.currentTime(target);
+      } else {
+        vEl.currentTime = target;
+      }
+    } catch (_) {}
+  }
+
+  function bindStartTimeTarget(vEl, player) {
+    if (watchUrlStartApplied || isNaN(watchUrlStartParam) || watchUrlStartParam <= 0) return;
+    if (!vEl) return;
+
+    var p = player || findPlayerForRoot(findClosest(vEl, '.video-js'));
+
+    if (!vEl._alabasterStartTimeBound) {
+      vEl._alabasterStartTimeBound = true;
+      var onNativeReady = function() {
+        applyWatchUrlStartTime(vEl, null);
+      };
+      vEl.addEventListener('loadedmetadata', onNativeReady, false);
+      vEl.addEventListener('durationchange', onNativeReady, false);
+      vEl.addEventListener('canplay', onNativeReady, false);
+      vEl.addEventListener('play', onNativeReady, false);
+    }
+
+    if (p && !p._alabasterStartTimeBound && typeof p.on === 'function') {
+      p._alabasterStartTimeBound = true;
+      var onPlayerReady = function() {
+        applyWatchUrlStartTime(vEl, p);
+      };
+      p.on('loadedmetadata', onPlayerReady);
+      p.on('durationchange', onPlayerReady);
+      p.on('canplay', onPlayerReady);
+      p.on('play', onPlayerReady);
+    }
+
+    applyWatchUrlStartTime(vEl, p);
+  }
+
+  function tryInitWatchStartTime() {
+    if (watchUrlStartApplied || isNaN(watchUrlStartParam) || watchUrlStartParam <= 0) return;
+
+    var roots = document.querySelectorAll('.video-js');
+    for (var i = 0; i < roots.length; i++) {
+      var rootEl = roots[i];
+      var vEl = rootEl.querySelector('video');
+      if (vEl) {
+        bindStartTimeTarget(vEl, findPlayerForRoot(rootEl));
+      }
+    }
+
+    var videos = document.querySelectorAll('video');
+    for (var j = 0; j < videos.length; j++) {
+      bindStartTimeTarget(videos[j], null);
+    }
+  }
+
   function attachShareToPlayer(rootEl, player) {
     if (isShareDisabled()) return false;
     var bar = rootEl.querySelector('.vjs-control-bar');
@@ -1751,9 +2340,6 @@
     bar._alabasterShareAttached = true;
 
     injectStyles();
-
-    var urlStartParam = getStartTimeFromUrl();
-    var appliedUrlStart = false;
 
     function getVideoEl() {
       return rootEl.querySelector('video') || document.querySelector('video.video-js, video');
@@ -1771,39 +2357,7 @@
       return (isFinite(d) && d > 0) ? d : 0;
     }
 
-    function applyUrlStartTimeIfNeeded() {
-      if (appliedUrlStart || isNaN(urlStartParam) || urlStartParam <= 0) return;
-      var vEl = getVideoEl();
-      if (!vEl) return;
-      if (vEl.readyState < 1) return;
-
-      var dur = getCurrentVideoDuration();
-      var target = urlStartParam;
-      if (dur > 0 && target >= dur - 0.5) {
-        target = Math.max(0, dur - 0.5);
-      }
-
-      appliedUrlStart = true;
-      if (typeof player.currentTime === 'function') {
-        player.currentTime(target);
-      } else {
-        vEl.currentTime = target;
-      }
-    }
-
-    if (!isNaN(urlStartParam) && urlStartParam > 0) {
-      var onStartTimeReady = function() {
-        applyUrlStartTimeIfNeeded();
-      };
-      player.on('loadedmetadata', onStartTimeReady);
-      player.on('canplay', onStartTimeReady);
-      player.on('play', function() {
-        if (!appliedUrlStart) {
-          applyUrlStartTimeIfNeeded();
-        }
-      });
-      applyUrlStartTimeIfNeeded();
-    }
+    bindStartTimeTarget(getVideoEl(), player);
 
     function hideTheaterButton() {
       var theaterBtns = bar.querySelectorAll('.vjs-alabaster-theater-btn.vjs-control.vjs-button');
@@ -1887,8 +2441,8 @@
       isPlaylistShare: function() {
         return false;
       },
-      getShareUrl: function(includeStart, startSecs) {
-        return includeStart ? buildShareUrl(startSecs) : buildShareUrl(NaN);
+      getShareUrl: function(includeStart, startSecs, embedType) {
+        return buildShareUrl(includeStart ? startSecs : NaN, embedType);
       },
       getTitle: function() {
         return getVideoTitle(rootEl);
@@ -2087,9 +2641,9 @@
       isPlaylistShare: function() {
         return false;
       },
-      getShareUrl: function(includeStart, startSecs) {
+      getShareUrl: function(includeStart, startSecs, embedType) {
         var ts = includeStart ? startSecs : NaN;
-        return buildVideoShareUrlById(videoContext.videoId, videoContext.relHref, ts);
+        return buildVideoShareUrlById(videoContext.videoId, videoContext.relHref, ts, embedType);
       },
       getTitle: function() {
         return videoContext.title || getPlaylistTitle();
@@ -2341,9 +2895,9 @@
       isPlaylistShare: function() {
         return false;
       },
-      getShareUrl: function(includeStart, startSecs) {
+      getShareUrl: function(includeStart, startSecs, embedType) {
         var ts = includeStart ? startSecs : NaN;
-        return buildVideoShareUrlById(videoContext.videoId, videoContext.relHref, ts);
+        return buildVideoShareUrlById(videoContext.videoId, videoContext.relHref, ts, embedType);
       },
       getTitle: function() {
         return videoContext.title || '';
@@ -2486,32 +3040,55 @@
       return;
     }
 
-    if (isShareDisabled()) return;
+    watchUrlStartParam = getStartTimeFromUrl();
+    var hasUrlStart = !isNaN(watchUrlStartParam) && watchUrlStartParam > 0;
+    var shareDisabled = isShareDisabled();
 
-    tryInitWatch();
+    if (shareDisabled && !hasUrlStart) return;
+
+    if (hasUrlStart) {
+      tryInitWatchStartTime();
+    }
+    if (!shareDisabled) {
+      tryInitWatch();
+    }
+
+    var domObs = null;
     var attempts = 0;
     var pollId = setInterval(function() {
-      if (isShareDisabled()) {
-        clearInterval(pollId);
-        return;
-      }
+      var curShareDisabled = isShareDisabled();
       attempts++;
-      tryInitWatch();
+      if (hasUrlStart && !watchUrlStartApplied) {
+        tryInitWatchStartTime();
+      }
+      if (!curShareDisabled) {
+        tryInitWatch();
+      }
       var bar = document.querySelector('.video-js .vjs-control-bar');
-      if ((bar && bar._alabasterShareAttached) || attempts >= 120) {
+      var shareDone = curShareDisabled || Boolean(bar && bar._alabasterShareAttached);
+      var startDone = !hasUrlStart || watchUrlStartApplied;
+      if ((shareDone && startDone) || attempts >= 120) {
         clearInterval(pollId);
+        if (curShareDisabled && startDone && domObs) {
+          domObs.disconnect();
+        }
       }
     }, 150);
 
     if (typeof window.MutationObserver === 'function') {
       var obsTarget = document.documentElement || document.body;
       if (obsTarget) {
-        var domObs = new MutationObserver(function() {
-          if (isShareDisabled()) {
-            domObs.disconnect();
-            return;
+        domObs = new MutationObserver(function() {
+          var curShareDisabled = isShareDisabled();
+          if (hasUrlStart && !watchUrlStartApplied) {
+            tryInitWatchStartTime();
           }
-          tryInitWatch();
+          if (!curShareDisabled) {
+            tryInitWatch();
+          }
+          if (curShareDisabled && (!hasUrlStart || watchUrlStartApplied)) {
+            domObs.disconnect();
+          }
         });
         domObs.observe(obsTarget, { childList: true, subtree: true });
       }
