@@ -1617,7 +1617,7 @@
 
       var embedOptions = [
         { value: '', label: 'Default' },
-        { value: 'novideo', label: 'revolt.chat embed' },
+        { value: 'novideo', label: 'Revolt ("stoat") embed' },
         { value: 'legacy', label: 'Legacy Discord embed' },
         { value: 'n', label: 'No embed' }
       ];
