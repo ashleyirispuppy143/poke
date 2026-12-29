@@ -51,7 +51,7 @@ function readTextFileQuietly(filePath) {
   }
 }
 
-function ensureSharedAltchaSecret(explicitConfig) {
+function loadSharedAltchaSecret(explicitConfig) {
   let configured =
     (typeof explicitConfig?.altchaSecret === "string" ? explicitConfig.altchaSecret : "") ||
     process.env.ALTCHA_HMAC_SECRET ||
@@ -275,7 +275,7 @@ if (enableCluster && cluster.isPrimary) {
     cluster.schedulingPolicy = cluster.SCHED_RR;
   }
 
-  ensureSharedAltchaSecret(null);
+  loadSharedAltchaSecret(null);
 
   console.log(`Booting manager on PID ${process.pid}`);
   console.log(`Detected ${getAvailableParallelism()} available threads, ${effectiveParallelism} effective parallel slots.`);
@@ -1505,7 +1505,7 @@ if (enableCluster && cluster.isPrimary) {
       }
 
       function getShieldKeys() {
-        const master = ensureSharedAltchaSecret(config);
+        const master = loadSharedAltchaSecret(config);
         if (cachedShieldKeys && cachedShieldKeys.master === master) {
           return cachedShieldKeys;
         }
@@ -3284,8 +3284,8 @@ if (enableCluster && cluster.isPrimary) {
         const pageTitle = isIpBan ? "whoa there! - poke" : "hold up! - poke";
         const headingText = isIpBan ? "whoa there!" : "hold up!";
         const bodyMessage = isIpBan
-          ? "your ip sent way too many requests at once and got temporarily banned. solve this quick captcha to prove you're human and lift the ban!"
-          : "poke is under heavy load right now and this page is getting way too many requests. quick bot check so real humans can get right through!";
+          ? "your ip sent way too many requests at once and got temporarily banned. solve this quick captcha to prove you're real and lift the ban!"
+          : "poke is under heavy load right now and this page is getting way too many requests. quick bot check so real ones can get right through!";
         const buttonLabel = isIpBan ? "unban & continue" : "continue";
 
         return `<!DOCTYPE html>
@@ -4551,7 +4551,7 @@ if (enableCluster && cluster.isPrimary) {
         if (kind === "static") return { action: "allow", reason: "static-pass" };
 
         if (req.pokeShieldVerified && !noisy) {
-          return { action: "allow", reason: "verified-human-pass" };
+          return { action: "allow", reason: "verified-notspammer-pass" };
         }
 
         if (state === "warm") {
@@ -4809,7 +4809,7 @@ if (enableCluster && cluster.isPrimary) {
 
         if (resourceState.state === "healthy") {
           res.set("X-Poke-Resource-Guard", "healthy");
-          res.set("X-Poke-Resource-Decision", req.pokeShieldVerified ? "verified-human-pass" : "fast-path");
+          res.set("X-Poke-Resource-Decision", req.pokeShieldVerified ? "verified-notspammer-pass" : "fast-path");
           return next();
         }
 
