@@ -59,66 +59,51 @@ function startUpdateDaemon() {
 }
 
 function init(app, config, rendertemplate) {
-  let isReady = false;
-
-  initlog("wait a few mins... pt on timeout rn");
-
   app.use(blockIEMiddleware);
 
-  app.use((req, res, next) => {
-    if (!isReady) {
-      return res.status(503).send("PokeTube is starting up... please refresh in a moment.");
-    }
-    next();
-  });
+  initlog("Starting superinit");
+  initlog("[START] Load pages");
 
-  setTimeout(() => {
-    initlog("Starting superinit");
-    initlog("[START] Load pages");
+  if (Math.random() < 0.5) {
+    initlog("https://poketube.fun/watch?v=lpiB2wMc49g");
+  }
 
-    if (Math.random() < 0.5) {
-      initlog("https://poketube.fun/watch?v=lpiB2wMc49g");
-    }
+  try {
+    const settingsById = new Map(MODULE_SETTINGS.map((s) => [s.moduleId, s.enabled]));
 
-    try {
-      const settingsById = new Map(MODULE_SETTINGS.map((s) => [s.moduleId, s.enabled]));
+    for (const moduleInfo of MODULES_TO_LOAD) {
+      const isEnabled = settingsById.get(moduleInfo.id) ?? true;
 
-      for (const moduleInfo of MODULES_TO_LOAD) {
-        const isEnabled = settingsById.get(moduleInfo.id) ?? true;
-
-        //  Refuse to boot if mandatory modules are disabled
-        if (!isEnabled && MANDATORY_MODULES.has(moduleInfo.id)) {
-          initlog(`[FATAL ERROR] You tried to disable ${moduleInfo.id} but Poke literally cannot exist without it.`);
-          initlog(`[FATAL ERROR] Refusing to boot. Please enable ${moduleInfo.id} in your config and try again.`);
-          process.exit(1); // Stop everything
-        }
-
-        // Log warning if recommended modules are disabled
-        if (!isEnabled && SUGGESTED_MODULES.has(moduleInfo.id)) {
-          initlog(`[WARNING] You disabled ${moduleInfo.id}. Users are going to have a very bad time and it is definitely not suggested.`);
-        }
-
-        if (isEnabled) {
-          initlog(`Loading [${moduleInfo.id}] (enabled: ${isEnabled}) - ${moduleInfo.desc}`);
-          require(moduleInfo.path)(app, config, rendertemplate);
-          initlog(`Loaded ${moduleInfo.name}`);
-        } else {
-          initlog(`Skipping ${moduleInfo.name} (Disabled in config)`);
-        }
+      //  Refuse to boot if mandatory modules are disabled
+      if (!isEnabled && MANDATORY_MODULES.has(moduleInfo.id)) {
+        initlog(`[FATAL ERROR] You tried to disable ${moduleInfo.id} but Poke literally cannot exist without it.`);
+        initlog(`[FATAL ERROR] Refusing to boot. Please enable ${moduleInfo.id} in your config and try again.`);
+        process.exit(1); // Stop everything
       }
 
-      initlog("[OK] Load pages");
-      initlog("Loaded pages - initing poketube finished :3");
+      // Log warning if recommended modules are disabled
+      if (!isEnabled && SUGGESTED_MODULES.has(moduleInfo.id)) {
+        initlog(`[WARNING] You disabled ${moduleInfo.id}. Users are going to have a very bad time and it is definitely not suggested.`);
+      }
 
-      isReady = true;
-
-      // startUpdateDaemon();
-
-    } catch (err) {
-      initlog(`[POKE SEGFAULT] Load pages \n${err.stack || err}`);
-      console.error(err);
+      if (isEnabled) {
+        initlog(`Loading [${moduleInfo.id}] (enabled: ${isEnabled}) - ${moduleInfo.desc}`);
+        require(moduleInfo.path)(app, config, rendertemplate);
+        initlog(`Loaded ${moduleInfo.name}`);
+      } else {
+        initlog(`Skipping ${moduleInfo.name} (Disabled in config)`);
+      }
     }
-  }, 100);
+
+    initlog("[OK] Load pages");
+    initlog("Loaded pages - initing poketube finished :3");
+
+    // startUpdateDaemon();
+
+  } catch (err) {
+    initlog(`[POKE SEGFAULT] Load pages \n${err.stack || err}`);
+    console.error(err);
+  }
 }
 
 module.exports = {
