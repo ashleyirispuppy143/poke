@@ -1984,6 +1984,12 @@ function renderAltchaGatePage(returnTo, widgetIsModule, watchPreviewHead = "") {
                             at: Date.now(),
                             token: data.token || ""
                         });
+                        var reloadBackup = setTimeout(function () {
+                            window.location.reload();
+                        }, 2000);
+                        window.addEventListener("pagehide", function () {
+                            clearTimeout(reloadBackup);
+                        }, { once: true });
                         window.location.replace(window.location.href);
                         return;
                     }
