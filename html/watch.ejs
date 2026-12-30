@@ -1287,11 +1287,12 @@ Offical Discord Server! :3
   );
 
   const webmItags = ['278', '242', '243', '244', '247', '248', '271', '302', '303', '308', '313', '315'];
+  const av1Itags = ['394', '395', '396', '397', '398', '399', '400', '401'];
   function getVideoMime(targetItag) {
     return webmItags.includes(String(targetItag)) ? 'video/webm' : 'video/mp4';
   }
 
-  const preferredAudioItag = availableItags.has('251') ? '251' : '140';
+  const preferredAudioItag = availableItags.has('251') ? '251' : (availableItags.has('140') ? '140' : (availableItags.has('139') ? '139' : '140'));
   const preferredAudioMime = preferredAudioItag === '251' ? 'audio/webm' : 'audio/mp4';
 
   const checkToken = typeof companionCheckToken === 'string' ? companionCheckToken : '';
@@ -1341,11 +1342,11 @@ Offical Discord Server! :3
       itag = preferredAudioItag;
       has1080 = true;
     }
-    if (['308', '271', '400'].includes(id)) {
+    if (['308', '271', '400', '304', '264'].includes(id)) {
       itag = preferredAudioItag;
       hasUHD = true;
     }
-    if (['315', '313', '401'].includes(id)) {
+    if (['315', '313', '401', '305', '266'].includes(id)) {
       itag = preferredAudioItag;
       has4K = true;
     }
@@ -1427,6 +1428,10 @@ Offical Discord Server! :3
       ultraItag = '271';
     } else if (availableItags.has('400')) {
       ultraItag = '400';
+    } else if (availableItags.has('304')) {
+      ultraItag = '304';
+    } else if (availableItags.has('264')) {
+      ultraItag = '264';
     }
   }
   const ultraMime = getVideoMime(ultraItag);
@@ -1439,6 +1444,10 @@ Offical Discord Server! :3
       fourKItag = '313';
     } else if (availableItags.has('401')) {
       fourKItag = '401';
+    } else if (availableItags.has('305')) {
+      fourKItag = '305';
+    } else if (availableItags.has('266')) {
+      fourKItag = '266';
     }
   }
   const fourKMime = getVideoMime(fourKItag);
@@ -1480,6 +1489,66 @@ Offical Discord Server! :3
   } else if (normalizedQua === "4k" && has4K) {
     activeQuality = "4k";
   }
+
+  let currentVideoItag = '18';
+  if (!normalizedQua) {
+    currentVideoItag = hasHD ? defaultHdItag : '18';
+  } else if (normalizedQua === 'force1080') {
+    currentVideoItag = has1080 ? hd1080Itag : '18';
+  } else if (forcedItag) {
+    currentVideoItag = forcedItag;
+  } else if (normalizedQua === 'medium') {
+    currentVideoItag = '18';
+  } else if (normalizedQua === 'ultrahigh') {
+    currentVideoItag = hasUHD ? ultraItag : '18';
+  } else if (normalizedQua === '4k') {
+    currentVideoItag = has4K ? fourKItag : '18';
+  }
+
+  const currentVideoCodec = webmItags.includes(String(currentVideoItag))
+    ? 'w'
+    : av1Itags.includes(String(currentVideoItag))
+      ? 'a'
+      : 'h';
+
+  const mp4FallbackMap = {
+    '278': ['160', '394', '133', '395', '18'],
+    '242': ['133', '395', '160', '394', '18'],
+    '243': ['134', '396', '18', '133', '395'],
+    '244': ['135', '397', '134', '396', '18'],
+    '247': is247_480p
+      ? ['135', '397', '134', '396', '18']
+      : ['136', '298', '398', '135', '397', '134', '396', '18'],
+    '302': ['298', '398', '136', '135', '397', '134', '396', '18'],
+    '248': use248For720
+      ? ['136', '298', '398', '135', '397', '134', '396', '18']
+      : ['137', '299', '399', '136', '298', '398', '135', '397', '134', '396', '18'],
+    '303': ['299', '399', '137', '298', '398', '136', '135', '397', '134', '396', '18'],
+    '271': ['400', '264', '304', '399', '137', '299', '398', '136', '298', '135', '134', '18'],
+    '308': ['400', '304', '264', '399', '299', '137', '398', '298', '136', '135', '134', '18'],
+    '313': ['401', '266', '305', '400', '264', '304', '399', '137', '299', '398', '136', '298', '135', '134', '18'],
+    '315': ['401', '305', '266', '400', '304', '264', '399', '299', '137', '398', '298', '136', '135', '134', '18'],
+    '394': ['160', '133', '18'],
+    '395': ['133', '160', '18'],
+    '396': ['134', '18'],
+    '397': ['135', '134', '18'],
+    '398': ['298', '136', '135', '134', '18'],
+    '399': ['299', '137', '298', '136', '135', '134', '18'],
+    '400': ['304', '264', '299', '137', '298', '136', '135', '134', '18'],
+    '401': ['305', '266', '304', '264', '299', '137', '298', '136', '135', '134', '18']
+  };
+
+  const defaultMp4Fallback = ['299', '137', '399', '298', '136', '398', '135', '397', '134', '396', '18'];
+  const rawFallbacks = mp4FallbackMap[String(currentVideoItag)] || (currentVideoCodec === 'w' ? defaultMp4Fallback : []);
+  const mp4Fallbacks = rawFallbacks
+    .filter(id => id === '18' || availableItags.has(id))
+    .map(id => [id, av1Itags.includes(id) ? 'a' : 'h']);
+
+  const streamUrlTpl = withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=__ITAG__&local=true`);
+  const fallbackAudioItag = availableItags.has('140') ? '140' : (availableItags.has('139') ? '139' : null);
+  const audioMp4FallbackUrl = (itag === '251' && !isFallbackTo18 && fallbackAudioItag)
+    ? withCheck(`${u}/companion/latest_version?id=${VideoData.videoId}&itag=${fallbackAudioItag}&local=true`)
+    : '';
 %>  
 
 <% if (itag && !isFallbackTo18 && itag !== '18') { %>
@@ -1546,6 +1615,7 @@ Offical Discord Server! :3
   <% } %>
    
 </video>
+<script>(()=>{const v=document.getElementById('video'),a=document.getElementById('aud');if(!v)return;const k='poke_codec_support_chcker',cur=<%- JSON.stringify(currentVideoCodec) %>,fb=<%- JSON.stringify(mp4Fallbacks) %>,tpl=<%- JSON.stringify(streamUrlTpl).replace(/</g,'\\u003c') %>,audMp4=<%- JSON.stringify(audioMp4FallbackUrl).replace(/</g,'\\u003c') %>;let c;try{c=localStorage.getItem(k)}catch(e){}if(!c||!/^[01]{4}$/.test(c)){c=(v.canPlayType('video/webm; codecs="vp9"')||v.canPlayType('video/webm; codecs="vp09.00.10.08"')?'1':'0')+(v.canPlayType('video/mp4; codecs="av01.0.04M.08"')||v.canPlayType('video/mp4; codecs="av01.0.08M.08"')?'1':'0')+(v.canPlayType('video/mp4; codecs="avc1.640028"')||v.canPlayType('video/mp4; codecs="avc1.42E01E"')?'1':'0')+(a&&a.canPlayType('audio/webm; codecs="opus"')?'1':'0');try{localStorage.setItem(k,c)}catch(e){}}const setFlag=(i,x)=>{c=c.slice(0,i)+x+c.slice(i+1);try{localStorage.setItem(k,c)}catch(e){}},can=t=>t==='w'?c[0]==='1':t==='a'?c[1]==='1':c[2]==='1',switchAud=()=>{if(!a||!audMp4)return;const s=a.querySelector('source');if(s&&s.type==='audio/webm'){s.src=audMp4;s.type='audio/mp4';a.load()}};if(c[3]!=='1')switchAud();let ac=cur,idx=0;const applyNext=()=>{while(idx<fb.length){const f=fb[idx++],id=f[0],t=f[1];if(!can(t)&&id!=='18')continue;const s=v.querySelector('source'),u=tpl.replace('__ITAG__',id);if(s){s.src=u;s.type='video/mp4';s.setAttribute('label','itag-'+id)}else{v.src=u}if(id==='18'&&a){a.pause();a.innerHTML='';a.removeAttribute('src');a.load()}else if(c[3]!=='1'){switchAud()}ac=t;const p=!v.paused,t0=v.currentTime||0;v.load();if(t0>0)v.addEventListener('loadedmetadata',()=>{v.currentTime=t0},{once:true});if(p||v.autoplay){const pr=v.play();if(pr&&pr.catch)pr.catch(()=>{})}return true}return false};if((ac==='w'&&!can('w'))||(ac==='a'&&!can('a')))applyNext();v.addEventListener('error',e=>{const code=v.error?v.error.code:0,bad=code===3||code===4;if(bad||(e.target&&e.target.tagName==='SOURCE')){if(ac==='w'&&(bad||!v.canPlayType('video/webm; codecs="vp9"')))setFlag(0,'0');else if(ac==='a'&&(bad||!v.canPlayType('video/mp4; codecs="av01.0.04M.08"')))setFlag(1,'0');applyNext()}},true);if(a)a.addEventListener('error',e=>{const code=a.error?a.error.code:0,bad=code===3||code===4;if((bad||(e.target&&e.target.tagName==='SOURCE'))&&audMp4){if(bad||!a.canPlayType('audio/webm; codecs="opus"'))setFlag(3,'0');switchAud()}},true)})();</script>
 
 
 <% if (!a) { %>
@@ -1622,8 +1692,8 @@ Offical Discord Server! :3
   </div>
 </label>
 </noscript>
- 
-<!-- Stats for nerds -->
+
+ <!-- Stats for nerds --> 
 <%
   let statsForNerdsQuality = null;
 
@@ -1642,7 +1712,7 @@ Offical Discord Server! :3
     statsForNerdsQuality = buildStats(getFormatStream('18'), 'mp4');
   }
 
-  const statsAudioTrack = getAdaptiveFormat('251') || getAdaptiveFormat('140');
+  const statsAudioTrack = getAdaptiveFormat('251') || getAdaptiveFormat('140') || getAdaptiveFormat('139');
   const statsAudioRateKbps = statsAudioTrack && statsAudioTrack.bitrate
     ? Math.round(Number(statsAudioTrack.bitrate) / 1000)
     : null;
@@ -1678,7 +1748,7 @@ for (const format of adaptiveFormats) {
            <% if (itag === '251') { %>
              Audio Format: 251 (<% if (statsAudioRateKbps) { %><%= statsAudioRateKbps %> kbps<% } %>) webm | opus | 48000hz | STEREO<br>
            <% } else { %>
-             Audio Format: 140 (<% if (statsAudioRateKbps) { %><%= statsAudioRateKbps %> kbps<% } %>) m4a | aac | 44100hz | STEREO<br>
+             Audio Format: <%= itag %> (<% if (statsAudioRateKbps) { %><%= statsAudioRateKbps %> kbps<% } %>) m4a | aac | 44100hz | STEREO<br>
            <% } %>
          <% } %>   
      
