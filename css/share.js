@@ -508,9 +508,9 @@
       '  display: none !important;',
       '}',
       '.video-js .vjs-alabaster-share-btn, .vjs-alabaster-share-btn {',
-      '  width: var(--poke-custom-player-button-size, 42px) !important;',
-      '  height: var(--poke-custom-player-button-size, 42px) !important;',
-      '  min-width: var(--poke-custom-player-button-size, 42px) !important;',
+      '  width: var(--poke-custom-player-button-size, 36px) !important;',
+      '  height: var(--poke-custom-player-button-size, 36px) !important;',
+      '  min-width: var(--poke-custom-player-button-size, 36px) !important;',
       '  cursor: pointer !important;',
       '  border-radius: 50% !important;',
       '  background: var(--poke-custom-player-button-bg, transparent) !important;',
@@ -523,23 +523,6 @@
       '  justify-content: center !important;',
       '  color: #ffffff !important;',
       '  padding: 0 !important;',
-      '}',
-      '.video-js .alabaster-right-controls-pill .vjs-alabaster-share-btn,',
-      '.alabaster-right-controls-pill .vjs-alabaster-share-btn {',
-      '  order: 40 !important;',
-      '  background: transparent !important;',
-      '  background-color: transparent !important;',
-      '  background-image: none !important;',
-      '  border: none !important;',
-      '  box-shadow: none !important;',
-      '  border-radius: 50% !important;',
-      '}',
-      '.video-js .alabaster-right-controls-pill .vjs-alabaster-share-btn:hover,',
-      '.alabaster-right-controls-pill .vjs-alabaster-share-btn:hover {',
-      '  background: rgba(255, 255, 255, 0.14) !important;',
-      '  background-color: rgba(255, 255, 255, 0.14) !important;',
-      '  border: none !important;',
-      '  box-shadow: none !important;',
       '}',
       '@media (max-width: 640px) {',
       '  .video-js .vjs-alabaster-share-btn, .vjs-alabaster-share-btn {',
@@ -583,7 +566,7 @@
       '  border-radius: 16px !important;',
       '  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.72) !important;',
       '  color: #ffffff !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
       '  padding: 18px 22px 18px 22px !important;',
       '  box-sizing: border-box !important;',
       '  display: flex !important;',
@@ -858,7 +841,7 @@
       '  border: none !important;',
       '  background: transparent !important;',
       '  color: #f1f1f1 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, Arial, sans-serif !important;',
       '  font-size: 14px !important;',
       '  font-weight: 400 !important;',
       '  outline: none !important;',
@@ -876,7 +859,7 @@
       '  background-color: #ffabcc !important;',
       '  background-image: none !important;',
       '  color: #000000 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, Arial, sans-serif !important;',
       '  font-size: 14px !important;',
       '  font-weight: 600 !important;',
       '  line-height: 1 !important;',
@@ -940,7 +923,7 @@
       '  border-radius: 0 !important;',
       '  background: transparent !important;',
       '  color: #888888 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, Arial, sans-serif !important;',
       '  font-size: 14px !important;',
       '  font-weight: 400 !important;',
       '  outline: none !important;',
@@ -993,7 +976,7 @@
       '  background-image: none !important;',
       '  border: 1px solid rgba(255, 255, 255, 0.16) !important;',
       '  color: #f1f1f1 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
       '  font-size: 13px !important;',
       '  font-weight: 400 !important;',
       '  line-height: 1.2 !important;',
@@ -1081,7 +1064,7 @@
       '  background-color: transparent !important;',
       '  background-image: none !important;',
       '  color: #f1f1f1 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
       '  font-size: 13px !important;',
       '  font-weight: 400 !important;',
       '  line-height: 1.25 !important;',
@@ -2389,10 +2372,11 @@
     shareBtn.type = 'button';
     shareBtn.className = 'vjs-alabaster-share-btn vjs-control vjs-button';
     shareBtn.setAttribute('aria-label', 'Share');
+    shareBtn.setAttribute('title', 'Share');
     shareBtn.setAttribute('aria-haspopup', 'dialog');
     shareBtn.setAttribute('aria-expanded', 'false');
     shareBtn.innerHTML = [
-      '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;display:block;">',
+      '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;">',
       '  <circle cx="18" cy="5" r="3"></circle>',
       '  <circle cx="6" cy="12" r="3"></circle>',
       '  <circle cx="18" cy="19" r="3"></circle>',
@@ -2405,18 +2389,11 @@
       if (!bar || !shareBtn) return;
       hideTheaterButton();
       var curSettings = bar.querySelector('.vjs-alabaster-settings-btn');
-      var hostParent = (curSettings && curSettings.parentNode && bar.contains(curSettings.parentNode))
-        ? curSettings.parentNode
-        : bar;
-      if (curSettings && hostParent) {
-        if (shareBtn.parentNode !== hostParent || shareBtn.nextSibling !== curSettings) {
-          hostParent.insertBefore(shareBtn, curSettings);
+      if (curSettings && curSettings.parentNode === bar) {
+        if (shareBtn.nextSibling !== curSettings) {
+          bar.insertBefore(shareBtn, curSettings);
         }
-        if (hostParent.classList && hostParent.classList.contains('alabaster-right-controls-pill')) {
-          if (shareBtn.style.order) {
-            shareBtn.style.removeProperty('order');
-          }
-        } else if (window.getComputedStyle) {
+        if (window.getComputedStyle) {
           var ord = window.getComputedStyle(curSettings).order;
           if (ord && ord !== '0' && ord !== 'auto') {
             if (shareBtn.style.order !== ord) shareBtn.style.order = ord;
