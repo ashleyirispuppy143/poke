@@ -3577,12 +3577,6 @@ function authorVerifiedChecker4000() {
     if (aboutDiv) {
       aboutDiv.style.display = 'none';
     }
-    setTimeout(function () {
-      var url = new URL(window.location.href);
-      url.searchParams.delete('tab');
-      url.searchParams.delete('legacy');
-      window.location.replace(url.toString());
-    }, 1000);
   })();
 </script>
        <% } %>
@@ -3971,6 +3965,9 @@ updateDescPreviewMoreLabel();
 window.addEventListener('resize', updateDescPreviewMoreLabel);
 
 var isPopupOpen = false;
+var isAboutTab = <%= typeof tab !== "undefined" && tab === "about" ? "true" : "false" %>;
+var openedFromAboutTab = false;
+var cleanAboutUrl = null;
 var popupContainer = document.getElementById('popup-container');
 var popupBody = document.getElementById('about-modal-body');
 var popupTrigger = document.getElementById('popup-trigger');
@@ -4010,6 +4007,12 @@ function closePopup() {
     overlay.style.display = 'none';
     document.body.style.overflow = '';
     isPopupOpen = false;
+    if (openedFromAboutTab) {
+        openedFromAboutTab = false;
+        if (cleanAboutUrl) {
+            window.location.replace(cleanAboutUrl);
+        }
+    }
 }
 
 if (popupTrigger) {
@@ -4024,6 +4027,26 @@ document.addEventListener('keydown', function (event) {
         closePopup();
     }
 });
+
+if (isAboutTab && popupContainer) {
+    var aboutDiv = document.getElementById('channel-about-tab');
+    if (aboutDiv) {
+        aboutDiv.style.display = 'none';
+    }
+    try {
+        var url = new URL(window.location.href);
+        url.searchParams.delete('tab');
+        url.searchParams.delete('legacy');
+        cleanAboutUrl = url.toString();
+        if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', cleanAboutUrl);
+        }
+    } catch (e) {
+        cleanAboutUrl = window.location.pathname;
+    }
+    openedFromAboutTab = true;
+    togglePopup();
+}
 
 // @license-end
 
