@@ -24,6 +24,103 @@ const config = require("../../../config.json");
 
 const sha384 = modules.hash;
 
+const channelHandleCache = new Map();
+const activeHandleLookups = new Map();
+const handleCacheTtl = 3600000;
+const handleLookupTimeout = 6000;
+let innertubeClientPromise = null;
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [handleKey, entry] of channelHandleCache.entries()) {
+    if (now - entry.timestamp >= handleCacheTtl) {
+      channelHandleCache.delete(handleKey);
+    }
+  }
+}, 10 * 60 * 1000).unref();
+
+async function getInnertubeClient() {
+  if (!innertubeClientPromise) {
+    innertubeClientPromise = import("youtubei.js")
+      .then((youtubeModule) => {
+        const Innertube = youtubeModule.Innertube || youtubeModule.default;
+        return Innertube.create();
+      })
+      .catch((error) => {
+        innertubeClientPromise = null;
+        throw error;
+      });
+  }
+  return innertubeClientPromise;
+}
+
+async function resolveChannelHandle(rawHandle) {
+  if (typeof rawHandle !== "string") return null;
+
+  const trimmedHandle = rawHandle.trim();
+  if (!/^@[^\s/?#\\]{1,100}$/.test(trimmedHandle)) return null;
+
+  const cacheKey = trimmedHandle.toLowerCase();
+  const cachedEntry = channelHandleCache.get(cacheKey);
+  if (cachedEntry && Date.now() - cachedEntry.timestamp < handleCacheTtl) {
+    return cachedEntry.channelId;
+  }
+  if (cachedEntry) {
+    channelHandleCache.delete(cacheKey);
+  }
+
+  if (activeHandleLookups.has(cacheKey)) {
+    return activeHandleLookups.get(cacheKey);
+  }
+
+  const lookupPromise = (async () => {
+    let timeoutId = null;
+    try {
+      const handleBody = trimmedHandle.slice(1);
+      const targetUrl = `https://www.youtube.com/@${encodeURIComponent(handleBody)}`;
+
+      const lookupTask = (async () => {
+        const youtubeClient = await getInnertubeClient();
+        return youtubeClient.resolveURL(targetUrl);
+      })().catch(() => null);
+
+      const timeoutTask = new Promise((resolve) => {
+        timeoutId = setTimeout(() => resolve(null), handleLookupTimeout);
+      });
+
+      const resolvedEndpoint = await Promise.race([lookupTask, timeoutTask]);
+      const channelId =
+        resolvedEndpoint?.payload?.browseId ||
+        resolvedEndpoint?.payload?.browseEndpoint?.browseId ||
+        resolvedEndpoint?.browseId;
+
+      if (typeof channelId === "string" && /^UC[a-zA-Z0-9_-]{20,}$/.test(channelId)) {
+        channelHandleCache.set(cacheKey, {
+          channelId,
+          timestamp: Date.now(),
+        });
+        return channelId;
+      }
+
+      return null;
+    } catch {
+      return null;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  })();
+
+  activeHandleLookups.set(cacheKey, lookupPromise);
+
+  try {
+    return await lookupPromise;
+  } finally {
+    if (activeHandleLookups.get(cacheKey) === lookupPromise) {
+      activeHandleLookups.delete(cacheKey);
+    }
+  }
+}
+
 /* THE splash texts! */
 const splash = [
   "Woke!", "Wruff 𐂯!", "Sunrise, Parabellum", "Gay gay homosexaul gay!", "7x7=49!", "free Palestine!", "follow the bees!", "breaking free!", "an understanding!", "marching upstream!", "infinite-sized wings", "savior!", "mmm...bucket!", "nudge is cute!", "squish the nudge!", "single moms in your area!", "macig!", "fire!", "earth!", "5 billion years left!", "puppy-made!", "west asia not middle east!", "aaaaaaaaaaa", "welcome nudge!", "free software!", "No Glacier Agency!", "queer!", "doesnt track u!", "bad bunny baby!", "who is this?", "PORTO RICO!", "if young metro..", "doug!", "dougdougdoug", "BALD!", "has hair!", "sexy!", "has privacy!", "HOSTED IN EU!", "mamacita!", "a drag path..", "trans-aids-Libtard-Ukraine software!", "im... stuff!", "frick capitalism!", "still calling it twitter btw!", "boop!", "no way!", "traaaa rightssss!", "XD!", "nya!", "say gex!", "ur valid :3", "gay space communism!", "has nothing to with pokemon!", "A house of gold :3", "doesnt have slop!", "no web3!", "keemstar is a bald ___!", "No One calls it 'X'! ", "Eat the rich!", "Does Not include Nazis!", "also try piped!", "not alt-right!", "coke zero > coke classic!", "poke & chill!", "can play HD!", "also try invidious!", "rms <3!", "du hast", "can u belive no one bought this?", "reee", "1.000.000€!", "pika!", "fsf.org", "ssfffssfssfffaassssfsdf!", "𝓯𝓻𝓮𝓪𝓴𝔂poke", "they not like us!", "to pimp a butterfly!", "king kunta!", "HUMBLE.", "can you save my hds?", "sahlo folina!", "we come for you!", "no chances!", "dema dont control us!", "i see your problem is, your proctologist", "got both hands on your shoulder", "while ur bottomless!", "you should bounce bounce bounce man!", "its lavish!", "im vibin, vibin!", "i would swim the paladin strait", "hello clancy!", "NO NOT ME,ITS FOR A FRIEND", "im fairly local!", "i dont wanna go like this!", "east is up!", "not done, josh dun!", "your the judge, oh no!", "I dont wanna backslide", "welcome back to trench!", "sai is propaganda!", " •|i|• Ø i+! ].[", "stay alive! |-/", "the few, the proud, the Emotional!", "ill morph into someone else", "still alive", "follow the torches", "i created this world!", "to feel some control!", "destory it if i want!", "o7 keons", "at least let me clean my room", "100+ stars on gh!", "let the vibe slide over me!", "sip a capri sun like its don peregon", "i love you alot!", "BREACH OUT SEPT 12!", "now even gayer!", "its joever..", "lesbiam,,,", "poke!!!", "discord!", "women are pretty!", "men are handsome!", "enbys are cute!", "you are cute :3", "read if cute!", "this shit awesome!", "ur pawsome!", "i check the doors!", "chcek the windows and", "pull the blinds..", "RAWFEAR", "putting on a drum show!", "welcome to breach!", "i been this way...", "i want to change...", "FEDHKDHDGBK!", "100% meow!", "meows at u", "hai i am gay", "yay, GEX!", "say gex..,,", "wha if we um erm", "awesome screen!", "awesome camera!", "long lasting battery life", "stallmansupport.org!!!", "does include nya~!!!", "actually stable-ish! :3", "hello claude!", "its closedAI!", "family-friendly!", "sexy!", "mmmm...lave!", "slopy style!", "soft paws :3c", "minecraft is good!", "woo, MCWIKI!", "coded with paws!", "0 vibecoding slop!", "its time for some!", "action!", "hamburger!", "mm...get fatter!", "No Age Verification!", "19 is a number!", "since 2021!", "deja vu!", "deja vu!", "give me action!", "eeO!", "coca cola", "stop asian hate!", "black lives matter!", "made in asia!", "juetıfdgt4uedfuhjtrjdguj!", "poly!", "has vpn!", "mmmm,,, monke!", "FUCK NAZIS!", "political!", "attractive!", "does not include personal info!", "antigravity!", "i dont like vector!", "minecraft, the game.", "awa", "no ai slop!", "we left all the pain behind!", "all the love <3", "bye deltacord!", "we dont have to worry!","wounds get healed with time", "actually looks good!", "dont sue us!", "legal!", "fast!", "i dont know.", "#freemerl!", "woo, Dougcord!", "For nerds, By Nerds!", "pedophilia is bad!", "not pro-elon!", "is it slop?", "you find lost media!", "its problematic medias...", "get loose now!", "six seven!", "proudly anti-racist!", "pro-immigrant!", "boom baam!", "who was in paris?", "educate your friends!", "its the new stuff!", "has DDOS protection!", "new flavour!", "the midas touch!", "been so much!", "boo!", "7.8/10 too much water!", "not disliked!", "geeet dunked on!", "NO NSFW!", "NOT on beta!", "the blub is real!", "blub.", "javascript!", "This message will never appear on the splash screen, isn't that weird?", "get get get down!", "on-topic", "chatting!", "mmm..buckets!", "follow the train!", "ah shit...", "beep boop", "boop beep", "wee snaw", "snaw wee", "snaw wee??? you fool..", "POC rights!", "Queer rights!"
@@ -187,159 +284,216 @@ module.exports = function (app, config, renderTemplate) {
     }
 
     if (req.hostname !== officialHost && apiHostname === officialApiHost) {
-      const message = `
+    const message = `
       <!DOCTYPE html>
       <html lang="en">
       <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Configuration Error - PokeTube</title>
+        <title>Configuration Error - Poke</title>
         <style>
-          @font-face {  
-            font-family: "PokeTube Flex";  
-            src: url("/static/robotoflex.ttf");  
-            font-style: normal;  
-            font-stretch: 1% 800%;  
+          @font-face {
+            font-family: "PokeTube Flex";
+            src: url("/static/robotoflex.ttf");
+            font-style: normal;
+            font-stretch: 1% 800%;
             font-display: swap;
           }
 
+          :root {
+            --bg-surface: #0f0f0f;
+            --bg-container: #1e1e1e;
+            --bg-container-high: #282828;
+            --text-primary: #f1f1f1;
+            --text-secondary: #aaaaaa;
+            --accent-primary: #a8c7fa;
+            --accent-on-primary: #062e6f;
+          }
+
+          * {
+            box-sizing: border-box;
+          }
+
           body {
-            background-color: #0f0f0f;
-            color: #f1f1f1;
-            font-family: "PokeTube Flex", Roboto, Arial, sans-serif;
+            background-color: var(--bg-surface);
+            color: var(--text-primary);
+            font-family: "PokeTube Flex", Roboto, system-ui, sans-serif;
             margin: 0;
-            padding: 0;
-            height: 100vh;
+            min-height: 100vh;
             display: flex;
             flex-direction: column;
           }
 
-          /* Mock YouTube Header */
-          .yt-header {
+          header {
             height: 56px;
-            padding: 0 16px;
+            padding: 0 24px;
             display: flex;
             align-items: center;
-            position: fixed;
-            top: 0;
-            width: 100%;
-            box-sizing: border-box;
-            background-color: #0f0f0f;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
           }
 
-          .yt-logo {
-            display: flex;
-            align-items: center;
-            text-decoration: none;
-            outline: none;
-          }
-
-          .yt-logo img {
-            height: 24px; /* Standard YouTube logo height */
+          .logo {
+            height: 28px;
             width: auto;
-            display: block;
           }
 
-          /* Main Error Content */
-          .error-content {
+          main {
             flex: 1;
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
-            text-align: center;
-            padding: 20px;
-            margin-top: 56px; /* Offset for header */
+            padding: 32px;
           }
 
-          .monkey-emoji {
-            font-size: 72px;
-            margin-bottom: 24px;
-            user-select: none;
+          .error-wrapper {
+            background-color: var(--bg-container);
+            border-radius: 32px;
+            padding: 64px;
+            max-width: 1200px;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 64px;
           }
 
-          h1 { 
-            color: #f1f1f1; 
-            font-size: 24px; 
-            font-weight: 400; 
-            margin: 0 0 24px 0; 
+          .warning-content {
+            flex: 1;
+            max-width: 680px;
           }
-          
+
+          h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            font-stretch: 150%;
+            font-variation-settings: "wdth" 150, "wght" 800;
+            margin: 0 0 20px 0;
+            line-height: 1.15;
+            letter-spacing: -0.01em;
+          }
+
           p {
-            color: #aaaaaa;
-            font-size: 16px;
-            line-height: 1.5;
+            color: var(--text-secondary);
+            font-size: 1.05rem;
+            line-height: 1.65;
             margin: 0 0 16px 0;
-            max-width: 500px;
-          }
-          
-          b {
-            color: #f1f1f1;
-            font-weight: 500;
-          }
-          
-          code { 
-            background: rgba(255, 255, 255, 0.1); 
-            color: #f1f1f1; 
-            padding: 2px 6px; 
-            border-radius: 4px; 
-            font-family: 'Courier New', Courier, monospace;
-            font-size: 14px;
-          }
-          
-          a {
-            color: #3ea6ff;
-            text-decoration: none;
-          }
-          
-          a:hover { 
-            text-decoration: underline; 
           }
 
-          .footer-note {
+          code {
+            background-color: var(--bg-container-high);
+            color: var(--text-primary);
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.9rem;
+          }
+
+          .admin-box {
+            margin: 28px 0;
+          }
+
+          .admin-box p {
+            margin: 0;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+          }
+
+          .actions {
             margin-top: 32px;
-            font-size: 14px;
-            color: #717171;
+            display: flex;
+            gap: 12px;
+          }
+
+          .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background-color: var(--accent-primary);
+            color: var(--accent-on-primary);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 14px 28px;
+            border-radius: 999px;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+          }
+
+          .btn:hover {
+            opacity: 0.9;
+          }
+
+          .btn:active {
+            transform: scale(0.98);
+          }
+
+          .mascot-container {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+
+          .mascot-container img {
+            max-width: 320px;
+            height: auto;
+            border-radius: 16px;
+          }
+
+          @media (max-width: 900px) {
+            .error-wrapper {
+              flex-direction: column-reverse;
+              padding: 40px 28px;
+              gap: 32px;
+              text-align: left;
+            }
+            .mascot-container img {
+              max-width: 200px;
+            }
+            h1 {
+              font-size: 1.85rem;
+            }
           }
         </style>
       </head>
       <body>
-        
-        <div class="yt-header">
-          <a href="/" class="yt-logo" title="PokeTube Home">
-            <img src="/css/logo-poke.svg" alt="PokeTube Logo">
-          </a>
-        </div>
+        <header>
+          <img src="/css/poke-logo-pride.svg" alt="Poke" class="logo">
+        </header>
 
-        <div class="error-content">
-           <h1>Configuration Error</h1>
-          
-          <p>
-            It looks like you're using <code>Poke</code>'s own Invidious API endpoint
-            for your custom instance.
-          </p>
-          
-          <p>
-            Please edit your <code>config.json</code> to match your own setup — using
-            Poke's shared API is kinda lame 😅 since it also rate-limits <b>poketube.fun</b>
-            itself when too many people use it.
-          </p>
-          
-          <p>
-            Set up your own Invidious instance instead — it's easy! <br>
-            See the official setup guide: 
-            <a href="https://docs.invidious.io" target="_blank">docs.invidious.io</a>
-          </p>
-          
-          <p class="footer-note">
-            Once you've updated <code>config.json</code>, restart your server and everything will work fine.
-          </p>
-        </div>
+        <main>
+          <div class="error-wrapper">
+            <div class="warning-content">
+              <h1>You can't use poke without changing the API</h1>
 
+              <p>
+                This custom instance is currently configured to use the default Poke API endpoint.
+              </p>
+
+              <p>
+                YouTube aggressively rate-limits traffic and blocks IP addresses fast when too many video requests come from a single server. When multiple instances share the same public backend, the server's IP gets flagged and throttled almost immediately, breaking video playback for everyone. To use this instance, a dedicated Invidious backend is required.
+              </p>
+
+              <div class="admin-box">
+                <p>
+                  <strong>To SYSADMIN:</strong> Host your own Invidious instance, update the API URL in <code>config.json</code>, and restart the server. Also, don't forget to change the URLs for other Poke services in the configuration as well.
+                </p>
+              </div>
+
+              <div class="actions">
+                <a href="https://docs.invidious.io/installation/" target="_blank" class="btn">
+                  Invidious Setup Guide
+                </a>
+              </div>
+            </div>
+
+            <div class="mascot-container">
+              <img src="/static/poke-mascot-new.webp?v=2" alt="Poke Mascot">
+            </div>
+          </div>
+        </main>
       </body>
       </html>
     `;
-
       return res.status(500).send(message);
     }
 
@@ -359,6 +513,76 @@ module.exports = function (app, config, renderTemplate) {
         random,
       });
     };
+
+    if (req.params.v && req.params.v.startsWith("@")) {
+      const rawSplat = req.params.splat;
+      const splatSegments = Array.isArray(rawSplat)
+        ? rawSplat.filter(Boolean)
+        : typeof rawSplat === "string" && rawSplat
+          ? rawSplat.split("/").filter(Boolean)
+          : [];
+
+      const supportedTabs = new Set([
+        "videos",
+        "video",
+        "home",
+        "shorts",
+        "short",
+        "playlists",
+        "playlist",
+        "releases",
+        "release",
+        "live",
+        "streams",
+        "stream",
+        "community",
+        "posts",
+        "post",
+        "about",
+      ]);
+
+      if (
+        splatSegments.length > 1 ||
+        (splatSegments.length === 1 && !supportedTabs.has(splatSegments[0].toLowerCase()))
+      ) {
+        res.status(404);
+        return renderTemplate(res, req, "404.ejs", {
+          isOldWindows,
+          isMobile: req.useragent?.isMobile,
+          random,
+        });
+      }
+
+      const resolvedChannelId = await resolveChannelHandle(req.params.v);
+      if (!resolvedChannelId) {
+        res.status(404);
+        return renderTemplate(res, req, "404.ejs", {
+          isOldWindows,
+          isMobile: req.useragent?.isMobile,
+          random,
+        });
+      }
+
+      const redirectParams = new URLSearchParams();
+      redirectParams.set("id", resolvedChannelId);
+
+      if (splatSegments.length === 1) {
+        redirectParams.set("tab", splatSegments[0].toLowerCase());
+      }
+
+      for (const [paramKey, paramValue] of Object.entries(req.query)) {
+        if (paramKey === "id" || paramValue === undefined) continue;
+        if (Array.isArray(paramValue)) {
+          for (const item of paramValue) {
+            redirectParams.append(paramKey, String(item));
+          }
+        } else {
+          redirectParams.set(paramKey, String(paramValue));
+        }
+      }
+
+      return res.redirect(`/channel?${redirectParams.toString()}`);
+    }
 
     // Check if the route has a "v" parameter AND make sure it only contains letters/numbers
     if (req.params.v && /[a-zA-Z0-9]+/.test(req.params.v)) {
