@@ -1669,6 +1669,13 @@ color:#ea9999 !important;
     line-height: 1.3 !important;
   }
 
+  .video-grid.longform-video .media-meta span,
+  .video-grid.streams .media-meta span,
+  .video-grid.releases .media-meta span,
+  .video-grid.playlists .media-meta span {
+    color: #aaaaaa !important;
+  }
+
   .video-grid.longform-video .media-views i,
   .video-grid.streams .media-views i {
     display: none !important;
@@ -3577,6 +3584,24 @@ function authorVerifiedChecker4000() {
     if (aboutDiv) {
       aboutDiv.style.display = 'none';
     }
+    var url = new URL(window.location.href);
+    var hasAboutQuery = url.searchParams.has('tab') || url.searchParams.has('legacy');
+    url.searchParams.delete('tab');
+    url.searchParams.delete('legacy');
+
+    if (hasAboutQuery) {
+      var stored = false;
+      try {
+        sessionStorage.setItem('poke_open_about_popup', <%- JSON.stringify(String(ID || '')).replace(/</g, '\\u003c') %>);
+        stored = true;
+      } catch (e) {}
+      if (!stored) {
+        url.hash = 'about';
+      }
+      window.location.replace(url.toString());
+    } else {
+      window.__pokeOpenAboutPopup = true;
+    }
   })();
 </script>
        <% } %>
@@ -3965,9 +3990,6 @@ updateDescPreviewMoreLabel();
 window.addEventListener('resize', updateDescPreviewMoreLabel);
 
 var isPopupOpen = false;
-var isAboutTab = <%= typeof tab !== "undefined" && tab === "about" ? "true" : "false" %>;
-var openedFromAboutTab = false;
-var cleanAboutUrl = null;
 var popupContainer = document.getElementById('popup-container');
 var popupBody = document.getElementById('about-modal-body');
 var popupTrigger = document.getElementById('popup-trigger');
@@ -3988,16 +4010,21 @@ overlay.addEventListener('click', closePopup);
 
 document.body.appendChild(overlay);
 
+function openPopup() {
+    if (!popupContainer || isPopupOpen) return;
+    popupContainer.style.display = 'flex';
+    overlay.style.display = 'block';
+    document.body.style.overflow = 'hidden';
+    if (popupBody) popupBody.scrollTop = 0;
+    isPopupOpen = true;
+}
+
 function togglePopup() {
     if (!popupContainer) return;
     if (isPopupOpen) {
         closePopup();
     } else {
-        popupContainer.style.display = 'flex';
-        overlay.style.display = 'block';
-        document.body.style.overflow = 'hidden';
-        if (popupBody) popupBody.scrollTop = 0;
-        isPopupOpen = true;
+        openPopup();
     }
 }
 
@@ -4007,12 +4034,6 @@ function closePopup() {
     overlay.style.display = 'none';
     document.body.style.overflow = '';
     isPopupOpen = false;
-    if (openedFromAboutTab) {
-        openedFromAboutTab = false;
-        if (cleanAboutUrl) {
-            window.location.replace(cleanAboutUrl);
-        }
-    }
 }
 
 if (popupTrigger) {
@@ -4028,25 +4049,31 @@ document.addEventListener('keydown', function (event) {
     }
 });
 
-if (isAboutTab && popupContainer) {
-    var aboutDiv = document.getElementById('channel-about-tab');
-    if (aboutDiv) {
-        aboutDiv.style.display = 'none';
-    }
+(function () {
+    var currentChannelId = <%- JSON.stringify(String(ID || '')).replace(/</g, '\\u003c') %>;
+    var shouldOpenAbout = Boolean(window.__pokeOpenAboutPopup);
+
     try {
-        var url = new URL(window.location.href);
-        url.searchParams.delete('tab');
-        url.searchParams.delete('legacy');
-        cleanAboutUrl = url.toString();
-        if (window.history && typeof window.history.replaceState === 'function') {
-            window.history.replaceState(null, '', cleanAboutUrl);
+        var pendingChannelId = sessionStorage.getItem('poke_open_about_popup');
+        if (pendingChannelId !== null) {
+            sessionStorage.removeItem('poke_open_about_popup');
+            if (pendingChannelId === currentChannelId) {
+                shouldOpenAbout = true;
+            }
         }
-    } catch (e) {
-        cleanAboutUrl = window.location.pathname;
+    } catch (e) {}
+
+    if (window.location.hash === '#about') {
+        shouldOpenAbout = true;
+        try {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+        } catch (e) {}
     }
-    openedFromAboutTab = true;
-    togglePopup();
-}
+
+    if (shouldOpenAbout) {
+        openPopup();
+    }
+})();
 
 // @license-end
 
