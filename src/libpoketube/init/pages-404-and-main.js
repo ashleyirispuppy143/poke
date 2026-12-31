@@ -28,7 +28,6 @@ const channelHandleCache = new Map();
 const activeHandleLookups = new Map();
 const handleCacheTtl = 3600000;
 const handleLookupTimeout = 6000;
-let innertubeClientPromise = null;
 
 setInterval(() => {
   const now = Date.now();
@@ -39,28 +38,71 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000).unref();
 
-async function getInnertubeClient() {
-  if (!innertubeClientPromise) {
-    innertubeClientPromise = import("youtubei.js")
-      .then((youtubeModule) => {
-        const Innertube = youtubeModule.Innertube || youtubeModule.default;
-        return Innertube.create();
-      })
-      .catch((error) => {
-        innertubeClientPromise = null;
-        throw error;
-      });
-  }
-  return innertubeClientPromise;
+function isValidChannelId(channelId) {
+  return typeof channelId === "string" && /^UC[a-zA-Z0-9_-]{20,}$/.test(channelId);
 }
 
-async function resolveChannelHandle(rawHandle) {
+function extractChannelIdFromResolveUrl(data) {
+  if (!data || typeof data !== "object" || data.error) return null;
+
+  if (data.pageType && data.pageType !== "WEB_PAGE_TYPE_CHANNEL") {
+    return null;
+  }
+
+  const directCandidates = [
+    data?.ucid,
+    data?.channelId,
+    data?.browseId,
+    data?.payload?.browseId,
+    data?.payload?.browseEndpoint?.browseId,
+    data?.endpoint?.browseEndpoint?.browseId,
+    data?.browseEndpoint?.browseId,
+  ];
+
+  for (const candidate of directCandidates) {
+    if (isValidChannelId(candidate)) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+async function fetchResolveUrl(targetUrl, cfg, timeoutMs) {
+  const invapiBase = cfg?.invapi ? String(cfg.invapi).replace(/\/+$/, "") : "";
+  if (!invapiBase) return null;
+
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const url = `${invapiBase}/resolveurl?url=${encodeURIComponent(targetUrl)}`;
+    const response = await fetch(url, {
+      headers: cfg?.useragent ? { "User-Agent": cfg.useragent } : {},
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const text = await response.text();
+    const data = getJson(text);
+    return extractChannelIdFromResolveUrl(data);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
+async function resolveChannelHandle(rawHandle, cfg = config) {
   if (typeof rawHandle !== "string") return null;
 
   const trimmedHandle = rawHandle.trim();
-  if (!/^@[^\s/?#\\]{1,100}$/.test(trimmedHandle)) return null;
+  const hasAt = trimmedHandle.startsWith("@");
+  const handleBody = hasAt ? trimmedHandle.slice(1) : trimmedHandle;
+  if (!handleBody || /[\s/?#\\@]/.test(handleBody) || handleBody.length > 100) {
+    return null;
+  }
 
-  const cacheKey = trimmedHandle.toLowerCase();
+  const cacheKey = `${hasAt ? "@" : ""}${handleBody.toLowerCase()}`;
   const cachedEntry = channelHandleCache.get(cacheKey);
   if (cachedEntry && Date.now() - cachedEntry.timestamp < handleCacheTtl) {
     return cachedEntry.channelId;
@@ -74,40 +116,29 @@ async function resolveChannelHandle(rawHandle) {
   }
 
   const lookupPromise = (async () => {
-    let timeoutId = null;
-    try {
-      const handleBody = trimmedHandle.slice(1);
-      const targetUrl = `https://www.youtube.com/@${encodeURIComponent(handleBody)}`;
+    const startTime = Date.now();
+    const encodedBody = encodeURIComponent(handleBody);
+    const atUrl = `https://www.youtube.com/@${encodedBody}`;
+    const plainUrl = `https://www.youtube.com/${encodedBody}`;
+    const urlsToTry = hasAt ? [atUrl, plainUrl] : [plainUrl, atUrl];
 
-      const lookupTask = (async () => {
-        const youtubeClient = await getInnertubeClient();
-        return youtubeClient.resolveURL(targetUrl);
-      })().catch(() => null);
+    for (const targetUrl of urlsToTry) {
+      const elapsed = Date.now() - startTime;
+      const remainingMs = handleLookupTimeout - elapsed;
+      if (remainingMs <= 0) break;
 
-      const timeoutTask = new Promise((resolve) => {
-        timeoutId = setTimeout(() => resolve(null), handleLookupTimeout);
-      });
-
-      const resolvedEndpoint = await Promise.race([lookupTask, timeoutTask]);
-      const channelId =
-        resolvedEndpoint?.payload?.browseId ||
-        resolvedEndpoint?.payload?.browseEndpoint?.browseId ||
-        resolvedEndpoint?.browseId;
-
-      if (typeof channelId === "string" && /^UC[a-zA-Z0-9_-]{20,}$/.test(channelId)) {
+      const attemptTimeout = Math.min(3500, remainingMs);
+      const channelId = await fetchResolveUrl(targetUrl, cfg, attemptTimeout);
+      if (isValidChannelId(channelId)) {
         channelHandleCache.set(cacheKey, {
           channelId,
           timestamp: Date.now(),
         });
         return channelId;
       }
-
-      return null;
-    } catch {
-      return null;
-    } finally {
-      if (timeoutId) clearTimeout(timeoutId);
     }
+
+    return null;
   })();
 
   activeHandleLookups.set(cacheKey, lookupPromise);
@@ -553,7 +584,15 @@ module.exports = function (app, config, renderTemplate) {
         });
       }
 
-      const resolvedChannelId = await resolveChannelHandle(req.params.v);
+      let handleParam = req.params.v;
+      if (handleParam.endsWith("@youtube.com")) {
+        handleParam = handleParam.slice(0, -12);
+      } else if (handleParam.endsWith("@poketube.fun")) {
+        handleParam = handleParam.slice(0, -13);
+      }
+      handleParam = handleParam.trim();
+
+      const resolvedChannelId = await resolveChannelHandle(handleParam, config);
       if (!resolvedChannelId) {
         res.status(404);
         return renderTemplate(res, req, "404.ejs", {
