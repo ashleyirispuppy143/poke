@@ -42,7 +42,7 @@
 
 
 
-<img src="https://codeberg.org/ashleyirispuppy/poke-software-initiative/raw/branch/pages/images/poke-player-example.webp">
+<img src="https://codeberg.org/ashleyirispuppy/poke-software-initiative/raw/branch/pages/images/poke-player-example.webp?v=3939348">
 
 
 
