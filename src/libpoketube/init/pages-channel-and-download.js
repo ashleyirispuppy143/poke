@@ -24,10 +24,107 @@ const sha384 = modules.hash;
 const serverGeneration = Date.now().toString(36);
 let currentEpoch = Date.now();
 
+const channelHandleCache = new Map();
+const activeHandleLookups = new Map();
+const handleCacheTtl = 3600000;
+const handleLookupTimeout = 6000;
+let innertubeClientPromise = null;
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [handleKey, entry] of channelHandleCache.entries()) {
+    if (now - entry.timestamp >= handleCacheTtl) {
+      channelHandleCache.delete(handleKey);
+    }
+  }
+}, 10 * 60 * 1000).unref();
+
+async function getInnertubeClient() {
+  if (!innertubeClientPromise) {
+    innertubeClientPromise = import("youtubei.js")
+      .then((youtubeModule) => {
+        const Innertube = youtubeModule.Innertube || youtubeModule.default;
+        return Innertube.create();
+      })
+      .catch((error) => {
+        innertubeClientPromise = null;
+        throw error;
+      });
+  }
+  return innertubeClientPromise;
+}
+
+async function resolveChannelHandle(rawHandle) {
+  if (typeof rawHandle !== "string") return null;
+
+  const trimmedHandle = rawHandle.trim();
+  if (!/^@[^\s/?#\\]{1,100}$/.test(trimmedHandle)) return null;
+
+  const cacheKey = trimmedHandle.toLowerCase();
+  const cachedEntry = channelHandleCache.get(cacheKey);
+  if (cachedEntry && Date.now() - cachedEntry.timestamp < handleCacheTtl) {
+    return cachedEntry.channelId;
+  }
+  if (cachedEntry) {
+    channelHandleCache.delete(cacheKey);
+  }
+
+  if (activeHandleLookups.has(cacheKey)) {
+    return activeHandleLookups.get(cacheKey);
+  }
+
+  const lookupPromise = (async () => {
+    let timeoutId = null;
+    try {
+      const handleBody = trimmedHandle.slice(1);
+      const targetUrl = `https://www.youtube.com/@${encodeURIComponent(handleBody)}`;
+
+      const lookupTask = (async () => {
+        const youtubeClient = await getInnertubeClient();
+        return youtubeClient.resolveURL(targetUrl);
+      })().catch(() => null);
+
+      const timeoutTask = new Promise((resolve) => {
+        timeoutId = setTimeout(() => resolve(null), handleLookupTimeout);
+      });
+
+      const resolvedEndpoint = await Promise.race([lookupTask, timeoutTask]);
+      const channelId =
+        resolvedEndpoint?.payload?.browseId ||
+        resolvedEndpoint?.payload?.browseEndpoint?.browseId ||
+        resolvedEndpoint?.browseId;
+
+      if (typeof channelId === "string" && /^UC[a-zA-Z0-9_-]{20,}$/.test(channelId)) {
+        channelHandleCache.set(cacheKey, {
+          channelId,
+          timestamp: Date.now(),
+        });
+        return channelId;
+      }
+
+      return null;
+    } catch {
+      return null;
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+    }
+  })();
+
+  activeHandleLookups.set(cacheKey, lookupPromise);
+
+  try {
+    return await lookupPromise;
+  } finally {
+    if (activeHandleLookups.get(cacheKey) === lookupPromise) {
+      activeHandleLookups.delete(cacheKey);
+    }
+  }
+}
+
 /**
- * Parses a string to JSON, returns null if parsing fails.
- * @param {string} str - The input string to be parsed as JSON.
- * @returns {Object|null} - The parsed JSON object or null if parsing fails.
+* Parses a string to JSON, returns null if parsing fails.
+* @param {string} str - The input string to be parsed as JSON.
+* @returns {Object|null} - The parsed JSON object or null if parsing fails.
  */
 function getJson(str) {
   try {
@@ -38,10 +135,10 @@ function getJson(str) {
 }
 
 /**
- * Generates an AES-ECB check token matching Invidious Companion's secret_key.
- * @param {string} videoId
- * @param {Object} cfg
- * @returns {string}
+* Generates an AES-ECB check token matching Invidious Companion's secret_key.
+* @param {string} videoId
+* @param {Object} cfg
+* @returns {string}
  */
 function createCheckToken(videoId, cfg) {
   if (!cfg?.enableCheck || !videoId) return "";
@@ -79,12 +176,12 @@ function createCheckToken(videoId, cfg) {
 }
 
 /**
- * Object representing base64-encoded values for channel tabs.
- * @typedef {Object} ChannelTabs
- * @property {string} community - Base64-encoded value for the community tab.
- * @property {string} shorts - Base64-encoded value for the shorts tab.
- * @property {string} videos - Base64-encoded value for the videos tab.
- * @property {string} streams - Base64-encoded value for the streams tab.
+* Object representing base64-encoded values for channel tabs.
+* @typedef {Object} ChannelTabs
+* @property {string} community - Base64-encoded value for the community tab.
+* @property {string} shorts - Base64-encoded value for the shorts tab.
+* @property {string} videos - Base64-encoded value for the videos tab.
+* @property {string} streams - Base64-encoded value for the streams tab.
  */
 
 const ChannelTabs = {
@@ -710,6 +807,36 @@ module.exports = function (app, config, renderTemplate) {
       ID = ID.slice(0, -12);
     } else if (ID.endsWith("@poketube.fun")) {
       ID = ID.slice(0, -13);
+    }
+
+    const trimmedId = ID.trim();
+    if (trimmedId.startsWith("@")) {
+      const resolvedChannelId = await resolveChannelHandle(trimmedId);
+      if (currentEpoch !== requestEpoch) {
+        return res.status(499).send("Request cancelled by server.");
+      }
+      if (!resolvedChannelId) {
+        res.status(404);
+        return renderTemplate(res, req, "404.ejs", {
+          isMobile: req.useragent?.isMobile,
+        });
+      }
+
+      const redirectParams = new URLSearchParams();
+      redirectParams.set("id", resolvedChannelId);
+
+      for (const [paramKey, paramValue] of Object.entries(req.query)) {
+        if (paramKey === "id" || paramValue === undefined) continue;
+        if (Array.isArray(paramValue)) {
+          for (const item of paramValue) {
+            redirectParams.append(paramKey, String(item));
+          }
+        } else {
+          redirectParams.set(paramKey, String(paramValue));
+        }
+      }
+
+      return res.redirect(`/channel?${redirectParams.toString()}`);
     }
 
     const tab = typeof req.query.tab === "string" ? req.query.tab : undefined;
