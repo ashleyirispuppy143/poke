@@ -524,34 +524,11 @@
       '  color: #ffffff !important;',
       '  padding: 0 !important;',
       '}',
-      '.video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-alabaster-share-btn {',
-      '  width: 44px !important;',
-      '  min-width: 44px !important;',
-      '  height: calc(var(--poke-custom-player-button-size, 42px) - 6px) !important;',
-      '  border-radius: 999px !important;',
-      '  background: transparent !important;',
-      '  background-color: transparent !important;',
-      '  border: 0 !important;',
-      '  box-shadow: none !important;',
-      '  padding: 0 !important;',
-      '  margin: 0 !important;',
-      '}',
-      '.video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-alabaster-share-btn:hover {',
-      '  background: rgba(255, 255, 255, 0.14) !important;',
-      '  background-color: rgba(255, 255, 255, 0.14) !important;',
-      '  border: 0 !important;',
-      '  box-shadow: none !important;',
-      '}',
       '@media (max-width: 640px) {',
       '  .video-js .vjs-alabaster-share-btn, .vjs-alabaster-share-btn {',
       '    width: var(--poke-custom-player-button-size-mobile, 36px) !important;',
       '    height: var(--poke-custom-player-button-size-mobile, 36px) !important;',
       '    min-width: var(--poke-custom-player-button-size-mobile, 36px) !important;',
-      '  }',
-      '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-alabaster-share-btn {',
-      '    width: 34px !important;',
-      '    min-width: 34px !important;',
-      '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 4px) !important;',
       '  }',
       '}',
       '.alabaster-share-backdrop {',
@@ -864,7 +841,7 @@
       '  border: none !important;',
       '  background: transparent !important;',
       '  color: #f1f1f1 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Arial, sans-serif !important;',
       '  font-size: 14px !important;',
       '  font-weight: 400 !important;',
       '  outline: none !important;',
@@ -882,7 +859,7 @@
       '  background-color: #ffabcc !important;',
       '  background-image: none !important;',
       '  color: #000000 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Arial, sans-serif !important;',
       '  font-size: 14px !important;',
       '  font-weight: 600 !important;',
       '  line-height: 1 !important;',
@@ -946,7 +923,7 @@
       '  border-radius: 0 !important;',
       '  background: transparent !important;',
       '  color: #888888 !important;',
-      '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;',
+      '  font-family: "poketube flex", "PokeTube Flex", Arial, sans-serif !important;',
       '  font-size: 14px !important;',
       '  font-weight: 400 !important;',
       '  outline: none !important;',
@@ -2412,20 +2389,18 @@
       if (!bar || !shareBtn) return;
       hideTheaterButton();
       var curSettings = bar.querySelector('.vjs-alabaster-settings-btn');
-      var targetHost = (curSettings && curSettings.parentNode) ? curSettings.parentNode : bar;
-      if (curSettings && targetHost) {
-        if (shareBtn.parentNode !== targetHost || shareBtn.nextSibling !== curSettings) {
-          targetHost.insertBefore(shareBtn, curSettings);
+      var targetParent = (curSettings && curSettings.parentNode) ? curSettings.parentNode : bar;
+      if (curSettings && targetParent) {
+        if (shareBtn.parentNode !== targetParent || shareBtn.nextSibling !== curSettings) {
+          targetParent.insertBefore(shareBtn, curSettings);
         }
-        if (targetHost === bar && window.getComputedStyle) {
+        if (window.getComputedStyle) {
           var ord = window.getComputedStyle(curSettings).order;
           if (ord && ord !== '0' && ord !== 'auto') {
             if (shareBtn.style.order !== ord) shareBtn.style.order = ord;
           } else if (shareBtn.style.order) {
             shareBtn.style.removeProperty('order');
           }
-        } else if (shareBtn.style.order) {
-          shareBtn.style.removeProperty('order');
         }
       } else if (shareBtn.parentNode !== bar) {
         bar.appendChild(shareBtn);
