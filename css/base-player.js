@@ -4274,6 +4274,226 @@ window.SyncLevel = SyncLevel;
       '.video-js .alabaster-fs-desc-less-btn:hover, .alabaster-fs-desc-less-btn:hover {',
       '  color: #d9d9d9 !important;',
       '}',
+      '.alabaster-fs-desc-transcript {',
+      '  display: flex;',
+      '  flex-direction: column;',
+      '  align-items: flex-start;',
+      '  gap: 6px;',
+      '  margin-top: 22px;',
+      '  width: 100%;',
+      '  box-sizing: border-box;',
+      '}',
+      '.alabaster-fs-desc-transcript:first-child {',
+      '  margin-top: 4px;',
+      '}',
+      '.alabaster-fs-desc-transcript-title {',
+      '  margin: 0;',
+      '  font-size: 18px;',
+      '  font-weight: 700;',
+      '  font-stretch: normal;',
+      '  line-height: 1.3;',
+      '  color: #ffffff;',
+      '}',
+      '.alabaster-fs-desc-transcript-sub {',
+      '  margin: 0 0 8px 0;',
+      '  font-size: 14px;',
+      '  font-weight: 400;',
+      '  font-stretch: normal;',
+      '  line-height: 1.4;',
+      '  color: #aaaaaa;',
+      '}',
+      '.video-js .alabaster-fs-desc-transcript-btn, .alabaster-fs-desc-transcript-btn {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  width: auto !important;',
+      '  min-width: 0 !important;',
+      '  height: 36px !important;',
+      '  min-height: 36px !important;',
+      '  max-height: 36px !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 16px !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.22) !important;',
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '  background-image: none !important;',
+      '  box-shadow: none !important;',
+      '  text-shadow: none !important;',
+      '  color: #ff4d8d !important;',
+      '  font-family: inherit !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 600 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1 !important;',
+      '  letter-spacing: normal !important;',
+      '  white-space: nowrap !important;',
+      '  cursor: pointer !important;',
+      '  user-select: none !important;',
+      '  transform: none !important;',
+      '  scale: none !important;',
+      '  zoom: 1 !important;',
+      '  transition: background-color 0.14s ease, border-color 0.14s ease !important;',
+      '}',
+      '.video-js .alabaster-fs-desc-transcript-btn:hover, .alabaster-fs-desc-transcript-btn:hover,',
+      '.video-js .alabaster-fs-desc-transcript-btn:focus, .alabaster-fs-desc-transcript-btn:focus,',
+      '.video-js .alabaster-fs-desc-transcript-btn:focus-visible, .alabaster-fs-desc-transcript-btn:focus-visible,',
+      '.video-js .alabaster-fs-desc-transcript-btn:active, .alabaster-fs-desc-transcript-btn:active {',
+      '  width: auto !important;',
+      '  min-width: 0 !important;',
+      '  height: 36px !important;',
+      '  min-height: 36px !important;',
+      '  max-height: 36px !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 16px !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.22) !important;',
+      '  box-shadow: none !important;',
+      '  font-size: 14px !important;',
+      '  font-weight: 600 !important;',
+      '  line-height: 1 !important;',
+      '  color: #ff4d8d !important;',
+      '  transform: none !important;',
+      '  scale: none !important;',
+      '  zoom: 1 !important;',
+      '}',
+      '.video-js .alabaster-fs-desc-transcript-btn:hover, .alabaster-fs-desc-transcript-btn:hover {',
+      '  background: rgba(255, 77, 141, 0.14) !important;',
+      '  background-color: rgba(255, 77, 141, 0.14) !important;',
+      '  border-color: rgba(255, 77, 141, 0.4) !important;',
+      '}',
+      '.alabaster-fs-desc-channel-card {',
+      '  display: flex;',
+      '  flex-direction: column;',
+      '  align-items: flex-start;',
+      '  gap: 14px;',
+      '  margin-top: 24px;',
+      '  width: 100%;',
+      '  box-sizing: border-box;',
+      '}',
+      '.alabaster-fs-desc-channel-card:first-child {',
+      '  margin-top: 4px;',
+      '}',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-link,',
+      '.alabaster-fs-desc-channel-link {',
+      '  display: flex;',
+      '  align-items: center;',
+      '  gap: 12px;',
+      '  max-width: 100%;',
+      '  min-width: 0;',
+      '  text-decoration: none !important;',
+      '  color: #ffffff !important;',
+      '  font-weight: 400;',
+      '  font-stretch: normal;',
+      '}',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-link:hover,',
+      '.alabaster-fs-desc-channel-link:hover {',
+      '  text-decoration: none !important;',
+      '  color: #ffffff !important;',
+      '}',
+      '.alabaster-fs-desc-channel-card-avatar {',
+      '  width: 44px;',
+      '  height: 44px;',
+      '  border-radius: 50%;',
+      '  object-fit: cover;',
+      '  flex-shrink: 0;',
+      '  display: block;',
+      '  background: rgba(255, 255, 255, 0.1);',
+      '}',
+      '.alabaster-fs-desc-channel-card-meta {',
+      '  display: flex;',
+      '  flex-direction: column;',
+      '  gap: 2px;',
+      '  min-width: 0;',
+      '}',
+      '.alabaster-fs-desc-channel-card-name {',
+      '  font-size: 18px;',
+      '  font-weight: 700;',
+      '  font-stretch: normal;',
+      '  line-height: 1.25;',
+      '  color: #ffffff;',
+      '  white-space: nowrap;',
+      '  overflow: hidden;',
+      '  text-overflow: ellipsis;',
+      '}',
+      '.alabaster-fs-desc-channel-card-subs {',
+      '  font-size: 13px;',
+      '  font-weight: 400;',
+      '  font-stretch: normal;',
+      '  line-height: 1.3;',
+      '  color: #aaaaaa;',
+      '  white-space: nowrap;',
+      '  overflow: hidden;',
+      '  text-overflow: ellipsis;',
+      '}',
+      '.alabaster-fs-desc-channel-pills {',
+      '  display: flex;',
+      '  flex-wrap: wrap;',
+      '  align-items: center;',
+      '  gap: 10px;',
+      '  width: 100%;',
+      '}',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-pill,',
+      '.video-js .alabaster-fs-desc-channel-pill,',
+      '.alabaster-fs-desc-channel-pill {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  gap: 8px !important;',
+      '  height: 36px !important;',
+      '  min-height: 36px !important;',
+      '  max-height: 36px !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 16px !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.2) !important;',
+      '  background: transparent !important;',
+      '  background-color: transparent !important;',
+      '  background-image: none !important;',
+      '  box-shadow: none !important;',
+      '  color: #f1f1f1 !important;',
+      '  font-family: inherit !important;',
+      '  font-size: 13.5px !important;',
+      '  font-weight: 600 !important;',
+      '  font-stretch: normal !important;',
+      '  line-height: 1 !important;',
+      '  text-decoration: none !important;',
+      '  white-space: nowrap !important;',
+      '  cursor: pointer !important;',
+      '  user-select: none !important;',
+      '  box-sizing: border-box !important;',
+      '  transform: none !important;',
+      '  scale: none !important;',
+      '  zoom: 1 !important;',
+      '  transition: background-color 0.14s ease !important;',
+      '}',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-pill:hover,',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-pill:focus,',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-pill:focus-visible,',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-pill:active,',
+      '.video-js .alabaster-fs-desc-channel-pill:hover,',
+      '.video-js .alabaster-fs-desc-channel-pill:focus,',
+      '.video-js .alabaster-fs-desc-channel-pill:focus-visible,',
+      '.video-js .alabaster-fs-desc-channel-pill:active {',
+      '  height: 36px !important;',
+      '  min-height: 36px !important;',
+      '  max-height: 36px !important;',
+      '  margin: 0 !important;',
+      '  padding: 0 16px !important;',
+      '  border-radius: 999px !important;',
+      '  border: 1px solid rgba(255, 255, 255, 0.2) !important;',
+      '  box-shadow: none !important;',
+      '  color: #ffffff !important;',
+      '  text-decoration: none !important;',
+      '  transform: none !important;',
+      '  scale: none !important;',
+      '  zoom: 1 !important;',
+      '}',
+      '.alabaster-fs-desc-body a.alabaster-fs-desc-channel-pill:hover,',
+      '.video-js .alabaster-fs-desc-channel-pill:hover {',
+      '  background: rgba(255, 255, 255, 0.12) !important;',
+      '  background-color: rgba(255, 255, 255, 0.12) !important;',
+      '}',
       '.alabaster-fs-comments-body {',
       '  padding: 12px 20px 22px 20px;',
       '  font-size: 14px;',
@@ -7614,9 +7834,12 @@ window.SyncLevel = SyncLevel;
       var fsDescToggle = null;
       var fsDescDrawer = null;
       var fsDescBody = null;
+      var fsDescTranscriptBox = null;
       var isFsDescOpen = false;
       var isFsDescExpanded = false;
       var setDrawerState = null;
+      var hasTranscriptTracksFn = null;
+      var syncDescTranscriptSection = null;
 
       var fsCommentsBtn = null;
       var fsCommentsDrawer = null;
@@ -8917,6 +9140,45 @@ window.SyncLevel = SyncLevel;
         fsDescDrawer.appendChild(fsDescHeader);
         fsDescDrawer.appendChild(fsDescBody);
 
+        var readAuthorChannelId = function() {
+          var linkEl = document.querySelector('link[rel="alternate"][type="application/rss+xml"][href*="channel_id="]') ||
+                       document.querySelector('link[rel="alternate"][type="application/rss+xml"]');
+          if (!linkEl) return '';
+          var hrefVal = (linkEl.getAttribute('href') || '').trim();
+          if (!hrefVal) return '';
+          try {
+            var parsedUrl = new URL(hrefVal, window.location.href);
+            var idParam = (parsedUrl.searchParams.get('channel_id') || '').trim();
+            if (idParam) return idParam;
+          } catch (_) {}
+          var match = hrefVal.match(/[?&]channel_id=([^&#]+)/i);
+          if (match && match[1]) {
+            try {
+              return decodeURIComponent(match[1]).trim();
+            } catch (_) {
+              return match[1].trim();
+            }
+          }
+          return '';
+        };
+
+        var readSubscriberCountText = function() {
+          var subEl = document.querySelector('.subscriber-count');
+          if (!subEl) return '';
+          var raw = (subEl.textContent || '').replace(/\s+/g, ' ').trim();
+          if (!raw) return '';
+          if (/\bsubscribers?\b/i.test(raw)) {
+            return raw.replace(/\bsubscribers\b/gi, 'subscribers').replace(/\bsubscriber\b/gi, 'subscriber');
+          }
+          if (/\bsubs\b/i.test(raw)) {
+            return raw.replace(/\bsubs\b/gi, 'subscribers');
+          }
+          if (/\bsub\b/i.test(raw)) {
+            return raw.replace(/\bsub\b/gi, 'subscriber');
+          }
+          return raw + ' subscribers';
+        };
+
         var countDescUnits = function(node) {
           if (!node) return 0;
           if (node.nodeType === 3) {
@@ -9147,6 +9409,7 @@ window.SyncLevel = SyncLevel;
           trimTrailingDescNodes(tempContainer);
 
           fsDescBody.innerHTML = '';
+          fsDescTranscriptBox = null;
 
           var showDislikes = isStorageFlagEnabled('show_dislikes_fs_desc');
           var pubDateFormatted = formatShortPublishDate(window.formattedPublishDate);
@@ -9321,10 +9584,141 @@ window.SyncLevel = SyncLevel;
             }
           }
 
+          var hasTracksNow = typeof hasTranscriptTracksFn === 'function' ? hasTranscriptTracksFn() : false;
+          fsDescTranscriptBox = document.createElement('div');
+          fsDescTranscriptBox.className = 'alabaster-fs-desc-transcript';
+          fsDescTranscriptBox.style.display = hasTracksNow ? 'flex' : 'none';
+
+          var trHeading = document.createElement('h4');
+          trHeading.className = 'alabaster-fs-desc-transcript-title';
+          trHeading.textContent = 'Transcript';
+
+          var trSub = document.createElement('p');
+          trSub.className = 'alabaster-fs-desc-transcript-sub';
+          trSub.textContent = 'follow along w the transcript of the video!!';
+
+          var trBtn = document.createElement('button');
+          trBtn.type = 'button';
+          trBtn.className = 'alabaster-fs-desc-transcript-btn';
+          trBtn.textContent = 'Show transcript';
+          trBtn.addEventListener('click', function(evt) {
+            evt.preventDefault();
+            evt.stopPropagation();
+            if (typeof setDrawerState === 'function') {
+              setDrawerState(false, true);
+            }
+            if (typeof setTranscriptDrawerState === 'function') {
+              setTranscriptDrawerState(true);
+            }
+          });
+
+          fsDescTranscriptBox.appendChild(trHeading);
+          fsDescTranscriptBox.appendChild(trSub);
+          fsDescTranscriptBox.appendChild(trBtn);
+          fsDescBody.appendChild(fsDescTranscriptBox);
+
+          var channelId = readAuthorChannelId();
+          var subCountText = readSubscriberCountText();
+          var channelHref = channelId ? ('/channel?id=' + encodeURIComponent(channelId)) : '';
+          var aboutHref = channelId ? ('/channel?id=' + encodeURIComponent(channelId) + '&tab=about') : '';
+
+          if (avUrl || chName || subCountText || channelId) {
+            var chCard = document.createElement('div');
+            chCard.className = 'alabaster-fs-desc-channel-card';
+
+            if (avUrl || chName || subCountText) {
+              var chLink = document.createElement(channelHref ? 'a' : 'div');
+              chLink.className = 'alabaster-fs-desc-channel-link';
+              if (channelHref) {
+                chLink.href = channelHref;
+              }
+
+              if (avUrl) {
+                var chCardAvatar = document.createElement('img');
+                chCardAvatar.className = 'alabaster-fs-desc-channel-card-avatar';
+                chCardAvatar.alt = chName || '';
+                chCardAvatar.src = avUrl;
+                chCardAvatar.onerror = function() {
+                  chCardAvatar.style.display = 'none';
+                };
+                chLink.appendChild(chCardAvatar);
+              }
+
+              if (chName || subCountText) {
+                var chCardMeta = document.createElement('div');
+                chCardMeta.className = 'alabaster-fs-desc-channel-card-meta';
+
+                if (chName) {
+                  var chCardName = document.createElement('div');
+                  chCardName.className = 'alabaster-fs-desc-channel-card-name';
+                  chCardName.textContent = chName;
+                  chCardMeta.appendChild(chCardName);
+                }
+
+                if (subCountText) {
+                  var chCardSubs = document.createElement('div');
+                  chCardSubs.className = 'alabaster-fs-desc-channel-card-subs';
+                  chCardSubs.textContent = subCountText;
+                  chCardMeta.appendChild(chCardSubs);
+                }
+
+                chLink.appendChild(chCardMeta);
+              }
+
+              chCard.appendChild(chLink);
+            }
+
+            if (channelId) {
+              var chPills = document.createElement('div');
+              chPills.className = 'alabaster-fs-desc-channel-pills';
+
+              var videosPill = document.createElement('a');
+              videosPill.className = 'alabaster-fs-desc-channel-pill';
+              videosPill.href = channelHref;
+              videosPill.innerHTML = [
+                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" style="display:block;flex-shrink:0;pointer-events:none;" aria-hidden="true">',
+                '  <rect x="2.5" y="4.5" width="19" height="15" rx="2.2" stroke="currentColor" stroke-width="1.6" fill="none"></rect>',
+                '  <path d="M9.8 8.6L16 12L9.8 15.4V8.6Z" fill="currentColor"></path>',
+                '</svg>',
+                '<span>Videos</span>'
+              ].join('');
+
+              var aboutPill = document.createElement('a');
+              aboutPill.className = 'alabaster-fs-desc-channel-pill';
+              aboutPill.href = aboutHref;
+              aboutPill.innerHTML = [
+                '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;pointer-events:none;" aria-hidden="true">',
+                '  <rect x="4" y="3" width="16" height="18" rx="2"></rect>',
+                '  <circle cx="12" cy="9.8" r="2.7"></circle>',
+                '  <path d="M7.2 21c0-2.8 2.15-4.6 4.8-4.6s4.8 1.8 4.8 4.6"></path>',
+                '</svg>',
+                '<span>About</span>'
+              ].join('');
+
+              chPills.appendChild(videosPill);
+              chPills.appendChild(aboutPill);
+              chCard.appendChild(chPills);
+            }
+
+            fsDescBody.appendChild(chCard);
+          }
+
           return true;
         };
 
-        setDrawerState = function(open) {
+        syncDescTranscriptSection = function() {
+          if (!fsDescTranscriptBox) return;
+          var hasTracksNow = typeof hasTranscriptTracksFn === 'function' ? hasTranscriptTracksFn() : false;
+          fsDescTranscriptBox.style.display = hasTracksNow ? 'flex' : 'none';
+        };
+
+        var fsDescHideTimer = 0;
+
+        setDrawerState = function(open, immediate) {
+          if (fsDescHideTimer) {
+            clearTimeout(fsDescHideTimer);
+            fsDescHideTimer = 0;
+          }
           isFsDescOpen = Boolean(open);
           if (isFsDescOpen && isFsCommentsOpen && typeof setCommentsDrawerState === 'function') {
             setCommentsDrawerState(false);
@@ -9365,12 +9759,20 @@ window.SyncLevel = SyncLevel;
             }
             syncDescToggleWithUserActivity();
             fsDescDrawer.classList.remove('is-visible');
-            setTimeout(function() {
-              if (!isFsDescOpen && fsDescDrawer) {
-                fsDescDrawer.style.display = 'none';
-                if (fsDescBody) fsDescBody.innerHTML = '';
-              }
-            }, 240);
+            if (immediate) {
+              fsDescDrawer.style.display = 'none';
+              if (fsDescBody) fsDescBody.innerHTML = '';
+              fsDescTranscriptBox = null;
+            } else {
+              fsDescHideTimer = setTimeout(function() {
+                fsDescHideTimer = 0;
+                if (!isFsDescOpen && fsDescDrawer) {
+                  fsDescDrawer.style.display = 'none';
+                  if (fsDescBody) fsDescBody.innerHTML = '';
+                  fsDescTranscriptBox = null;
+                }
+              }, 240);
+            }
           }
         };
 
@@ -10546,6 +10948,10 @@ window.SyncLevel = SyncLevel;
             }
           }
           return out;
+        };
+
+        hasTranscriptTracksFn = function() {
+          return getOriginalCaptionTracks().length > 0;
         };
 
         var getVideoElementNode = function() {
@@ -15682,7 +16088,7 @@ window.SyncLevel = SyncLevel;
         setTranscriptDrawerState = function(open, immediate) {
           isFsTranscriptOpen = Boolean(open);
           if (isFsTranscriptOpen && isFsDescOpen && typeof setDrawerState === 'function') {
-            setDrawerState(false);
+            setDrawerState(false, true);
           }
           if (isFsTranscriptOpen && isFsCommentsOpen && typeof setCommentsDrawerState === 'function') {
             setCommentsDrawerState(false);
@@ -15751,12 +16157,18 @@ window.SyncLevel = SyncLevel;
         };
 
         syncTranscriptMenuVisibility = function() {
-          if (!showTranscriptRow) return;
           var origTracks = getOriginalCaptionTracks();
-          if (origTracks.length > 0) {
-            showTranscriptRow.style.removeProperty('display');
-          } else {
-            showTranscriptRow.style.setProperty('display', 'none', 'important');
+          var hasTracks = origTracks.length > 0;
+          var hasDescPopup = Boolean(checkIsPlayerFullscreen() && document.querySelector('.descriptionHtml'));
+          if (showTranscriptRow) {
+            if (hasTracks && !hasDescPopup) {
+              showTranscriptRow.style.removeProperty('display');
+            } else {
+              showTranscriptRow.style.setProperty('display', 'none', 'important');
+            }
+          }
+          if (typeof syncDescTranscriptSection === 'function') {
+            syncDescTranscriptSection();
           }
         };
 
@@ -22001,6 +22413,7 @@ window.SyncLevel = SyncLevel;
             fsDescDrawer.classList.remove('is-visible');
             fsDescDrawer.style.display = 'none';
             if (fsDescBody) fsDescBody.innerHTML = '';
+            fsDescTranscriptBox = null;
           } else if (isFsDescOpen) {
             populateDescriptionVerbatim();
           }
