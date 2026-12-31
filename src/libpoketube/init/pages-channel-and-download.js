@@ -28,7 +28,6 @@ const channelHandleCache = new Map();
 const activeHandleLookups = new Map();
 const handleCacheTtl = 3600000;
 const handleLookupTimeout = 6000;
-let innertubeClientPromise = null;
 
 setInterval(() => {
   const now = Date.now();
@@ -39,28 +38,71 @@ setInterval(() => {
   }
 }, 10 * 60 * 1000).unref();
 
-async function getInnertubeClient() {
-  if (!innertubeClientPromise) {
-    innertubeClientPromise = import("youtubei.js")
-      .then((youtubeModule) => {
-        const Innertube = youtubeModule.Innertube || youtubeModule.default;
-        return Innertube.create();
-      })
-      .catch((error) => {
-        innertubeClientPromise = null;
-        throw error;
-      });
-  }
-  return innertubeClientPromise;
+function isValidChannelId(channelId) {
+  return typeof channelId === "string" && /^UC[a-zA-Z0-9_-]{20,}$/.test(channelId);
 }
 
-async function resolveChannelHandle(rawHandle) {
+function extractChannelIdFromResolveUrl(data) {
+  if (!data || typeof data !== "object" || data.error) return null;
+
+  if (data.pageType && data.pageType !== "WEB_PAGE_TYPE_CHANNEL") {
+    return null;
+  }
+
+  const directCandidates = [
+    data?.ucid,
+    data?.channelId,
+    data?.browseId,
+    data?.payload?.browseId,
+    data?.payload?.browseEndpoint?.browseId,
+    data?.endpoint?.browseEndpoint?.browseId,
+    data?.browseEndpoint?.browseId,
+  ];
+
+  for (const candidate of directCandidates) {
+    if (isValidChannelId(candidate)) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+async function fetchResolveUrl(targetUrl, cfg, timeoutMs) {
+  const invapiBase = cfg?.invapi ? String(cfg.invapi).replace(/\/+$/, "") : "";
+  if (!invapiBase) return null;
+
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const url = `${invapiBase}/resolveurl?url=${encodeURIComponent(targetUrl)}&g=${serverGeneration}`;
+    const response = await fetch(url, {
+      headers: cfg?.useragent ? { "User-Agent": cfg.useragent } : {},
+      signal: controller.signal,
+    });
+    if (!response.ok) return null;
+    const text = await response.text();
+    const data = getJson(text);
+    return extractChannelIdFromResolveUrl(data);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timerId);
+  }
+}
+
+async function resolveChannelHandle(rawHandle, cfg) {
   if (typeof rawHandle !== "string") return null;
 
   const trimmedHandle = rawHandle.trim();
-  if (!/^@[^\s/?#\\]{1,100}$/.test(trimmedHandle)) return null;
+  const hasAt = trimmedHandle.startsWith("@");
+  const handleBody = hasAt ? trimmedHandle.slice(1) : trimmedHandle;
+  if (!handleBody || /[\s/?#\\@]/.test(handleBody) || handleBody.length > 100) {
+    return null;
+  }
 
-  const cacheKey = trimmedHandle.toLowerCase();
+  const cacheKey = `${hasAt ? "@" : ""}${handleBody.toLowerCase()}`;
   const cachedEntry = channelHandleCache.get(cacheKey);
   if (cachedEntry && Date.now() - cachedEntry.timestamp < handleCacheTtl) {
     return cachedEntry.channelId;
@@ -74,40 +116,29 @@ async function resolveChannelHandle(rawHandle) {
   }
 
   const lookupPromise = (async () => {
-    let timeoutId = null;
-    try {
-      const handleBody = trimmedHandle.slice(1);
-      const targetUrl = `https://www.youtube.com/@${encodeURIComponent(handleBody)}`;
+    const startTime = Date.now();
+    const encodedBody = encodeURIComponent(handleBody);
+    const atUrl = `https://www.youtube.com/@${encodedBody}`;
+    const plainUrl = `https://www.youtube.com/${encodedBody}`;
+    const urlsToTry = hasAt ? [atUrl, plainUrl] : [plainUrl, atUrl];
 
-      const lookupTask = (async () => {
-        const youtubeClient = await getInnertubeClient();
-        return youtubeClient.resolveURL(targetUrl);
-      })().catch(() => null);
+    for (const targetUrl of urlsToTry) {
+      const elapsed = Date.now() - startTime;
+      const remainingMs = handleLookupTimeout - elapsed;
+      if (remainingMs <= 0) break;
 
-      const timeoutTask = new Promise((resolve) => {
-        timeoutId = setTimeout(() => resolve(null), handleLookupTimeout);
-      });
-
-      const resolvedEndpoint = await Promise.race([lookupTask, timeoutTask]);
-      const channelId =
-        resolvedEndpoint?.payload?.browseId ||
-        resolvedEndpoint?.payload?.browseEndpoint?.browseId ||
-        resolvedEndpoint?.browseId;
-
-      if (typeof channelId === "string" && /^UC[a-zA-Z0-9_-]{20,}$/.test(channelId)) {
+      const attemptTimeout = Math.min(3500, remainingMs);
+      const channelId = await fetchResolveUrl(targetUrl, cfg, attemptTimeout);
+      if (isValidChannelId(channelId)) {
         channelHandleCache.set(cacheKey, {
           channelId,
           timestamp: Date.now(),
         });
         return channelId;
       }
-
-      return null;
-    } catch {
-      return null;
-    } finally {
-      if (timeoutId) clearTimeout(timeoutId);
     }
+
+    return null;
   })();
 
   activeHandleLookups.set(cacheKey, lookupPromise);
@@ -122,9 +153,9 @@ async function resolveChannelHandle(rawHandle) {
 }
 
 /**
-* Parses a string to JSON, returns null if parsing fails.
-* @param {string} str - The input string to be parsed as JSON.
-* @returns {Object|null} - The parsed JSON object or null if parsing fails.
+ * Parses a string to JSON, returns null if parsing fails.
+ * @param {string} str - The input string to be parsed as JSON.
+ * @returns {Object|null} - The parsed JSON object or null if parsing fails.
  */
 function getJson(str) {
   try {
@@ -135,10 +166,10 @@ function getJson(str) {
 }
 
 /**
-* Generates an AES-ECB check token matching Invidious Companion's secret_key.
-* @param {string} videoId
-* @param {Object} cfg
-* @returns {string}
+ * Generates an AES-ECB check token matching Invidious Companion's secret key.
+ * @param {string} videoId
+ * @param {Object} cfg
+ * @returns {string}
  */
 function createCheckToken(videoId, cfg) {
   if (!cfg?.enableCheck || !videoId) return "";
@@ -154,7 +185,7 @@ function createCheckToken(videoId, cfg) {
   const algorithm = algByLen[key.length];
   if (!algorithm) {
     console.error(
-      `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion's secret_key.`
+      `[CheckToken] Invalid key length (${key.length} bytes). Must be 16, 24, or 32 bytes to match Companion.`
     );
     return "";
   }
@@ -176,12 +207,12 @@ function createCheckToken(videoId, cfg) {
 }
 
 /**
-* Object representing base64-encoded values for channel tabs.
-* @typedef {Object} ChannelTabs
-* @property {string} community - Base64-encoded value for the community tab.
-* @property {string} shorts - Base64-encoded value for the shorts tab.
-* @property {string} videos - Base64-encoded value for the videos tab.
-* @property {string} streams - Base64-encoded value for the streams tab.
+ * Object representing base64-encoded values for channel tabs.
+ * @typedef {Object} ChannelTabs
+ * @property {string} community - Base64-encoded value for the community tab.
+ * @property {string} shorts - Base64-encoded value for the shorts tab.
+ * @property {string} videos - Base64-encoded value for the videos tab.
+ * @property {string} streams - Base64-encoded value for the streams tab.
  */
 
 const ChannelTabs = {
@@ -809,9 +840,16 @@ module.exports = function (app, config, renderTemplate) {
       ID = ID.slice(0, -13);
     }
 
-    const trimmedId = ID.trim();
-    if (trimmedId.startsWith("@")) {
-      const resolvedChannelId = await resolveChannelHandle(trimmedId);
+    ID = ID.trim();
+    if (!ID) {
+      res.status(404);
+      return renderTemplate(res, req, "404.ejs", {
+        isMobile: req.useragent?.isMobile,
+      });
+    }
+
+    if (ID.startsWith("@")) {
+      const resolvedChannelId = await resolveChannelHandle(ID, config);
       if (currentEpoch !== requestEpoch) {
         return res.status(499).send("Request cancelled by server.");
       }
@@ -975,17 +1013,29 @@ module.exports = function (app, config, renderTemplate) {
       }
     };
 
-    const fetchChannelPublishedJSON = async (id, signal) => {
+    const fetchChannelPublishedJSON = async (id, parentSignal) => {
       if (fetchFailureCache.has(id) && Date.now() - fetchFailureCache.get(id) < FETCH_FAILURE_TTL) {
         return { ID: id, published: " " };
       }
+
+      const feedController = new AbortController();
+      const onParentAbort = () => feedController.abort();
+      if (parentSignal) {
+        if (parentSignal.aborted) {
+          const abortError = new Error("Aborted");
+          abortError.name = "AbortError";
+          throw abortError;
+        }
+        parentSignal.addEventListener("abort", onParentAbort, { once: true });
+      }
+      const timeoutId = setTimeout(() => feedController.abort(), 2500);
 
       try {
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
         const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(id)}&g=${serverGeneration}`;
         const response = await fetch(url, {
           headers: { accept: "application/atom+xml" },
-          signal,
+          signal: feedController.signal,
         });
 
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
@@ -1020,18 +1070,34 @@ module.exports = function (app, config, renderTemplate) {
           }).format(date),
         };
       } catch (e) {
-        if (e.message === "REQUEST_DROPPED" || e.name === "AbortError") throw e;
+        if (e.message === "REQUEST_DROPPED") throw e;
+        if (parentSignal?.aborted && e.name === "AbortError") throw e;
         fetchFailureCache.set(id, Date.now());
         return { ID: id, published: " " };
+      } finally {
+        clearTimeout(timeoutId);
+        if (parentSignal) {
+          parentSignal.removeEventListener("abort", onParentAbort);
+        }
       }
     };
 
     const getChannelData = async (url, abortController, haltOnFailure = false) => {
+      const requestController = new AbortController();
+      const onParentAbort = () => requestController.abort();
+      if (abortController.signal.aborted) {
+        const abortError = new Error("Aborted");
+        abortError.name = "AbortError";
+        throw abortError;
+      }
+      abortController.signal.addEventListener("abort", onParentAbort, { once: true });
+      const timeoutId = setTimeout(() => requestController.abort(), 8000);
+
       try {
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
         const response = await fetch(url, {
           headers: { "User-Agent": config.useragent },
-          signal: abortController.signal,
+          signal: requestController.signal,
         });
         if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
 
@@ -1054,91 +1120,128 @@ module.exports = function (app, config, renderTemplate) {
         if (!response.ok) return null;
         return getJson(txt);
       } catch (e) {
-        if (
-          e.message === "REQUEST_DROPPED" ||
-          e.message === "CHANNEL_NOT_FOUND" ||
-          e.name === "AbortError"
-        ) {
+        if (e.message === "REQUEST_DROPPED" || e.message === "CHANNEL_NOT_FOUND") {
+          throw e;
+        }
+        if (abortController.signal.aborted && e.name === "AbortError") {
           throw e;
         }
         return null;
+      } finally {
+        clearTimeout(timeoutId);
+        abortController.signal.removeEventListener("abort", onParentAbort);
       }
     };
 
     const apiUrl = config.invapi + "/channels/";
     const btoaCommunity = btoa(ChannelTabs.community);
-    const channelINVUrl = `${apiUrl}${ID}/?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
+    const encodedId = encodeURIComponent(ID);
+    const channelINVUrl = `${apiUrl}${encodedId}/?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`;
 
     const tabConfig = {
       videos: {
         field: "tj",
         names: ["videos"],
-        url: `${apiUrl}${ID}/${atob(ChannelTabs.videos)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        url: `${apiUrl}${encodedId}/${atob(ChannelTabs.videos)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: true,
         cacheKey: `tab:${ID}:videos:${sort_by}:${continuation}`,
       },
       shorts: {
         field: "shorts",
         names: ["shorts"],
-        url: `${apiUrl}${ID}/${atob(ChannelTabs.shorts)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        url: `${apiUrl}${encodedId}/${atob(ChannelTabs.shorts)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
         cacheKey: `tab:${ID}:shorts:${sort_by}:${continuation}`,
       },
       playlists: {
         field: "playlist",
         names: ["playlists", "playlist"],
-        url: `${apiUrl}${ID}/${atob(ChannelTabs.playlist)}?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        url: `${apiUrl}${encodedId}/${atob(ChannelTabs.playlist)}?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
         cacheKey: `tab:${ID}:playlists`,
       },
       releases: {
         field: "released",
         names: ["releases", "release"],
-        url: `${apiUrl}${ID}/releases?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        url: `${apiUrl}${encodedId}/releases?hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
         cacheKey: `tab:${ID}:releases`,
       },
       live: {
         field: "stream",
         names: ["live", "streams", "stream"],
-        url: `${apiUrl}${ID}/${atob(ChannelTabs.streams)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
+        url: `${apiUrl}${encodedId}/${atob(ChannelTabs.streams)}?sort_by=${encodeURIComponent(sort_by)}${continuationParam}&hl=en-US&h=${btoaCommunity}&g=${serverGeneration}`,
         haltOnFailure: false,
         cacheKey: `tab:${ID}:live:${sort_by}:${continuation}`,
       },
       community: {
         field: "c",
         names: ["posts", "community"],
-        url: `${apiUrl}${ID}/${atob(ChannelTabs.community)}?hl=en-US${continuationParam}&h=${ChannelTabs.community}&g=${serverGeneration}`,
+        url: `${apiUrl}${encodedId}/${atob(ChannelTabs.community)}?hl=en-US${continuationParam}&h=${ChannelTabs.community}&g=${serverGeneration}`,
         haltOnFailure: false,
         cacheKey: `tab:${ID}:community:${continuation}`,
       },
     };
 
+    const bannedchannels = [];
+    const bypassQuery = "bypass";
+
+    const isBlockedChannel =
+      bannedchannels.includes(ID) &&
+      req.query.bypass !== bypassQuery &&
+      !("tab" in req.query) &&
+      !("continuation" in req.query) &&
+      !("continuation-post" in req.query);
+
+    const baseAbortController = new AbortController();
+    const tabAbortController = new AbortController();
+
+    const baseDataPromise = getOrFetch(
+      `base:${ID}`,
+      async () => {
+        const [createdAccountGetDate, cinv] = await Promise.all([
+          fetchChannelPublishedJSON(ID, baseAbortController.signal),
+          getChannelData(channelINVUrl, baseAbortController, true),
+        ]);
+        return { createdAccountGetDate, cinv };
+      },
+      (data) => Boolean(data?.cinv)
+    );
+
+    const currentTab = !isBlockedChannel && activeTab ? tabConfig[activeTab] : null;
+    const tabDataPromise = currentTab
+      ? getOrFetch(
+          currentTab.cacheKey,
+          async () => {
+            try {
+              return await getChannelData(
+                currentTab.url,
+                tabAbortController,
+                currentTab.haltOnFailure
+              );
+            } catch (err) {
+              if (err?.message === "CHANNEL_NOT_FOUND") {
+                return { channelNotFoundSentinel: true };
+              }
+              throw err;
+            }
+          },
+          (data) =>
+            data !== null &&
+            data !== undefined &&
+            !data?.channelNotFoundSentinel
+        ).catch((err) => {
+          if (err?.message === "REQUEST_DROPPED") {
+            return { requestDroppedSentinel: true };
+          }
+          return null;
+        })
+      : Promise.resolve(null);
+
     try {
-      const baseData = await getOrFetch(
-        `base:${ID}`,
-        async () => {
-          const abortController = new AbortController();
-          const [createdAccountGetDate, cinv] = await Promise.all([
-            fetchChannelPublishedJSON(ID, abortController.signal),
-            getChannelData(channelINVUrl, abortController, true),
-          ]);
-          return { createdAccountGetDate, cinv };
-        },
-        (data) => Boolean(data?.cinv)
-      );
+      const baseData = await baseDataPromise;
 
       if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
-
-      const bannedchannels = [];
-      const bypassQuery = "bypass";
-
-      const isBlockedChannel =
-        bannedchannels.includes(ID) &&
-        req.query.bypass !== bypassQuery &&
-        !("tab" in req.query) &&
-        !("continuation" in req.query) &&
-        !("continuation-post" in req.query);
 
       const responseData = {
         tj: " ",
@@ -1152,11 +1255,11 @@ module.exports = function (app, config, renderTemplate) {
       };
 
       if (isBlockedChannel) {
+        tabAbortController.abort();
         responseData.cinv = {
-          error: `this channel may include disinformation. If you still wanna view content <a href="/channel?id=${ID}&bypass=${bypassQuery}">click here</a> to bypass this restriction.`,
+          error: `this channel may include disinformation. If you still wanna view content <a href="/channel?id=${encodeURIComponent(ID)}&bypass=${bypassQuery}">click here</a> to bypass this restriction.`,
         };
-      } else if (activeTab && tabConfig[activeTab]) {
-        const currentTab = tabConfig[activeTab];
+      } else if (currentTab) {
         const tabs = Array.isArray(baseData.cinv?.tabs)
           ? new Set(baseData.cinv.tabs.map((tabName) => String(tabName).toLowerCase()))
           : null;
@@ -1164,22 +1267,26 @@ module.exports = function (app, config, renderTemplate) {
         const hasTab = !tabs || currentTab.names.some((tabName) => tabs.has(tabName));
 
         if (hasTab) {
-          const tabData = await getOrFetch(
-            currentTab.cacheKey,
-            async () => {
-              const abortController = new AbortController();
-              return getChannelData(currentTab.url, abortController, currentTab.haltOnFailure);
-            }
-          );
+          const tabData = await tabDataPromise;
 
-          if (currentEpoch !== requestEpoch) throw new Error("REQUEST_DROPPED");
+          if (currentEpoch !== requestEpoch || tabData?.requestDroppedSentinel) {
+            throw new Error("REQUEST_DROPPED");
+          }
+          if (tabData?.channelNotFoundSentinel) {
+            throw new Error("CHANNEL_NOT_FOUND");
+          }
 
           responseData[currentTab.field] = tabData ?? " ";
+        } else {
+          tabAbortController.abort();
         }
       }
 
       return sendRenderedResponse(responseData);
     } catch (error) {
+      baseAbortController.abort();
+      tabAbortController.abort();
+
       if (error?.message === "REQUEST_DROPPED") {
         return res.status(499).send("Request cancelled by server.");
       }
