@@ -2672,8 +2672,21 @@ window.SyncLevel = SyncLevel;
       '  scale: none !important;',
       '  zoom: 1 !important;',
       '}',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-alabaster-comments-btn,',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-alabaster-theater-btn {',
+      '  display: none !important;',
+      '}',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-alabaster-comments-btn.is-available,',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-alabaster-theater-btn.is-available {',
+      '  display: inline-flex !important;',
+      '}',
       '.video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-hidden,',
-      '.video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-hidden {',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-hidden,',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-hidden,',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > .alabaster-overflow-hidden,',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.alabaster-overflow-hidden,',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.is-available.alabaster-overflow-hidden,',
+      '.video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.alabaster-overflow-hidden {',
       '  display: none !important;',
       '}',
       '.video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:hover,',
@@ -2963,12 +2976,16 @@ window.SyncLevel = SyncLevel;
       '  right: 34px;',
       '  bottom: 92px;',
       '  width: clamp(320px, 28vw, 420px);',
+      '  min-width: 0 !important;',
       '  max-width: calc(100% - 24px);',
+      '  margin: 0 !important;',
+      '  padding: 0 !important;',
+      '  box-sizing: border-box !important;',
       '  z-index: 42;',
       '  display: none;',
       '  flex-direction: column;',
       '  background: rgba(15, 15, 15, 0.9);',
-      '  border: 1px solid rgba(255, 255, 255, 0.12);',
+      '  border: 1px solid rgba(255, 255, 255, 0.12) !important;',
       '  border-radius: 16px;',
       '  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.72);',
       '  color: #f1f1f1;',
@@ -3570,6 +3587,10 @@ window.SyncLevel = SyncLevel;
       '  visibility: visible !important;',
       '  pointer-events: auto !important;',
       '  transform: translateY(0) scale(1);',
+      '}',
+      '.alabaster-fs-desc-drawer.is-visible,',
+      '.vjs-user-inactive.vjs-playing .alabaster-fs-desc-drawer.is-visible {',
+      '  transform: none !important;',
       '}',
       '.alabaster-fs-transcript-search-wrap {',
       '  padding: 10px 18px 8px 18px;',
@@ -5033,6 +5054,27 @@ window.SyncLevel = SyncLevel;
       '  padding:0!important;',
       '}',
       '@media (max-width: 640px) {',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-picture-in-picture-control,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-subs-caps-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-audio-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-playback-rate,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-chapters-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-descriptions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-captions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-subtitles-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-picture-in-picture-control,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-subs-caps-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-captions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-subtitles-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-subs-caps-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-audio-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-playback-rate,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-chapters-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-descriptions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-captions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-subtitles-button {',
+      '    display: none !important;',
+      '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill {',
       '    height: var(--poke-custom-player-button-size-mobile, 36px) !important;',
       '    min-height: var(--poke-custom-player-button-size-mobile, 36px) !important;',
@@ -5061,7 +5103,8 @@ window.SyncLevel = SyncLevel;
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
       '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 6px) !important;',
-      '    padding: 0 7px !important;',
+      '    min-width: 44px !important;',
+      '    padding: 0 5px !important;',
       '    margin: 0 !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
@@ -5097,6 +5140,323 @@ window.SyncLevel = SyncLevel;
       '    height: 22px !important;',
       '    top: calc(var(--poke-custom-player-progress-top, 14px) - 2px) !important;',
       '  }',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar {',
+      '  height: var(--poke-custom-player-control-height-mobile, 78px) !important;',
+      '  gap: 4px !important;',
+      '  padding: 34px 10px 9px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-play-control {',
+      '  width: 36px !important;',
+      '  height: 36px !important;',
+      '  min-width: 36px !important;',
+      '  margin-right: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-play-control .vjs-icon-placeholder:before {',
+      '  font-size: 24px !important;',
+      '  line-height: 36px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-volume-panel {',
+      '  min-width: 36px !important;',
+      '  height: 36px !important;',
+      '  margin-right: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-volume-panel .vjs-mute-control {',
+      '  width: 36px !important;',
+      '  height: 36px !important;',
+      '  min-width: 36px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
+      '  font-size: 20px !important;',
+      '  line-height: 36px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-button.vjs-player-time-toggle {',
+      '  height: 36px !important;',
+      '  padding: 0 9px !important;',
+      '  margin: 0 !important;',
+      '  font-size: 11.5px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-spacer {',
+      '  min-width: 0 !important;',
+      '  flex: 1 1 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill {',
+      '  height: 36px !important;',
+      '  min-height: 36px !important;',
+      '  padding: 0 3px !important;',
+      '  gap: 1px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus-visible,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):active,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
+      '  width: 32px !important;',
+      '  min-width: 32px !important;',
+      '  height: 30px !important;',
+      '  padding: 0 !important;',
+      '  margin: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
+      '  width: auto !important;',
+      '  min-width: 44px !important;',
+      '  height: 30px !important;',
+      '  padding: 0 5px !important;',
+      '  margin: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
+      '  height: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
+      '  font-size: 19px !important;',
+      '  line-height: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg {',
+      '  width: 18px !important;',
+      '  height: 18px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-autoplay-switch-track {',
+      '  width: 34px !important;',
+      '  height: 18px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-autoplay-switch-thumb {',
+      '  width: 14px !important;',
+      '  height: 14px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
+      '  transform: translateX(16px) !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:hover,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:focus,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:focus-visible,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:active {',
+      '  width: 34px !important;',
+      '  height: 34px !important;',
+      '  min-width: 34px !important;',
+      '  padding: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn svg {',
+      '  width: 18px !important;',
+      '  height: 18px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar {',
+      '  gap: 3px !important;',
+      '  padding: 34px 8px 9px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-play-control {',
+      '  width: 30px !important;',
+      '  height: 30px !important;',
+      '  min-width: 30px !important;',
+      '  margin-right: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-play-control .vjs-icon-placeholder:before {',
+      '  font-size: 20px !important;',
+      '  line-height: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-volume-panel {',
+      '  min-width: 30px !important;',
+      '  height: 30px !important;',
+      '  margin-right: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-volume-panel .vjs-mute-control {',
+      '  width: 30px !important;',
+      '  height: 30px !important;',
+      '  min-width: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
+      '  font-size: 18px !important;',
+      '  line-height: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-volume-control,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-volume-control.vjs-control,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-volume-horizontal {',
+      '  display: none !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .vjs-button.vjs-player-time-toggle {',
+      '  height: 30px !important;',
+      '  padding: 0 6px !important;',
+      '  margin: 0 !important;',
+      '  font-size: 10.5px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-repeat-bar-badge {',
+      '  height: 24px !important;',
+      '  padding: 0 7px !important;',
+      '  margin: 0 2px !important;',
+      '  font-size: 11px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill {',
+      '  height: 30px !important;',
+      '  min-height: 30px !important;',
+      '  padding: 0 2px !important;',
+      '  gap: 1px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus-visible,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):active,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:hover,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
+      '  width: 28px !important;',
+      '  min-width: 28px !important;',
+      '  height: 26px !important;',
+      '  padding: 0 !important;',
+      '  margin: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
+      '  width: auto !important;',
+      '  min-width: 36px !important;',
+      '  height: 26px !important;',
+      '  padding: 0 3px !important;',
+      '  margin: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
+      '  height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
+      '  font-size: 17px !important;',
+      '  line-height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg {',
+      '  width: 16px !important;',
+      '  height: 16px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .alabaster-autoplay-switch-track {',
+      '  width: 30px !important;',
+      '  height: 18px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .alabaster-autoplay-switch-thumb {',
+      '  width: 14px !important;',
+      '  height: 14px !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
+      '  transform: translateX(12px) !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .alabaster-rec-open-btn,',
+      '.video-js.alabaster-bar-narrow .alabaster-rec-open-btn:hover,',
+      '.video-js.alabaster-bar-narrow .alabaster-rec-open-btn:focus,',
+      '.video-js.alabaster-bar-narrow .alabaster-rec-open-btn:focus-visible,',
+      '.video-js.alabaster-bar-narrow .alabaster-rec-open-btn:active {',
+      '  width: 28px !important;',
+      '  height: 28px !important;',
+      '  min-width: 28px !important;',
+      '  padding: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-narrow .alabaster-rec-open-btn svg {',
+      '  width: 16px !important;',
+      '  height: 16px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar {',
+      '  gap: 2px !important;',
+      '  padding: 34px 6px 9px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .vjs-play-control {',
+      '  width: 28px !important;',
+      '  height: 28px !important;',
+      '  min-width: 28px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .vjs-play-control .vjs-icon-placeholder:before {',
+      '  font-size: 19px !important;',
+      '  line-height: 28px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .vjs-volume-panel {',
+      '  min-width: 28px !important;',
+      '  height: 28px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .vjs-volume-panel .vjs-mute-control {',
+      '  width: 28px !important;',
+      '  height: 28px !important;',
+      '  min-width: 28px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
+      '  font-size: 17px !important;',
+      '  line-height: 28px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .vjs-button.vjs-player-time-toggle {',
+      '  height: 28px !important;',
+      '  padding: 0 5px !important;',
+      '  font-size: 10px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill {',
+      '  height: 28px !important;',
+      '  min-height: 28px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus-visible,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):active,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:hover,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
+      '  width: 26px !important;',
+      '  min-width: 26px !important;',
+      '  height: 24px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
+      '  height: 24px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
+      '  height: 24px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
+      '  font-size: 16px !important;',
+      '  line-height: 24px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg {',
+      '  width: 15px !important;',
+      '  height: 15px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .alabaster-rec-open-btn,',
+      '.video-js.alabaster-bar-tiny .alabaster-rec-open-btn:hover,',
+      '.video-js.alabaster-bar-tiny .alabaster-rec-open-btn:focus,',
+      '.video-js.alabaster-bar-tiny .alabaster-rec-open-btn:focus-visible,',
+      '.video-js.alabaster-bar-tiny .alabaster-rec-open-btn:active {',
+      '  width: 26px !important;',
+      '  height: 26px !important;',
+      '  min-width: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-tiny .alabaster-rec-open-btn svg {',
+      '  width: 15px !important;',
+      '  height: 15px !important;',
       '}',
       '.video-js.alabaster-yt-captions .vjs-subs-caps-button .vjs-menu,',
       '.video-js.alabaster-yt-captions .vjs-captions-button .vjs-menu,',
@@ -7014,7 +7374,7 @@ window.SyncLevel = SyncLevel;
       '.alabaster-rec-open-btn {',
       '  position: absolute;',
       '  left: 50%;',
-      '  bottom: 12px;',
+      '  bottom: 16px;',
       '  transform: translateX(-50%) !important;',
       '  scale: none !important;',
       '  zoom: 1 !important;',
@@ -8066,7 +8426,16 @@ window.SyncLevel = SyncLevel;
       var recStage = 0;
       var applyRecStage = null;
       var positionRecOpenBtn = null;
+      var fitControlBarLayout = null;
+      var scheduleControlBarLayout = null;
       var recBarResizeObserver = null;
+      var rightPillMutationObserver = null;
+      var observedBarEl = null;
+      var observedRightPillEl = null;
+      var lastControlBarSig = '';
+      var controlBarLayoutRafId = 0;
+      var barLayoutDisposed = false;
+      var savedOverflowDisplays = typeof WeakMap === 'function' ? new WeakMap() : null;
 
       var endscreenOverlay = null;
       var endscreenGrid = null;
@@ -8106,9 +8475,11 @@ window.SyncLevel = SyncLevel;
             dEl.style.removeProperty('right');
             dEl.style.removeProperty('left');
             dEl.style.removeProperty('width');
+            dEl.style.removeProperty('min-width');
             dEl.style.removeProperty('max-width');
             dEl.style.removeProperty('top');
             dEl.style.removeProperty('bottom');
+            dEl.style.removeProperty('box-sizing');
           }
           if (fsDescToggle) {
             fsDescToggle.style.removeProperty('right');
@@ -8161,7 +8532,7 @@ window.SyncLevel = SyncLevel;
 
         var edgeMargin = visibleW <= 520 ? 12 : (visibleW <= 760 ? 18 : 34);
         var drawerRight = Math.round(rightOverflow + edgeMargin);
-        var maxDrawerW = Math.max(220, Math.floor(visibleW - edgeMargin * 2));
+        var maxDrawerW = Math.max(0, Math.floor(visibleW - edgeMargin * 2));
         var desiredDrawerW = Math.round(Math.max(320, Math.min(420, visibleW * 0.28)));
         var drawerW = Math.min(desiredDrawerW, maxDrawerW);
         var topGap = visibleH <= 420 ? 54 : 70;
@@ -8176,12 +8547,14 @@ window.SyncLevel = SyncLevel;
         for (var i = 0; i < drawers.length; i++) {
           var dr = drawers[i];
           if (!dr) continue;
-          dr.style.right = drawerRight + 'px';
-          dr.style.left = 'auto';
-          dr.style.width = drawerW + 'px';
-          dr.style.maxWidth = maxDrawerW + 'px';
-          dr.style.top = topInset + 'px';
-          dr.style.bottom = bottomInset + 'px';
+          dr.style.setProperty('right', drawerRight + 'px', 'important');
+          dr.style.setProperty('left', 'auto', 'important');
+          dr.style.setProperty('width', drawerW + 'px', 'important');
+          dr.style.setProperty('min-width', '0px', 'important');
+          dr.style.setProperty('max-width', maxDrawerW + 'px', 'important');
+          dr.style.setProperty('top', topInset + 'px', 'important');
+          dr.style.setProperty('bottom', bottomInset + 'px', 'important');
+          dr.style.setProperty('box-sizing', 'border-box', 'important');
         }
 
         if (fsDescToggle) {
@@ -10147,6 +10520,8 @@ window.SyncLevel = SyncLevel;
               videosPill = document.createElement('a');
               videosPill.className = 'alabaster-fs-desc-channel-pill';
               videosPill.href = channelHref;
+              videosPill.target = '_blank';
+              videosPill.rel = 'noopener noreferrer';
               videosPill.innerHTML = [
                 '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" style="display:block;flex-shrink:0;pointer-events:none;" aria-hidden="true">',
                 '  <rect x="2.5" y="4.5" width="19" height="15" rx="2.2" stroke="currentColor" stroke-width="1.6" fill="none"></rect>',
@@ -10158,6 +10533,8 @@ window.SyncLevel = SyncLevel;
               aboutPill = document.createElement('a');
               aboutPill.className = 'alabaster-fs-desc-channel-pill';
               aboutPill.href = aboutHref;
+              aboutPill.target = '_blank';
+              aboutPill.rel = 'noopener noreferrer';
               aboutPill.innerHTML = [
                 '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;pointer-events:none;" aria-hidden="true">',
                 '  <rect x="4" y="3" width="16" height="18" rx="2"></rect>',
@@ -10346,6 +10723,202 @@ window.SyncLevel = SyncLevel;
         return null;
       };
 
+      var computeControlBarSig = function(barElNode, rightPill) {
+        var parts = [];
+        var i;
+        if (barElNode) {
+          for (i = 0; i < barElNode.children.length; i++) {
+            var bc = barElNode.children[i];
+            if (!bc || bc === recOpenBtn) continue;
+            var bCls = (typeof bc.className === 'string' ? bc.className : '').replace(/\balabaster-overflow-hidden\b/g, '').trim();
+            parts.push(bc.tagName + ':' + bCls + ':' + (bc.style ? bc.style.display : ''));
+          }
+        }
+        if (rightPill) {
+          parts.push('|');
+          for (i = 0; i < rightPill.children.length; i++) {
+            var rc = rightPill.children[i];
+            if (!rc) continue;
+            var rCls = (typeof rc.className === 'string' ? rc.className : '').replace(/\balabaster-overflow-hidden\b/g, '').trim();
+            parts.push(rc.tagName + ':' + rCls);
+          }
+        }
+        return parts.join(',');
+      };
+
+      var restoreOverflowHidden = function(el) {
+        if (!el || !el.classList || !el.classList.contains('alabaster-overflow-hidden')) return;
+        el.classList.remove('alabaster-overflow-hidden');
+        if (savedOverflowDisplays && savedOverflowDisplays.has(el)) {
+          var prev = savedOverflowDisplays.get(el);
+          savedOverflowDisplays.delete(el);
+          if (prev.val) {
+            el.style.setProperty('display', prev.val, prev.prio || '');
+          } else {
+            el.style.removeProperty('display');
+          }
+        }
+      };
+
+      var applyOverflowHidden = function(el) {
+        if (!el || !el.classList || el.classList.contains('alabaster-overflow-hidden')) return;
+        if (savedOverflowDisplays && el.style && el.style.getPropertyValue('display')) {
+          savedOverflowDisplays.set(el, {
+            val: el.style.getPropertyValue('display'),
+            prio: el.style.getPropertyPriority('display')
+          });
+          el.style.removeProperty('display');
+        }
+        el.classList.add('alabaster-overflow-hidden');
+      };
+
+      fitControlBarLayout = function() {
+        var bar = player.controlBar && player.controlBar.el && player.controlBar.el();
+        if (!bar || !rootEl) return;
+        var rightPill = bar.querySelector('.alabaster-right-controls-pill');
+        var barW = bar.clientWidth;
+        if (!barW) return;
+
+        var isCompact = barW <= 640;
+        var isNarrow = barW <= 460;
+        var isTiny = barW <= 380;
+        rootEl.classList.toggle('alabaster-bar-compact', isCompact);
+        rootEl.classList.toggle('alabaster-bar-narrow', isNarrow);
+        rootEl.classList.toggle('alabaster-bar-tiny', isTiny);
+
+        if (!rightPill) return;
+
+        var kids = rightPill.children;
+        var i;
+        for (i = 0; i < kids.length; i++) {
+          restoreOverflowHidden(kids[i]);
+        }
+
+        var barStyle = window.getComputedStyle ? window.getComputedStyle(bar) : null;
+        var padL = barStyle ? (parseFloat(barStyle.paddingLeft) || 0) : 0;
+        var padR = barStyle ? (parseFloat(barStyle.paddingRight) || 0) : 0;
+        var colGap = barStyle ? (parseFloat(barStyle.columnGap || barStyle.gap) || 0) : 0;
+        var availableW = barW - padL - padR;
+
+        var leftItemsCount = 0;
+        var leftTotalW = 0;
+        var barChildren = bar.children;
+        for (i = 0; i < barChildren.length; i++) {
+          var child = barChildren[i];
+          if (!child || child === rightPill) continue;
+          var cls = typeof child.className === 'string' ? child.className : '';
+          if (
+            cls.indexOf('vjs-progress-control') !== -1 ||
+            cls.indexOf('vjs-custom-control-spacer') !== -1 ||
+            cls.indexOf('vjs-spacer') !== -1 ||
+            cls.indexOf('alabaster-rec-open-btn') !== -1 ||
+            cls.indexOf('vjs-hidden') !== -1
+          ) {
+            continue;
+          }
+          var cs = window.getComputedStyle ? window.getComputedStyle(child) : null;
+          if (cs && (cs.display === 'none' || cs.position === 'absolute' || cs.position === 'fixed')) {
+            continue;
+          }
+          var rect = child.getBoundingClientRect();
+          if (rect.width <= 0) continue;
+          var ml = cs ? (parseFloat(cs.marginLeft) || 0) : 0;
+          var mr = cs ? (parseFloat(cs.marginRight) || 0) : 0;
+          leftTotalW += rect.width + ml + mr;
+          leftItemsCount++;
+        }
+
+        var spacerGap = 0;
+        var spacerEl = bar.querySelector('.vjs-spacer');
+        if (spacerEl) {
+          var spStyle = window.getComputedStyle ? window.getComputedStyle(spacerEl) : null;
+          if (!spStyle || spStyle.display !== 'none') {
+            spacerGap = colGap;
+          }
+        }
+        var totalGapW = (leftItemsCount > 0 ? Math.max(0, leftItemsCount - 1) * colGap : 0) + colGap + spacerGap;
+
+        var checkFits = function() {
+          var pillRect = rightPill.getBoundingClientRect();
+          var pillStyle = window.getComputedStyle ? window.getComputedStyle(rightPill) : null;
+          var pMl = pillStyle ? (parseFloat(pillStyle.marginLeft) || 0) : 0;
+          var pMr = pillStyle ? (parseFloat(pillStyle.marginRight) || 0) : 0;
+          return (leftTotalW + totalGapW + pillRect.width + pMl + pMr) <= availableW + 0.5;
+        };
+
+        if (checkFits()) {
+          lastControlBarSig = computeControlBarSig(bar, rightPill);
+          return;
+        }
+
+        var hidePriority = [
+          'vjs-descriptions-button',
+          'vjs-chapters-button',
+          'vjs-audio-button',
+          'vjs-picture-in-picture-control',
+          'vjs-playback-rate',
+          'vjs-subs-caps-button',
+          'vjs-captions-button',
+          'vjs-subtitles-button',
+          'vjs-quality-selector',
+          'vjs-quality-menu-wrapper',
+          'vjs-alabaster-autoplay-btn',
+          'vjs-alabaster-share-btn',
+          'vjs-alabaster-comments-btn'
+        ];
+
+        for (var p = 0; p < hidePriority.length; p++) {
+          var targetClass = hidePriority[p];
+          for (i = 0; i < kids.length; i++) {
+            var k = kids[i];
+            if (!k || !k.classList || !k.classList.contains(targetClass)) continue;
+            if (k.classList.contains('vjs-hidden')) continue;
+            var kStyle = window.getComputedStyle ? window.getComputedStyle(k) : null;
+            if (kStyle && kStyle.display === 'none') continue;
+            applyOverflowHidden(k);
+            if (checkFits()) {
+              lastControlBarSig = computeControlBarSig(bar, rightPill);
+              return;
+            }
+          }
+        }
+        lastControlBarSig = computeControlBarSig(bar, rightPill);
+      };
+
+      scheduleControlBarLayout = function() {
+        if (barLayoutDisposed || controlBarLayoutRafId) return;
+        controlBarLayoutRafId = compat.raf(function() {
+          controlBarLayoutRafId = 0;
+          if (barLayoutDisposed) return;
+          if (typeof positionCustomButtons === 'function') {
+            positionCustomButtons();
+          } else if (typeof positionRecOpenBtn === 'function') {
+            positionRecOpenBtn();
+          }
+        });
+      };
+
+      var attachControlBarObserver = function(barElNode, rightPill) {
+        if (typeof window.MutationObserver !== 'function' || !barElNode || !rightPill) return;
+        if (observedBarEl === barElNode && observedRightPillEl === rightPill && rightPillMutationObserver) return;
+        if (rightPillMutationObserver) {
+          try { rightPillMutationObserver.disconnect(); } catch (_) {}
+          rightPillMutationObserver = null;
+        }
+        observedBarEl = barElNode;
+        observedRightPillEl = rightPill;
+        lastControlBarSig = computeControlBarSig(barElNode, rightPill);
+        rightPillMutationObserver = new MutationObserver(function() {
+          if (barLayoutDisposed) return;
+          var nextSig = computeControlBarSig(barElNode, rightPill);
+          if (nextSig === lastControlBarSig) return;
+          lastControlBarSig = nextSig;
+          scheduleControlBarLayout();
+        });
+        rightPillMutationObserver.observe(barElNode, { childList: true });
+        rightPillMutationObserver.observe(rightPill, { childList: true, attributes: true, attributeFilter: ['class'] });
+      };
+
       var positionCustomButtons = function() {
         var barElNode = player.controlBar && player.controlBar.el && player.controlBar.el();
         if (!barElNode) return;
@@ -10409,8 +10982,11 @@ window.SyncLevel = SyncLevel;
             repeatBarBadge.style.order = '890';
           }
         }
+        attachControlBarObserver(barElNode, rightPill);
         if (typeof positionRecOpenBtn === 'function') {
           positionRecOpenBtn();
+        } else if (typeof fitControlBarLayout === 'function') {
+          fitControlBarLayout();
         }
       };
 
@@ -22036,7 +22612,7 @@ window.SyncLevel = SyncLevel;
           recOpenBtn.className = 'alabaster-rec-open-btn';
           recOpenBtn.setAttribute('aria-label', 'Show recommendations');
           recOpenBtn.setAttribute('aria-expanded', 'false');
-          recOpenBtn.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:38px;height:38px;border-radius:50%;background:rgba(20, 20, 20, 0.78);border:1px solid rgba(255, 255, 255, 0.24);color:#ffffff;padding:0;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:30;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:background-color 0.16s ease, opacity 0.2s ease;';
+          recOpenBtn.style.cssText = 'position:absolute;border-radius:50%;background:rgba(20, 20, 20, 0.78);border:1px solid rgba(255, 255, 255, 0.24);color:#ffffff;padding:0;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:30;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:background-color 0.16s ease, opacity 0.2s ease;';
           recOpenBtn.addEventListener('mouseenter', function() {
             recOpenBtn.style.background = 'rgba(42, 42, 42, 0.92)';
             recOpenBtn.style.transform = 'translateX(-50%)';
@@ -22082,15 +22658,22 @@ window.SyncLevel = SyncLevel;
           cBar.appendChild(recOpenBtn);
 
           positionRecOpenBtn = function() {
+            if (typeof fitControlBarLayout === 'function') {
+              fitControlBarLayout();
+            }
             if (!recOpenBtn || !rootEl || recOpenBtn.style.display === 'none') return;
             var bar = player.controlBar && player.controlBar.el && player.controlBar.el();
             if (!bar) return;
             var barRect = bar.getBoundingClientRect();
             if (!barRect.width || !barRect.height) return;
 
-            var btnW = recOpenBtn.offsetWidth || 38;
-            var btnH = recOpenBtn.offsetHeight || 38;
-            var margin = 10;
+            var isCompact = barRect.width <= 640;
+            var isNarrow = barRect.width <= 460;
+            var isTiny = barRect.width <= 380;
+            var defaultBottom = isCompact ? 10 : 16;
+            var btnW = recOpenBtn.offsetWidth || (isTiny ? 26 : (isNarrow ? 28 : (isCompact ? 34 : 38)));
+            var btnH = recOpenBtn.offsetHeight || (isTiny ? 26 : (isNarrow ? 28 : (isCompact ? 34 : 38)));
+            var margin = isTiny ? 2 : (isNarrow ? 3 : (isCompact ? 6 : 10));
             var halfNeed = btnW * 0.5 + margin;
             var barCenter = barRect.left + barRect.width * 0.5;
             var rowTop = barRect.bottom - Math.max(btnH + 24, 60);
@@ -22108,6 +22691,7 @@ window.SyncLevel = SyncLevel;
                   cls.indexOf('vjs-custom-control-spacer') !== -1 ||
                   cls.indexOf('vjs-spacer') !== -1 ||
                   cls.indexOf('vjs-hidden') !== -1 ||
+                  cls.indexOf('alabaster-overflow-hidden') !== -1 ||
                   cls.indexOf('alabaster-rec-open-btn') !== -1
                 ) {
                   continue;
@@ -22134,7 +22718,7 @@ window.SyncLevel = SyncLevel;
 
             if (!centerOverlaps) {
               recOpenBtn.style.left = '50%';
-              recOpenBtn.style.bottom = '12px';
+              recOpenBtn.style.bottom = defaultBottom + 'px';
               return;
             }
 
@@ -22166,7 +22750,7 @@ window.SyncLevel = SyncLevel;
             if (bestGapWidth >= btnW + margin * 2) {
               var gapMid = (bestGapStart + bestGapEnd) * 0.5;
               recOpenBtn.style.left = Math.round(gapMid - barRect.left) + 'px';
-              recOpenBtn.style.bottom = '12px';
+              recOpenBtn.style.bottom = defaultBottom + 'px';
               return;
             }
 
@@ -22974,10 +23558,11 @@ window.SyncLevel = SyncLevel;
         }
 
         if (fsCommentsBtn && fsCommentsDrawer) {
+          fsCommentsBtn.style.removeProperty('display');
           if (isFs && hasCommentsNode) {
-            fsCommentsBtn.style.setProperty('display', 'inline-flex', 'important');
+            fsCommentsBtn.classList.add('is-available');
           } else {
-            fsCommentsBtn.style.setProperty('display', 'none', 'important');
+            fsCommentsBtn.classList.remove('is-available');
             fsCommentsBtn.classList.remove('is-active');
             fsCommentsBtn.setAttribute('aria-expanded', 'false');
             fsCommentsDrawer.classList.remove('is-visible');
@@ -22987,16 +23572,21 @@ window.SyncLevel = SyncLevel;
         }
 
         if (fsTheaterBtn) {
+          fsTheaterBtn.style.removeProperty('display');
           var hasTheaterContainers = Boolean(document.querySelector('.video-player-container') && document.querySelector('.watch-page'));
           if (!isFs && hasTheaterContainers) {
-            fsTheaterBtn.style.setProperty('display', 'inline-flex', 'important');
+            fsTheaterBtn.classList.add('is-available');
           } else {
-            fsTheaterBtn.style.setProperty('display', 'none', 'important');
+            fsTheaterBtn.classList.remove('is-available');
           }
         }
 
         if (fsSettingsBtn) {
           fsSettingsBtn.style.setProperty('display', 'inline-flex', 'important');
+        }
+
+        if (typeof fitControlBarLayout === 'function') {
+          fitControlBarLayout();
         }
 
         if (recOpenBtn && recDrawer) {
@@ -23041,6 +23631,7 @@ window.SyncLevel = SyncLevel;
 
           var showCurrentMode = isStorageFlagEnabled('time_display_mode');
           var cachedValidDur = 0;
+          var lastTimeTextLen = 0;
           var refreshTimeLabel = function() {
             var rawDur = player.duration();
             if (typeof rawDur === 'number' && !isNaN(rawDur) && isFinite(rawDur) && rawDur > 0) {
@@ -23054,10 +23645,15 @@ window.SyncLevel = SyncLevel;
             var cur = isEnded ? dur : (player.currentTime() || 0);
             if (dur > 0 && cur > dur) cur = dur;
             var rem = isEnded ? 0 : Math.max(0, dur - cur);
-            if (showCurrentMode) {
-              textSpan.textContent = compat.formatClock(cur) + ' / ' + compat.formatClock(dur);
-            } else {
-              textSpan.textContent = '-' + compat.formatClock(rem) + ' / ' + compat.formatClock(dur);
+            var nextText = showCurrentMode
+              ? (compat.formatClock(cur) + ' / ' + compat.formatClock(dur))
+              : ('-' + compat.formatClock(rem) + ' / ' + compat.formatClock(dur));
+            textSpan.textContent = nextText;
+            if (nextText.length !== lastTimeTextLen) {
+              lastTimeTextLen = nextText.length;
+              if (typeof scheduleControlBarLayout === 'function') {
+                scheduleControlBarLayout();
+              }
             }
           };
 
@@ -23437,6 +24033,8 @@ window.SyncLevel = SyncLevel;
       window.addEventListener('resize', syncFullscreenTitleBarVisibility, false);
 
       player.on('dispose', function() {
+        barLayoutDisposed = true;
+        controlBarLayoutRafId = 0;
         syncFullscreenViewportFit(false);
         syncFullscreenDrawerBounds();
         if (window.Alabaster._syncAutoplayBtn === syncAutoplayNextBtnUI) {
@@ -23456,6 +24054,10 @@ window.SyncLevel = SyncLevel;
         if (recBarResizeObserver) {
           try { recBarResizeObserver.disconnect(); } catch (_) {}
           recBarResizeObserver = null;
+        }
+        if (rightPillMutationObserver) {
+          try { rightPillMutationObserver.disconnect(); } catch (_) {}
+          rightPillMutationObserver = null;
         }
         if (typeof positionRecOpenBtn === 'function') {
           window.removeEventListener('resize', positionRecOpenBtn, false);
