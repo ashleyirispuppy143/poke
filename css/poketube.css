@@ -77,7 +77,7 @@
   --text-link-visited: #f08;
   --text-color: #ffffff;
   --text-font-primary: "PokeTube Flex";
-  --text-header-weight: 1000;
+  --text-header-weight: 700;
 
   /* Divs */
   --div-gradient: linear-gradient(
@@ -250,9 +250,6 @@ a.avatar {
 }
 
 .recommended-list {
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 1.5em;
   margin: 10px;
   margin-top: 0;
   margin-left: 0;
@@ -280,7 +277,6 @@ a.avatar {
 .video-info-panel.gradient {
   padding: 12px;
   border-radius: 11px;
-  background-image: var(--div-gradient) !important;
   display: block;
   box-sizing: border-box;
   min-width: 100%;
@@ -290,9 +286,8 @@ a.avatar {
   color: #fff;
   word-wrap: break-word;
   font-family: var(--text-font-primary);
-  font-weight: 1000;
+  font-weight: 700;
   font-stretch: ultra-expanded;
-  overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   line-clamp: 3;
@@ -391,8 +386,7 @@ a.avatar {
 .comments-author {
   margin: 7px;
   font-family: var(--text-font-primary);
-  font-weight: 1000;
-  font-stretch: ultra-expanded;
+  font-weight: 700;
   white-space: -moz-pre-wrap !important;
   white-space: -pre-wrap;
   white-space: -o-pre-wrap;
@@ -404,8 +398,6 @@ a.avatar {
 }
 
 .comments-class-or-something-i-cant-find-a-name-lol {
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 1.5em;
   padding: 10px;
   padding-top: 0;
@@ -421,15 +413,14 @@ a.avatar {
   margin: auto;
   background: white;
   border-radius: 2em;
-  margin-right: 6px;
+  margin-left: 14px;
   text-transform: initial;
 }
 
 .subscribe-button > a {
   color: black !important;
   font-family: var(--text-font-primary);
-  font-stretch: ultra-expanded;
-  font-weight: 1000;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -539,7 +530,6 @@ a.avatar {
   font-size: 1rem;
   color: var(--text-primary);
   background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.25);
   padding: 16px;
   border-radius: 1.5em;
   backdrop-filter: blur(25px) saturate(200%);

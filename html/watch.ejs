@@ -2204,7 +2204,6 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
     color: var(--text-color);
     font-family: var(--text-font-primary);
     font-weight: var(--text-header-weight);
-    font-stretch: extra-expanded;
     font-size: 1.15rem;
     line-height: 1.3;
   }
@@ -2504,48 +2503,7 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
     <div class="meta-clean-sections">
       <details class="meta-clean-details">
         <summary>Rating details</summary>
-
-        <div class="meta-clean-details-content">
-          <div class="meta-clean-note">
-            warning: returnyoutubedislikes may not be accurate, this is just an estiment ehe :3
-          </div>
-
-          <div class="meta-clean-plain">
-            Rating : <%= engagement?.rating?.toLocaleString() %>
-            (<%= engagement?.dislikes?.toLocaleString() %>/<%= engagement?.likes?.toLocaleString() %>
-            <abbr title="Like To dislike ratio - the number to the left is dislike count and the one to the right is like count :3">LTDR</abbr>)
-          </div>
-
-          <div class="meta-clean-split">
-            <div class="meta-clean-stat">
-              <div class="meta-clean-stat-title">Liked</div>
-              <div class="meta-clean-stat-value" style="color:<%= likeColor %>;">
-                <%= likePercentage %>% of the users lieked the video!!
-              </div>
-            </div>
-
-            <div class="meta-clean-stat">
-              <div class="meta-clean-stat-title">Disliked</div>
-              <div class="meta-clean-stat-value" style="color:<%= dislikeColor %>;">
-                <%= dislikePercentage %>% of the users dislieked the video!!
-              </div>
-            </div>
-          </div>
-
-          <div class="meta-clean-bar-head">
-            <span style="color:<%= likeColor %>;">Likes <%= likePercentage %>%</span>
-            <span style="color:<%= dislikeColor %>;">Dislikes <%= dislikePercentage %>%</span>
-          </div>
-
-          <div class="meta-clean-bar" aria-hidden="true">
-            <div class="meta-clean-bar-like" style="width:<%= likePercentage %>%;"></div>
-            <div class="meta-clean-bar-dislike" style="width:<%= dislikePercentage %>%;"></div>
-          </div>
-        </div>
-      </details>
-
-      <details class="meta-clean-details">
-        <summary>other data</summary>
+        <summary>Video Details</summary>
 
         <div class="meta-clean-details-content">
           <div class="meta-clean-list">
@@ -2561,7 +2519,6 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
             </div>
 
             <div class="meta-clean-row">
-              <div class="meta-clean-label" style="width: 9em;">RYD Date Created</div>
               <div class="meta-clean-value"><%= engagement?.dateCreated?.toLocaleString() %></div>
             </div>
 
@@ -2847,7 +2804,7 @@ const platforms = [
   </p>    
                                         
                                                    </div>
-<% inv.comments.forEach(x =>{ %> <div class="fade-in<%- x.commentId %><%- btoa(x.commentId) %>"><div class="_ comment_<%- x.commentId %><%- btoa(btoa(x.commentId)) %>" style="padding:10px"><div class="comment-list left-padding" style="background:#333;padding-top:1px;padding:10px;border-radius:30px;padding-top:0"><div class="d-flex justify-content-between single-comment" style="padding-top:none"><div class="d-flex justify-content-between user"><div class="desc"><h5 style="display:flex;margin-top:7px;padding-top:10px"><div class="thumb"><a href="/channel?id=<%- x.authorId%>@youtube.com" style="width:40px;height:40px" class="avatar"><img loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%= x.authorThumbnail %>"></a></div> <% if (!x.authorIsChannelOwner) { %> <p class="comments-author"><a href="/channel?id=<%- x.authorId%>" style="color:var(--text-color);text-decoration:none"> <%- x.author%><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %> <p class="date-publish"><%- x.publishedText %></p></a></p> <% } %><% if (x.authorIsChannelOwner) { %> <p class="comments-author owner"><a href="/channel?id=<%- x.authorId%>@youtube.com" style="color:var(--text-color);text-decoration:none"> <%- x.author%><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %> <p class="date-publish"><%- x.publishedText %></p></a> <% } %> </p></h5><p class="comment" style="font-weight:700"> <%- x.contentHtml.replace(/\n/g, "<br />"); %><br><br> <% if (x.likeCount === 0) { %><i class="fa-light fa-thumbs-up"></i>|<i class="fa-light fa-thumbs-down"></i><% } else { %><i class="fa-light fa-thumbs-up"></i> <%= convertLegacy(x.likeCount) %> |<i class="fa-light fa-thumbs-down" style="margin-left: 2px;"></i><% } %>    <% if (x.replies?.replyCount != 0) { %> <i class="fa-light fa-reply"></i> <%- x.replies?.replyCount || "0" %> <% } %> <% if(x.creatorHeart) { %> <i class="icon creator-heart-small-container ion-ios-heart" style="color:#ffabcc" title="<%= x.creatorHeart.creatorName%> marked it with a ❤ owo"></i><% } %> </p></div></div></div></div></div></div> <% }) %>      <center>
+<% inv.comments.forEach(x =>{ %> <div class="fade-in<%- x.commentId %><%- btoa(x.commentId) %>"><div class="_ comment_<%- x.commentId %><%- btoa(btoa(x.commentId)) %>" style="padding:10px"><div class="comment-list left-padding" style="padding-top:1px;padding:10px;border-radius:30px;padding-top:0"><div class="d-flex justify-content-between single-comment" style="padding-top:none"><div class="d-flex justify-content-between user"><div class="desc"><h5 style="display:flex;margin-top:7px;padding-top:10px"><div class="thumb"><a href="/channel?id=<%- x.authorId%>@youtube.com" style="width:40px;height:40px" class="avatar"><img loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%= x.authorThumbnail %>"></a></div> <% if (!x.authorIsChannelOwner) { %> <p class="comments-author"><a href="/channel?id=<%- x.authorId%>" style="color:var(--text-color);text-decoration:none"> <%- x.author%><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %> <p class="date-publish"><%- x.publishedText %></p></a></p> <% } %><% if (x.authorIsChannelOwner) { %> <p class="comments-author owner"><a href="/channel?id=<%- x.authorId%>@youtube.com" style="color:var(--text-color);text-decoration:none"> <%- x.author%><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %> <p class="date-publish"><%- x.publishedText %></p></a> <% } %> </p></h5><p class="comment" style="font-weight:700"> <%- x.contentHtml.replace(/\n/g, "<br />"); %><br><br> <% if (x.likeCount === 0) { %><i class="fa-light fa-thumbs-up"></i>|<i class="fa-light fa-thumbs-down"></i><% } else { %><i class="fa-light fa-thumbs-up"></i> <%= convertLegacy(x.likeCount) %> |<i class="fa-light fa-thumbs-down" style="margin-left: 2px;"></i><% } %>    <% if (x.replies?.replyCount != 0) { %> <i class="fa-light fa-reply"></i> <%- x.replies?.replyCount || "0" %> <% } %> <% if(x.creatorHeart) { %> <i class="icon creator-heart-small-container ion-ios-heart" style="color:#ffabcc" title="<%= x.creatorHeart.creatorName%> marked it with a ❤ owo"></i><% } %> </p></div></div></div></div></div></div> <% }) %>      <center>
                   <a href="#top">Go To Top</a>
                     </center>
           </div>
