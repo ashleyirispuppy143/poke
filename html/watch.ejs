@@ -566,7 +566,7 @@ button, a {
   <link href="/css/app-cdn.min.css?v=b485e332" rel=stylesheet>
   <link href="/css/app.main.css?v=b485e332" rel=stylesheet>
   <link href="/css/watch.main.css?v=b485e332" rel=stylesheet> 
-  <link href="/css/watch-util.css?v=b485e332" rel=stylesheet><link href="/css/watch-navbar.css?v=140dafda" rel=stylesheet><!-- the css for the watch page, spesifcally, this is very important. --><link href="/css/poketube.css?v=b485e332-b4854ed34533352" rel=stylesheet>
+  <link href="/css/watch-util.css?v=b485e332" rel=stylesheet><link href="/css/watch-navbar.css?v=140dafda" rel=stylesheet><!-- the css for the watch page, spesifcally, this is very important. --><link href="/css/poketube.css?v=b485e332-b4854ed34533353" rel=stylesheet>
 
 
   <!-- player base and vjs -->
@@ -2094,7 +2094,7 @@ WIP!                                                 </a>
       descPreviewUsed += 1;
       continue;
     }
-    const maxCharsForRemaining = Math.max(24, remaining * 66 - 10);
+    const maxCharsForRemaining = Math.max(20, remaining * 52 - 10);
     if (line.length > maxCharsForRemaining) {
       let cut = line.slice(0, maxCharsForRemaining);
       const lastSpace = cut.lastIndexOf(" ");
@@ -2107,7 +2107,7 @@ WIP!                                                 </a>
       break;
     }
     descPreviewResult.push(line);
-    descPreviewUsed += Math.max(1, Math.ceil(line.length / 66));
+    descPreviewUsed += Math.max(1, Math.ceil(line.length / 52));
   }
 
   const descPreviewText = descPreviewResult.join("\n").trimEnd();
@@ -2549,7 +2549,6 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
 
     <div class="meta-clean-sections">
       <details class="meta-clean-details">
-        <summary>Rating details</summary>
         <summary>Video Details</summary>
 
         <div class="meta-clean-details-content">
@@ -2563,10 +2562,6 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
             <div class="meta-clean-row">
               <div class="meta-clean-label">License</div>
               <div class="meta-clean-value"><%= licenseValue %></div>
-            </div>
-
-            <div class="meta-clean-row">
-              <div class="meta-clean-value"><%= engagement?.dateCreated?.toLocaleString() %></div>
             </div>
 
             <div class="meta-clean-row">
@@ -2663,19 +2658,28 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
   var lessBtn = details.querySelector(".desc-less-btn");
   if (summary) {
     summary.addEventListener("click", function (e) {
-      if (details.open && !e.target.closest("a")) {
+      if (details.open && !e.target.closest("a") && !e.target.closest(".desc-less-nojs")) {
         e.preventDefault();
       }
     });
   }
   details.addEventListener("click", function (e) {
-    if (!details.open && !e.target.closest("summary") && !e.target.closest("a")) {
+    if (
+      !details.open &&
+      !e.target.closest("summary") &&
+      !e.target.closest("a") &&
+      !e.target.closest("button") &&
+      !e.target.closest(".desc-expanded-body")
+    ) {
       details.open = true;
     }
   });
   if (lessBtn) {
-    lessBtn.addEventListener("click", function () {
+    lessBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
       details.open = false;
+      details.removeAttribute("open");
       var rect = details.getBoundingClientRect();
       if (rect.top < 0) {
         details.scrollIntoView({ behavior: "smooth", block: "start" });
