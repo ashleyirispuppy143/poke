@@ -312,7 +312,7 @@ a.avatar {
 .comments-author.owner {
   margin: 5px;
   font-family: var(--text-font-primary);
-  font-weight: 1000;
+  font-weight: 700;
   font-stretch: ultra-expanded;
   white-space: -moz-pre-wrap !important;
   white-space: -pre-wrap;
