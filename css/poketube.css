@@ -486,9 +486,7 @@ a.avatar {
   white-space: nowrap;
 }
 
-.video > .thumbnail {
-  border: 1px white solid;
-}
+ 
 
 .video:hover > .thumbnail {
   border: 1px #ff0033 solid;
