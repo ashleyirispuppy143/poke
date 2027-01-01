@@ -1,14 +1,14 @@
 {
   "name": "Poke",
   "short_name": "Poke",
-  "description": "Liberate the Web!",
+  "description": "Liberate the web with Poke! Take back control of how you explore the internet! Watch videos, translate text, and use everyday tools without ads, bigtech, goverments or tracking following you around :3!",
   "start_url": "/home",
   "display": "standalone",
   "background_color": "#080808",
   "theme_color": "#612153",
   "icons": [
     {
-      "src": "/css/pt.png",
+      "src": "/css/poke-logo-pwa.png",
       "sizes": "512x512",
       "type": "image/png"
     }
