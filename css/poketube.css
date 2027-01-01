@@ -232,14 +232,18 @@ a.avatar {
 .video-sub-info.description {
   box-sizing: border-box;
   min-width: 100%;
-  font-weight: 600;
-  margin-top: 1em !important;
-  border-radius: 21px;
-  margin-bottom: 0.1em;
-  font-stretch: expanded;
+  font-weight: 400;
+  margin-top: 12px !important;
+  border-radius: 12px;
+  margin-bottom: 0;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  font-size: 14px;
+  line-height: 20px;
+  color: #f1f1f1;
   justify-self: center;
-  font-family: var(--text-font-primary);
-  border-style: solid;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  border: none;
 }
 
 .video-sub-info.description > .video-title {
@@ -300,31 +304,37 @@ a.avatar {
 }
 
 .comment-list.left-padding {
-	transition-duration: 150ms;
+  transition-duration: 150ms;
+  position: relative;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
 }
 
 
 
 
 .comments-author.owner {
-  margin: 5px;
-  font-family: var(--text-font-primary);
-  font-weight: 700;
-  font-stretch: ultra-expanded;
-  white-space: -moz-pre-wrap !important;
-  white-space: -pre-wrap;
-  white-space: -o-pre-wrap;
-  white-space: pre-wrap;
-  word-wrap: anywhere;
-  white-space: -webkit-pre-wrap;
-  word-break: break-all;
+  margin: 0;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
   white-space: normal;
-  background: #4a4a4a;
-  padding: 4px;
-  border-radius: 6px;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  background: #888888;
+  color: #0f0f0f;
+  padding: 1px 6px;
+  border-radius: 12px;
   width: auto;
-  height: 1.2em;
-  justify-self: center;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .video-chnl-info-pill {
@@ -380,27 +390,33 @@ a.avatar {
 }
 
 .comments-author {
-  margin: 7px;
-  font-family: var(--text-font-primary);
-  font-weight: 700;
-  white-space: -moz-pre-wrap !important;
-  white-space: -pre-wrap;
-  white-space: -o-pre-wrap;
-  white-space: pre-wrap;
-  word-wrap: anywhere;
-  white-space: -webkit-pre-wrap;
-  word-break: break-all;
+  margin: 0;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
   white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .comments-class-or-something-i-cant-find-a-name-lol {
-  border-radius: 1.5em;
-  padding: 10px;
-  padding-top: 0;
-  margin: auto;
-  backdrop-filter: blur(25px) saturate(200%);
-  -webkit-backdrop-filter: blur(25px) saturate(200%);
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  color: #f1f1f1;
 }
 
 
@@ -431,9 +447,17 @@ a.avatar {
 }
 
 .comment {
-  font-family: var(--text-font-primary);
-  font-stretch: expanded;
-  font-weight: 600 !important;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  font-weight: 400 !important;
+  color: #f1f1f1;
+  margin: 0;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .tags {
@@ -474,10 +498,13 @@ a.avatar {
 
 .date-publish {
   margin: 0;
-  margin-top: 0px;
-  margin-top: 12px;
-  font-size: small;
-  color: gray !important;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  color: #aaaaaa !important;
   white-space: nowrap;
 }
 
@@ -518,16 +545,458 @@ a.avatar {
   }
 }
 
-.description-new {
+.description-new,
+details.description-new,
+details.description-new[open] {
+  --yt-desc-bg: #272727;
+  --yt-desc-bg-fade: rgba(39, 39, 39, 0);
+  --yt-desc-bg-mid: rgba(39, 39, 39, 0.68);
   grid-area: description;
-  font-size: 1rem;
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.15);
-  padding: 16px;
-  border-radius: 1.5em;
-  backdrop-filter: blur(25px) saturate(200%);
-  -webkit-backdrop-filter: blur(25px) saturate(200%);
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  color: #f1f1f1;
+  background: var(--yt-desc-bg);
+  padding: 0;
+  border-radius: 12px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  border: none;
+  transition: background-color 0.1s ease;
+  overflow: hidden;
+}
+
+details.description-new:not([open]):hover {
+  --yt-desc-bg: #3f3f3f;
+  --yt-desc-bg-fade: rgba(63, 63, 63, 0);
+  --yt-desc-bg-mid: rgba(63, 63, 63, 0.68);
+  background: var(--yt-desc-bg);
+  cursor: pointer;
+}
+
+details.description-new > summary {
+  list-style: none;
+  padding: 12px;
+  color: #f1f1f1;
+  outline: none;
+  cursor: pointer;
+}
+
+details.description-new > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.description-new > summary:hover {
+  color: #f1f1f1;
+}
+
+details.description-new[open] > summary {
+  padding: 12px 12px 4px 12px;
+}
+
+details.description-new[open][data-js="true"] > summary {
+  cursor: text;
+}
+
+details.description-new .desc-info-collapsed,
+details.description-new .desc-info-expanded {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #f1f1f1;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+}
+
+details.description-new .desc-info-expanded {
+  display: none;
+}
+
+details.description-new[open] .desc-info-collapsed,
+details.description-new[open] .desc-preview-wrap {
+  display: none;
+}
+
+details.description-new[open] .desc-info-expanded {
+  display: flex;
+}
+
+details.description-new .desc-less-nojs {
+  display: none;
+  margin-left: auto;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #f1f1f1;
+  cursor: pointer;
+}
+
+details.description-new .desc-preview-wrap {
+  display: block;
+  margin-top: 2px;
+  color: #f1f1f1;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+
+details.description-new .desc-preview-text {
+  white-space: pre-line;
+}
+
+details.description-new .desc-more-btn {
+  position: relative;
+  display: inline;
+  padding-left: 8px;
+  color: #f1f1f1;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+details.description-new .desc-more-btn:only-child {
+  padding-left: 0;
+}
+
+details.description-new .desc-more-btn.desc-more-fade::before {
+  content: "";
+  position: absolute;
+  left: -72px;
+  top: 0;
+  bottom: 0;
+  width: 72px;
+  background: linear-gradient(to right, var(--yt-desc-bg-fade) 0%, var(--yt-desc-bg-mid) 100%);
+  pointer-events: none;
+}
+
+details.description-new .desc-expanded-body {
+  padding: 0 12px 12px 12px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: #f1f1f1;
+}
+
+details.description-new .descriptionHtml,
+details.description-new .descriptionNORMAL {
+  margin-top: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  color: #f1f1f1;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+details.description-new .descriptionHtml a,
+details.description-new .descriptionHtml a:visited,
+details.description-new .descriptionNORMAL a,
+details.description-new .descriptionNORMAL a:visited,
+details.description-new a.dyx-fallback,
+details.description-new a.dyx-fallback:visited {
+  color: #3ea6ff;
+  text-decoration: none;
+}
+
+details.description-new .descriptionHtml a:hover,
+details.description-new .descriptionNORMAL a:hover,
+details.description-new a.dyx-fallback:hover {
+  text-decoration: underline;
+}
+
+details.description-new .tag a,
+details.description-new .tag a:visited {
+  color: #f1f1f1;
+  text-decoration: none;
+}
+
+details.description-new .desc-less-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-block;
+  margin: 20px 0 0 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: #f1f1f1;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
+}
+
+details.description-new .desc-less-btn:hover {
+  color: #ffffff;
+}
+
+.primary > hr {
+  border: none;
+  height: 0;
+  margin: 24px 0 0 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-header {
+  text-align: left;
+  margin: 0 0 24px 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-header h5 {
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  color: #f1f1f1;
+  margin: 0 0 4px 0;
+  padding: 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-header p {
+  padding: 0;
+  margin: 0;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  color: #aaaaaa;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .single-comment {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .user {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  gap: 16px;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .thumb {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .thumb a.avatar {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  font-size: 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .thumb a.avatar img {
+  width: 40px;
+  height: 40px;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .desc {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-author a,
+.comments-class-or-something-i-cant-find-a-name-lol .comments-author a:visited {
+  color: #f1f1f1;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-author a:hover {
+  color: #ffffff;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-author.owner a,
+.comments-class-or-something-i-cant-find-a-name-lol .comments-author.owner a:visited {
+  color: #0f0f0f;
+  text-decoration: none;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-author .icon.ion-md-checkmark-circle {
+  font-size: 13px;
+  color: #aaaaaa;
+  line-height: 1;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comments-author.owner .icon.ion-md-checkmark-circle {
+  color: #0f0f0f;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment a,
+.comments-class-or-something-i-cant-find-a-name-lol .comment a:visited {
+  color: #3ea6ff;
+  text-decoration: none;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment a:hover {
+  text-decoration: underline;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-actions {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin-top: 4px;
+  gap: 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-action-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 14px;
+  color: #f1f1f1;
+  line-height: 1;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-like-count {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  color: #aaaaaa;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-action-dislike {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 20px;
+  color: #f1f1f1;
+  line-height: 1;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-action-like svg,
+.comments-class-or-something-i-cant-find-a-name-lol .comment-action-dislike svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .creator-heart-small-container {
+  display: inline-flex;
+  align-items: center;
+  font-size: 15px;
+  line-height: 1;
+  margin-right: 16px;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-action-reply {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: #f1f1f1;
+  user-select: none;
+  cursor: default;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-list.left-padding[data-has-replies="true"]::before {
+  content: "";
+  position: absolute;
+  left: 19px;
+  top: 46px;
+  bottom: 18px;
+  width: 24px;
+  border-left: 1px solid #3f3f3f;
+  border-bottom: 1px solid #3f3f3f;
+  border-bottom-left-radius: 12px;
+  pointer-events: none;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-replies-row {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin-top: 2px;
+  padding-left: 56px;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-replies-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  margin: 0 0 0 -12px;
+  border: none;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+  color: #f1f1f1;
+  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: default;
+  pointer-events: none;
+  user-select: none;
+}
+
+.comments-class-or-something-i-cant-find-a-name-lol .comment-replies-toggle svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
 }
 
 .dropdown {
@@ -1015,4 +1484,3 @@ font-weight: 500;
 .m-r-10 { margin-right: 10px !important; }
 .m-r-15 { margin-right: 15px !important; }
 .m-r-20 { margin-right: 20px !important; }
-
