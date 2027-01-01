@@ -1,4 +1,4 @@
-<% try { %>
+ <% try { %>
 <!-- PHTML START -->
 <% if (!isMobile) { %> 
 <!--
@@ -566,7 +566,7 @@ button, a {
   <link href="/css/app-cdn.min.css?v=b485e332" rel=stylesheet>
   <link href="/css/app.main.css?v=b485e332" rel=stylesheet>
   <link href="/css/watch.main.css?v=b485e332" rel=stylesheet> 
-  <link href="/css/watch-util.css?v=b485e332" rel=stylesheet><link href="/css/watch-navbar.css?v=140dafda" rel=stylesheet><!-- the css for the watch page, spesifcally, this is very important. --><link href="/css/poketube.css?v=b485e332-b4854ed345335353" rel=stylesheet>
+  <link href="/css/watch-util.css?v=b485e332" rel=stylesheet><link href="/css/watch-navbar.css?v=140dafda" rel=stylesheet><!-- the css for the watch page, spesifcally, this is very important. --><link href="/css/poketube.css?v=b485e332-b4854ed34533354" rel=stylesheet>
 
 
   <!-- player base and vjs -->
@@ -828,12 +828,16 @@ background-color: #0000;
 .new-button {
   border: none;
   box-shadow: none;
-  background-color: #292828;
-  transition: background-color 80ms cubic-bezier(0.2, 0, 0, 1);
+  background-color: #272727;
+  transition: background-color 150ms ease;
 }
 
 .new-button:hover {
-  background-color: #636161;
+  background-color: #3f3f3f;
+}
+
+.new-button:active {
+  background-color: #4f4f4f;
 }
    
    .comment-list.left-padding {
@@ -894,11 +898,12 @@ background-color: #0000;
                
 .new-button:hover {
   border-color: rgb(48, 52, 54);
+  background-color: #3f3f3f;
   box-shadow: rgb(0, 0, 0) 0px 3px 14px;
 }
 
 .new-button.engagement:hover {
-  background-color: rgba(0, 0, 0, 0.6);
+  background-color: #3f3f3f;
 }
                
 .new-button {
@@ -1874,7 +1879,7 @@ for (const format of adaptiveFormats) {
 <% } %>
 
 				<div class="name" >
-<div style="display: flex;flex-direction: row;max-width: 119px;">
+<div>
     <% if (!VideoData.author.endsWith("- Topic")) { %>
       <a title="<%=VideoData.author%>" href="/channel?id=<%=video?.Channel.id || VideoData.authorId%>@youtube.com" class="video-info-pill-channelname">
         <%= VideoData.author.replace(" - Topic", "") %>
@@ -1894,8 +1899,8 @@ for (const format of adaptiveFormats) {
               </div>
                
                               
-<div class="subscriber-count" style="word-wrap: initial;word-break: break-all;display: block ruby;">
-          <%= VideoData.subCountText.replace("subscribers", "Subs") %> subs 
+<div class="subscriber-count">
+          <% const subCountClean = String(VideoData.subCountText || "").replace(/\s*subscribers?$/i, "").trim().replace(/(\d)([KMB])$/i, (m, d, s) => d + s.toLowerCase()); %><% if (subCountClean) { %><%= subCountClean %> <%= subCountClean === "1" ? "subscriber" : "subscribers" %><% } %>
  				</div>
                
 
@@ -2875,7 +2880,7 @@ const platforms = [
   <h5><% if (!isNaN(inv.commentCount)) { %><%= inv.commentCount.toLocaleString() %><% } else { %>0<% } %> Comments</h5>
   <p class="loaded">Top Comments of this video!! :3</p>
 </div>
-<% inv.comments.forEach(x =>{ %><div class="fade-in<%- x.commentId %><%- btoa(x.commentId) %>"><div class="_ comment_<%- x.commentId %><%- btoa(btoa(x.commentId)) %>" style="padding: 0 0 16px 0;"><div class="comment-list left-padding"<% if (Number(x.replies?.replyCount) > 0) { %> data-has-replies="true"<% } %>><div class="d-flex justify-content-between single-comment"><div class="d-flex justify-content-between user"><div class="thumb"><a href="/channel?id=<%- x.authorId %>@youtube.com" class="avatar"><img loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%= x.authorThumbnail %>" alt=""></a></div><div class="desc"><div class="comment-header-row"><% if (!x.authorIsChannelOwner) { %><p class="comments-author"><a href="/channel?id=<%- x.authorId %>"><%- x.author %><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %></a></p><% } %><% if (x.authorIsChannelOwner) { %><p class="comments-author owner"><a href="/channel?id=<%- x.authorId %>@youtube.com"><%- x.author %><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %></a></p><% } %><p class="date-publish"><%- x.publishedText %></p></div><p class="comment"><%- x.contentHtml.replace(/\n/g, "<br />"); %></p><div class="comment-actions"><span class="comment-action-like"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3v10Zm0-10 3.85-6.4a1.45 1.45 0 0 1 2.66 1.02L12.6 9H19a2 2 0 0 1 1.96 2.4l-1.38 7A2 2 0 0 1 17.62 20H7"/></svg><% if (Number(x.likeCount) > 0) { %><span class="comment-like-count"><%= String(convertLegacy(x.likeCount)).trim().replace(/(\d)([KMB])$/i, (m, d, s) => d + s.toLowerCase()) %></span><% } %></span><span class="comment-action-dislike"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="rotate(180 12 12)" d="M7 20H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3v10Zm0-10 3.85-6.4a1.45 1.45 0 0 1 2.66 1.02L12.6 9H19a2 2 0 0 1 1.96 2.4l-1.38 7A2 2 0 0 1 17.62 20H7"/></svg></span><% if (x.creatorHeart) { %><i class="icon creator-heart-small-container ion-ios-heart" style="color:#ffabcc" title="<%= x.creatorHeart.creatorName %> marked it with a ❤ owo"></i><% } %><span class="comment-action-reply">Reply</span></div></div></div></div><% if (Number(x.replies?.replyCount) > 0) { %><div class="comment-replies-row"><button type="button" class="comment-replies-toggle" tabindex="-1"><span><%= Number(x.replies.replyCount).toLocaleString() %> <%= Number(x.replies.replyCount) === 1 ? "reply" : "replies" %></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><% } %></div></div></div><% }) %>      <center>
+<% inv.comments.forEach(x =>{ %><div class="fade-in<%- x.commentId %><%- btoa(x.commentId) %>"><div class="_ comment_<%- x.commentId %><%- btoa(btoa(x.commentId)) %>" style="padding: 0 0 16px 0;"><div class="comment-list left-padding"<% if (Number(x.replies?.replyCount) > 0) { %> data-has-replies="true"<% } %>><div class="d-flex justify-content-between single-comment"><div class="d-flex justify-content-between user"><div class="thumb"><a href="/channel?id=<%- x.authorId %>@youtube.com" class="avatar"><img loading="lazy" src="<%- media_proxy_url %>/proxy?url=<%= x.authorThumbnail %>" alt=""></a></div><div class="desc"><div class="comment-header-row"><% if (!x.authorIsChannelOwner) { %><p class="comments-author"><a href="/channel?id=<%- x.authorId %>"><%- x.author %><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %></a></p><% } %><% if (x.authorIsChannelOwner) { %><p class="comments-author owner"><a href="/channel?id=<%- x.authorId %>@youtube.com"><%- x.author %><% if (x.verified) { %><i class="icon ion ion-md-checkmark-circle"></i><% } %></a></p><% } %><p class="date-publish"><%- x.publishedText %></p></div><p class="comment"><%- x.contentHtml.replace(/\n/g, "<br />"); %></p><div class="comment-actions"><span class="comment-action-like"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3v10Zm0-10 3.85-6.4a1.45 1.45 0 0 1 2.66 1.02L12.6 9H19a2 2 0 0 1 1.96 2.4l-1.38 7A2 2 0 0 1 17.62 20H7"/></svg><% if (Number(x.likeCount) > 0) { %><span class="comment-like-count"><%= String(convertLegacy(x.likeCount)).trim().replace(/(\d)([KMB])$/i, (m, d, s) => d + s.toLowerCase()) %></span><% } %></span><span class="comment-action-dislike"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="rotate(180 12 12)" d="M7 20H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3v10Zm0-10 3.85-6.4a1.45 1.45 0 0 1 2.66 1.02L12.6 9H19a2 2 0 0 1 1.96 2.4l-1.38 7A2 2 0 0 1 17.62 20H7"/></svg></span><% if (x.creatorHeart) { %><i class="icon creator-heart-small-container ion-ios-heart" style="color:#ffabcc" title="<%= x.creatorHeart.creatorName %> marked it with a ❤ owo"></i><% } %></div></div></div></div><% if (Number(x.replies?.replyCount) > 0) { %><div class="comment-replies-row"><button type="button" class="comment-replies-toggle" tabindex="-1"><span><%= Number(x.replies.replyCount).toLocaleString() %> <%= Number(x.replies.replyCount) === 1 ? "reply" : "replies" %></span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div><% } %></div></div></div><% }) %>      <center>
                   <a href="#top">Go To Top</a>
                     </center>
           </div>
@@ -5048,24 +5053,24 @@ const vid = document.getElementById("video");
         @import url('https://p.poketube.fun/https://fonts.bunny.net/css?family=roboto:400,500&display=swap'); 
          
         :root {
-            --yt-bg: #0f0f0f;
-            --yt-text-primary: #f1f1f1;
-            --yt-text-secondary: #aaaaaa;
-            --yt-text-tertiary: #717171;
-            --yt-blue: #3ea6ff;
-            --yt-red: #ff4e45;
-            --yt-orange: #ffa500;
-            --yt-yellow: #f1c40f;
-            --yt-hover-bg: rgba(255, 255, 255, 0.1);
-            --yt-active-bg: rgba(255, 255, 255, 0.2);
+            --ptd-bg: #0f0f0f;
+            --ptd-text-primary: #f1f1f1;
+            --ptd-text-secondary: #aaaaaa;
+            --ptd-text-tertiary: #717171;
+            --ptd-blue: #3ea6ff;
+            --ptd-red: #ff4e45;
+            --ptd-orange: #ffa500;
+            --ptd-yellow: #f1c40f;
+            --ptd-hover-bg: rgba(255, 255, 255, 0.1);
+            --ptd-active-bg: rgba(255, 255, 255, 0.2);
         }
 
         body {
             margin: 0;
             padding: 0;
             font-family: 'Roboto', Arial, sans-serif;
-            background-color: var(--yt-bg);
-            color: var(--yt-text-primary);
+            background-color: var(--ptd-bg);
+            color: var(--ptd-text-primary);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -5103,14 +5108,14 @@ const vid = document.getElementById("video");
         .donate-title {
             font-size: 15px;
             font-weight: 500;
-            color: var(--yt-text-primary);
+            color: var(--ptd-text-primary);
             margin: 0 0 6px 0;
         }
 
         .donate-subtitle {
             font-size: 13px;
             line-height: 1.5;
-            color: var(--yt-text-secondary);
+            color: var(--ptd-text-secondary);
             margin: 0 0 14px 0;
         }
 
@@ -5130,8 +5135,8 @@ const vid = document.getElementById("video");
             border-radius: 17px;
             font-size: 13px;
             font-weight: 500;
-            color: var(--yt-bg);
-            background-color: var(--yt-blue);
+            color: var(--ptd-bg);
+            background-color: var(--ptd-blue);
             text-decoration: none;
             box-sizing: border-box;
             transition: filter 0.2s ease, transform 0.1s ease;
@@ -5147,8 +5152,8 @@ const vid = document.getElementById("video");
         }
 
         .donate-btn-secondary {
-            background-color: var(--yt-text-primary);
-            color: var(--yt-bg);
+            background-color: var(--ptd-text-primary);
+            color: var(--ptd-bg);
         }
 
         .error-image {
@@ -5167,14 +5172,14 @@ const vid = document.getElementById("video");
 
         .subtitle {
             font-size: 16px;
-            color: var(--yt-text-secondary);
+            color: var(--ptd-text-secondary);
             margin: 0 0 16px 0;
             line-height: 1.5;
         }
 
         .might-be {
             font-size: 16px;
-            color: var(--yt-text-primary);
+            color: var(--ptd-text-primary);
             margin-bottom: 16px;
             font-weight: 500;
         }
@@ -5199,16 +5204,16 @@ const vid = document.getElementById("video");
             font-weight: 500;
         }
 
-        .prob-high { color: var(--yt-red); }
+        .prob-high { color: var(--ptd-red); }
         .prob-high strong { color: #ff8a84; }
         
-        .prob-med { color: var(--yt-orange); }
+        .prob-med { color: var(--ptd-orange); }
         .prob-med strong { color: #ffcc66; }
 
-        .prob-low { color: var(--yt-text-secondary); }
-        .prob-low strong { color: var(--yt-text-primary); }
+        .prob-low { color: var(--ptd-text-secondary); }
+        .prob-low strong { color: var(--ptd-text-primary); }
 
-        .prob-none { color: var(--yt-text-tertiary); }
+        .prob-none { color: var(--ptd-text-tertiary); }
 
         .reasons-list li::before {
             content: "•";
@@ -5221,7 +5226,7 @@ const vid = document.getElementById("video");
         }
 
         a {
-            color: var(--yt-blue);
+            color: var(--ptd-blue);
             text-decoration: none;
         }
 
@@ -5265,25 +5270,25 @@ const vid = document.getElementById("video");
         }
 
         .btn-primary {
-            background-color: var(--yt-text-primary);
-            color: var(--yt-bg);
+            background-color: var(--ptd-text-primary);
+            color: var(--ptd-bg);
         }
 
         .btn-primary:hover { background-color: #d9d9d9; }
 
         .btn-secondary {
-            background-color: var(--yt-hover-bg);
-            color: var(--yt-text-primary);
+            background-color: var(--ptd-hover-bg);
+            color: var(--ptd-text-primary);
         }
 
-        .btn-secondary:hover { background-color: var(--yt-active-bg); }
+        .btn-secondary:hover { background-color: var(--ptd-active-bg); }
 
         .backend-error {
             font-size: 14px;
-            color: var(--yt-red);
+            color: var(--ptd-red);
             margin-bottom: 24px;
             background: rgba(255, 78, 69, 0.08);
-            border-left: 4px solid var(--yt-red);
+            border-left: 4px solid var(--ptd-red);
             padding: 12px 16px;
             border-radius: 0 8px 8px 0;
             text-align: left;
@@ -5294,14 +5299,14 @@ const vid = document.getElementById("video");
 
         .report-issue {
             font-size: 12px;
-            color: var(--yt-text-tertiary);
+            color: var(--ptd-text-tertiary);
             line-height: 1.6;
             margin-top: 8px;
         }
 
         .report-issue a {
             font-weight: 500;
-            color: var(--yt-text-secondary); 
+            color: var(--ptd-text-secondary); 
         }
         
         @media (max-width: 480px) {
