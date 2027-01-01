@@ -192,7 +192,11 @@ a.avatar {
 }
 
 .video-chnl-info-pill > a:first-child {
-  margin-right: -8px;
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  margin-right: 0;
 }
 
 .video-info-buttons.pill > .engagement {
@@ -283,21 +287,22 @@ a.avatar {
   min-width: 100%;
 }
 
-.video-info-pill-channelname {
-  color:#fff;
-  word-wrap:break-word;
-  font-family:var(--text-font-primary);
-  font-weight:700;
-  font-stretch:ultra-expanded;
-  overflow:hidden;
-  display:-webkit-box;
-  -webkit-line-clamp:3;
-  line-clamp:3;
-  -webkit-box-orient:vertical;
-  display:block ruby;
-  text-overflow:ellipsis;
-  max-width:7em;
-  white-space:nowrap
+.video-info-pill-channelname,
+.video-info-pill-channelname:visited {
+  color: #f1f1f1;
+  text-decoration: none;
+  word-wrap: normal;
+  font-family: var(--text-font-primary), Arial, sans-serif;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  overflow: hidden;
+  display: block;
+  text-overflow: ellipsis;
+  max-width: none;
+  white-space: nowrap;
 }
 
 .comment-list.left-padding {
@@ -314,7 +319,7 @@ a.avatar {
 
 .comments-author.owner {
   margin: 0;
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
@@ -335,32 +340,89 @@ a.avatar {
 }
 
 .video-chnl-info-pill {
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  display: grid;
-  grid-template-columns: 48px max-content 1fr min-content;
-  grid-template-rows: 16px 16px;
-  grid-auto-columns: 1fr;
-  column-gap: 8px;
-  row-gap: 4px;
-  grid-auto-flow: row;
-  grid-template-areas: "avatar name . subscribe-button" "avatar subs . subscribe-button";
-  padding: 8px;
-  border-radius: 35px;
-  font-family: Inter;
-  clear: both;
-  margin-top: 1.1em;
-  padding: 5px 0;
-  margin-right: -13px;
-  width: fit-content;
-  height: fit-content;
-  width: -moz-fit-content;
-  height: -moz-fit-content;
-  border-radius: 43px;
-  font-size: 15px;
-  margin-right: auto;
-  display: flex;
   border: none;
+  border-radius: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  clear: both;
+  margin-top: 12px;
+  margin-right: auto;
+  padding: 0;
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  font-family: var(--text-font-primary), Arial, sans-serif;
+  font-size: 15px;
+}
+
+.video-chnl-info-pill a.avatar {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  display: block;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  font-size: 0;
+}
+
+.video-chnl-info-pill a.avatar img {
+  width: 40px;
+  height: 40px;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0;
+}
+
+.video-chnl-info-pill .name {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.video-chnl-info-pill .name > div:first-child {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  max-width: none;
+  min-width: 0;
+}
+
+.video-chnl-info-pill .name > div:first-child > div {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.video-chnl-info-pill .name > div:first-child > div a,
+.video-chnl-info-pill .name > div:first-child > div a:visited {
+  display: inline-flex;
+  align-items: center;
+  color: #aaaaaa;
+  text-decoration: none;
+}
+
+#channel-pill-verify-badge {
+  font-size: 14px;
+  line-height: 1;
+  color: #aaaaaa;
+  margin-left: 4px;
+}
+
+.video-chnl-info-pill .subscriber-count {
+  font-family: var(--text-font-primary), Arial, sans-serif;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
+  color: #aaaaaa;
+  white-space: nowrap;
 }
 
 .video-info-buttons.pill {
@@ -381,14 +443,14 @@ a.avatar {
   justify-content: center;
   justify-items: center;
   justify-self: center;
-  margin-top: -2.9em;
+  margin-top: -42px;
   font-family: var(--text-font-primary);
   font-stretch: expanded;
 }
 
 .comments-author {
   margin: 0;
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
@@ -410,7 +472,7 @@ a.avatar {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-stretch: 100%;
   font-variation-settings: "wdth" 100;
   color: #f1f1f1;
@@ -418,17 +480,36 @@ a.avatar {
 
 
 .subscribe-button {
-  color: #ff0033;
-  margin: auto;
-  background: white;
-  border-radius: 2em;
+  color: #0f0f0f;
+  margin: 0 0 0 12px;
+  background: #f1f1f1;
+  border: none;
+  border-radius: 18px;
+  height: 36px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: var(--text-font-primary), Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 36px;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
   text-transform: initial;
+  transition: background-color 150ms ease;
 }
 
-.subscribe-button > a {
-  color: black !important;
-  font-family: var(--text-font-primary);
-  font-weight: 700;
+.subscribe-button > a,
+.subscribe-button > a:visited {
+  color: #0f0f0f !important;
+  font-family: var(--text-font-primary), Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 36px;
+  font-stretch: 100%;
+  font-variation-settings: "wdth" 100;
   text-decoration: none;
 }
 
@@ -444,7 +525,7 @@ a.avatar {
 }
 
 .comment {
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-size: 14px;
   line-height: 20px;
   font-stretch: 100%;
@@ -474,7 +555,7 @@ a.avatar {
 }
 
 .new-button {
-  background: #0009;
+  background: #272727;
   border-radius: 2em;
   padding-right: 1em;
   display: flex;
@@ -482,6 +563,7 @@ a.avatar {
   align-items: center;
   align-content: center;
   align-self: center;
+  transition: background-color 150ms ease;
 }
 
 .pill-button {
@@ -495,7 +577,7 @@ a.avatar {
 
 .date-publish {
   margin: 0;
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-size: 12px;
   line-height: 18px;
   font-weight: 400;
@@ -745,7 +827,7 @@ details.description-new .desc-less-btn:hover {
 }
 
 .comments-class-or-something-i-cant-find-a-name-lol .comments-header h5 {
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-size: 20px;
   line-height: 28px;
   font-weight: 700;
@@ -761,7 +843,7 @@ details.description-new .desc-less-btn:hover {
 .comments-class-or-something-i-cant-find-a-name-lol .comments-header p {
   padding: 0;
   margin: 0;
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-size: 13px;
   line-height: 18px;
   font-weight: 400;
@@ -897,7 +979,7 @@ details.description-new .desc-less-btn:hover {
 .comments-class-or-something-i-cant-find-a-name-lol .comment-action-dislike {
   display: inline-flex;
   align-items: center;
-  margin-right: 20px;
+  margin-right: 16px;
   color: #f1f1f1;
   line-height: 1;
 }
@@ -915,17 +997,7 @@ details.description-new .desc-less-btn:hover {
   align-items: center;
   font-size: 15px;
   line-height: 1;
-  margin-right: 16px;
-}
-
-.comments-class-or-something-i-cant-find-a-name-lol .comment-action-reply {
-  font-size: 12px;
-  line-height: 18px;
-  font-weight: 500;
-  color: #f1f1f1;
-  user-select: none;
-  cursor: default;
-  display:none;
+  margin-right: 0;
 }
 
 .comments-class-or-something-i-cant-find-a-name-lol .comment-list.left-padding[data-has-replies="true"]::before {
@@ -963,7 +1035,7 @@ details.description-new .desc-less-btn:hover {
   background: transparent;
   box-shadow: none;
   color: #f1f1f1;
-  font-family: var(--text-font-primary), "Roboto", "Arial", sans-serif;
+  font-family: var(--text-font-primary), Arial, sans-serif;
   font-size: 14px;
   line-height: 20px;
   font-weight: 500;
@@ -1115,23 +1187,27 @@ label[for="loggedout-dropdown"] {
 }
 
 .new-button.engagement:hover {
-  background-color: #0009;
+  background-color: #3f3f3f;
 }
 
 div.new-button:hover {
-  background-color: #0008;
+  background-color: #3f3f3f;
 }
 
 a.new-button:hover {
-  background-color: #0008;
+  background-color: #3f3f3f;
+}
+
+div.new-button:active,
+a.new-button:active {
+  background-color: #4f4f4f;
 }
 
 .subscribe-button:hover {
-  animation: animateBg 2s infinite linear;
-  background-color: #fff;
-  background-image: linear-gradient(90deg, #da3287, #ffde5e, #da3287, #ffde5e);
-  background-size: 300% 100%;
-  box-shadow: 0 3px 14px #000;
+  background-color: #d9d9d9;
+  background-image: none;
+  animation: none;
+  box-shadow: none;
   cursor: pointer;
 }
 @keyframes animateBg {
