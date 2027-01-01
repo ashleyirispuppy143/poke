@@ -817,17 +817,16 @@ width: 1.5em;
 background-color: #0000;
    }
    
-   .new-button {
-     border: 2.1px solid;
-     border-color: #292828;
-     background: #292828;
-   }
-   
-    .new-button:hover {
-     border: 2.1px solid;
-     border-color: white;
-     box-shadow: 0 3px 14px #ffffffa8;
-   }
+.new-button {
+  border: none;
+  box-shadow: none;
+  background-color: #292828;
+  transition: background-color 80ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.new-button:hover {
+  background-color: #636161;
+}
    
    .comment-list.left-padding {
   border-radius: 1em !important;
