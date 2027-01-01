@@ -2983,6 +2983,9 @@ window.SyncLevel = SyncLevel;
       '  transform: translateY(-10px) scale(0.98);',
       '  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);',
       '}',
+      '.alabaster-fs-desc-drawer, .alabaster-fs-comments-drawer {',
+      '  width: clamp(320px, 70vw, 420px);',
+      '}',
       '.alabaster-fs-desc-drawer {',
       '  background: rgba(15, 15, 15, 0.94);',
       '  font-family: "poketube flex", "PokeTube Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;',
@@ -5096,6 +5099,36 @@ window.SyncLevel = SyncLevel;
       '  .video-js .vjs-progress-control:hover {',
       '    height: 22px !important;',
       '    top: calc(var(--poke-custom-player-progress-top, 14px) - 2px) !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-picture-in-picture-control,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > .vjs-picture-in-picture-control,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-subs-caps-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-subs-caps-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-audio-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-audio-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-playback-rate,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-playback-rate,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-chapters-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-chapters-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-descriptions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-descriptions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-captions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-captions-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button.vjs-subtitles-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control.vjs-subtitles-button {',
+      '    display: none !important;',
+      '  }',
+      '  .video-js .alabaster-rec-open-btn,',
+      '  .video-js .alabaster-rec-open-btn:hover,',
+      '  .video-js .alabaster-rec-open-btn:focus,',
+      '  .video-js .alabaster-rec-open-btn:focus-visible,',
+      '  .video-js .alabaster-rec-open-btn:active {',
+      '    width: 34px !important;',
+      '    height: 34px !important;',
+      '  }',
+      '  .video-js .alabaster-rec-open-btn svg {',
+      '    width: 18px !important;',
+      '    height: 18px !important;',
       '  }',
       '}',
       '.video-js.alabaster-yt-captions .vjs-subs-caps-button .vjs-menu,',
@@ -7676,6 +7709,310 @@ window.SyncLevel = SyncLevel;
       '  width: 100% !important;',
       '  height: 100% !important;',
       '  pointer-events: none !important;',
+      '}',
+      '@media (max-width: 480px) {',
+      '  .video-js .vjs-control-bar {',
+      '    padding: 34px 8px 9px !important;',
+      '    gap: 3px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar > .vjs-play-control,',
+      '  .video-js .vjs-control-bar > .vjs-volume-panel,',
+      '  .video-js .vjs-control-bar > .vjs-volume-panel .vjs-mute-control {',
+      '    width: 30px !important;',
+      '    min-width: 30px !important;',
+      '    height: 30px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar > .vjs-play-control {',
+      '    margin-right: 0 !important;',
+      '  }',
+      '  .video-js .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before,',
+      '  .video-js .vjs-control-bar > .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
+      '    font-size: 18px !important;',
+      '    line-height: 30px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before {',
+      '    font-size: 21px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .vjs-button.vjs-player-time-toggle,',
+      '  .video-js .vjs-control-bar .vjs-player-time-toggle {',
+      '    width: auto !important;',
+      '    min-width: 0 !important;',
+      '    height: 30px !important;',
+      '    padding: 0 7px !important;',
+      '    margin: 0 !important;',
+      '    font-size: 11px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill {',
+      '    height: 30px !important;',
+      '    min-height: 30px !important;',
+      '    padding: 0 2px !important;',
+      '    gap: 0 !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus-visible,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):active,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:hover,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
+      '    width: 26px !important;',
+      '    min-width: 26px !important;',
+      '    height: 26px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
+      '    height: 26px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button svg {',
+      '    width: 16px !important;',
+      '    height: 16px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
+      '    font-size: 16px !important;',
+      '    line-height: 26px !important;',
+      '  }',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
+      '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
+      '    min-width: 36px !important;',
+      '    height: 26px !important;',
+      '    padding: 0 4px !important;',
+      '  }',
+      '  .video-js .alabaster-autoplay-switch-track {',
+      '    width: 28px !important;',
+      '    height: 16px !important;',
+      '  }',
+      '  .video-js .alabaster-autoplay-switch-thumb {',
+      '    width: 12px !important;',
+      '    height: 12px !important;',
+      '  }',
+      '  .video-js .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
+      '    transform: translateX(12px) !important;',
+      '  }',
+      '  .video-js .alabaster-rec-open-btn,',
+      '  .video-js .alabaster-rec-open-btn:hover,',
+      '  .video-js .alabaster-rec-open-btn:focus,',
+      '  .video-js .alabaster-rec-open-btn:focus-visible,',
+      '  .video-js .alabaster-rec-open-btn:active {',
+      '    width: 30px !important;',
+      '    height: 30px !important;',
+      '  }',
+      '  .video-js .alabaster-rec-open-btn svg {',
+      '    width: 17px !important;',
+      '    height: 17px !important;',
+      '  }',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar {',
+      '  padding: 34px 8px 9px !important;',
+      '  gap: 3px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-volume-panel,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-volume-panel .vjs-mute-control {',
+      '  width: 30px !important;',
+      '  min-width: 30px !important;',
+      '  height: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control {',
+      '  margin-right: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
+      '  font-size: 18px !important;',
+      '  line-height: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before {',
+      '  font-size: 21px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-button.vjs-player-time-toggle,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-player-time-toggle {',
+      '  width: auto !important;',
+      '  min-width: 0 !important;',
+      '  height: 30px !important;',
+      '  padding: 0 7px !important;',
+      '  margin: 0 !important;',
+      '  font-size: 11px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill {',
+      '  height: 30px !important;',
+      '  min-height: 30px !important;',
+      '  padding: 0 2px !important;',
+      '  gap: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus-visible,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):active,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
+      '  width: 26px !important;',
+      '  min-width: 26px !important;',
+      '  height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
+      '  height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button svg {',
+      '  width: 16px !important;',
+      '  height: 16px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
+      '  font-size: 16px !important;',
+      '  line-height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
+      '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
+      '  min-width: 36px !important;',
+      '  height: 26px !important;',
+      '  padding: 0 4px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-autoplay-switch-track {',
+      '  width: 28px !important;',
+      '  height: 16px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-autoplay-switch-thumb {',
+      '  width: 12px !important;',
+      '  height: 12px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
+      '  transform: translateX(12px) !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:hover,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:focus,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:focus-visible,',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:active {',
+      '  width: 30px !important;',
+      '  height: 30px !important;',
+      '}',
+      '.video-js.alabaster-bar-compact .alabaster-rec-open-btn svg {',
+      '  width: 17px !important;',
+      '  height: 17px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar {',
+      '  padding: 34px 6px 9px !important;',
+      '  gap: 2px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-play-control,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-volume-panel,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-volume-panel .vjs-mute-control {',
+      '  width: 26px !important;',
+      '  min-width: 26px !important;',
+      '  height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
+      '  font-size: 16px !important;',
+      '  line-height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before {',
+      '  font-size: 18px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .vjs-button.vjs-player-time-toggle,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .vjs-player-time-toggle {',
+      '  height: 26px !important;',
+      '  padding: 0 5px !important;',
+      '  margin: 0 !important;',
+      '  font-size: 10px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-repeat-bar-badge {',
+      '  height: 24px !important;',
+      '  padding: 0 6px !important;',
+      '  margin: 0 2px !important;',
+      '  font-size: 10px !important;',
+      '  gap: 4px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill {',
+      '  height: 26px !important;',
+      '  min-height: 26px !important;',
+      '  padding: 0 2px !important;',
+      '  gap: 0 !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):focus-visible,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):active,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:hover,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
+      '  width: 23px !important;',
+      '  min-width: 23px !important;',
+      '  height: 22px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
+      '  height: 22px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button svg {',
+      '  width: 14px !important;',
+      '  height: 14px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
+      '  font-size: 14px !important;',
+      '  line-height: 22px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
+      '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
+      '  min-width: 32px !important;',
+      '  height: 22px !important;',
+      '  padding: 0 3px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .alabaster-autoplay-switch-track {',
+      '  width: 24px !important;',
+      '  height: 14px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .alabaster-autoplay-switch-thumb {',
+      '  width: 10px !important;',
+      '  height: 10px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
+      '  transform: translateX(10px) !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .alabaster-rec-open-btn,',
+      '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:hover,',
+      '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:focus,',
+      '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:focus-visible,',
+      '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:active {',
+      '  width: 26px !important;',
+      '  height: 26px !important;',
+      '}',
+      '.video-js.alabaster-bar-tight .alabaster-rec-open-btn svg {',
+      '  width: 15px !important;',
+      '  height: 15px !important;',
       '}'
     ].join('\n');
     document.head.appendChild(styleEl);
@@ -8162,8 +8499,11 @@ window.SyncLevel = SyncLevel;
         var edgeMargin = visibleW <= 520 ? 12 : (visibleW <= 760 ? 18 : 34);
         var drawerRight = Math.round(rightOverflow + edgeMargin);
         var maxDrawerW = Math.max(220, Math.floor(visibleW - edgeMargin * 2));
-        var desiredDrawerW = Math.round(Math.max(320, Math.min(420, visibleW * 0.28)));
-        var drawerW = Math.min(desiredDrawerW, maxDrawerW);
+        var desiredTranscriptW = Math.round(Math.max(320, Math.min(420, visibleW * 0.28)));
+        var transcriptDrawerW = Math.min(desiredTranscriptW, maxDrawerW);
+        var descMinFallbackW = Math.min(320, maxDrawerW);
+        var desiredDescCommentsW = Math.max(descMinFallbackW, Math.min(420, Math.round(visibleW * 0.7)));
+        var descCommentsDrawerW = Math.min(desiredDescCommentsW, maxDrawerW);
         var topGap = visibleH <= 420 ? 54 : 70;
         var bottomGap = visibleH <= 420 ? 74 : 92;
         if (visibleH - topGap - bottomGap < 140) {
@@ -8176,9 +8516,10 @@ window.SyncLevel = SyncLevel;
         for (var i = 0; i < drawers.length; i++) {
           var dr = drawers[i];
           if (!dr) continue;
+          var targetDrawerW = (dr === fsTranscriptDrawer) ? transcriptDrawerW : descCommentsDrawerW;
           dr.style.right = drawerRight + 'px';
           dr.style.left = 'auto';
-          dr.style.width = drawerW + 'px';
+          dr.style.width = targetDrawerW + 'px';
           dr.style.maxWidth = maxDrawerW + 'px';
           dr.style.top = topInset + 'px';
           dr.style.bottom = bottomInset + 'px';
@@ -9626,11 +9967,6 @@ window.SyncLevel = SyncLevel;
           });
         };
 
-        resolveTopicChannelReplacement(
-          readAuthorChannelId(),
-          (typeof window.authorchannelname === 'string' && window.authorchannelname.trim()) ? window.authorchannelname.trim() : info.author
-        );
-
         var readSubscriberCountText = function() {
           var subEl = document.querySelector('.subscriber-count');
           if (!subEl) return '';
@@ -10147,6 +10483,8 @@ window.SyncLevel = SyncLevel;
               videosPill = document.createElement('a');
               videosPill.className = 'alabaster-fs-desc-channel-pill';
               videosPill.href = channelHref;
+              videosPill.target = '_blank';
+              videosPill.rel = 'noopener noreferrer';
               videosPill.innerHTML = [
                 '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" style="display:block;flex-shrink:0;pointer-events:none;" aria-hidden="true">',
                 '  <rect x="2.5" y="4.5" width="19" height="15" rx="2.2" stroke="currentColor" stroke-width="1.6" fill="none"></rect>',
@@ -10158,6 +10496,8 @@ window.SyncLevel = SyncLevel;
               aboutPill = document.createElement('a');
               aboutPill.className = 'alabaster-fs-desc-channel-pill';
               aboutPill.href = aboutHref;
+              aboutPill.target = '_blank';
+              aboutPill.rel = 'noopener noreferrer';
               aboutPill.innerHTML = [
                 '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="display:block;flex-shrink:0;pointer-events:none;" aria-hidden="true">',
                 '  <rect x="4" y="3" width="16" height="18" rx="2"></rect>',
@@ -10318,6 +10658,213 @@ window.SyncLevel = SyncLevel;
         player.on('pause', syncDescToggleWithUserActivity);
       }
 
+      var barLayoutResizeObserver = null;
+      var barLayoutMutationObserver = null;
+      var barLayoutRafPending = false;
+      var barLayoutDisposed = false;
+      var isAdjustingControlBar = false;
+
+      var isBarControlsOverflowing = function(barElNode) {
+        if (!barElNode) return false;
+        var barRect = barElNode.getBoundingClientRect();
+        if (!barRect.width) return false;
+        var cs = window.getComputedStyle ? window.getComputedStyle(barElNode) : null;
+        var padL = cs ? (parseFloat(cs.paddingLeft) || 0) : 0;
+        var padR = cs ? (parseFloat(cs.paddingRight) || 0) : 0;
+        var gapPx = cs ? (parseFloat(cs.columnGap) || parseFloat(cs.gap) || 0) : 0;
+        var availW = barRect.width - padL - padR;
+
+        var rightPill = barElNode.querySelector('.alabaster-right-controls-pill');
+        if (rightPill) {
+          var pRect = rightPill.getBoundingClientRect();
+          if (pRect.width > 0 && pRect.right > barRect.right - padR + 1) {
+            return true;
+          }
+        }
+
+        var sumW = 0;
+        var visibleCount = 0;
+        var kids = barElNode.children;
+        for (var i = 0; i < kids.length; i++) {
+          var child = kids[i];
+          if (!child) continue;
+          var cls = typeof child.className === 'string' ? child.className : '';
+          if (
+            cls.indexOf('vjs-progress-control') !== -1 ||
+            cls.indexOf('alabaster-rec-open-btn') !== -1 ||
+            cls.indexOf('vjs-spacer') !== -1 ||
+            cls.indexOf('vjs-custom-control-spacer') !== -1 ||
+            cls.indexOf('vjs-hidden') !== -1
+          ) {
+            continue;
+          }
+          var cStyle = window.getComputedStyle ? window.getComputedStyle(child) : null;
+          if (cStyle && (cStyle.display === 'none' || cStyle.position === 'absolute')) continue;
+          var cRect = child.getBoundingClientRect();
+          if (cRect.width <= 0) continue;
+          var mL = cStyle ? (parseFloat(cStyle.marginLeft) || 0) : 0;
+          var mR = cStyle ? (parseFloat(cStyle.marginRight) || 0) : 0;
+          sumW += cRect.width + Math.max(0, mL) + Math.max(0, mR);
+          visibleCount++;
+        }
+        var totalWithGaps = sumW + visibleCount * gapPx;
+        return totalWithGaps > availW + 1;
+      };
+
+      var getBarLargestHorizontalGap = function(barElNode) {
+        if (!barElNode) return Infinity;
+        var barRect = barElNode.getBoundingClientRect();
+        if (!barRect.width) return Infinity;
+        var items = [];
+        var kids = barElNode.children;
+        for (var i = 0; i < kids.length; i++) {
+          var el = kids[i];
+          if (!el || el === recOpenBtn) continue;
+          var cls = typeof el.className === 'string' ? el.className : '';
+          if (
+            cls.indexOf('vjs-progress-control') !== -1 ||
+            cls.indexOf('vjs-spacer') !== -1 ||
+            cls.indexOf('vjs-custom-control-spacer') !== -1 ||
+            cls.indexOf('vjs-hidden') !== -1 ||
+            cls.indexOf('alabaster-rec-open-btn') !== -1
+          ) {
+            continue;
+          }
+          var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+          if (st && (st.display === 'none' || st.position === 'absolute')) continue;
+          var r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) continue;
+          items.push({ left: r.left, right: r.right });
+        }
+        if (items.length < 2) return barRect.width;
+        items.sort(function(a, b) { return a.left - b.left; });
+        var merged = [];
+        for (var m = 0; m < items.length; m++) {
+          if (!merged.length || items[m].left > merged[merged.length - 1].right) {
+            merged.push({ left: items[m].left, right: items[m].right });
+          } else {
+            merged[merged.length - 1].right = Math.max(merged[merged.length - 1].right, items[m].right);
+          }
+        }
+        var maxGap = 0;
+        for (var g = 0; g < merged.length - 1; g++) {
+          var gw = merged[g + 1].left - merged[g].right;
+          if (gw > maxGap) maxGap = gw;
+        }
+        return maxGap;
+      };
+
+      var syncResponsiveControlBar = function() {
+        if (!rootEl || isAdjustingControlBar || barLayoutDisposed) return;
+        var barElNode = player.controlBar && player.controlBar.el && player.controlBar.el();
+        if (!barElNode) return;
+        isAdjustingControlBar = true;
+        try {
+          var barWidth = barElNode.clientWidth || 0;
+          if (!barWidth) return;
+          var isCompactVp = Boolean(
+            (window.innerWidth > 0 && window.innerWidth <= 480) ||
+            barWidth <= 480
+          );
+          var isMobileVp = Boolean(
+            (window.innerWidth > 0 && window.innerWidth <= 640) ||
+            barWidth <= 640
+          );
+          if (!isCompactVp && !isMobileVp) {
+            rootEl.classList.remove('alabaster-bar-compact', 'alabaster-bar-tight');
+            return;
+          }
+          rootEl.classList.toggle('alabaster-bar-compact', isCompactVp);
+          rootEl.classList.remove('alabaster-bar-tight');
+          var recBtnShown = Boolean(recOpenBtn && recOpenBtn.style.display !== 'none');
+          var recMinGap = isCompactVp ? 34 : 38;
+          if (isBarControlsOverflowing(barElNode) || (recBtnShown && getBarLargestHorizontalGap(barElNode) < recMinGap)) {
+            rootEl.classList.add('alabaster-bar-compact');
+            if (isBarControlsOverflowing(barElNode) || (recBtnShown && getBarLargestHorizontalGap(barElNode) < 34)) {
+              rootEl.classList.add('alabaster-bar-tight');
+            }
+          }
+        } finally {
+          isAdjustingControlBar = false;
+        }
+      };
+
+      var scheduleControlBarSync = function() {
+        if (barLayoutRafPending || barLayoutDisposed) return;
+        barLayoutRafPending = true;
+        compat.raf(function() {
+          barLayoutRafPending = false;
+          if (barLayoutDisposed) return;
+          syncResponsiveControlBar();
+          if (typeof positionRecOpenBtn === 'function') {
+            positionRecOpenBtn();
+          }
+        });
+      };
+
+      var attachControlBarObservers = function(barElNode, rightPill) {
+        if (barElNode && !barElNode._alabasterBarObserved) {
+          barElNode._alabasterBarObserved = true;
+          if (typeof window.ResizeObserver === 'function') {
+            try {
+              if (!barLayoutResizeObserver) {
+                barLayoutResizeObserver = new ResizeObserver(scheduleControlBarSync);
+              }
+              barLayoutResizeObserver.observe(barElNode);
+            } catch (_) {}
+          }
+          if (typeof window.MutationObserver === 'function') {
+            try {
+              if (!barLayoutMutationObserver) {
+                barLayoutMutationObserver = new MutationObserver(function(mutations) {
+                  if (isAdjustingControlBar || barLayoutDisposed) return;
+                  var childAddedOrRemoved = false;
+                  var classChanged = false;
+                  for (var i = 0; i < mutations.length; i++) {
+                    var m = mutations[i];
+                    if (m.type === 'childList') {
+                      if (m.target === barElNode) {
+                        var nodes = [];
+                        for (var a = 0; a < m.addedNodes.length; a++) nodes.push(m.addedNodes[a]);
+                        for (var r = 0; r < m.removedNodes.length; r++) nodes.push(m.removedNodes[r]);
+                        for (var k = 0; k < nodes.length; k++) {
+                          var n = nodes[k];
+                          if (n && n.nodeType === 1 && !n.classList.contains('alabaster-rec-open-btn') && !n.classList.contains('alabaster-right-controls-pill') && !n.classList.contains('alabaster-repeat-bar-badge')) {
+                            childAddedOrRemoved = true;
+                            break;
+                          }
+                        }
+                      } else {
+                        classChanged = true;
+                      }
+                    } else if (m.type === 'attributes') {
+                      classChanged = true;
+                    }
+                  }
+                  if (childAddedOrRemoved) {
+                    positionCustomButtons();
+                  } else if (classChanged) {
+                    scheduleControlBarSync();
+                  }
+                });
+              }
+              barLayoutMutationObserver.observe(barElNode, { childList: true });
+            } catch (_) {}
+          }
+        }
+        if (rightPill && !rightPill._alabasterPillObserved) {
+          rightPill._alabasterPillObserved = true;
+          if (barLayoutResizeObserver) {
+            try { barLayoutResizeObserver.observe(rightPill); } catch (_) {}
+          }
+          if (barLayoutMutationObserver) {
+            try {
+              barLayoutMutationObserver.observe(rightPill, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+            } catch (_) {}
+          }
+        }
+      };
+
       var findOrCreateRightControlsPill = function(barElNode) {
         if (!barElNode) return null;
         var pill = barElNode.querySelector('.alabaster-right-controls-pill');
@@ -10351,64 +10898,71 @@ window.SyncLevel = SyncLevel;
         if (!barElNode) return;
         var rightPill = findOrCreateRightControlsPill(barElNode);
         if (!rightPill) return;
+        attachControlBarObservers(barElNode, rightPill);
 
-        var placeInPill = function(el, orderStr) {
-          if (!el) return;
-          if (el.parentNode !== rightPill) {
-            rightPill.appendChild(el);
+        isAdjustingControlBar = true;
+        try {
+          var placeInPill = function(el, orderStr) {
+            if (!el) return;
+            if (el.parentNode !== rightPill) {
+              rightPill.appendChild(el);
+            }
+            if (orderStr && el.style.order !== orderStr) {
+              el.style.order = orderStr;
+            }
+          };
+
+          var ccBtn = findRightPillControl(barElNode, rightPill, 'vjs-subs-caps-button');
+          var captionsBtn = findRightPillControl(barElNode, rightPill, 'vjs-captions-button');
+          var subsBtn = findRightPillControl(barElNode, rightPill, 'vjs-subtitles-button');
+          var audioBtn = findRightPillControl(barElNode, rightPill, 'vjs-audio-button');
+          var chaptersBtn = findRightPillControl(barElNode, rightPill, 'vjs-chapters-button');
+          var descBtn = findRightPillControl(barElNode, rightPill, 'vjs-descriptions-button');
+          var rateBtn = findRightPillControl(barElNode, rightPill, 'vjs-playback-rate');
+          var qualSel = findRightPillControl(barElNode, rightPill, 'vjs-quality-selector');
+          var qualMenu = findRightPillControl(barElNode, rightPill, 'vjs-quality-menu-wrapper');
+          var shareBtn = findRightPillControl(barElNode, rightPill, 'vjs-alabaster-share-btn');
+          var pipEl = findRightPillControl(barElNode, rightPill, 'vjs-picture-in-picture-control');
+          var fsEl = findRightPillControl(barElNode, rightPill, 'vjs-fullscreen-control');
+
+          placeInPill(fsAutoplayBtn, '10');
+          placeInPill(ccBtn, '20');
+          placeInPill(captionsBtn, '21');
+          placeInPill(subsBtn, '22');
+          placeInPill(audioBtn, '30');
+          placeInPill(chaptersBtn, '35');
+          placeInPill(descBtn, '40');
+          placeInPill(rateBtn, '45');
+          placeInPill(qualSel, '50');
+          placeInPill(qualMenu, '51');
+          placeInPill(fsCommentsBtn, '60');
+          if (shareBtn && shareBtn.parentNode !== rightPill) {
+            if (fsSettingsBtn && fsSettingsBtn.parentNode === rightPill) {
+              rightPill.insertBefore(shareBtn, fsSettingsBtn);
+            } else {
+              rightPill.appendChild(shareBtn);
+            }
           }
-          if (orderStr && el.style.order !== orderStr) {
-            el.style.order = orderStr;
-          }
-        };
-
-        var ccBtn = findRightPillControl(barElNode, rightPill, 'vjs-subs-caps-button');
-        var captionsBtn = findRightPillControl(barElNode, rightPill, 'vjs-captions-button');
-        var subsBtn = findRightPillControl(barElNode, rightPill, 'vjs-subtitles-button');
-        var audioBtn = findRightPillControl(barElNode, rightPill, 'vjs-audio-button');
-        var chaptersBtn = findRightPillControl(barElNode, rightPill, 'vjs-chapters-button');
-        var descBtn = findRightPillControl(barElNode, rightPill, 'vjs-descriptions-button');
-        var rateBtn = findRightPillControl(barElNode, rightPill, 'vjs-playback-rate');
-        var qualSel = findRightPillControl(barElNode, rightPill, 'vjs-quality-selector');
-        var qualMenu = findRightPillControl(barElNode, rightPill, 'vjs-quality-menu-wrapper');
-        var shareBtn = findRightPillControl(barElNode, rightPill, 'vjs-alabaster-share-btn');
-        var pipEl = findRightPillControl(barElNode, rightPill, 'vjs-picture-in-picture-control');
-        var fsEl = findRightPillControl(barElNode, rightPill, 'vjs-fullscreen-control');
-
-        placeInPill(fsAutoplayBtn, '10');
-        placeInPill(ccBtn, '20');
-        placeInPill(captionsBtn, '21');
-        placeInPill(subsBtn, '22');
-        placeInPill(audioBtn, '30');
-        placeInPill(chaptersBtn, '35');
-        placeInPill(descBtn, '40');
-        placeInPill(rateBtn, '45');
-        placeInPill(qualSel, '50');
-        placeInPill(qualMenu, '51');
-        placeInPill(fsCommentsBtn, '60');
-        if (shareBtn && shareBtn.parentNode !== rightPill) {
-          if (fsSettingsBtn && fsSettingsBtn.parentNode === rightPill) {
+          placeInPill(fsSettingsBtn, '70');
+          if (shareBtn && fsSettingsBtn && shareBtn.parentNode === rightPill && fsSettingsBtn.parentNode === rightPill && shareBtn.nextSibling !== fsSettingsBtn) {
             rightPill.insertBefore(shareBtn, fsSettingsBtn);
-          } else {
-            rightPill.appendChild(shareBtn);
           }
-        }
-        placeInPill(fsSettingsBtn, '70');
-        if (shareBtn && fsSettingsBtn && shareBtn.parentNode === rightPill && fsSettingsBtn.parentNode === rightPill && shareBtn.nextSibling !== fsSettingsBtn) {
-          rightPill.insertBefore(shareBtn, fsSettingsBtn);
-        }
-        placeInPill(pipEl, '80');
-        placeInPill(fsTheaterBtn, '85');
-        placeInPill(fsEl, '90');
+          placeInPill(pipEl, '80');
+          placeInPill(fsTheaterBtn, '85');
+          placeInPill(fsEl, '90');
 
-        if (repeatBarBadge) {
-          if (repeatBarBadge.parentNode !== barElNode || repeatBarBadge.nextSibling !== rightPill) {
-            barElNode.insertBefore(repeatBarBadge, rightPill);
+          if (repeatBarBadge) {
+            if (repeatBarBadge.parentNode !== barElNode || repeatBarBadge.nextSibling !== rightPill) {
+              barElNode.insertBefore(repeatBarBadge, rightPill);
+            }
+            if (repeatBarBadge.style.order !== '890') {
+              repeatBarBadge.style.order = '890';
+            }
           }
-          if (repeatBarBadge.style.order !== '890') {
-            repeatBarBadge.style.order = '890';
-          }
+        } finally {
+          isAdjustingControlBar = false;
         }
+        syncResponsiveControlBar();
         if (typeof positionRecOpenBtn === 'function') {
           positionRecOpenBtn();
         }
@@ -14041,6 +14595,7 @@ window.SyncLevel = SyncLevel;
             if (repeatBarBadge) {
               repeatBarBadge.style.setProperty('display', 'inline-flex', 'important');
               if (repeatBarText) repeatBarText.textContent = rangeLabel;
+              syncResponsiveControlBar();
               if (typeof positionRecOpenBtn === 'function') positionRecOpenBtn();
             }
           } else {
@@ -14049,6 +14604,7 @@ window.SyncLevel = SyncLevel;
             }
             if (repeatBarBadge) {
               repeatBarBadge.style.setProperty('display', 'none', 'important');
+              syncResponsiveControlBar();
               if (typeof positionRecOpenBtn === 'function') positionRecOpenBtn();
             }
           }
@@ -22036,7 +22592,7 @@ window.SyncLevel = SyncLevel;
           recOpenBtn.className = 'alabaster-rec-open-btn';
           recOpenBtn.setAttribute('aria-label', 'Show recommendations');
           recOpenBtn.setAttribute('aria-expanded', 'false');
-          recOpenBtn.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:38px;height:38px;border-radius:50%;background:rgba(20, 20, 20, 0.78);border:1px solid rgba(255, 255, 255, 0.24);color:#ffffff;padding:0;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:30;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:background-color 0.16s ease, opacity 0.2s ease;';
+          recOpenBtn.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);border-radius:50%;background:rgba(20, 20, 20, 0.78);border:1px solid rgba(255, 255, 255, 0.24);color:#ffffff;padding:0;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:30;box-shadow:0 4px 16px rgba(0,0,0,0.45);transition:background-color 0.16s ease, opacity 0.2s ease;';
           recOpenBtn.addEventListener('mouseenter', function() {
             recOpenBtn.style.background = 'rgba(42, 42, 42, 0.92)';
             recOpenBtn.style.transform = 'translateX(-50%)';
@@ -22082,18 +22638,22 @@ window.SyncLevel = SyncLevel;
           cBar.appendChild(recOpenBtn);
 
           positionRecOpenBtn = function() {
-            if (!recOpenBtn || !rootEl || recOpenBtn.style.display === 'none') return;
+            if (!recOpenBtn || !rootEl) return;
+            syncResponsiveControlBar();
+            if (recOpenBtn.style.display === 'none') return;
             var bar = player.controlBar && player.controlBar.el && player.controlBar.el();
             if (!bar) return;
             var barRect = bar.getBoundingClientRect();
             if (!barRect.width || !barRect.height) return;
 
-            var btnW = recOpenBtn.offsetWidth || 38;
-            var btnH = recOpenBtn.offsetHeight || 38;
-            var margin = 10;
+            var isMobileBar = Boolean((window.innerWidth > 0 && window.innerWidth <= 640) || barRect.width <= 640);
+            var rowBottomPx = isMobileBar ? 9 : 12;
+            var btnW = recOpenBtn.offsetWidth || (isMobileBar ? 30 : 38);
+            var btnH = recOpenBtn.offsetHeight || (isMobileBar ? 30 : 38);
+            var margin = isMobileBar ? 4 : 8;
             var halfNeed = btnW * 0.5 + margin;
             var barCenter = barRect.left + barRect.width * 0.5;
-            var rowTop = barRect.bottom - Math.max(btnH + 24, 60);
+            var rowTop = barRect.bottom - Math.max(btnH + 20, 56);
             var rowBottom = barRect.bottom + 4;
 
             var intervals = [];
@@ -22114,7 +22674,7 @@ window.SyncLevel = SyncLevel;
                 }
                 var r = el.getBoundingClientRect();
                 if (r.width <= 0 || r.height <= 0) continue;
-                if (r.width > barRect.width * 0.65 && el.children && el.children.length > 0) {
+                if (r.width > barRect.width * 0.65 && el.children && el.children.length > 0 && cls.indexOf('alabaster-right-controls-pill') === -1) {
                   collectControls(el);
                   continue;
                 }
@@ -22134,7 +22694,7 @@ window.SyncLevel = SyncLevel;
 
             if (!centerOverlaps) {
               recOpenBtn.style.left = '50%';
-              recOpenBtn.style.bottom = '12px';
+              recOpenBtn.style.bottom = rowBottomPx + 'px';
               return;
             }
 
@@ -22163,10 +22723,17 @@ window.SyncLevel = SyncLevel;
               }
             }
 
-            if (bestGapWidth >= btnW + margin * 2) {
-              var gapMid = (bestGapStart + bestGapEnd) * 0.5;
-              recOpenBtn.style.left = Math.round(gapMid - barRect.left) + 'px';
-              recOpenBtn.style.bottom = '12px';
+            var minGapNeeded = btnW + (isMobileBar ? 4 : 8);
+            if (bestGapWidth >= minGapNeeded) {
+              var minAllowedCenter = bestGapStart + btnW * 0.5 + 2;
+              var maxAllowedCenter = bestGapEnd - btnW * 0.5 - 2;
+              var targetCenter = Math.max(minAllowedCenter, Math.min(maxAllowedCenter, barCenter));
+              if (Math.abs(targetCenter - barCenter) <= 1.5) {
+                recOpenBtn.style.left = '50%';
+              } else {
+                recOpenBtn.style.left = Math.round(targetCenter - barRect.left) + 'px';
+              }
+              recOpenBtn.style.bottom = rowBottomPx + 'px';
               return;
             }
 
@@ -22179,6 +22746,20 @@ window.SyncLevel = SyncLevel;
               }
             }
             var liftPx = Math.max(56, Math.round(barRect.bottom - topMost + 10));
+            var descEl = rootEl.querySelector('.vjs-title-bar-description');
+            if (descEl) {
+              var descStyle = window.getComputedStyle ? window.getComputedStyle(descEl) : null;
+              var descVisible = descEl.offsetHeight > 0 && (!descStyle || (descStyle.display !== 'none' && descStyle.visibility !== 'hidden' && parseFloat(descStyle.opacity) > 0.05));
+              if (descVisible) {
+                var dRect = descEl.getBoundingClientRect();
+                var recLeft = barCenter - btnW * 0.5 - 6;
+                var recRight = barCenter + btnW * 0.5 + 6;
+                if (dRect.left < recRight && dRect.right > recLeft) {
+                  var aboveDesc = Math.round(barRect.bottom - dRect.top + 8);
+                  if (aboveDesc > liftPx) liftPx = aboveDesc;
+                }
+              }
+            }
             recOpenBtn.style.left = '50%';
             recOpenBtn.style.bottom = liftPx + 'px';
           };
@@ -23054,10 +23635,17 @@ window.SyncLevel = SyncLevel;
             var cur = isEnded ? dur : (player.currentTime() || 0);
             if (dur > 0 && cur > dur) cur = dur;
             var rem = isEnded ? 0 : Math.max(0, dur - cur);
+            var prevLen = textSpan.textContent.length;
             if (showCurrentMode) {
               textSpan.textContent = compat.formatClock(cur) + ' / ' + compat.formatClock(dur);
             } else {
               textSpan.textContent = '-' + compat.formatClock(rem) + ' / ' + compat.formatClock(dur);
+            }
+            if (textSpan.textContent.length !== prevLen) {
+              syncResponsiveControlBar();
+              if (typeof positionRecOpenBtn === 'function') {
+                positionRecOpenBtn();
+              }
             }
           };
 
@@ -23080,6 +23668,9 @@ window.SyncLevel = SyncLevel;
           player.on('durationchange', refreshTimeLabel);
           player.on('ended', refreshTimeLabel);
           barEl.appendChild(timeBtn);
+          if (barLayoutResizeObserver) {
+            try { barLayoutResizeObserver.observe(timeBtn); } catch (_) {}
+          }
         }
       }
 
@@ -23437,6 +24028,15 @@ window.SyncLevel = SyncLevel;
       window.addEventListener('resize', syncFullscreenTitleBarVisibility, false);
 
       player.on('dispose', function() {
+        barLayoutDisposed = true;
+        if (barLayoutResizeObserver) {
+          try { barLayoutResizeObserver.disconnect(); } catch (_) {}
+          barLayoutResizeObserver = null;
+        }
+        if (barLayoutMutationObserver) {
+          try { barLayoutMutationObserver.disconnect(); } catch (_) {}
+          barLayoutMutationObserver = null;
+        }
         syncFullscreenViewportFit(false);
         syncFullscreenDrawerBounds();
         if (window.Alabaster._syncAutoplayBtn === syncAutoplayNextBtnUI) {
@@ -30594,7 +31194,7 @@ window.SyncLevel = SyncLevel;
   ].join(',');
 
   function isEditableEl(el) {
-    if (!el || el === document.body || el === document.documentElement) return false;
+    if (!el || el === document.body || document.documentElement) return false;
     if (el.isContentEditable) return true;
     return el.matches(EDITABLE_SELECTOR) || !!el.closest(EDITABLE_SELECTOR);
   }
