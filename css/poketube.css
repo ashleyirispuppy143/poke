@@ -283,19 +283,20 @@ a.avatar {
 }
 
 .video-info-pill-channelname {
-  color: #fff;
-  word-wrap: break-word;
-  font-family: var(--text-font-primary);
-  font-weight: 700;
-  font-stretch: ultra-expanded;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  -webkit-box-orient: vertical;
-  display: block ruby;
-  text-overflow: ellipsis;
-  max-width: 7em;
-  white-space: nowrap;
+  color:#fff;
+  word-wrap:break-word;
+  font-family:var(--text-font-primary);
+  font-weight:700;
+  font-stretch:ultra-expanded;
+  overflow:hidden;
+  display:-webkit-box;
+  -webkit-line-clamp:3;
+  line-clamp:3;
+  -webkit-box-orient:vertical;
+  display:block ruby;
+  text-overflow:ellipsis;
+  max-width:7em;
+  white-space:nowrap
 }
 
 .comment-list.left-padding {
@@ -347,7 +348,6 @@ a.avatar {
   clear: both;
   margin-top: 1.1em;
   padding: 5px 0;
-  background: #0009;
   margin-right: -13px;
   width: fit-content;
   height: fit-content;
@@ -413,7 +413,6 @@ a.avatar {
   margin: auto;
   background: white;
   border-radius: 2em;
-  margin-left: 14px;
   text-transform: initial;
 }
 
