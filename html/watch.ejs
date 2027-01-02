@@ -2219,243 +2219,121 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
 </script>
 <style>
   .meta-clean {
-    margin-top: 10px;
-    background: var(--background-color-secondary, #111);
-    border: 1px solid var(--border-color, rgba(255,255,255,0.1));
-    border-radius: 16px;
-    overflow: hidden;
-  }
-
-  .meta-clean-header {
-    padding: 16px 18px 12px 18px;
-    border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08));
+    width: 100%;
+    max-width: 440px;
+    margin-top: 20px;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-sizing: border-box;
+    font-family: "PokeTube Flex", sans-serif;
+    font-stretch: 100%;
+    font-variation-settings: "wdth" 100;
+    color: var(--text-color, #f1f1f1);
+    text-align: left;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
   }
 
   .meta-clean-title {
-    color: var(--text-color);
-    font-family: var(--text-font-primary);
-    font-weight: var(--text-header-weight);
-    font-size: 1.15rem;
-    line-height: 1.3;
-  }
-
-  .meta-clean-body {
-    padding: 16px 18px;
-  }
-
-  .meta-clean-top {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(260px, 0.8fr);
-    gap: 18px;
-    align-items: start;
-  }
-
-  .meta-clean-score {
-    min-width: 0;
-  }
-
-  .meta-clean-kicker {
-    color: var(--text-color);
-    opacity: 0.68;
-    font-size: 0.8rem;
+    margin: 0 0 12px 0;
+    color: var(--text-color, #f1f1f1);
+    font-family: "PokeTube Flex", sans-serif;
+    font-size: 18px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 6px;
-  }
-
-  .meta-clean-score-line {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: baseline;
-    line-height: 1.25;
-  }
-
-  .meta-clean-score-number {
-    font-size: 2rem;
-    font-weight: 900;
-  }
-
-  .meta-clean-score-label {
-    font-size: 1.25rem;
-    font-weight: 900;
-    color: var(--text-color);
-    word-break: break-word;
-  }
-
-  .meta-clean-sub {
-    color: var(--text-color);
-    opacity: 0.72;
-    font-size: 0.92rem;
-    line-height: 1.45;
-    margin-top: 8px;
-  }
-
-  .meta-clean-summary {
-    display: grid;
-    gap: 10px;
-  }
-
-  .meta-clean-row {
-    display: grid;
-    grid-template-columns: 120px 1fr;
-    gap: 12px;
-    align-items: start;
-    padding: 0.7rem 0;
-    border-bottom: 1px solid var(--border-color, rgba(255,255,255,0.08));
-  }
-
-  .meta-clean-row:last-child {
-    border-bottom: 0;
-    padding-bottom: 0;
-  }
-
-  .meta-clean-label {
-    color: var(--text-color);
-    opacity: 0.68;
-    font-size: 0.9rem;
-    font-weight: 700;
-  }
-
-  .meta-clean-value {
-    color: var(--text-color);
-    font-size: 0.98rem;
-    font-weight: 700;
-    line-height: 1.45;
-    word-break: break-word;
-  }
-
-  .meta-clean-sections {
-    margin-top: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .meta-clean-details {
-    border: 1px solid var(--border-color, rgba(255,255,255,0.08));
-    border-radius: 12px;
-    background: var(--background-color-primary, #0c0c0c);
-    overflow: hidden;
-  }
-
-  .meta-clean-details summary {
-    list-style: none;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 13px 14px;
-    color: var(--text-color);
-    font-weight: 800;
-    user-select: none;
-  }
-
-  .meta-clean-details summary::-webkit-details-marker {
-    display: none;
-  }
-
-  .meta-clean-details summary::after {
-    content: "+";
-    opacity: 0.7;
-    font-size: 1rem;
-    line-height: 1;
-  }
-
-  .meta-clean-details[open] summary::after {
-    content: "−";
-    opacity: 1;
-  }
-
-  .meta-clean-details-content {
-    padding: 0 14px 14px 14px;
-    border-top: 1px solid var(--border-color, rgba(255,255,255,0.08));
-  }
-
-  .meta-clean-note {
-    color: var(--text-color);
-    opacity: 0.8;
-    font-size: 0.93rem;
-    line-height: 1.5;
-    padding-top: 12px;
-    margin-bottom: 12px;
-  }
-
-  .meta-clean-plain {
-    color: var(--text-color);
-    font-weight: 700;
-    line-height: 1.5;
-    margin-bottom: 12px;
-  }
-
-  .meta-clean-split {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 12px;
-  }
-
-  .meta-clean-stat {
-    padding: 12px;
-    border: 1px solid var(--border-color, rgba(255,255,255,0.08));
-    border-radius: 10px;
-    background: var(--background-color-secondary, #111);
-  }
-
-  .meta-clean-stat-title {
-    color: var(--text-color);
-    opacity: 0.68;
-    font-size: 0.8rem;
-    font-weight: 700;
-    margin-bottom: 6px;
-  }
-
-  .meta-clean-stat-value {
-    font-size: 1rem;
-    font-weight: 800;
-    line-height: 1.4;
-    word-break: break-word;
-  }
-
-  .meta-clean-bar-head {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 8px;
-    font-size: 0.88rem;
-    font-weight: 800;
-  }
-
-  .meta-clean-bar {
-    width: 100%;
-    height: 8px;
-    display: flex;
-    overflow: hidden;
-    border-radius: 999px;
-    background: var(--background-color-secondary, #111);
-    border: 1px solid var(--border-color, rgba(255,255,255,0.08));
-  }
-
-  .meta-clean-bar-like {
-    height: 100%;
-    background: green;
-  }
-
-  .meta-clean-bar-dislike {
-    height: 100%;
-    background: #ff0033;
+    font-stretch: 100%;
+    font-variation-settings: "wdth" 100;
+    line-height: 24px;
+    letter-spacing: -0.01em;
   }
 
   .meta-clean-list {
-    padding-top: 6px;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+  }
+
+  .meta-clean-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 44px;
+    padding: 10px 4px;
+    box-sizing: border-box;
+    border: 0;
+    background: transparent;
+  }
+
+  .meta-clean-row-top {
+    align-items: flex-start;
+  }
+
+  .meta-clean-row-top .meta-clean-label {
+    padding-top: 1px;
+  }
+
+  .meta-clean-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    flex: 0 0 auto;
+    color: var(--text-color, #f1f1f1);
+    opacity: 0.85;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  .meta-clean-icon {
+    width: 20px;
+    min-width: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    color: inherit;
+  }
+
+  .meta-clean-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text-color, #f1f1f1);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    text-align: right;
+    word-break: normal;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  .meta-clean-score-line {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .meta-clean-sub {
+    margin-top: 2px;
+    color: var(--text-color, #f1f1f1);
+    opacity: 0.65;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
   }
 
   .meta-clean-link {
-    color: var(--link-color, #8ab4ff);
+    color: #f08;
     text-decoration: none;
-    font-weight: 800;
+    font-weight: 600;
   }
 
   .meta-clean-link:hover {
@@ -2470,93 +2348,88 @@ window.formattedPublishDate = "<%- formattedPublishDate %>"
     color: transparent;
   }
 
-  @media (max-width: 760px) {
-    .meta-clean-top {
-      grid-template-columns: 1fr;
-    }
-
+  @media (max-width: 480px) {
     .meta-clean-row {
-      grid-template-columns: 1fr;
-      gap: 4px;
-    }
-
-    .meta-clean-split {
-      grid-template-columns: 1fr;
-    }
-
-    .meta-clean-score-number {
-      font-size: 1.65rem;
-    }
-
-    .meta-clean-score-label {
-      font-size: 1.1rem;
+      gap: 16px;
+      padding: 9px 2px;
     }
   }
 </style>
 
 <div class="meta-clean">
-  <div class="meta-clean-header">
-    <div class="meta-clean-title">Metadata And Engagement</div>
-  </div>
+  <div class="meta-clean-title">Video details</div>
 
-  <div class="meta-clean-body">
-    <div class="meta-clean-top">
-      <div class="meta-clean-score">
-        <div class="meta-clean-kicker">User score</div>
-
-        <div class="meta-clean-score-line">
-          <span class="meta-clean-score-number" style="color:<%= userScoreColor %>;">
-            <%= userScore %>
-          </span>
-          <span class="meta-clean-score-label <%= userScoreClass %>">
-            <%= userScoreLabel %>
-          </span>
-        </div>
-
-        <div class="meta-clean-sub">
-          based on likes and dislikes :3
-        </div>
+  <div class="meta-clean-list">
+    <div class="meta-clean-row">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-calendar meta-clean-icon" aria-hidden="true"></i>
+        <span><%= publishLabel %></span>
       </div>
+      <div class="meta-clean-value"><%= publishValue %></div>
+    </div>
 
-      <div class="meta-clean-summary">
-        <div class="meta-clean-row">
-          <div class="meta-clean-label">Genre</div>
-          <div class="meta-clean-value"><%= genreValue %></div>
-        </div>
+    <div class="meta-clean-row">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-circle-play meta-clean-icon" aria-hidden="true"></i>
+        <span>Views</span>
+      </div>
+      <div class="meta-clean-value"><%= fullViewCountText %></div>
+    </div>
 
-        <div class="meta-clean-row">
-          <div class="meta-clean-label">Full View Count</div>
-          <div class="meta-clean-value"><%= engagement?.viewCount?.toLocaleString() %> Views</div>
+    <div class="meta-clean-row">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-thumbs-up meta-clean-icon" aria-hidden="true"></i>
+        <span>Likes</span>
+      </div>
+      <div class="meta-clean-value"><%= likesValue.toLocaleString() %></div>
+    </div>
+
+    <div class="meta-clean-row">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-thumbs-down meta-clean-icon" aria-hidden="true"></i>
+        <span>Dislikes</span>
+      </div>
+      <div class="meta-clean-value"><%= dislikesValue.toLocaleString() %></div>
+    </div>
+
+    <div class="meta-clean-row meta-clean-row-top">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-star meta-clean-icon" aria-hidden="true"></i>
+        <span>User score</span>
+      </div>
+      <div class="meta-clean-value">
+        <div class="meta-clean-score-line">
+          <span style="color:<%= userScoreColor %>;"><%= userScore %></span>
+          <span class="<%= userScoreClass %>"><%= userScoreLabel %></span>
         </div>
+        <div class="meta-clean-sub">based on likes and dislikes :3</div>
       </div>
     </div>
 
-    <div class="meta-clean-sections">
-      <details class="meta-clean-details">
-        <summary>Video Details</summary>
+    <div class="meta-clean-row">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-tag meta-clean-icon" aria-hidden="true"></i>
+        <span>Genre</span>
+      </div>
+      <div class="meta-clean-value"><%= genreValue %></div>
+    </div>
 
-        <div class="meta-clean-details-content">
-          <div class="meta-clean-list">
-            <div class="meta-clean-row">
-              <div class="meta-clean-label"><%= publishLabel %></div>
-              <div class="meta-clean-value"><%= publishValue %></div>
-            </div>
+    <div class="meta-clean-row">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-copyright meta-clean-icon" aria-hidden="true"></i>
+        <span>License</span>
+      </div>
+      <div class="meta-clean-value"><%= licenseValue %></div>
+    </div>
 
-
-            <div class="meta-clean-row">
-              <div class="meta-clean-label">License</div>
-              <div class="meta-clean-value"><%= licenseValue %></div>
-            </div>
-
-            <div class="meta-clean-row">
-              <div class="meta-clean-label">Raw data</div>
-              <div class="meta-clean-value">
-                <a class="meta-clean-link" href="/api/getEngagementData?v=<%= VideoData.videoId %>">See in json here!</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </details>
+    <div class="meta-clean-row">
+      <div class="meta-clean-label">
+        <i class="fa-light fa-code meta-clean-icon" aria-hidden="true"></i>
+        <span>Raw data</span>
+      </div>
+      <div class="meta-clean-value">
+        <a class="meta-clean-link" href="/api/getEngagementData?v=<%= VideoData.videoId %>">See in json here!</a>
+      </div>
     </div>
   </div>
 </div>
