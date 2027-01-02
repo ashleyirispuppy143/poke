@@ -503,10 +503,6 @@
     var style = document.createElement('style');
     style.id = 'alabaster-share-styles';
     style.textContent = [
-      '.video-js .vjs-alabaster-theater-btn.vjs-control.vjs-button,',
-      '.vjs-alabaster-theater-btn.vjs-control.vjs-button {',
-      '  display: none !important;',
-      '}',
       '.video-js .vjs-alabaster-share-btn, .vjs-alabaster-share-btn {',
       '  width: var(--poke-custom-player-button-size, 36px) !important;',
       '  height: var(--poke-custom-player-button-size, 36px) !important;',
@@ -2359,15 +2355,6 @@
 
     bindStartTimeTarget(getVideoEl(), player);
 
-    function hideTheaterButton() {
-      var theaterBtns = bar.querySelectorAll('.vjs-alabaster-theater-btn.vjs-control.vjs-button');
-      for (var i = 0; i < theaterBtns.length; i++) {
-        if (theaterBtns[i].style.getPropertyValue('display') !== 'none') {
-          theaterBtns[i].style.setProperty('display', 'none', 'important');
-        }
-      }
-    }
-
     var shareBtn = document.createElement('button');
     shareBtn.type = 'button';
     shareBtn.className = 'vjs-alabaster-share-btn vjs-control vjs-button';
@@ -2387,7 +2374,6 @@
 
     function positionShareButton() {
       if (!bar || !shareBtn) return;
-      hideTheaterButton();
       var curSettings = bar.querySelector('.vjs-alabaster-settings-btn');
       var targetParent = (curSettings && curSettings.parentNode) ? curSettings.parentNode : bar;
       if (curSettings && targetParent) {
