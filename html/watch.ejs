@@ -1840,6 +1840,7 @@ for (const format of adaptiveFormats) {
 <% } %>
 
   <div id="audioStatusDisplay" class="meta-item"></div>
+  <script>(e => (f => (f(), new MutationObserver(f).observe(e, { childList: true, subtree: true, characterData: true })))(() => /^(?:&nbsp;|\s)*•/.test(e.innerHTML) && (e.innerHTML = e.innerHTML.replace(/^(?:&nbsp;|\s)*•(?:&nbsp;|\s)*/, ''))))(document.getElementById('audioStatusDisplay'));</script>
 </div>
                                                                    
 
