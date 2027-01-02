@@ -1,4 +1,4 @@
- <% try { %>
+<% try { %>
 <!-- PHTML START -->
 <% if (!isMobile) { %> 
 <!--
@@ -566,7 +566,7 @@ button, a {
   <link href="/css/app-cdn.min.css?v=b485e332" rel=stylesheet>
   <link href="/css/app.main.css?v=b485e332" rel=stylesheet>
   <link href="/css/watch.main.css?v=b485e332" rel=stylesheet> 
-  <link href="/css/watch-util.css?v=b485e332" rel=stylesheet><link href="/css/watch-navbar.css?v=140dafda" rel=stylesheet><!-- the css for the watch page, spesifcally, this is very important. --><link href="/css/poketube.css?v=b485e332-b4854ed345333s3354" rel=stylesheet>
+  <link href="/css/watch-util.css?v=b485e332" rel=stylesheet><link href="/css/watch-navbar.css?v=140dafda" rel=stylesheet><!-- the css for the watch page, spesifcally, this is very important. --><link href="/css/poketube.css?v=b485e332-b4854ed345333s3355" rel=stylesheet>
 
 
   <!-- player base and vjs -->
@@ -3220,6 +3220,7 @@ function applyTheaterMode(isTheaterMode) {
   if (!videoPlayerContainer || !watchPage) return;
 
   videoPlayerContainer.classList.toggle('theatermodeon', isTheaterMode);
+  watchPage.classList.toggle('theatermodeon', isTheaterMode);
   watchPage.style.display = isTheaterMode ? 'grid' : 'flex';
   lastTheaterMode = isTheaterMode;
 }
@@ -3240,6 +3241,7 @@ function checkTheaterMode() {
   }
 }
 
+checkTheaterMode();
 document.addEventListener('DOMContentLoaded', function () {
   checkTheaterMode();
   window.addEventListener('storage', checkTheaterMode);
