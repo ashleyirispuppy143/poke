@@ -4816,7 +4816,7 @@ More Epic options owo~
   navigator.share({
     title: document.title,
     text: "",
-    url: "https://" + window.location.hostname + "/<%=VideoData.videoId%>?piwik_si=mobile_share"
+    url: "https://" + window.location.hostname + "/<%=VideoData.videoId%>"
   })
   .then(() => console.log('Successful share!'))
   .catch(error => console.log('Error sharing:', error));
