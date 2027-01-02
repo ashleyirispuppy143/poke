@@ -1821,41 +1821,26 @@ for (const format of adaptiveFormats) {
   const hqAudio = audioFormatsTocheck.find(f => String(f.itag) === "251") || audioFormatsTocheck.find(f => String(f.itag) === "140");
   const audioKbps = hqAudio && hqAudio.bitrate ? Math.round(Number(hqAudio.bitrate) / 1000) : null;
 
-  let nonhditag = '247'; // Default itag
-  audioFormatsTocheck.forEach(format => {
-    if (format.itag == '302') {
-      nonhditag = '302';
-    }
-  });
-
   const showGenAI = Boolean(VideoData.aiMade);
   const showHqAudio = VideoData.genre === "Music" && Boolean(audioKbps);
-  const showConnections = VideoData.genre !== "Music" && nonhditag !== "302";
-  const show60Fps = VideoData.genre !== "Music" && nonhditag === "302";
-
-  let hasPrev = false;
 %>
 
+<style>
+  .meta-item:not(:empty) ~ .meta-item:not(:empty)::before {
+    content: "\00a0•\00a0";
+  }
+</style>
+
 <% if (showGenAI) { %>
-  <div><i title="GenAI Slop" class="fa-light fa-sparkles"></i>&nbsp;GenAI generated slopvideo</div>
-  <% hasPrev = true; %>
+  <div class="meta-item"><i title="GenAI Slop" class="fa-light fa-sparkles"></i>&nbsp;GenAI generated slopvideo</div>
 <% } %>
 
 <% if (showHqAudio) { %>
-  <% if (hasPrev) { %><div>&nbsp;•&nbsp;</div><% } %>
-  <div><i title="hq audio" class="fa-light fa-waveform-lines"></i>&nbsp;<%= audioKbps %> kbps Audio</div>
-  <% hasPrev = true; %>
+  <div class="meta-item"><i title="hq audio" class="fa-light fa-waveform-lines"></i>&nbsp;<%= audioKbps %> kbps Audio</div>
 <% } %>
 
-<% if (show60Fps) { %>
-  <% if (hasPrev) { %><div>&nbsp;•&nbsp;</div><% } %>
-  <div><i title="60 FPS" class="fa-light fa-circle-waveform-lines"></i>&nbsp;60 FPS video</div>
-  <% hasPrev = true; %>
-<% } %>
-
-  <div id="audioStatusDisplay"></div>
+  <div id="audioStatusDisplay" class="meta-item"></div>
 </div>
- 
                                                                    
 
                <div class="video-chnl-info-pill"  name="chnl">
