@@ -60,6 +60,159 @@ window.SyncLevel = SyncLevel;
   const qua = qs.get("quality") || "";
   const IS_STATS_FOR_PUPPIES = Math.floor(Math.random() * 50) === 0;
 
+  const DEFAULT_KEYBINDS = {
+    playPause: 'k',
+    playPauseAlt: ' ',
+    fullscreen: 'f',
+    theater: 't',
+    mute: 'm',
+    captions: 'c',
+    recommendations: 'v',
+    seekForward: 'arrowright',
+    seekBackward: 'arrowleft',
+    seekForwardAlt: 'l',
+    seekBackwardAlt: 'j',
+    seekForwardBig: 'L',
+    seekBackwardBig: 'J',
+    volumeUp: 'arrowup',
+    volumeDown: 'arrowdown',
+    seekStart: 'home',
+    seekEnd: 'end'
+  };
+
+  const EDITABLE_SELECTOR = [
+    'input:not([type="button"]):not([type="checkbox"]):not([type="color"])'
+      + ':not([type="file"]):not([type="hidden"]):not([type="image"])'
+      + ':not([type="radio"]):not([type="range"]):not([type="reset"])'
+      + ':not([type="submit"])',
+    'textarea',
+    'select',
+    '[contenteditable=""]',
+    '[contenteditable="true"]',
+    '[role="textbox"]',
+    '[role="searchbox"]',
+    '[role="combobox"]',
+    '[role="spinbutton"]'
+  ].join(',');
+
+  function isEditableElement(el) {
+    if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) return false;
+    if (el.isContentEditable) return true;
+    try {
+      return el.matches(EDITABLE_SELECTOR) || Boolean(el.closest(EDITABLE_SELECTOR));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isTypingInEvent(evt) {
+    if (!evt) return false;
+    if (isEditableElement(evt.target)) return true;
+    if (isEditableElement(document.activeElement)) return true;
+    try {
+      var focused = document.querySelector(':focus');
+      if (focused && isEditableElement(focused)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function normalizeBoundKey(rawBind) {
+    if (typeof rawBind !== 'string' || rawBind.length === 0) return '';
+    var lower = rawBind.toLowerCase();
+    if (rawBind === ' ' || lower === 'space' || lower === 'spacebar') return ' ';
+    return rawBind;
+  }
+
+  function readCustomKeybinds() {
+    var out = {};
+    var defKeys = Object.keys(DEFAULT_KEYBINDS);
+    for (var i = 0; i < defKeys.length; i++) {
+      out[defKeys[i]] = DEFAULT_KEYBINDS[defKeys[i]];
+    }
+    try {
+      var saved = JSON.parse(localStorage.getItem('AlabasterCustomKeybinds') || '{}');
+      if (saved && typeof saved === 'object') {
+        var savedKeys = Object.keys(saved);
+        for (var j = 0; j < savedKeys.length; j++) {
+          var sk = savedKeys[j];
+          var sv = saved[sk];
+          if (sv === null || sv === false || sv === '') {
+            out[sk] = '';
+          } else if (typeof sv === 'string') {
+            out[sk] = sv;
+          }
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+
+  function matchesSingleKeybind(evt, rawBind) {
+    if (!evt) return false;
+    var bound = normalizeBoundKey(rawBind);
+    if (!bound) return false;
+    var raw = evt.key || '';
+    var code = evt.code || '';
+
+    if (bound === ' ') {
+      return raw === ' ' || raw === 'Spacebar' || code === 'Space';
+    }
+    if (bound.length === 1 && /^[A-Z]$/.test(bound)) {
+      if (!evt.shiftKey) return false;
+      if (raw.toUpperCase() === bound) return true;
+      if (!/^[a-z]$/i.test(raw) && code === 'Key' + bound) return true;
+      return false;
+    }
+    if (bound.length === 1 && /^[a-z]$/.test(bound)) {
+      if (evt.shiftKey) return false;
+      if (raw.toLowerCase() === bound) return true;
+      if (!/^[a-z]$/i.test(raw) && code === 'Key' + bound.toUpperCase()) return true;
+      return false;
+    }
+    if (bound.length === 1) {
+      return raw === bound;
+    }
+    var boundLower = bound.toLowerCase();
+    return raw.toLowerCase() === boundLower || Boolean(code && code.toLowerCase() === boundLower);
+  }
+
+  function matchesKeybindAction(evt, action, bindsObj) {
+    var binds = bindsObj || readCustomKeybinds();
+    return matchesSingleKeybind(evt, binds[action]);
+  }
+
+  function isSpaceBoundToAction(action, bindsObj) {
+    var binds = bindsObj || readCustomKeybinds();
+    return normalizeBoundKey(binds[action]) === ' ';
+  }
+
+  function formatShortcutKeyLabel(rawKey, fallback) {
+    var val = typeof rawKey === 'string' ? rawKey : (typeof fallback === 'string' ? fallback : '');
+    if (!val) return '';
+    var norm = normalizeBoundKey(val);
+    if (!norm) return '';
+    var lower = norm.toLowerCase();
+    if (norm === ' ') return 'Space';
+    if (lower === 'arrowleft') return '\u2190';
+    if (lower === 'arrowright') return '\u2192';
+    if (lower === 'arrowup') return '\u2191';
+    if (lower === 'arrowdown') return '\u2193';
+    if (norm.length === 1) return /^[A-Z]$/.test(norm) ? ('Shift+' + norm) : norm.toUpperCase();
+    return norm.charAt(0).toUpperCase() + norm.slice(1);
+  }
+
+  const keybindsApi = {
+    DEFAULT: DEFAULT_KEYBINDS,
+    read: readCustomKeybinds,
+    normalize: normalizeBoundKey,
+    matches: matchesSingleKeybind,
+    matchesAction: matchesKeybindAction,
+    isSpaceAction: isSpaceBoundToAction,
+    formatLabel: formatShortcutKeyLabel,
+    isEditable: isEditableElement,
+    isTyping: isTypingInEvent
+  };
+
   const ALL_LANGS = [{"code":"auto","name":"Detect Language"},{"code":"ab","name":"Abkhaz"},{"code":"ace","name":"Acehnese"},{"code":"ach","name":"Acholi"},{"code":"aa","name":"Afar"},{"code":"af","name":"Afrikaans"},{"code":"sq","name":"Albanian"},{"code":"alz","name":"Alur"},{"code":"am","name":"Amharic"},{"code":"ar","name":"Arabic"},{"code":"hy","name":"Armenian"},{"code":"as","name":"Assamese"},{"code":"av","name":"Avar"},{"code":"awa","name":"Awadhi"},{"code":"ay","name":"Aymara"},{"code":"az","name":"Azerbaijani"},{"code":"ban","name":"Balinese"},{"code":"bal","name":"Baluchi"},{"code":"bm","name":"Bambara"},{"code":"bci","name":"Baoulé"},{"code":"ba","name":"Bashkir"},{"code":"eu","name":"Basque"},{"code":"btx","name":"Batak Karo"},{"code":"bts","name":"Batak Simalungun"},{"code":"bbc","name":"Batak Toba"},{"code":"be","name":"Belarusian"},{"code":"bem","name":"Bemba"},{"code":"bn","name":"Bengali"},{"code":"bew","name":"Betawi"},{"code":"bho","name":"Bhojpuri"},{"code":"bik","name":"Bikol"},{"code":"bs","name":"Bosnian"},{"code":"br","name":"Breton"},{"code":"bg","name":"Bulgarian"},{"code":"bua","name":"Buryat"},{"code":"yue","name":"Cantonese"},{"code":"ca","name":"Catalan"},{"code":"ceb","name":"Cebuano"},{"code":"ch","name":"Chamorro"},{"code":"ce","name":"Chechen"},{"code":"ny","name":"Chichewa"},{"code":"zh-CN","name":"Chinese (Simplified)"},{"code":"zh-TW","name":"Chinese (Traditional)"},{"code":"chk","name":"Chuukese"},{"code":"cv","name":"Chuvash"},{"code":"co","name":"Corsican"},{"code":"crh","name":"Crimean Tatar (Cyrillic)"},{"code":"crh-Latn","name":"Crimean Tatar (Latin)"},{"code":"hr","name":"Croatian"},{"code":"cs","name":"Czech"},{"code":"da","name":"Danish"},{"code":"fa-AF","name":"Dari"},{"code":"dv","name":"Dhivehi"},{"code":"din","name":"Dinka"},{"code":"doi","name":"Dogri"},{"code":"dov","name":"Dombe"},{"code":"nl","name":"Dutch"},{"code":"dyu","name":"Dyula"},{"code":"dz","name":"Dzongkha"},{"code":"en","name":"English"},{"code":"eo","name":"Esperanto"},{"code":"et","name":"Estonian"},{"code":"ee","name":"Ewe"},{"code":"fo","name":"Faroese"},{"code":"fj","name":"Fijian"},{"code":"tl","name":"Filipino"},{"code":"fi","name":"Finnish"},{"code":"fon","name":"Fon"},{"code":"fr","name":"French"},{"code":"fr-CA","name":"French (Canada)"},{"code":"fy","name":"Frisian"},{"code":"fur","name":"Friulian"},{"code":"ff","name":"Fulani"},{"code":"gaa","name":"Ga"},{"code":"gl","name":"Galician"},{"code":"ka","name":"Georgian"},{"code":"de","name":"German"},{"code":"el","name":"Greek"},{"code":"gn","name":"Guarani"},{"code":"gu","name":"Gujarati"},{"code":"ht","name":"Haitian Creole"},{"code":"cnh","name":"Hakha Chin"},{"code":"ha","name":"Hausa"},{"code":"haw","name":"Hawaiian"},{"code":"iw","name":"Hebrew"},{"code":"hil","name":"Hiligaynon"},{"code":"hi","name":"Hindi"},{"code":"hmn","name":"Hmong"},{"code":"hu","name":"Hungarian"},{"code":"hrx","name":"Hunsrik"},{"code":"iba","name":"Iban"},{"code":"is","name":"Icelandic"},{"code":"ig","name":"Igbo"},{"code":"ilo","name":"Ilocano"},{"code":"id","name":"Indonesian"},{"code":"iu-Latn","name":"Inuktut (Latin)"},{"code":"iu","name":"Inuktut (Syllabics)"},{"code":"ga","name":"Irish"},{"code":"it","name":"Italian"},{"code":"jam","name":"Jamaican Patois"},{"code":"ja","name":"Japanese"},{"code":"jw","name":"Javanese"},{"code":"kac","name":"Jingpo"},{"code":"kl","name":"Kalaallisut"},{"code":"kn","name":"Kannada"},{"code":"kr","name":"Kanuri"},{"code":"pam","name":"Kapampangan"},{"code":"kk","name":"Kazakh"},{"code":"kha","name":"Khasi"},{"code":"km","name":"Khmer"},{"code":"cgg","name":"Kiga"},{"code":"kg","name":"Kikongo"},{"code":"rw","name":"Kinyarwanda"},{"code":"ktu","name":"Kituba"},{"code":"trp","name":"Kokborok"},{"code":"kv","name":"Komi"},{"code":"gom","name":"Konkani"},{"code":"ko","name":"Korean (PROK)"},{"code":"kri","name":"Krio"},{"code":"ku","name":"Kurdish (Kurmanji)"},{"code":"ckb","name":"Kurdish (Sorani)"},{"code":"ky","name":"Kyrgyz"},{"code":"lo","name":"Lao"},{"code":"ltg","name":"Latgalian"},{"code":"la","name":"Latin"},{"code":"lv","name":"Latvian"},{"code":"lij","name":"Ligurian"},{"code":"li","name":"Limburgish"},{"code":"ln","name":"Lingala"},{"code":"lt","name":"Lithuanian"},{"code":"lmo","name":"Lombard"},{"code":"lg","name":"Luganda"},{"code":"luo","name":"Luo"},{"code":"lb","name":"Luxembourgish"},{"code":"mk","name":"Macedonian"},{"code":"mad","name":"Madurese"},{"code":"mai","name":"Maithili"},{"code":"mak","name":"Makassar"},{"code":"mg","name":"Malagasy"},{"code":"ms","name":"Malay"},{"code":"ms-Arab","name":"Malay (Jawi)"},{"code":"ml","name":"Malayalam"},{"code":"mt","name":"Maltese"},{"code":"mam","name":"Mam"},{"code":"gv","name":"Manx"},{"code":"mi","name":"Maori"},{"code":"mr","name":"Marathi"},{"code":"mh","name":"Marshallese"},{"code":"mwr","name":"Marwadi"},{"code":"mfe","name":"Mauritian Creole"},{"code":"chm","name":"Meadow Mari"},{"code":"mni-Mtei","name":"Meiteilon (Manipuri)"},{"code":"min","name":"Minang"},{"code":"lus","name":"Mizo"},{"code":"mn","name":"Mongolian"},{"code":"my","name":"Myanmar (Burmese)"},{"code":"bm-Nkoo","name":"NKo"},{"code":"nhe","name":"Nahuatl (Eastern Huasteca)"},{"code":"ndc-ZW","name":"Ndau"},{"code":"nr","name":"Ndebele (South)"},{"code":"new","name":"Nepalbhasa (Newari)"},{"code":"ne","name":"Nepali"},{"code":"no","name":"Norwegian"},{"code":"nus","name":"Nuer"},{"code":"oc","name":"Occitan"},{"code":"or","name":"Odia (Oriya)"},{"code":"om","name":"Oromo"},{"code":"os","name":"Ossetian"},{"code":"pag","name":"Pangasinan"},{"code":"pap","name":"Papiamento"},{"code":"ps","name":"Pashto"},{"code":"fa","name":"Persian"},{"code":"pl","name":"Polish"},{"code":"pt","name":"Portuguese (Brazil)"},{"code":"pt-PT","name":"Portuguese (Portugal)"},{"code":"pa","name":"Punjabi (Gurmukhi)"},{"code":"pa-Arab","name":"Punjabi (Shahmukhi)"},{"code":"qu","name":"Quechua"},{"code":"kek","name":"Qʼeqchiʼ"},{"code":"rom","name":"Romani"},{"code":"ro","name":"Romanian"},{"code":"rn","name":"Rundi"},{"code":"ru","name":"Russian"},{"code":"se","name":"Sami (North)"},{"code":"sm","name":"Samoan"},{"code":"sg","name":"Sango"},{"code":"sa","name":"Sanskrit"},{"code":"sat-Latn","name":"Santali (Latin)"},{"code":"sat","name":"Santali (Ol Chiki)"},{"code":"gd","name":"Scots Gaelic"},{"code":"nso","name":"Sepedi"},{"code":"sr","name":"Serbian"},{"code":"st","name":"Sesotho"},{"code":"crs","name":"Seychellois Creole"},{"code":"shn","name":"Shan"},{"code":"sn","name":"Shona"},{"code":"scn","name":"Sicilian"},{"code":"szl","name":"Silesian"},{"code":"sd","name":"Sindhi"},{"code":"si","name":"Sinhala"},{"code":"sk","name":"Slovak"},{"code":"sl","name":"Slovenian"},{"code":"so","name":"Somali"},{"code":"es","name":"Spanish"},{"code":"su","name":"Sundanese"},{"code":"sus","name":"Susu"},{"code":"sw","name":"Swahili"},{"code":"ss","name":"Swati"},{"code":"sv","name":"Swedish"},{"code":"ty","name":"Tahitian"},{"code":"tg","name":"Tajik"},{"code":"ber-Latn","name":"Tamazight"},{"code":"ber","name":"Tamazight (Tifinagh)"},{"code":"ta","name":"Tamil"},{"code":"tt","name":"Tatar"},{"code":"te","name":"Telugu"},{"code":"tet","name":"Tetum"},{"code":"th","name":"Thai"},{"code":"bo","name":"Tibetan"},{"code":"ti","name":"Tigrinya"},{"code":"tiv","name":"Tiv"},{"code":"tpi","name":"Tok Pisin"},{"code":"to","name":"Tongan"},{"code":"lua","name":"Tshiluba"},{"code":"ts","name":"Tsonga"},{"code":"tn","name":"Tswana"},{"code":"tcy","name":"Tulu"},{"code":"tum","name":"Tumbuka"},{"code":"tr","name":"Turkish"},{"code":"tk","name":"Turkmen"},{"code":"tyv","name":"Tuvan"},{"code":"ak","name":"Twi"},{"code":"udm","name":"Udmurt"},{"code":"uk","name":"Ukrainian"},{"code":"ur","name":"Urdu"},{"code":"ug","name":"Uyghur"},{"code":"uz","name":"Uzbek"},{"code":"ve","name":"Venda"},{"code":"vec","name":"Venetian"},{"code":"vi","name":"Vietnamese"},{"code":"war","name":"Waray"},{"code":"cy","name":"Welsh"},{"code":"wo","name":"Wolof"},{"code":"xh","name":"Xhosa"},{"code":"sah","name":"Yakut"},{"code":"yi","name":"Yiddish"},{"code":"yo","name":"Yoruba"},{"code":"yua","name":"Yucatec Maya"},{"code":"zap","name":"Zapotec"},{"code":"zu","name":"Zulu"}];
 
   const STORAGE_KEYS = [
@@ -358,6 +511,7 @@ window.SyncLevel = SyncLevel;
     audioOnly: false,
     testErrorActive: false,
     storageKeys: STORAGE_KEYS,
+    _keybinds: keybindsApi,
     onAudioOnlyChange: null,
     _showErrorUI: null,
     _hideErrorUI: null,
@@ -378,6 +532,7 @@ window.SyncLevel = SyncLevel;
     _dismissControls: null,
     _revealControls: null,
     _toggleControlsFromTap: null,
+    _toggleTheaterMode: null,
     _syncAutoplayBtn: null,
     _repeatSection: null,
     _gifMakerOpen: false,
@@ -507,28 +662,9 @@ window.SyncLevel = SyncLevel;
   function isPlayPauseShortcutKey(evt) {
     if (!evt || !evt.isTrusted) return false;
     if (evt.ctrlKey || evt.altKey || evt.metaKey) return false;
-    var activeEl = document.activeElement;
-    var activeTag = activeEl && activeEl.tagName ? activeEl.tagName.toLowerCase() : '';
-    var targetTag = evt.target && evt.target.tagName ? evt.target.tagName.toLowerCase() : '';
-    if (activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select' || (activeEl && activeEl.isContentEditable) ||
-        targetTag === 'input' || targetTag === 'textarea' || targetTag === 'select' || (evt.target && evt.target.isContentEditable)) {
-      return false;
-    }
-    var raw = evt.key || '';
-    if (!raw) return false;
-    var normalized = raw.length === 1
-      ? (evt.shiftKey ? raw : raw.toLowerCase())
-      : raw.toLowerCase();
-    var playKey = 'k';
-    var playAltKey = ' ';
-    try {
-      var saved = JSON.parse(localStorage.getItem('AlabasterCustomKeybinds') || '{}');
-      if (saved && typeof saved === 'object') {
-        if (typeof saved.playPause === 'string' && saved.playPause.length > 0) playKey = saved.playPause;
-        if (typeof saved.playPauseAlt === 'string' && saved.playPauseAlt.length > 0) playAltKey = saved.playPauseAlt;
-      }
-    } catch (_) {}
-    return normalized === playKey || normalized === playAltKey || evt.code === 'Space' || raw === ' ';
+    if (isTypingInEvent(evt)) return false;
+    var binds = readCustomKeybinds();
+    return matchesKeybindAction(evt, 'playPause', binds) || matchesKeybindAction(evt, 'playPauseAlt', binds);
   }
 
   var compat = {
@@ -540,6 +676,13 @@ window.SyncLevel = SyncLevel;
         return setTimeout(fn, 16);
       }
       return (window.requestAnimationFrame || function(cb) { return setTimeout(cb, 16); })(fn);
+    },
+    cancelRaf: function(id) {
+      if (!id) return;
+      if (typeof window.cancelAnimationFrame === 'function') {
+        try { window.cancelAnimationFrame(id); } catch (_) {}
+      }
+      try { clearTimeout(id); } catch (_) {}
     },
     getMeta: function(selector) {
       var el = document.querySelector(selector);
@@ -4826,7 +4969,7 @@ window.SyncLevel = SyncLevel;
       '}',
       '.alabaster-fs-comment-header {',
       '  display: flex !important;',
-      '  align-items: baseline !important;',
+      '  align-items: center !important;',
       '  flex-wrap: wrap !important;',
       '  column-gap: 6px !important;',
       '  row-gap: 2px !important;',
@@ -4860,6 +5003,29 @@ window.SyncLevel = SyncLevel;
       '  color: #ffffff !important;',
       '  padding: 1px 7px !important;',
       '  border-radius: 999px !important;',
+      '}',
+      '.alabaster-fs-comment-verify-badge {',
+      '  position: relative !important;',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  justify-content: center !important;',
+      '  width: 13px !important;',
+      '  height: 13px !important;',
+      '  margin-left: -2px !important;',
+      '  border-radius: 50% !important;',
+      '  background-color: #aaaaaa !important;',
+      '  flex-shrink: 0 !important;',
+      '  vertical-align: middle !important;',
+      '}',
+      '.alabaster-fs-comment-verify-badge::after {',
+      '  content: "" !important;',
+      '  display: block !important;',
+      '  width: 3px !important;',
+      '  height: 5.5px !important;',
+      '  border-right: 1.7px solid #0f0f0f !important;',
+      '  border-bottom: 1.7px solid #0f0f0f !important;',
+      '  transform: translateY(-0.6px) rotate(45deg) !important;',
+      '  box-sizing: content-box !important;',
       '}',
       '.alabaster-fs-comments-body .alabaster-fs-comment-date,',
       '.alabaster-fs-comments-body a.alabaster-fs-comment-date {',
@@ -4961,10 +5127,35 @@ window.SyncLevel = SyncLevel;
       '  display: flex !important;',
       '  align-items: center !important;',
       '  flex-wrap: wrap !important;',
-      '  gap: 18px !important;',
-      '  margin: 6px 0 0 0 !important;',
+      '  gap: 16px !important;',
+      '  margin: 8px 0 0 0 !important;',
       '  padding: 0 !important;',
       '  min-height: 0 !important;',
+      '  user-select: none !important;',
+      '}',
+      '.alabaster-fs-comment-action-item {',
+      '  display: inline-flex !important;',
+      '  align-items: center !important;',
+      '  gap: 5px !important;',
+      '  font-size: 12.5px !important;',
+      '  font-weight: 500 !important;',
+      '  font-stretch: normal !important;',
+      '  color: #aaaaaa !important;',
+      '  line-height: 1.2 !important;',
+      '  white-space: nowrap !important;',
+      '}',
+      '.alabaster-fs-comment-action-item svg {',
+      '  width: 15px !important;',
+      '  height: 15px !important;',
+      '  display: block !important;',
+      '  flex-shrink: 0 !important;',
+      '  color: inherit !important;',
+      '}',
+      '.alabaster-fs-comment-replies-row {',
+      '  display: flex !important;',
+      '  align-items: center !important;',
+      '  margin: 6px 0 0 0 !important;',
+      '  padding: 0 !important;',
       '  user-select: none !important;',
       '}',
       '.alabaster-fs-comment-reply-count {',
@@ -5052,9 +5243,9 @@ window.SyncLevel = SyncLevel;
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
-      '    width: calc(var(--poke-custom-player-button-size-mobile, 36px) - 4px) !important;',
-      '    min-width: calc(var(--poke-custom-player-button-size-mobile, 36px) - 4px) !important;',
-      '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 6px) !important;',
+      '    width: calc(var(--poke-custom-player-button-size-mobile, 36px) - 2px) !important;',
+      '    min-width: calc(var(--poke-custom-player-button-size-mobile, 36px) - 2px) !important;',
+      '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 4px) !important;',
       '    padding: 0 !important;',
       '    margin: 0 !important;',
       '  }',
@@ -5063,20 +5254,20 @@ window.SyncLevel = SyncLevel;
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
-      '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 6px) !important;',
-      '    padding: 0 7px !important;',
+      '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 4px) !important;',
+      '    padding: 0 6px !important;',
       '    margin: 0 !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
-      '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 6px) !important;',
+      '    height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 4px) !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
-      '    line-height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 6px) !important;',
+      '    line-height: calc(var(--poke-custom-player-button-size-mobile, 36px) - 4px) !important;',
       '  }',
       '  .video-js .vjs-alabaster-comments-btn, .vjs-alabaster-comments-btn,',
       '  .video-js .vjs-alabaster-theater-btn, .vjs-alabaster-theater-btn,',
@@ -7713,40 +7904,40 @@ window.SyncLevel = SyncLevel;
       '@media (max-width: 480px) {',
       '  .video-js .vjs-control-bar {',
       '    padding: 34px 8px 9px !important;',
-      '    gap: 3px !important;',
+      '    gap: 4px !important;',
       '  }',
       '  .video-js .vjs-control-bar > .vjs-play-control,',
       '  .video-js .vjs-control-bar > .vjs-volume-panel,',
       '  .video-js .vjs-control-bar > .vjs-volume-panel .vjs-mute-control {',
-      '    width: 30px !important;',
-      '    min-width: 30px !important;',
-      '    height: 30px !important;',
+      '    width: 32px !important;',
+      '    min-width: 32px !important;',
+      '    height: 32px !important;',
       '  }',
       '  .video-js .vjs-control-bar > .vjs-play-control {',
       '    margin-right: 0 !important;',
       '  }',
       '  .video-js .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before,',
       '  .video-js .vjs-control-bar > .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
-      '    font-size: 18px !important;',
-      '    line-height: 30px !important;',
+      '    font-size: 19px !important;',
+      '    line-height: 32px !important;',
       '  }',
       '  .video-js .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before {',
-      '    font-size: 21px !important;',
+      '    font-size: 22px !important;',
       '  }',
       '  .video-js .vjs-control-bar .vjs-button.vjs-player-time-toggle,',
       '  .video-js .vjs-control-bar .vjs-player-time-toggle {',
       '    width: auto !important;',
       '    min-width: 0 !important;',
-      '    height: 30px !important;',
-      '    padding: 0 7px !important;',
+      '    height: 32px !important;',
+      '    padding: 0 8px !important;',
       '    margin: 0 !important;',
-      '    font-size: 11px !important;',
+      '    font-size: 11.5px !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill {',
-      '    height: 30px !important;',
-      '    min-height: 30px !important;',
-      '    padding: 0 2px !important;',
-      '    gap: 0 !important;',
+      '    height: 34px !important;',
+      '    min-height: 34px !important;',
+      '    padding: 0 3px !important;',
+      '    gap: 1px !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
@@ -7758,96 +7949,96 @@ window.SyncLevel = SyncLevel;
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
-      '    width: 26px !important;',
-      '    min-width: 26px !important;',
-      '    height: 26px !important;',
+      '    width: 30px !important;',
+      '    min-width: 30px !important;',
+      '    height: 30px !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
-      '    height: 26px !important;',
+      '    height: 30px !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button svg {',
-      '    width: 16px !important;',
-      '    height: 16px !important;',
+      '    width: 18px !important;',
+      '    height: 18px !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
-      '    font-size: 16px !important;',
-      '    line-height: 26px !important;',
+      '    font-size: 18px !important;',
+      '    line-height: 30px !important;',
       '  }',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
       '  .video-js .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
-      '    min-width: 36px !important;',
-      '    height: 26px !important;',
-      '    padding: 0 4px !important;',
+      '    min-width: 42px !important;',
+      '    height: 30px !important;',
+      '    padding: 0 5px !important;',
       '  }',
       '  .video-js .alabaster-autoplay-switch-track {',
-      '    width: 28px !important;',
-      '    height: 16px !important;',
+      '    width: 32px !important;',
+      '    height: 18px !important;',
       '  }',
       '  .video-js .alabaster-autoplay-switch-thumb {',
-      '    width: 12px !important;',
-      '    height: 12px !important;',
+      '    width: 14px !important;',
+      '    height: 14px !important;',
       '  }',
       '  .video-js .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
-      '    transform: translateX(12px) !important;',
+      '    transform: translateX(14px) !important;',
       '  }',
       '  .video-js .alabaster-rec-open-btn,',
       '  .video-js .alabaster-rec-open-btn:hover,',
       '  .video-js .alabaster-rec-open-btn:focus,',
       '  .video-js .alabaster-rec-open-btn:focus-visible,',
       '  .video-js .alabaster-rec-open-btn:active {',
-      '    width: 30px !important;',
-      '    height: 30px !important;',
+      '    width: 32px !important;',
+      '    height: 32px !important;',
       '  }',
       '  .video-js .alabaster-rec-open-btn svg {',
-      '    width: 17px !important;',
-      '    height: 17px !important;',
+      '    width: 18px !important;',
+      '    height: 18px !important;',
       '  }',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar {',
       '  padding: 34px 8px 9px !important;',
-      '  gap: 3px !important;',
+      '  gap: 4px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control,',
       '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-volume-panel,',
       '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-volume-panel .vjs-mute-control {',
-      '  width: 30px !important;',
-      '  min-width: 30px !important;',
-      '  height: 30px !important;',
+      '  width: 32px !important;',
+      '  min-width: 32px !important;',
+      '  height: 32px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control {',
       '  margin-right: 0 !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before,',
       '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
-      '  font-size: 18px !important;',
-      '  line-height: 30px !important;',
+      '  font-size: 19px !important;',
+      '  line-height: 32px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before {',
-      '  font-size: 21px !important;',
+      '  font-size: 22px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-button.vjs-player-time-toggle,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .vjs-player-time-toggle {',
       '  width: auto !important;',
       '  min-width: 0 !important;',
-      '  height: 30px !important;',
-      '  padding: 0 7px !important;',
+      '  height: 32px !important;',
+      '  padding: 0 8px !important;',
       '  margin: 0 !important;',
-      '  font-size: 11px !important;',
+      '  font-size: 11.5px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill {',
-      '  height: 30px !important;',
-      '  min-height: 30px !important;',
-      '  padding: 0 2px !important;',
-      '  gap: 0 !important;',
+      '  height: 34px !important;',
+      '  min-height: 34px !important;',
+      '  padding: 0 3px !important;',
+      '  gap: 1px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn),',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn):hover,',
@@ -7859,95 +8050,95 @@ window.SyncLevel = SyncLevel;
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
-      '  width: 26px !important;',
-      '  min-width: 26px !important;',
-      '  height: 26px !important;',
+      '  width: 30px !important;',
+      '  min-width: 30px !important;',
+      '  height: 30px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
-      '  height: 26px !important;',
+      '  height: 30px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button svg {',
-      '  width: 16px !important;',
-      '  height: 16px !important;',
+      '  width: 18px !important;',
+      '  height: 18px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
-      '  font-size: 16px !important;',
-      '  line-height: 26px !important;',
+      '  font-size: 18px !important;',
+      '  line-height: 30px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
       '.video-js.alabaster-bar-compact .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
-      '  min-width: 36px !important;',
-      '  height: 26px !important;',
-      '  padding: 0 4px !important;',
+      '  min-width: 42px !important;',
+      '  height: 30px !important;',
+      '  padding: 0 5px !important;',
       '}',
       '.video-js.alabaster-bar-compact .alabaster-autoplay-switch-track {',
-      '  width: 28px !important;',
-      '  height: 16px !important;',
+      '  width: 32px !important;',
+      '  height: 18px !important;',
       '}',
       '.video-js.alabaster-bar-compact .alabaster-autoplay-switch-thumb {',
-      '  width: 12px !important;',
-      '  height: 12px !important;',
+      '  width: 14px !important;',
+      '  height: 14px !important;',
       '}',
       '.video-js.alabaster-bar-compact .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
-      '  transform: translateX(12px) !important;',
+      '  transform: translateX(14px) !important;',
       '}',
       '.video-js.alabaster-bar-compact .alabaster-rec-open-btn,',
       '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:hover,',
       '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:focus,',
       '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:focus-visible,',
       '.video-js.alabaster-bar-compact .alabaster-rec-open-btn:active {',
-      '  width: 30px !important;',
-      '  height: 30px !important;',
+      '  width: 32px !important;',
+      '  height: 32px !important;',
       '}',
       '.video-js.alabaster-bar-compact .alabaster-rec-open-btn svg {',
-      '  width: 17px !important;',
-      '  height: 17px !important;',
+      '  width: 18px !important;',
+      '  height: 18px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar {',
       '  padding: 34px 6px 9px !important;',
-      '  gap: 2px !important;',
+      '  gap: 3px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-play-control,',
       '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-volume-panel,',
       '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-volume-panel .vjs-mute-control {',
-      '  width: 26px !important;',
-      '  min-width: 26px !important;',
-      '  height: 26px !important;',
+      '  width: 30px !important;',
+      '  min-width: 30px !important;',
+      '  height: 30px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before,',
       '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-volume-panel .vjs-mute-control .vjs-icon-placeholder:before {',
-      '  font-size: 16px !important;',
-      '  line-height: 26px !important;',
+      '  font-size: 18px !important;',
+      '  line-height: 30px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar > .vjs-play-control .vjs-icon-placeholder:before {',
-      '  font-size: 18px !important;',
+      '  font-size: 20px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar .vjs-button.vjs-player-time-toggle,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .vjs-player-time-toggle {',
-      '  height: 26px !important;',
+      '  height: 30px !important;',
       '  padding: 0 5px !important;',
       '  margin: 0 !important;',
-      '  font-size: 10px !important;',
+      '  font-size: 10.5px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-repeat-bar-badge {',
-      '  height: 24px !important;',
-      '  padding: 0 6px !important;',
+      '  height: 26px !important;',
+      '  padding: 0 7px !important;',
       '  margin: 0 2px !important;',
-      '  font-size: 10px !important;',
+      '  font-size: 10.5px !important;',
       '  gap: 4px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill {',
-      '  height: 26px !important;',
-      '  min-height: 26px !important;',
+      '  height: 32px !important;',
+      '  min-height: 32px !important;',
       '  padding: 0 2px !important;',
       '  gap: 0 !important;',
       '}',
@@ -7961,58 +8152,58 @@ window.SyncLevel = SyncLevel;
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:focus-visible,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button:active {',
-      '  width: 23px !important;',
-      '  min-width: 23px !important;',
-      '  height: 22px !important;',
+      '  width: 28px !important;',
+      '  min-width: 28px !important;',
+      '  height: 28px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:hover,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:focus,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button:active {',
-      '  height: 22px !important;',
+      '  height: 28px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-control:not(.vjs-alabaster-autoplay-btn) svg,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > div.vjs-menu-button > button.vjs-button svg {',
-      '  width: 14px !important;',
-      '  height: 14px !important;',
+      '  width: 17px !important;',
+      '  height: 17px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill .vjs-control .vjs-icon-placeholder:before,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill .vjs-button > .vjs-icon-placeholder:before,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill .vjs-playback-rate .vjs-playback-rate-value {',
-      '  font-size: 14px !important;',
-      '  line-height: 22px !important;',
+      '  font-size: 17px !important;',
+      '  line-height: 28px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:hover,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:focus-visible,',
       '.video-js.alabaster-bar-tight .vjs-control-bar .alabaster-right-controls-pill > button.vjs-alabaster-autoplay-btn:active {',
-      '  min-width: 32px !important;',
-      '  height: 22px !important;',
-      '  padding: 0 3px !important;',
+      '  min-width: 38px !important;',
+      '  height: 28px !important;',
+      '  padding: 0 4px !important;',
       '}',
       '.video-js.alabaster-bar-tight .alabaster-autoplay-switch-track {',
-      '  width: 24px !important;',
-      '  height: 14px !important;',
+      '  width: 30px !important;',
+      '  height: 17px !important;',
       '}',
       '.video-js.alabaster-bar-tight .alabaster-autoplay-switch-thumb {',
-      '  width: 10px !important;',
-      '  height: 10px !important;',
+      '  width: 13px !important;',
+      '  height: 13px !important;',
       '}',
       '.video-js.alabaster-bar-tight .vjs-alabaster-autoplay-btn.is-on .alabaster-autoplay-switch-thumb {',
-      '  transform: translateX(10px) !important;',
+      '  transform: translateX(13px) !important;',
       '}',
       '.video-js.alabaster-bar-tight .alabaster-rec-open-btn,',
       '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:hover,',
       '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:focus,',
       '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:focus-visible,',
       '.video-js.alabaster-bar-tight .alabaster-rec-open-btn:active {',
-      '  width: 26px !important;',
-      '  height: 26px !important;',
+      '  width: 30px !important;',
+      '  height: 30px !important;',
       '}',
       '.video-js.alabaster-bar-tight .alabaster-rec-open-btn svg {',
-      '  width: 15px !important;',
-      '  height: 15px !important;',
+      '  width: 17px !important;',
+      '  height: 17px !important;',
       '}'
     ].join('\n');
     document.head.appendChild(styleEl);
@@ -8222,7 +8413,9 @@ window.SyncLevel = SyncLevel;
             prio: el.style.getPropertyPriority(prop)
           });
         }
-        el.style.setProperty(prop, value, 'important');
+        if (el.style.getPropertyValue(prop) !== value || el.style.getPropertyPriority(prop) !== 'important') {
+          el.style.setProperty(prop, value, 'important');
+        }
       };
 
       var restoreTrackedFullscreenStyles = function() {
@@ -8292,6 +8485,7 @@ window.SyncLevel = SyncLevel;
           setTrackedFullscreenStyle(rootEl, 'aspect-ratio', 'auto');
           setTrackedFullscreenStyle(rootEl, 'box-sizing', 'border-box');
           setTrackedFullscreenStyle(rootEl, 'overflow', 'hidden');
+          setTrackedFullscreenStyle(rootEl, 'transform', 'none');
 
           var videoNodes = rootEl.querySelectorAll('video, .vjs-tech');
           for (var v = 0; v < videoNodes.length; v++) {
@@ -8326,8 +8520,8 @@ window.SyncLevel = SyncLevel;
       };
 
       var formatCleanCardStats = function(item) {
-        var cleanViews = String((item && item.viewCountText) || '').replace(/^[\u25B6•|\-–—\s]+|[•|\-–—\s]+$/g, '').trim();
-        var cleanPub = String((item && item.publishedText) || '').replace(/^[\u25B6•|\-–—\s]+|[•|\-–—\s]+$/g, '').trim();
+        var cleanViews = String((item && item.viewCountText) || '').replace(/^[\u25B6•|\-\u2013\u2014\s]+|[•|\-\u2013\u2014\s]+$/g, '').trim();
+        var cleanPub = String((item && item.publishedText) || '').replace(/^[\u25B6•|\-\u2013\u2014\s]+|[•|\-\u2013\u2014\s]+$/g, '').trim();
         if (cleanViews && cleanPub) {
           return cleanViews + ' \u2022 ' + cleanPub;
         }
@@ -8430,6 +8624,16 @@ window.SyncLevel = SyncLevel;
       var hideStoryboardPreview = null;
       var syncDescToggleWithUserActivity = null;
       var fsResizeObserver = null;
+      var layoutSyncDisposed = false;
+      var lastLayoutRootW = 0;
+      var lastLayoutRootH = 0;
+      var viewportRaf1 = 0;
+      var viewportRaf2 = 0;
+      var viewportTimer1 = 0;
+      var viewportTimer2 = 0;
+      var layoutSyncCounter = 0;
+      var scheduleControlBarSyncRef = null;
+      var syncResponsiveControlBarRef = null;
 
       var syncFullscreenDrawerBounds = function() {
         if (!rootEl) return;
@@ -8537,6 +8741,105 @@ window.SyncLevel = SyncLevel;
             fsSettingsPopup.style.removeProperty('right');
           }
         }
+      };
+
+      var syncViewportLayoutNow = function() {
+        if (!rootEl || layoutSyncDisposed) return;
+        var isFs = checkIsPlayerFullscreen();
+        syncFullscreenViewportFit(isFs);
+        syncFullscreenDrawerBounds();
+
+        var rootRect = rootEl.getBoundingClientRect();
+        var rw = Math.round(rootRect.width);
+        var rh = Math.round(rootRect.height);
+        var sizeChanged = rw !== lastLayoutRootW || rh !== lastLayoutRootH;
+
+        if (!isFs && rw > 0 && rh > 0) {
+          var vNode = rootEl.querySelector('video.vjs-tech, video');
+          if (vNode && window.getComputedStyle) {
+            var vRect = vNode.getBoundingClientRect();
+            var vStyle = window.getComputedStyle(vNode);
+            if (
+              vStyle.position === 'absolute' &&
+              (Math.abs(vRect.width - rootRect.width) > 2 || Math.abs(vRect.height - rootRect.height) > 2)
+            ) {
+              layoutSyncCounter++;
+              rootEl.style.setProperty('--alabaster-layout-sync', String(layoutSyncCounter));
+              void rootEl.offsetHeight;
+              void vNode.offsetHeight;
+              sizeChanged = true;
+            }
+          }
+        }
+
+        if (sizeChanged && rw > 0 && rh > 0) {
+          lastLayoutRootW = rw;
+          lastLayoutRootH = rh;
+          void rootEl.offsetHeight;
+          if (typeof player.trigger === 'function') {
+            try { player.trigger('playerresize'); } catch (_) {}
+          }
+        }
+
+        if (typeof syncResponsiveControlBarRef === 'function') {
+          syncResponsiveControlBarRef();
+        }
+        if (typeof positionRecOpenBtn === 'function') {
+          positionRecOpenBtn();
+        }
+        if (typeof syncRepeatIndicatorsUI === 'function') {
+          syncRepeatIndicatorsUI();
+        }
+        if (typeof syncStatsOverlayLayout === 'function' && isStatsOpen) {
+          syncStatsOverlayLayout();
+        }
+        if (lyricCardModalOpen && typeof updateLyricCardStageBounds === 'function') {
+          updateLyricCardStageBounds();
+        }
+      };
+
+      var cancelPendingViewportLayoutSync = function() {
+        if (viewportRaf1) {
+          compat.cancelRaf(viewportRaf1);
+          viewportRaf1 = 0;
+        }
+        if (viewportRaf2) {
+          compat.cancelRaf(viewportRaf2);
+          viewportRaf2 = 0;
+        }
+        if (viewportTimer1) {
+          clearTimeout(viewportTimer1);
+          viewportTimer1 = 0;
+        }
+        if (viewportTimer2) {
+          clearTimeout(viewportTimer2);
+          viewportTimer2 = 0;
+        }
+      };
+
+      var scheduleViewportLayoutSync = function() {
+        if (layoutSyncDisposed) return;
+        cancelPendingViewportLayoutSync();
+        viewportRaf1 = compat.raf(function() {
+          viewportRaf1 = 0;
+          if (layoutSyncDisposed) return;
+          syncViewportLayoutNow();
+          viewportRaf2 = compat.raf(function() {
+            viewportRaf2 = 0;
+            if (layoutSyncDisposed) return;
+            syncViewportLayoutNow();
+          });
+        });
+        viewportTimer1 = setTimeout(function() {
+          viewportTimer1 = 0;
+          if (layoutSyncDisposed) return;
+          syncViewportLayoutNow();
+        }, 160);
+        viewportTimer2 = setTimeout(function() {
+          viewportTimer2 = 0;
+          if (layoutSyncDisposed) return;
+          syncViewportLayoutNow();
+        }, 380);
       };
 
       if (rootEl) {
@@ -8984,28 +9287,6 @@ window.SyncLevel = SyncLevel;
           var activeBtn = null;
           var lastTouchAt = 0;
 
-          var readCustomKeybinds = function() {
-            try {
-              var saved = JSON.parse(localStorage.getItem('AlabasterCustomKeybinds') || '{}');
-              return (saved && typeof saved === 'object') ? saved : {};
-            } catch (_) {
-              return {};
-            }
-          };
-
-          var formatShortcutKeyLabel = function(rawKey, fallback) {
-            var val = (typeof rawKey === 'string' && rawKey.length > 0) ? rawKey : fallback;
-            if (!val) return '';
-            var lower = val.toLowerCase();
-            if (val === ' ' || lower === 'space') return 'Space';
-            if (lower === 'arrowleft') return '\u2190';
-            if (lower === 'arrowright') return '\u2192';
-            if (lower === 'arrowup') return '\u2191';
-            if (lower === 'arrowdown') return '\u2193';
-            if (val.length === 1) return val.toUpperCase();
-            return val.charAt(0).toUpperCase() + val.slice(1);
-          };
-
           var TOOLTIP_SELECTOR = [
             '.vjs-play-control',
             '.vjs-mute-control',
@@ -9080,7 +9361,7 @@ window.SyncLevel = SyncLevel;
               var hasCaps = getCaptionTrackCount() > 0;
               return {
                 label: hasCaps ? 'Subtitles/closed captions' : 'Subtitles/closed captions unavailable',
-                key: 'C'
+                key: formatShortcutKeyLabel(binds.captions, 'c')
               };
             }
             if (btn.classList.contains('vjs-alabaster-comments-btn')) {
@@ -9099,7 +9380,10 @@ window.SyncLevel = SyncLevel;
             if (btn.classList.contains('vjs-alabaster-theater-btn')) {
               var container = document.querySelector('.video-player-container');
               var inTheater = Boolean(container && container.classList.contains('theatermodeon'));
-              return { label: inTheater ? 'Default view' : 'Theater mode', key: '' };
+              return {
+                label: inTheater ? 'Default view' : 'Theater mode',
+                key: formatShortcutKeyLabel(binds.theater, 't')
+              };
             }
             if (btn.classList.contains('vjs-fullscreen-control')) {
               return {
@@ -9110,7 +9394,7 @@ window.SyncLevel = SyncLevel;
             if (btn.classList.contains('alabaster-rec-open-btn')) {
               return {
                 label: 'More videos',
-                key: isStorageFlagEnabled('disable_rec_shortcut') ? '' : 'V'
+                key: isStorageFlagEnabled('disable_rec_shortcut') ? '' : formatShortcutKeyLabel(binds.recommendations, 'v')
               };
             }
             return null;
@@ -9256,6 +9540,9 @@ window.SyncLevel = SyncLevel;
               if (typeof syncAutoplayNextBtnUI === 'function') {
                 syncAutoplayNextBtnUI();
               }
+              refreshControlTooltip();
+            }
+            if (!evt || !evt.key || evt.key === 'AlabasterCustomKeybinds') {
               refreshControlTooltip();
             }
           };
@@ -9411,21 +9698,6 @@ window.SyncLevel = SyncLevel;
 
           window.Alabaster._showPlayPauseHint = showPlayPauseHint;
 
-          var isEditableHintTarget = function(el) {
-            if (!el) return false;
-            var tag = el.tagName ? el.tagName.toLowerCase() : '';
-            return tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(el.isContentEditable);
-          };
-
-          var getCustomKeybindsObj = function() {
-            try {
-              var saved = JSON.parse(localStorage.getItem('AlabasterCustomKeybinds') || '{}');
-              return (saved && typeof saved === 'object') ? saved : {};
-            } catch (_) {
-              return {};
-            }
-          };
-
           var readCurrentVolumeState = function() {
             var vNode = (rootEl && rootEl.querySelector('video')) || document.querySelector('video.video-js, video');
             var curMuted = Boolean(typeof player.muted === 'function' ? player.muted() : (vNode ? vNode.muted : false));
@@ -9455,14 +9727,15 @@ window.SyncLevel = SyncLevel;
             if (!evt || !evt.isTrusted) return;
             if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
             if (evt.ctrlKey || evt.altKey || evt.metaKey) return;
-            if (isEditableHintTarget(document.activeElement) || isEditableHintTarget(evt.target)) return;
+            if (isTypingInEvent(evt)) return;
 
             var now = compat.now();
             var rawKey = evt.key || '';
-            var normKey = rawKey.length === 1 ? (evt.shiftKey ? rawKey : rawKey.toLowerCase()) : rawKey.toLowerCase();
+            var binds = readCustomKeybinds();
 
-            var isSpace = evt.code === 'Space' || rawKey === ' ';
-            if (!isSpace && (isPlayPauseShortcutKey(evt) || rawKey === 'MediaPlayPause')) {
+            var isSpaceKey = evt.code === 'Space' || rawKey === ' ' || rawKey === 'Spacebar';
+            var isSpacePlayPause = isSpaceKey && (isSpaceBoundToAction('playPause', binds) || isSpaceBoundToAction('playPauseAlt', binds));
+            if (!isSpacePlayPause && (matchesKeybindAction(evt, 'playPause', binds) || matchesKeybindAction(evt, 'playPauseAlt', binds) || rawKey === 'MediaPlayPause')) {
               if (!evt.repeat) {
                 lastPlayPauseKeyAt = now;
               }
@@ -9475,12 +9748,8 @@ window.SyncLevel = SyncLevel;
             var seqSnap = lastKeySeq;
             lastKeyForVolAt = now;
 
-            var binds = getCustomKeybindsObj();
-            var volUpKey = (typeof binds.volumeUp === 'string' && binds.volumeUp.length > 0) ? binds.volumeUp.toLowerCase() : 'arrowup';
-            var volDownKey = (typeof binds.volumeDown === 'string' && binds.volumeDown.length > 0) ? binds.volumeDown.toLowerCase() : 'arrowdown';
-
-            var isVolUp = normKey === volUpKey || rawKey === 'ArrowUp' || rawKey === 'AudioVolumeUp';
-            var isVolDown = normKey === volDownKey || rawKey === 'ArrowDown' || rawKey === 'AudioVolumeDown';
+            var isVolUp = matchesKeybindAction(evt, 'volumeUp', binds) || rawKey === 'AudioVolumeUp';
+            var isVolDown = matchesKeybindAction(evt, 'volumeDown', binds) || rawKey === 'AudioVolumeDown';
 
             if (isVolUp || isVolDown) {
               if (volBoundaryTimer) {
@@ -10707,7 +10976,7 @@ window.SyncLevel = SyncLevel;
           sumW += cRect.width + Math.max(0, mL) + Math.max(0, mR);
           visibleCount++;
         }
-        var totalWithGaps = sumW + visibleCount * gapPx;
+        var totalWithGaps = sumW + Math.max(0, visibleCount - 1) * gapPx;
         return totalWithGaps > availW + 1;
       };
 
@@ -10777,7 +11046,7 @@ window.SyncLevel = SyncLevel;
           rootEl.classList.toggle('alabaster-bar-compact', isCompactVp);
           rootEl.classList.remove('alabaster-bar-tight');
           var recBtnShown = Boolean(recOpenBtn && recOpenBtn.style.display !== 'none');
-          var recMinGap = isCompactVp ? 34 : 38;
+          var recMinGap = isCompactVp ? 36 : 40;
           if (isBarControlsOverflowing(barElNode) || (recBtnShown && getBarLargestHorizontalGap(barElNode) < recMinGap)) {
             rootEl.classList.add('alabaster-bar-compact');
             if (isBarControlsOverflowing(barElNode) || (recBtnShown && getBarLargestHorizontalGap(barElNode) < 34)) {
@@ -10788,6 +11057,8 @@ window.SyncLevel = SyncLevel;
           isAdjustingControlBar = false;
         }
       };
+
+      syncResponsiveControlBarRef = syncResponsiveControlBar;
 
       var scheduleControlBarSync = function() {
         if (barLayoutRafPending || barLayoutDisposed) return;
@@ -10801,6 +11072,8 @@ window.SyncLevel = SyncLevel;
           }
         });
       };
+
+      scheduleControlBarSyncRef = scheduleControlBarSync;
 
       var attachControlBarObservers = function(barElNode, rightPill) {
         if (barElNode && !barElNode._alabasterBarObserved) {
@@ -11060,6 +11333,9 @@ window.SyncLevel = SyncLevel;
                 tag === 'details' ||
                 cls.indexOf('comment-list') !== -1 ||
                 cls.indexOf('single-comment') !== -1 ||
+                cls.indexOf('comment-replies-row') !== -1 ||
+                cls.indexOf('comment-replies-toggle') !== -1 ||
+                cls.indexOf('comment-replies') !== -1 ||
                 cls.indexOf('replies') !== -1 ||
                 cls.indexOf('reply-list') !== -1 ||
                 cls.indexOf('comment-reply') !== -1
@@ -11153,10 +11429,10 @@ window.SyncLevel = SyncLevel;
             if (nestedInDetails > 0) return String(nestedInDetails);
           }
 
-          var replyEls = unitEl.querySelectorAll('.replies, .reply-count, .replies-count, .comment-replies, .reply-btn, [class*="repl"]');
+          var replyEls = unitEl.querySelectorAll('.comment-replies-toggle, .comment-replies-row, .replies, .reply-count, .replies-count, .comment-replies, .reply-btn, [class*="repl"]');
           for (var r = 0; r < replyEls.length; r++) {
             var rEl = replyEls[r];
-            if (rEl.closest && rEl.closest('p.comment, .comments-author, .date-publish')) continue;
+            if (rEl.closest && rEl.closest('p.comment, .comments-author, .comment-header-row, .comment-actions, .date-publish')) continue;
             if (isInsideNestedReply(rEl, unitEl)) continue;
             var rClone = rEl.cloneNode(true);
             var nestedInClone = rClone.querySelectorAll('.comment-list, .single-comment, p.comment, .reply, .comment-reply');
@@ -11327,7 +11603,7 @@ window.SyncLevel = SyncLevel;
           var replyCount = extractReplyCountFromUnit(unitEl);
 
           var workClone = unitEl.cloneNode(true);
-          var nestedReplyContainers = workClone.querySelectorAll('details, .replies, .comment-replies, .reply-list, .comment-reply');
+          var nestedReplyContainers = workClone.querySelectorAll('details, .comment-replies-row, .comment-replies-toggle, .replies, .comment-replies, .reply-list, .comment-reply');
           for (var nr = 0; nr < nestedReplyContainers.length; nr++) {
             if (nestedReplyContainers[nr].parentNode) {
               nestedReplyContainers[nr].parentNode.removeChild(nestedReplyContainers[nr]);
@@ -11339,6 +11615,43 @@ window.SyncLevel = SyncLevel;
               var nsc = nestedSubComments[ns];
               if (nsc.parentNode !== workClone || workClone.querySelector('.single-comment') !== nsc) {
                 nsc.parentNode.removeChild(nsc);
+              }
+            }
+          }
+
+          var hasActions = false;
+          var hasLikeAction = false;
+          var hasDislikeAction = false;
+          var likeCount = '';
+          var dislikeCount = '';
+          var commentActionsNodes = workClone.querySelectorAll('.comment-actions');
+          if (commentActionsNodes.length > 0) {
+            var actionsEl = commentActionsNodes[0];
+            hasActions = true;
+            var likeActionEl = actionsEl.querySelector('.comment-action-like');
+            var dislikeActionEl = actionsEl.querySelector('.comment-action-dislike');
+            hasLikeAction = Boolean(likeActionEl);
+            hasDislikeAction = Boolean(dislikeActionEl);
+            if (likeActionEl) {
+              var likeCountEl = likeActionEl.querySelector('.comment-like-count');
+              var rawLike = likeCountEl ? (likeCountEl.textContent || '') : (likeActionEl.textContent || '');
+              var normLike = normalizeCountToken(extractCountFromText(rawLike));
+              if (normLike && !isZeroCountToken(normLike)) {
+                likeCount = normLike;
+              }
+            }
+            if (dislikeActionEl) {
+              var dislikeCountEl = dislikeActionEl.querySelector('.comment-dislike-count');
+              if (dislikeCountEl) {
+                var normDislike = normalizeCountToken(extractCountFromText(dislikeCountEl.textContent || ''));
+                if (normDislike && !isZeroCountToken(normDislike)) {
+                  dislikeCount = normDislike;
+                }
+              }
+            }
+            for (var ca = 0; ca < commentActionsNodes.length; ca++) {
+              if (commentActionsNodes[ca].parentNode) {
+                commentActionsNodes[ca].parentNode.removeChild(commentActionsNodes[ca]);
               }
             }
           }
@@ -11365,6 +11678,7 @@ window.SyncLevel = SyncLevel;
           var authorName = '';
           var authorHref = '';
           var isOwner = false;
+          var isVerified = false;
           var authorNode = workClone.querySelector('.comments-author, [class*="comment-author"], [class*="author"]');
           if (authorNode && authorNode.closest && authorNode.closest('p.comment')) {
             authorNode = null;
@@ -11374,6 +11688,9 @@ window.SyncLevel = SyncLevel;
             if (authorCls.indexOf('owner') !== -1 || authorCls.indexOf('creator') !== -1 || authorNode.querySelector('[class*="owner"], [class*="creator"]')) {
               isOwner = true;
             }
+            if (authorNode.querySelector('.ion-md-checkmark-circle, [class*="checkmark"], [class*="verified"]')) {
+              isVerified = true;
+            }
             var authorAnchor = authorNode.tagName.toLowerCase() === 'a' ? authorNode : authorNode.querySelector('a');
             if (authorAnchor && isSafeNavHref(authorAnchor.getAttribute('href'))) {
               authorHref = authorAnchor.getAttribute('href').trim();
@@ -11382,6 +11699,9 @@ window.SyncLevel = SyncLevel;
           } else {
             var fallbackAuthorLink = workClone.querySelector('.desc h5 a, h5 a');
             if (fallbackAuthorLink) {
+              if (fallbackAuthorLink.querySelector('.ion-md-checkmark-circle, [class*="checkmark"], [class*="verified"]')) {
+                isVerified = true;
+              }
               if (isSafeNavHref(fallbackAuthorLink.getAttribute('href'))) {
                 authorHref = fallbackAuthorLink.getAttribute('href').trim();
               }
@@ -11403,7 +11723,7 @@ window.SyncLevel = SyncLevel;
             if (dateAnchor && isSafeNavHref(dateAnchor.getAttribute('href'))) {
               dateHref = dateAnchor.getAttribute('href').trim();
             }
-            dateText = (dateNode.textContent || '').replace(/\s+/g, ' ').replace(/^[\s\u2022\u00B7|\-–—]+/, '').trim();
+            dateText = (dateNode.textContent || '').replace(/\s+/g, ' ').replace(/^[\s\u2022\u00B7|\-\u2013\u2014]+/, '').trim();
           }
 
           var bodySourceEl = workClone.querySelector('p.comment, .comment-text, .comment-content, .comment-body');
@@ -11425,7 +11745,7 @@ window.SyncLevel = SyncLevel;
 
           if (!replyCount) {
             var metaClone = workClone.cloneNode(true);
-            var stripSelectors = ['.thumb', '.avatar', '.comments-author', '.date-publish', 'p.comment', '.comment-text', '.comment-content', '.comment-body'];
+            var stripSelectors = ['.thumb', '.avatar', '.comment-header-row', '.comments-author', '.date-publish', '.comment-actions', '.comment-replies-row', '.comment-replies-toggle', 'p.comment', '.comment-text', '.comment-content', '.comment-body'];
             for (var st = 0; st < stripSelectors.length; st++) {
               var toStrip = metaClone.querySelectorAll(stripSelectors[st]);
               for (var ts = 0; ts < toStrip.length; ts++) {
@@ -11467,9 +11787,15 @@ window.SyncLevel = SyncLevel;
             authorName: authorName,
             authorHref: authorHref,
             isOwner: isOwner,
+            isVerified: isVerified,
             dateText: dateText,
             dateHref: dateHref,
             bodyEl: cleanBodyEl,
+            hasActions: hasActions,
+            hasLikeAction: hasLikeAction,
+            hasDislikeAction: hasDislikeAction,
+            likeCount: likeCount,
+            dislikeCount: dislikeCount,
             replyLabel: formatReplyCountLabel(replyCount)
           };
         };
@@ -11516,6 +11842,14 @@ window.SyncLevel = SyncLevel;
               if (data.authorHref) authorEl.href = data.authorHref;
               authorEl.textContent = data.authorName;
               headerRow.appendChild(authorEl);
+
+              if (data.isVerified) {
+                var verifyBadge = document.createElement('span');
+                verifyBadge.className = 'alabaster-fs-comment-verify-badge';
+                verifyBadge.setAttribute('aria-label', 'Verified');
+                verifyBadge.setAttribute('title', 'Verified');
+                headerRow.appendChild(verifyBadge);
+              }
             }
 
             if (data.dateText) {
@@ -11531,16 +11865,47 @@ window.SyncLevel = SyncLevel;
 
           mainCol.appendChild(data.bodyEl);
 
+          if (data.hasActions && (data.hasLikeAction || data.hasDislikeAction)) {
+            var actionsBar = document.createElement('div');
+            actionsBar.className = 'alabaster-fs-comment-actions';
+
+            if (data.hasLikeAction) {
+              var likeWrap = document.createElement('span');
+              likeWrap.className = 'alabaster-fs-comment-action-item';
+              likeWrap.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 20H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3v10Zm0-10 3.85-6.4a1.45 1.45 0 0 1 2.66 1.02L12.6 9H19a2 2 0 0 1 1.96 2.4l-1.38 7A2 2 0 0 1 17.62 20H7"/></svg>';
+              if (data.likeCount) {
+                var likeCountSpan = document.createElement('span');
+                likeCountSpan.textContent = data.likeCount;
+                likeWrap.appendChild(likeCountSpan);
+              }
+              actionsBar.appendChild(likeWrap);
+            }
+
+            if (data.hasDislikeAction) {
+              var dislikeWrap = document.createElement('span');
+              dislikeWrap.className = 'alabaster-fs-comment-action-item';
+              dislikeWrap.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path transform="rotate(180 12 12)" d="M7 20H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3v10Zm0-10 3.85-6.4a1.45 1.45 0 0 1 2.66 1.02L12.6 9H19a2 2 0 0 1 1.96 2.4l-1.38 7A2 2 0 0 1 17.62 20H7"/></svg>';
+              if (data.dislikeCount) {
+                var dislikeCountSpan = document.createElement('span');
+                dislikeCountSpan.textContent = data.dislikeCount;
+                dislikeWrap.appendChild(dislikeCountSpan);
+              }
+              actionsBar.appendChild(dislikeWrap);
+            }
+
+            mainCol.appendChild(actionsBar);
+          }
+
           if (data.replyLabel) {
-            var actionsRow = document.createElement('div');
-            actionsRow.className = 'alabaster-fs-comment-actions';
+            var repliesRow = document.createElement('div');
+            repliesRow.className = data.hasActions ? 'alabaster-fs-comment-replies-row' : 'alabaster-fs-comment-actions';
 
             var replyCountSpan = document.createElement('span');
             replyCountSpan.className = 'alabaster-fs-comment-reply-count';
             replyCountSpan.textContent = data.replyLabel;
-            actionsRow.appendChild(replyCountSpan);
+            repliesRow.appendChild(replyCountSpan);
 
-            mainCol.appendChild(actionsRow);
+            mainCol.appendChild(repliesRow);
           }
 
           itemEl.appendChild(avatarWrap);
@@ -12562,7 +12927,7 @@ window.SyncLevel = SyncLevel;
               .replace(/\(\s*\)/g, ' ')
               .replace(/\s+/g, ' ')
               .trim()
-              .replace(/^[\s,.;:\-–—…~*/\\|•·>]+/, '')
+              .replace(/^[\s,.;:\-\u2013\u2014…~*/\\|•·>]+/, '')
               .replace(/[\s♪♫♬♩♭♮♯]+$/, '')
               .trim();
             if (!ln) continue;
@@ -12602,7 +12967,7 @@ window.SyncLevel = SyncLevel;
               combined = prev + ' ' + capitalizeFirstLetterOfSegment(next);
             } else {
               var hadComma = /,\s*$/.test(prev);
-              prev = prev.replace(/[\s♪♫♬♩♭♮♯,.;:\-–—…~*/\\|•·]+$/, '').trim();
+              prev = prev.replace(/[\s♪♫♬♩♭♮♯,.;:\-\u2013\u2014…~*/\\|•·]+$/, '').trim();
               if (!prev) {
                 combined = next;
                 continue;
@@ -12614,7 +12979,7 @@ window.SyncLevel = SyncLevel;
           }
 
           combined = combined
-            .replace(/[\s♪♫♬♩♭♮♯,.;:\-–—…~*/\\|•·]+$/, '')
+            .replace(/[\s♪♫♬♩♭♮♯,.;:\-\u2013\u2014…~*/\\|•·]+$/, '')
             .replace(/\s+/g, ' ')
             .trim();
 
@@ -12698,7 +13063,7 @@ window.SyncLevel = SyncLevel;
         var cleanCaptionDisplayName = function(raw) {
           return String(raw || '')
             .replace(/\((?:auto[- ]?generated|cc|closed captions?|subtitles?)\)/gi, '')
-            .replace(/\s*[-–—]\s*(?:auto[- ]?generated|cc|closed captions?)\s*$/gi, '')
+            .replace(/\s*[-\u2013\u2014]\s*(?:auto[- ]?generated|cc|closed captions?)\s*$/gi, '')
             .replace(/\s+/g, ' ')
             .trim();
         };
@@ -14744,7 +15109,7 @@ window.SyncLevel = SyncLevel;
           var startSec = NaN;
           var endSec = NaN;
 
-          var rangeMatch = rawFrom.match(/^([\d:]+)\s*(?:-|–|to)\s*([\d:]+)$/i);
+          var rangeMatch = rawFrom.match(/^([\d:]+)\s*(?:-|\u2013|to)\s*([\d:]+)$/i);
           if (rangeMatch) {
             startSec = compat.parseWholeClockText(rangeMatch[1]);
             endSec = compat.parseWholeClockText(rangeMatch[2]);
@@ -15200,7 +15565,7 @@ window.SyncLevel = SyncLevel;
           var freshMeta = metadataParser.read();
           var metaTitle = String(freshMeta.title || info.title || '').trim();
           if (metaTitle) return metaTitle;
-          return String(document.title || '').replace(/\s*[\-–—\|]\s*poke(?:tube)?\s*$/i, '').trim();
+          return String(document.title || '').replace(/\s*[\-\u2013\u2014\|]\s*poke(?:tube)?\s*$/i, '').trim();
         };
 
         var fetchMusicSearchInfo = function() {
@@ -20130,7 +20495,7 @@ window.SyncLevel = SyncLevel;
             stopPreviewPlayback();
             var rawStart = String(startInput.value || '').trim();
             var rawEnd = String(endInput.value || '').trim();
-            var rangeMatch = (sourceField === 'start' ? rawStart : rawEnd).match(/^([\d:.]+)\s*[-–to]+\s*([\d:.]+)$/i);
+            var rangeMatch = (sourceField === 'start' ? rawStart : rawEnd).match(/^([\d:.]+)\s*[-\u2013to]+\s*([\d:.]+)$/i);
             if (rangeMatch) {
               var pStart = compat.parseClockText(rangeMatch[1]);
               var pEnd = compat.parseClockText(rangeMatch[2]);
@@ -20939,10 +21304,18 @@ window.SyncLevel = SyncLevel;
             var label = active ? 'Default view' : 'Theater mode';
             fsTheaterBtn.classList.toggle('is-active', active);
             fsTheaterBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            fsTheaterBtn.setAttribute('data-alabaster-title', label);
+            if (isStorageFlagEnabled('disable_control_tooltips')) {
+              fsTheaterBtn.setAttribute('title', label);
+              fsTheaterBtn.title = label;
+            } else {
+              fsTheaterBtn.removeAttribute('title');
+            }
             fsTheaterBtn.setAttribute('aria-label', label);
-            fsTheaterBtn.setAttribute('title', label);
-            fsTheaterBtn.title = label;
             fsTheaterBtn.innerHTML = active ? theaterOnSvg : theaterOffSvg;
+            if (typeof refreshControlTooltip === 'function') {
+              refreshControlTooltip();
+            }
           };
 
           applyTheaterMode = function(isTheaterMode) {
@@ -20953,19 +21326,26 @@ window.SyncLevel = SyncLevel;
               syncTheaterBtnUI(active);
               return;
             }
+            var changed = lastTheaterMode !== active || videoPlayerContainer.classList.contains('theatermodeon') !== active;
             videoPlayerContainer.classList.toggle('theatermodeon', active);
             watchPage.style.display = active ? 'grid' : 'flex';
             lastTheaterMode = active;
             syncTheaterBtnUI(active);
+            if (changed) {
+              scheduleViewportLayoutSync();
+            }
           };
 
           toggleTheaterMode = function() {
             var videoPlayerContainer = document.querySelector('.video-player-container');
-            if (!videoPlayerContainer) return;
+            if (!videoPlayerContainer) return false;
             var isTheaterMode = !videoPlayerContainer.classList.contains('theatermodeon');
             setStorageValue('theaterMode', String(isTheaterMode));
             applyTheaterMode(isTheaterMode);
+            return true;
           };
+
+          window.Alabaster._toggleTheaterMode = toggleTheaterMode;
 
           checkTheaterMode = function() {
             var isTheaterMode = getStorageValue('theaterMode') === 'true';
@@ -22508,28 +22888,6 @@ window.SyncLevel = SyncLevel;
           rootEl.addEventListener(evName, handleOutsideDrawerInteraction, true);
         });
 
-        var isTextEditableElement = function(el) {
-          if (!el) return false;
-          if (el.isContentEditable) return true;
-          var tag = el.tagName ? el.tagName.toLowerCase() : '';
-          if (tag === 'textarea' || tag === 'select') return true;
-          if (tag === 'input') {
-            var inputType = String(el.type || 'text').toLowerCase();
-            return (
-              inputType !== 'range' &&
-              inputType !== 'checkbox' &&
-              inputType !== 'radio' &&
-              inputType !== 'button' &&
-              inputType !== 'submit' &&
-              inputType !== 'reset' &&
-              inputType !== 'color' &&
-              inputType !== 'file' &&
-              inputType !== 'image'
-            );
-          }
-          return false;
-        };
-
         var onGlobalPlayerKeyDown = function(evt) {
           if (evt.key === 'Escape') {
             if (window.Alabaster._lyricShareOpen && typeof closeLyricShareModal === 'function') {
@@ -22556,14 +22914,15 @@ window.SyncLevel = SyncLevel;
           }
 
           if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
-          if (evt.repeat || evt.ctrlKey || evt.altKey || evt.metaKey) return;
+          if (evt.repeat || evt.ctrlKey || evt.altKey || evt.metaKey || evt.isComposing || evt.keyCode === 229) return;
 
-          if (isTextEditableElement(document.activeElement) || isTextEditableElement(evt.target)) {
+          if (isTypingInEvent(evt)) {
             return;
           }
 
-          var isCaptionsKey = evt.key === 'c' || evt.key === 'C' || (!/^[a-z]$/i.test(evt.key || '') && evt.code === 'KeyC');
-          if (isCaptionsKey) {
+          var binds = readCustomKeybinds();
+
+          if (matchesKeybindAction(evt, 'captions', binds)) {
             if (typeof toggleCaptionsByUser === 'function' && toggleCaptionsByUser(true)) {
               evt.preventDefault();
               evt.stopPropagation();
@@ -22572,10 +22931,23 @@ window.SyncLevel = SyncLevel;
             return;
           }
 
-          if (evt.key === 'v' || evt.key === 'V') {
+          if (matchesKeybindAction(evt, 'theater', binds)) {
+            if (checkIsPlayerFullscreen()) return;
+            if (typeof toggleTheaterMode === 'function' && document.querySelector('.video-player-container')) {
+              toggleTheaterMode();
+              evt.preventDefault();
+              evt.stopPropagation();
+              evt.stopImmediatePropagation();
+            }
+            return;
+          }
+
+          if (matchesKeybindAction(evt, 'recommendations', binds)) {
             if (isStorageFlagEnabled('disable_rec_shortcut')) return;
             if (!checkIsPlayerFullscreen() || isStorageFlagEnabled('disable_fs_discover') || isEndscreenVisible) return;
             evt.preventDefault();
+            evt.stopPropagation();
+            evt.stopImmediatePropagation();
             applyRecStage(recStage === 0 ? 1 : 0);
           }
         };
@@ -22648,8 +23020,8 @@ window.SyncLevel = SyncLevel;
 
             var isMobileBar = Boolean((window.innerWidth > 0 && window.innerWidth <= 640) || barRect.width <= 640);
             var rowBottomPx = isMobileBar ? 9 : 12;
-            var btnW = recOpenBtn.offsetWidth || (isMobileBar ? 30 : 38);
-            var btnH = recOpenBtn.offsetHeight || (isMobileBar ? 30 : 38);
+            var btnW = recOpenBtn.offsetWidth || (isMobileBar ? 32 : 38);
+            var btnH = recOpenBtn.offsetHeight || (isMobileBar ? 32 : 38);
             var margin = isMobileBar ? 4 : 8;
             var halfNeed = btnW * 0.5 + margin;
             var barCenter = barRect.left + barRect.width * 0.5;
@@ -23601,10 +23973,7 @@ window.SyncLevel = SyncLevel;
           }
         }
 
-        if (isFs) {
-          compat.raf(syncFullscreenDrawerBounds);
-          setTimeout(syncFullscreenDrawerBounds, 120);
-        }
+        scheduleViewportLayoutSync();
       };
 
       var bar = player.controlBar;
@@ -23772,12 +24141,6 @@ window.SyncLevel = SyncLevel;
           hold2xState.suppressClickUntil = compat.now() + 380;
         };
 
-        var isEditableTarget = function(el) {
-          if (!el) return false;
-          var tag = el.tagName ? el.tagName.toLowerCase() : '';
-          return tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(el.isContentEditable);
-        };
-
         var isInteractivePlayerUI = function(target) {
           if (!target || !target.closest) return false;
           return Boolean(target.closest(
@@ -23788,9 +24151,11 @@ window.SyncLevel = SyncLevel;
         var onSpaceKeyDown = function(evt) {
           if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
           if (!evt || !evt.isTrusted) return;
-          if (evt.code !== 'Space' && evt.key !== ' ') return;
+          if (evt.code !== 'Space' && evt.key !== ' ' && evt.key !== 'Spacebar') return;
           if (evt.ctrlKey || evt.altKey || evt.metaKey) return;
-          if (isEditableTarget(document.activeElement) || isEditableTarget(evt.target)) return;
+          if (isTypingInEvent(evt)) return;
+          var binds = readCustomKeybinds();
+          if (!isSpaceBoundToAction('playPause', binds) && !isSpaceBoundToAction('playPauseAlt', binds)) return;
 
           evt.preventDefault();
           evt.stopPropagation();
@@ -23842,10 +24207,10 @@ window.SyncLevel = SyncLevel;
 
         var onSpaceKeyUp = function(evt) {
           if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
-          if (!evt || (evt.code !== 'Space' && evt.key !== ' ')) return;
+          if (!evt || (evt.code !== 'Space' && evt.key !== ' ' && evt.key !== 'Spacebar')) return;
           if (!hold2xState.spaceDown && !hold2xState.active) return;
 
-          if (isEditableTarget(document.activeElement) || isEditableTarget(evt.target)) {
+          if (isTypingInEvent(evt)) {
             hold2xState.spaceDown = false;
             hold2xState.spaceDownAt = 0;
             if (hold2xState.spaceTimer) {
@@ -24001,8 +24366,14 @@ window.SyncLevel = SyncLevel;
       }
 
       var onVisualViewportChange = function() {
-        syncFullscreenDrawerBounds();
+        scheduleViewportLayoutSync();
       };
+
+      var videoElForResize = rootEl ? rootEl.querySelector('video') : null;
+      if (videoElForResize) {
+        videoElForResize.addEventListener('resize', scheduleViewportLayoutSync, false);
+        videoElForResize.addEventListener('loadedmetadata', scheduleViewportLayoutSync, false);
+      }
 
       if (window.visualViewport) {
         window.visualViewport.addEventListener('resize', onVisualViewportChange, false);
@@ -24012,9 +24383,20 @@ window.SyncLevel = SyncLevel;
       if (rootEl && typeof window.ResizeObserver === 'function') {
         try {
           fsResizeObserver = new ResizeObserver(function() {
-            syncFullscreenDrawerBounds();
+            scheduleViewportLayoutSync();
           });
           fsResizeObserver.observe(rootEl);
+          if (document.documentElement) {
+            fsResizeObserver.observe(document.documentElement);
+          }
+          var vpContainer = document.querySelector('.video-player-container');
+          if (vpContainer && vpContainer !== rootEl && vpContainer !== document.documentElement) {
+            fsResizeObserver.observe(vpContainer);
+          }
+          var watchPageEl = document.querySelector('.watch-page');
+          if (watchPageEl && watchPageEl !== rootEl && watchPageEl !== vpContainer && watchPageEl !== document.documentElement) {
+            fsResizeObserver.observe(watchPageEl);
+          }
         } catch (_) {}
       }
 
@@ -24026,9 +24408,20 @@ window.SyncLevel = SyncLevel;
       document.addEventListener('mozfullscreenchange', syncFullscreenTitleBarVisibility, false);
       window.addEventListener('storage', syncFullscreenTitleBarVisibility, false);
       window.addEventListener('resize', syncFullscreenTitleBarVisibility, false);
+      window.addEventListener('orientationchange', scheduleViewportLayoutSync, false);
+      window.addEventListener('load', scheduleViewportLayoutSync, false);
 
       player.on('dispose', function() {
         barLayoutDisposed = true;
+        layoutSyncDisposed = true;
+        cancelPendingViewportLayoutSync();
+        if (window.Alabaster._toggleTheaterMode === toggleTheaterMode) {
+          window.Alabaster._toggleTheaterMode = null;
+        }
+        if (videoElForResize) {
+          videoElForResize.removeEventListener('resize', scheduleViewportLayoutSync, false);
+          videoElForResize.removeEventListener('loadedmetadata', scheduleViewportLayoutSync, false);
+        }
         if (barLayoutResizeObserver) {
           try { barLayoutResizeObserver.disconnect(); } catch (_) {}
           barLayoutResizeObserver = null;
@@ -24065,6 +24458,8 @@ window.SyncLevel = SyncLevel;
         document.removeEventListener('mozfullscreenchange', syncFullscreenTitleBarVisibility, false);
         window.removeEventListener('storage', syncFullscreenTitleBarVisibility, false);
         window.removeEventListener('resize', syncFullscreenTitleBarVisibility, false);
+        window.removeEventListener('orientationchange', scheduleViewportLayoutSync, false);
+        window.removeEventListener('load', scheduleViewportLayoutSync, false);
       });
     });
   }
@@ -28313,8 +28708,7 @@ window.SyncLevel = SyncLevel;
         if (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen) return;
         if (!evt || !evt.isTrusted) return;
         state.hasUserGesture = true;
-        var activeTag = document.activeElement && document.activeElement.tagName ? document.activeElement.tagName.toLowerCase() : '';
-        if (activeTag === 'input' || activeTag === 'textarea' || (document.activeElement && document.activeElement.isContentEditable)) {
+        if (isTypingInEvent(evt)) {
           return;
         }
         if (isPlayPauseShortcutKey(evt)) {
@@ -31165,7 +31559,10 @@ window.SyncLevel = SyncLevel;
     playPause: 'k',
     playPauseAlt: ' ',
     fullscreen: 'f',
+    theater: 't',
     mute: 'm',
+    captions: 'c',
+    recommendations: 'v',
     seekForward: 'arrowright',
     seekBackward: 'arrowleft',
     seekForwardAlt: 'l',
@@ -31193,13 +31590,25 @@ window.SyncLevel = SyncLevel;
     '[role="spinbutton"]',
   ].join(',');
 
+  function getKeybindsApi() {
+    return (window.Alabaster && window.Alabaster._keybinds) ? window.Alabaster._keybinds : null;
+  }
+
   function isEditableEl(el) {
-    if (!el || el === document.body || document.documentElement) return false;
+    const api = getKeybindsApi();
+    if (api && typeof api.isEditable === 'function') return api.isEditable(el);
+    if (!el || el.nodeType !== 1 || el === document.body || el === document.documentElement) return false;
     if (el.isContentEditable) return true;
-    return el.matches(EDITABLE_SELECTOR) || !!el.closest(EDITABLE_SELECTOR);
+    try {
+      return el.matches(EDITABLE_SELECTOR) || !!el.closest(EDITABLE_SELECTOR);
+    } catch {
+      return false;
+    }
   }
 
   function isUserTyping(e) {
+    const api = getKeybindsApi();
+    if (api && typeof api.isTyping === 'function' && api.isTyping(e)) return true;
     if (isEditableEl(e.target)) return true;
     if (isEditableEl(document.activeElement)) return true;
 
@@ -31220,12 +31629,31 @@ window.SyncLevel = SyncLevel;
   }
 
   function getKeybinds() {
+    const api = getKeybindsApi();
+    if (api && typeof api.read === 'function') return api.read();
     try {
       const saved = JSON.parse(localStorage.getItem(KEYBINDS_STORAGE_KEY) || '{}');
       return { ...DEFAULT_KEYBINDS, ...saved };
     } catch {
       return { ...DEFAULT_KEYBINDS };
     }
+  }
+
+  function matchesBind(e, boundKey) {
+    const api = getKeybindsApi();
+    if (api && typeof api.matches === 'function') return api.matches(e, boundKey);
+    if (!boundKey) return false;
+    const raw = e.key || '';
+    if (boundKey === ' ' || boundKey.toLowerCase() === 'space') {
+      return raw === ' ' || e.code === 'Space';
+    }
+    if (boundKey.length === 1 && /^[A-Z]$/.test(boundKey)) {
+      return e.shiftKey && raw.toUpperCase() === boundKey;
+    }
+    if (boundKey.length === 1 && /^[a-z]$/.test(boundKey)) {
+      return !e.shiftKey && raw.toLowerCase() === boundKey;
+    }
+    return raw.toLowerCase() === boundKey.toLowerCase();
   }
 
   function getPlayer() {
@@ -31285,6 +31713,14 @@ window.SyncLevel = SyncLevel;
     player.isFullscreen() ? player.exitFullscreen() : player.requestFullscreen();
   }
 
+  function toggleTheater(player) {
+    if (player.isFullscreen()) return false;
+    if (window.Alabaster && typeof window.Alabaster._toggleTheaterMode === 'function') {
+      return Boolean(window.Alabaster._toggleTheaterMode());
+    }
+    return false;
+  }
+
   function toggleMute(player) {
     player.muted(!player.muted());
   }
@@ -31293,6 +31729,7 @@ window.SyncLevel = SyncLevel;
     playPause: (p, e) => { if (e.repeat) return true; togglePlay(p); return true; },
     playPauseAlt: (p, e) => { if (e.repeat) return true; togglePlay(p); return true; },
     fullscreen: (p, e) => { if (e.repeat) return true; toggleFullscreen(p); return true; },
+    theater: (p, e) => { if (e.repeat) return true; return toggleTheater(p); },
     mute: (p, e) => { if (e.repeat) return true; toggleMute(p); return true; },
     seekForward: (p) => { seekBy(p, SEEK_STEP); return true; },
     seekBackward: (p) => { seekBy(p, -SEEK_STEP); return true; },
@@ -31306,21 +31743,11 @@ window.SyncLevel = SyncLevel;
     seekEnd: (p) => { seekToPercent(p, 100); return true; },
   };
 
-  function buildKeyMap() {
-    const binds = getKeybinds();
-    const map = {};
-    for (const [action, key] of Object.entries(binds)) {
-      if (key && ACTIONS[action]) {
-        map[key] = ACTIONS[action];
-      }
-    }
-    return map;
-  }
-
   document.addEventListener('keydown', function (e) {
     if (e.defaultPrevented) return;
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.isComposing || e.keyCode === 229) return;
+    if (window.Alabaster && (window.Alabaster._gifMakerOpen || window.Alabaster._lyricShareOpen)) return;
 
     if (isUserTyping(e)) return;
 
@@ -31328,15 +31755,18 @@ window.SyncLevel = SyncLevel;
     const player = getPlayer();
     if (!player) return;
 
-    const key = raw.length === 1 && !e.shiftKey ? raw.toLowerCase() : raw;
-    const keyMap = buildKeyMap();
-    const handler = keyMap[raw] || keyMap[key.toLowerCase()];
-
-    if (handler && handler(player, e)) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      return;
+    const binds = getKeybinds();
+    const actionNames = Object.keys(ACTIONS);
+    for (let i = 0; i < actionNames.length; i++) {
+      const action = actionNames[i];
+      if (binds[action] && matchesBind(e, binds[action])) {
+        if (ACTIONS[action](player, e)) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          return;
+        }
+      }
     }
 
     if (/^[0-9]$/.test(raw) && !isNumberKeySeekingDisabled()) {
